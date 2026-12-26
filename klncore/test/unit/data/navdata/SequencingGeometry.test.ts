@@ -11,7 +11,7 @@ import {
     LEAD_CAP_TIME,
     moreThanHalfCircleAhead,
     plannedBank,
-    segmentDistance,
+    segmentDistanceToNearerEnd,
     turnLead,
 } from '../../../../src/data/navdata/SequencingGeometry';
 import {courseDeg, distanceNm, pointFrom} from '../../../../testing/navdata/geometry';
@@ -151,23 +151,21 @@ describe('crossesBisectorForward (#591)', () => {
     });
 });
 
-describe('segmentDistance', () => {
+describe('segmentDistanceToNearerEnd', () => {
     const A = {lat: 47, lon: 8};
     const B = {lat: 47, lon: 9};
     const mid = pointFrom(A, courseDeg(A, B), distanceNm(A, B) / 2);
 
     it('is the perpendicular distance while the foot lies on the leg: 2 NM north of the midpoint', () => {
-        expect(segmentDistance(A, B, undefined, pointFrom(mid, 0, 2))).toBeCloseTo(2.0, 2);
+        expect(segmentDistanceToNearerEnd(A, B, undefined, pointFrom(mid, 0, 2))).toBeCloseTo(2.0, 2);
     });
 
-    it('is the distance to the from waypoint when the foot lies past the leg: 3 NM east of B', () => {
-        const pos = pointFrom(B, 90, 3);
-        expect(segmentDistance(A, B, undefined, pos)).toBeCloseTo(distanceNm(A, pos), 2);
-        expect(segmentDistance(A, B, undefined, pos)).toBeGreaterThan(43);
+    it('is the distance to the to waypoint when the foot lies past the leg: 3 NM east of B', () => {
+        expect(segmentDistanceToNearerEnd(A, B, undefined, pointFrom(B, 90, 3))).toBeCloseTo(3.0, 2);
     });
 
     it('is the distance to the from waypoint when the foot lies before the leg: 3 NM west of A', () => {
-        expect(segmentDistance(A, B, undefined, pointFrom(A, 270, 3))).toBeCloseTo(3.0, 2);
+        expect(segmentDistanceToNearerEnd(A, B, undefined, pointFrom(A, 270, 3))).toBeCloseTo(3.0, 2);
     });
 
     describe('on a DME arc of 10 NM around (47 N, 9 E), counterclockwise from the east to the north point', () => {
@@ -177,11 +175,12 @@ describe('segmentDistance', () => {
         const to = pointFrom(center, 0, 10);
 
         it('is the radial offset while the foot lies on the arc: 2 NM outside on bearing 045', () => {
-            expect(segmentDistance(from, to, arc, pointFrom(center, 45, 12))).toBeCloseTo(2.0, 2);
+            expect(segmentDistanceToNearerEnd(from, to, arc, pointFrom(center, 45, 12))).toBeCloseTo(2.0, 2);
         });
 
-        it('is the distance to the from waypoint past the arc: on the south point', () => {
-            expect(segmentDistance(from, to, arc, pointFrom(center, 180, 10))).toBeCloseTo(14.14, 1);  // 10 NM × √2
+        it('is the distance to the nearer end off the arc: the from waypoint on the 200 radial, the to waypoint on the 270 radial', () => {
+            expect(segmentDistanceToNearerEnd(from, to, arc, pointFrom(center, 200, 10))).toBeCloseTo(16.38, 1);  // 20 NM × sin 55°
+            expect(segmentDistanceToNearerEnd(from, to, arc, pointFrom(center, 270, 10))).toBeCloseTo(14.14, 1);  // 10 NM × √2
         });
     });
 });

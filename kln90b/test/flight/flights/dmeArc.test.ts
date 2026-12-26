@@ -222,7 +222,9 @@ describe('DME arc flown', () => {
 // the aircraft out toward the arc. The old controller's arc code (ArcTurnController) is gone (#100)
 describe('roll steering near the VOR of a DME arc (#100)', () => {
     it('gives a finite command toward the arc near its VOR', async () => {
-        const {flight, abc} = await loadedOnArc(LegTurnDirection.Right, 190);
+        // On the arc's 130 radial: the jump from there to the VOR shows the unit a track of about 310 for one calculation, which does
+        // not cross the bisector at ARCEN forward (#591). From farther along the arc it would, and ARCEN would be sequenced (#614)
+        const {flight, abc} = await loadedOnArc(LegTurnDirection.Right, 130, {startRadial: 120});
         expect(flight.nav.activeIdent).toBe('ARCEN');
         // 0.5 NM from ABC on its 225 radial, flying the arc's direction (clockwise: the radial plus 90). The aircraft is
         // set 2 s before that point and flown there wings level, so that the unit's track (taken from two successive

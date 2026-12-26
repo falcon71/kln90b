@@ -229,13 +229,12 @@ describe('the end of an anticipated turn (#404)', () => {
         });
     }
 
-    it('ends a turn the aircraft leaves by more than 4.0 NM from the active leg (KLN 89 trainer, 2026-10-20, #404)', async () => {
-        // The off-the-leg threshold of the trainer record: |XTK| to the active leg against a fixed 4.0 NM. Hand flown, the
-        // aircraft turns away from the 171° right turn (left, to north) once the turn has started, and flies on north,
-        // away from both legs and never past the turn's bisector, so the turn can only end by that distance. ABC is
-        // sequenced only at the bisector (#375), so it stays active and the distance is the one to the inbound leg. Once
-        // the turn has ended it is not started again while ABC is active (#375): the DTK stays on the inbound leg
-        const {flight, w} = await bootBeforeCappedTurn(171);
+    it('ends a turn the aircraft leaves by more than 4.0 NM, and takes the next leg (KLN 89 trainer, 2026-12-26, #404, #614)', async () => {
+        // Hand flown, the aircraft turns away from the 171° right turn (left, to north) once the turn has started, and flies on north,
+        // away from both legs and never past the turn's bisector, so the turn can only end by its cross track, the distance to
+        // the circle. The calculation after the one that shows more than 4.0 NM ends it, and ABC is sequenced with it: the DTK
+        // stays the next leg's throughout
+        const {flight, next} = await bootBeforeCappedTurn(171);
         await flight.flyUntil(() => flight.nav.activeIdent !== 'ABC' || turnStackLength(flight.unit) > 0, {timeout: 300, description: 'start of the turn at ABC'});
         expect(flight.nav.activeIdent).toBe('ABC');
         const pilot = new ManualPilot();
@@ -244,29 +243,24 @@ describe('the end of an anticipated turn (#404)', () => {
         await flight.flyUntil(() => angleBetween(flight.aircraft.trackTrue, 0) < 5, {timeout: 120, description: 'heading north'});
         pilot.bank = 0;
 
-        const samples: { ident: string | null; offNm: number; stack: number; dtk: number | null }[] = [];
-        do {
+        const samples: { xtk: number; stack: number; dtk: number | null }[] = [];
+        while (flight.nav.activeIdent === 'ABC') {
+            samples.push({xtk: Math.abs(flight.nav.xtkNm!), stack: turnStackLength(flight.unit), dtk: flight.nav.dtkTrue});
+            expect(samples.length, 'ABC sequenced').toBeLessThan(300);
             await flight.fly(1);
-            samples.push({ident: flight.nav.activeIdent, offNm: Math.abs(crossTrackNm(flight.aircraft, w, 90)), stack: turnStackLength(flight.unit), dtk: flight.nav.dtkTrue});
-            expect(samples.length, 'more than 4.2 NM from the inbound leg').toBeLessThan(300);
-        } while (samples[samples.length - 1].offNm <= 4.2);
-        // And 20 s more, flying on north
-        for (let s = 0; s < 20; s++) {
-            await flight.fly(1);
-            samples.push({ident: flight.nav.activeIdent, offNm: Math.abs(crossTrackNm(flight.aircraft, w, 90)), stack: turnStackLength(flight.unit), dtk: flight.nav.dtkTrue});
         }
-        const all = JSON.stringify(samples.map(s => `${s.ident}:${s.offNm.toFixed(2)}:${s.stack}:${s.dtk?.toFixed(0)}`));
-        expect(samples.every(s => s.ident === 'ABC'), all).toBe(true);
-        // On the stack while within 4.0 NM (less a display tick of rounding), off it beyond 4.0 NM plus the tick ahead
-        // (0.066 NM at 239 kt) and the rounding
-        expect(samples.filter(s => s.offNm < 4.0 - POSITION_TOLERANCE_NM).every(s => s.stack > 0), all).toBe(true);
-        const beyond = samples.filter(s => s.offNm > 4.0 + tickNm(239) + POSITION_TOLERANCE_NM);
-        expect(beyond.every(s => s.stack === 0), all).toBe(true);
-        expect(samples.some(s => s.offNm < 4.0 - POSITION_TOLERANCE_NM), all).toBe(true);
-        // Beyond 4.0 NM the DTK is the inbound leg's in every second: the turn is not started again (the DTK follows the
-        // end of the turn one calculation later, so the first second beyond is left out)
-        expect(beyond.slice(1).filter(s => angleBetween(s.dtk, 90) >= 1), all).toEqual([]);
-        expect(beyond.length, all).toBeGreaterThan(20);
+        const all = JSON.stringify(samples.map(s => `${s.xtk.toFixed(2)}:${s.stack}:${s.dtk?.toFixed(0)}`));
+        expect(samples.length, all).toBeGreaterThan(20);
+        expect(samples.every(s => s.stack > 0 && angleBetween(s.dtk, next) < 1), all).toBe(true);
+        expect(samples.slice(0, -1).every(s => s.xtk <= 4.0), all).toBe(true);
+        expect(samples[samples.length - 1].xtk, all).toBeGreaterThan(4.0);
+        // And 20 s more, flying on north: the next leg, with nothing on the stack
+        for (let s = 0; s < 20; s++) {
+            expect(flight.nav.activeIdent).toBe('KBBB');
+            expect(turnStackLength(flight.unit)).toBe(0);
+            expect(angleBetween(flight.nav.dtkTrue, next)).toBeLessThan(1);
+            await flight.fly(1);
+        }
     });
 });
 

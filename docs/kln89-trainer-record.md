@@ -3120,3 +3120,18 @@ passes of October 2026; report:
 - **With anticipation off the bisector sequences too** on the inside of a turn, not at a fly-over (#616; high).
 - **The fly-over mark is a bit of the data base** (high): every approach of the demo data has it at the FAF, the MAP and the holding point.
 - Outcome: filed as #611 to #616 for both units.
+
+**2026-12-26, the open points of the on-course rule (#614, #616, #621, #622, #624)** (a third agent check of the same day and kind; report:
+[kln89-trainer-data/2026-12-26/report-on-course.md](kln89-trainer-data/2026-12-26/report-on-course.md))
+- **A long arc is flown after a sharp turn onto it** (#621; high): in a turn the unit does not look at the next waypoint.
+- **On an arc the bisector counts without turn anticipation too** (#616; high), with the forward crossing of 5 degrees (#591). Not on a
+  Direct To, where the abeam line alone counts (high).
+- **Without turn anticipation the unit loses a long arc after a sharp turn onto it, exactly on course** (high): an arc of 170 degrees was dropped a second
+  after it became active, with turns of 90 and 120 degrees; one of 120 degrees was flown. With anticipation on it is lost where the
+  aircraft passes well on the inside of the turn.
+- **The alert of a waypoint without a turn counts along the leg, in OBS mode along the course** (#622; high): 15 s, or 36 s with anticipation off.
+- **A turn ends at once above 4.0 NM of cross track, 1.0 NM in an approach** (armed: high; active: read, medium), and when turn anticipation is
+  switched off (high). Above the limit no turn starts, and the alert takes 36 s in place of 15 s.
+- **The cross track of a turn of no size stays the distance to the waypoint until the turn ends,** also after the waypoint changed (#624; high). It
+  corrects the reading of 2026-10-20 in #406 and agrees with 2026-11-30.
+- Outcome: the design `docs/superpowers/specs/2026-12-26-614-on-course-design.md`.

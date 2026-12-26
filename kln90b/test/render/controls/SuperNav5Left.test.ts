@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {courseDeg, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
@@ -303,6 +304,7 @@ describe('Super NAV 5 active ident at a turn (4-8, #437)', () => {
     async function nearAbc(nm: number): Promise<HeadlessUnit> {
         const {kaaa, abc} = standardRoute();
         const unit = await bootOnStandardRoute({magvar: 0});
+        establishOnCourse(unit.props.memory.navPage);
         await moveAircraft(unit, pointBefore(kaaa, abc, nm), {groundspeedKt: 120, trackTrue: courseDeg(kaaa, abc)});
         await showSuperNav5(unit);
         return unit;

@@ -29,7 +29,7 @@ function rightArc(startRadial: number, endRadial: number) {
     return {p, q, P, Q, arcData};
 }
 
-/** The engine with the legs in FPL 0, the one closest to the aircraft active, nothing calculated yet */
+/** The engine with the legs in FPL 0, the one closest to the aircraft active, on course before (#614), nothing calculated yet */
 function navWithLegs(legs: KLNFlightplanLeg[], aircraft: FakeNavOptions): FakeNav {
     coreSimEnv().magvar = () => 0;
     const nav = fakeNav(aircraft);
@@ -38,6 +38,7 @@ function navWithLegs(legs: KLNFlightplanLeg[], aircraft: FakeNavOptions): FakeNa
         fpl0.insertLeg(fpl0.getLegs().length, leg);
     }
     nav.state.activeWaypoint.activateFpl0();
+    nav.state.onCourse = true;
     return nav;
 }
 
@@ -238,8 +239,14 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         next?: NextLeg;
         track?: number;
         outside?: number;
+        /** Whether the unit was on course before; it was unless given (#614) */
+        onCourse?: boolean;
+        /** Turn anticipation, on unless given */
+        anticipation?: boolean;
         /** The fix type of QQQ */
         fixType?: KLNFixType;
+        /** QQQ is flown over */
+        flyOver?: boolean;
         /** The length of the arc in degrees, from another start to QQQ */
         length?: number;
     }
@@ -276,7 +283,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         const {P, Q, arcData} = rightArc(START_RADIAL, END_RADIAL);
         const r = pointFrom(STATION, END_RADIAL, o.next === 'outbound' ? RADIUS_NM * 2 : RADIUS_NM / 2);
         const R = vor('RRR', r.lat, r.lon);
-        const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER, fixType: o.fixType}, {wpt: R, type: KLNLegType.USER}];
+        const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER, fixType: o.fixType, flyOver: o.flyOver}, {wpt: R, type: KLNLegType.USER}];
         if (o.length !== undefined) {
             const beginRadial = (END_RADIAL - o.length + 360) % 360;
             const start = pointFrom(STATION, beginRadial, RADIUS_NM);
@@ -286,8 +293,9 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
 
         const radial = END_RADIAL - ahead;
         const pos = pointFrom(STATION, radial, RADIUS_NM + (o.outside ?? 0));
-        const nav = navWithLegs(legs, {lat: pos.lat, lon: pos.lon, groundspeed: GS, trackTrue: o.track ?? (radial + 90 + 360) % 360, turnAnticipation: true});
+        const nav = navWithLegs(legs, {lat: pos.lat, lon: pos.lon, groundspeed: GS, trackTrue: o.track ?? (radial + 90 + 360) % 360, turnAnticipation: o.anticipation ?? true});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q); // Precondition: the arc to its end fix is active
+        nav.state.onCourse = o.onCourse ?? true;
         return {nav, Q, R};
     }
 
@@ -346,11 +354,11 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
     });
 
-    // Beyond the gate of the turn plan, 2.8 NM at 120 kt, and within the 4 NM of the leg: the turn would start abeam QQQ
+    // Not on course before (#614), and within the 4 NM of the leg: the turn would start abeam QQQ
     it.each([
         [110, 3.5], [130, 3.5], [175, 3.5], [110, -3.5], [130, -3.5], [175, -3.5],
     ])('keeps the end fix active on the abeam plan with %d degrees ahead, %d NM outside the arc', (ahead, outside) => {
-        const {nav, Q} = onArc(ahead, {outside});
+        const {nav, Q} = onArc(ahead, {outside, onCourse: false});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
         expect(nav.state.activeWaypoint.turnPlan).toBe(TurnPlan.AT_ABEAM);
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
@@ -372,10 +380,10 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     describe('before the start of the arc, more than 180 degrees before its end fix', () => {
         it.each<[number, number, ArcOptions]>([
             [165, 185, {}], [165, 200, {}], [165, 185, {next: 'outbound'}], [165, 185, {outside: 2}], [178, 181, {}],
-            [165, 185, {outside: 3.5}], [165, 185, {outside: -3.5}], // the abeam plan
+            [165, 185, {outside: 3.5, onCourse: false}], [165, 185, {outside: -3.5, onCourse: false}], // the abeam plan
             [165, 185, {track: ACROSS}],
             [300, 301, {}], // the end fix only 59 degrees behind
-            [240, 260, {}], [240, 260, {outside: 3.5}], [240, 260, {track: ACROSS}], // the arc is abandoned only on it (#590)
+            [240, 260, {}], [240, 260, {outside: 3.5, onCourse: false}], [240, 260, {track: ACROSS}], // the arc is abandoned only on it (#590)
         ])('starts no turn and keeps the end fix, on an arc of %d degrees %d degrees before its end, %o', (length, ahead, o) => {
             const {nav, Q} = onArc(ahead, {...o, length});
             expect(nav.state.activeWaypoint.turnStack).toEqual([]);
@@ -417,7 +425,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     // the earth is round: inside this arc from 179.92 degrees on, so TO/FROM reads FROM there already
     describe('on the abeam plan slightly less than 180 degrees before the end fix, where TO/FROM reads FROM', () => {
         it.each([['before the start of an arc of 165 degrees', 165], ['on an arc of 240 degrees', 240]])('starts no turn %s', (_where, length) => {
-            const {nav, Q} = onArc(179.95, {length, outside: -3.5});
+            const {nav, Q} = onArc(179.95, {length, outside: -3.5, onCourse: false});
             expect(nav.state.toFrom).toBe(false); // Precondition: FROM
             expect(nav.state.activeWaypoint.turnPlan).toBe(TurnPlan.AT_ABEAM);
             expect(nav.state.activeWaypoint.ownTurnStarted).toBe(false);
@@ -432,7 +440,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
             const turned: number[] = [];
             for (let i = 0; i < 20; i++) {
                 const ahead = 184 - i * 0.01;
-                const {nav} = atArc(ahead, {length: 165, outside: -3.9, track: (END_RADIAL - ahead + 90 - 45 + 360) % 360});
+                const {nav} = atArc(ahead, {length: 165, outside: -3.9, onCourse: false, track: (END_RADIAL - ahead + 90 - 45 + 360) % 360});
                 for (let t = 0; t < 60; t++) {
                     const pos = pointFrom(nav.gps.coords, nav.gps.trackTrue, GS / 3600);
                     nav.move(pos.lat, pos.lon);
@@ -450,7 +458,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     it('starts the abeam turn at the end fix in the calculation in which TO/FROM turns to FROM', () => {
         for (let i = 0; i < 20; i++) {
             const step = GS / 3600 / (RADIUS_NM + 3.5) * 180 / Math.PI; // The degrees of one second, 3.5 NM outside the arc
-            const {nav} = atArc((5 + i / 20) * step, {outside: 3.5});
+            const {nav} = atArc((5 + i / 20) * step, {outside: 3.5, onCourse: false});
             for (let t = 0; t < 10; t++) {
                 const radial = END_RADIAL - (5 + i / 20 - t) * step;
                 const pos = pointFrom(STATION, radial, RADIUS_NM + 3.5);
@@ -465,6 +473,57 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
                 }
                 expect(t).toBeLessThan(9);
             }
+        }
+    });
+
+    // The KLN 89 trainer, 2026-12-26, on an arc of 10 NM: 1.5 NM inside it changed 9.9 degrees before the end radial, on it 0.07 NM before the
+    // end fix, 1.5 NM outside 0.8 degrees before, and with 150 to 116 degrees ahead not at all. Here by hand: the line through the corner of
+    // the turn, 12.107 NM from the VOR, across 261.2 (above). At 10.5 NM it crosses 8.22 degrees before the end radial, at 12 NM
+    // 0.44 and at 13.5 NM not before it
+    it.each([[-1.5, 8.22], [0, 0.44], [1.5, 0]])('without turn anticipation sequences the end fix at the bisector too, %d NM outside the arc (#616)', (outside, degrees) => {
+        const {nav} = atArc(20, {outside, anticipation: false});
+        const step = GS / 3600 / (RADIUS_NM + outside) * 180 / Math.PI;
+        let ahead = 20;
+        while (nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident === 'QQQ') {
+            ahead -= step;
+            expect(ahead).toBeGreaterThan(-1);
+            const pos = pointFrom(STATION, END_RADIAL - ahead, RADIUS_NM + outside);
+            nav.move(pos.lat, pos.lon);
+            nav.gps.trackTrue = END_RADIAL - ahead + 90;
+            nav.tick();
+        }
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+        expect(ahead).toBeLessThan(degrees + 0.03);
+        expect(ahead).toBeGreaterThan(degrees - step - 0.03);
+    });
+
+    it.each([[110, 0], [130, -1.5], [150, 0], [175, 0]])('without turn anticipation keeps the end fix with %d degrees ahead, %d NM outside the arc (#616)', (ahead, outside) => {
+        const {nav, Q} = onArc(ahead, {outside, anticipation: false});
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
+    });
+
+    // KLN 90B 4-9, KLN 89 4-10: 36 s at a fly-over and without turn anticipation, counted along the arc (#622). The KLN 89 trainer's
+    // alert came 1.22 NM before the end fix on the arc at 119 kt, 36.9 s (2026-12-26)
+    it.each<[string, ArcOptions]>([['a fly-over', {flyOver: true}], ['no turn anticipation', {anticipation: false}]])('alerts 36 s before the end fix along the arc: %s', (_name, o) => {
+        const alertAt = (seconds: number) => onArc(seconds * GS / 3600 / RADIUS_NM * 180 / Math.PI, o).nav.state.waypointAlert;
+        expect(alertAt(35.5)).toBe(true);
+        expect(alertAt(36.5)).toBe(false);
+        expect(alertAt(300)).toBe(false);
+    });
+
+    it('gives no alert at a flown-over end fix with more than half of the circle ahead, nor past it at the MAP', () => {
+        expect(onArc(181, {flyOver: true, fixType: KLNFixType.MAP}).nav.state.waypointAlert).toBe(false);
+        expect(onArc(-1, {flyOver: true, fixType: KLNFixType.MAP}).nav.state.waypointAlert).toBe(false);
+    });
+
+    // The line goes through the corner of the turn whatever the ground speed, onto an arc and off it. By hand: off the arc the corner is
+    // 0.107 NM outside QQQ (above), so on the arc the line is 0.07 to 0.10 NM before QQQ at any speed
+    it.each([[120, 0.09], [300, 0.09]])('without turn anticipation takes the line through the corner at %d kt (#616)', (gs, nm) => {
+        for (const [before, ident] of [[nm + 0.03, 'QQQ'], [nm - 0.03, 'RRR']] as const) {
+            const {nav} = atArc(before / RADIUS_NM * 180 / Math.PI, {anticipation: false});
+            nav.gps.groundspeed = gs;
+            nav.tick();
+            expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident, `${before} NM`).toBe(ident);
         }
     });
 
@@ -493,7 +552,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     });
 
     it('starts the abeam turn past the end radial outside the arc', () => {
-        const {nav, Q} = onArc(0.5, {outside: 3.5});
+        const {nav, Q} = onArc(0.5, {outside: 3.5, onCourse: false});
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
 
         const past = pointFrom(STATION, END_RADIAL + 0.5, RADIUS_NM + 3.5);
@@ -520,16 +579,19 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         expect(pastBisector(after.pos, ACROSS_CIRCLE, CORNER)).toBeGreaterThan(-0.002);
     });
 
-    it('keeps the end fix past the bisector on a track back across it, and sequences it off the leg', () => {
+    it('keeps the end fix past the bisector on a track back across it, and sequences it once it is too far from the turn', () => {
         const {nav, Q, R} = atArc(20, {track: 85});
         const past = pointFrom(Q_POS, ACROSS, 1);
         nav.move(past.lat, past.lon);
         nav.tick();
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
 
-        // 5.5 NM inside the arc, 10 degrees past its end and about 1 NM from the next leg
-        const off = pointFrom(STATION, END_RADIAL + 10, RADIUS_NM - 5.5);
+        // 7 NM inside the arc, 10 degrees past its end. Past the end fix its turn has started, and the calculation after the one
+        // that shows more than 4.0 NM of cross track ends it (#614)
+        const off = pointFrom(STATION, END_RADIAL + 10, RADIUS_NM - 7);
         nav.move(off.lat, off.lon);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
         nav.tick();
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(R);
     });
@@ -650,6 +712,14 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
         const circle = nav.state.activeWaypoint.turnStack[0].path;
         const radius = UnitType.GA_RADIAN.convertTo(Math.min(circle.radius, Math.PI - circle.radius), UnitType.NMILE);
         expect(radius).toBeCloseTo(where === 'onto' ? ONTO.radiusNm : OFF.radiusNm, 2);
+    });
+
+    // The KLN 89 trainer, 2026-12-26 (report-arc-turns.md, section 1.2): a normal turn at 52 kt, no lead at 45 kt
+    it.each<['onto' | 'off', number, boolean]>([['onto', 45, false], ['onto', 52, true], ['off', 45, false], ['off', 52, true]])('%s the arc at %d kt, inside the start of the circle: a turn %s (#611)', (where, gs, started) => {
+        const nav = start(where, 0.8, gs);
+        nav.tick();
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(started);
+        expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe(where === 'onto' ? 'PPP' : 'QQQ');
     });
 
     // At 25 degrees of bank the radius at 240 kt is 1.805 NM, the lead of 90 degrees; the roll-in 5 s, 0.333 NM. The circle
@@ -875,23 +945,25 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
 
 // KLN 90B 6-16 to 6-18, KLN 89 5-22 to 5-25. Right after a sharp turn onto a long arc has passed its middle, the arc is active and
 // the aircraft still flies nearly the course of the leg before it. That course can cross the bisector of the end fix forward
-// (#591), a line on whose far side a long arc begins. Whether the KLN 89 trainer drops the arc too is not checked
-describe('the engine after a sharp turn onto a DME arc of 170 degrees (#621)', () => {
+// (#591), a line on whose far side a long arc begins. The KLN 89 trainer flies the arc: it does not look at the next waypoint
+// before the turn has ended (flown 2026-12-26 with arcs of these lengths and turns, 10 and 12 NM, docs/kln89-trainer-data/2026-12-26/report-on-course.md)
+describe('the engine after a sharp turn onto a long DME arc (#621)', () => {
     /**
-     * A leg of 6 NM to PPP, a right arc of 12 NM and 170 degrees to QQQ and a leg to RRR, with a right turn of `turn` degrees at both
+     * A leg of 6 NM to PPP, a right arc of 12 NM and `length` degrees to QQQ and a leg to RRR, with a right turn of `turn` degrees at both
      * ends. The aircraft at 120 kt flies the unit's own path, turning with at most 3 degrees a second, from the leg to 60 s
      * after the arc became active
      * @returns the active waypoint then
      */
-    function afterTurnOntoArc(turn: number): string {
-        const {p, P, Q, arcData} = rightArc(270, 80);
+    function afterTurnOntoArc(length: number, turn: number, turnAnticipation = true): string {
+        const end = (270 + length) % 360;
+        const {p, P, Q, arcData} = rightArc(270, end);
         const inbound = 360 - turn;
         const s = pointFrom(p, inbound + 180, 6);
-        const r = pointFrom(Q, 80 + 90 + turn, 15);
+        const r = pointFrom(Q, (end + 90 + turn) % 360, 15);
         const legs = [vor('SSS', s.lat, s.lon), P, Q, vor('RRR', r.lat, r.lon)].map(wpt => ({wpt, type: KLNLegType.USER} as KLNFlightplanLeg));
         legs[1].arcData = arcData;
         const from = pointFrom(p, inbound + 180, 5);
-        const nav = navWithLegs(legs, {lat: from.lat, lon: from.lon, groundspeed: 120, trackTrue: inbound, turnAnticipation: true});
+        const nav = navWithLegs(legs, {lat: from.lat, lon: from.lon, groundspeed: 120, trackTrue: inbound, turnAnticipation});
         const active = () => nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident;
         expect(active()).toBe('PPP');
         let onArc = 0;
@@ -910,11 +982,41 @@ describe('the engine after a sharp turn onto a DME arc of 170 degrees (#621)', (
         return active();
     }
 
-    it('keeps the arc active after a turn of 90 degrees (control of the pin)', () => {
-        expect(afterTurnOntoArc(90)).toBe('QQQ');
+    // 90 degrees is a control: there the aircraft never crosses the line forward
+    it.each([[170, 90], [170, 120], [170, 130], [160, 140]])('keeps an arc of %d degrees active after a turn of %d degrees', (length, turn) => {
+        expect(afterTurnOntoArc(length, turn)).toBe('QQQ');
     });
 
-    it.fails('keeps the arc active after a turn of 120 degrees (#621)', () => {
-        expect(afterTurnOntoArc(120)).toBe('QQQ');
+    // By the same rule an arc of more than 180 degrees, which the unit cannot fly (#590), is abandoned only once the turn onto it has ended
+    it('abandons an arc of 200 degrees after the turn onto it, not in it', () => {
+        const {p, P, Q, arcData} = rightArc(270, 110);
+        const s = pointFrom(p, 270, 6);
+        const r = pointFrom(Q, 290, 6);
+        const legs = [vor('SSS', s.lat, s.lon), P, Q, vor('RRR', r.lat, r.lon)].map(wpt => ({wpt, type: KLNLegType.USER} as KLNFlightplanLeg));
+        legs[1].arcData = arcData;
+        const from = pointFrom(p, 270, 3);
+        const nav = navWithLegs(legs, {lat: from.lat, lon: from.lon, groundspeed: 120, trackTrue: 90, turnAnticipation: true});
+        let inTurn = 0;
+        for (let t = 0; t < 400 && nav.state.activeWaypoint.getActiveWpt() !== legs[3].wpt; t++) {
+            nav.tick();
+            if (nav.state.activeWaypoint.getActiveWpt() === Q) {
+                expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+                inTurn++;
+            }
+            const path = nav.state.steeringPath!;
+            const wanted = NavMath.diffAngle(nav.gps.trackTrue, path.bearingAt(path.closest(nav.gps.coords, new GeoPoint(0, 0))));
+            nav.gps.trackTrue = (nav.gps.trackTrue + Math.max(-3, Math.min(3, wanted)) + 360) % 360;
+            const next = pointFrom(nav.gps.coords, nav.gps.trackTrue, 120 / 3600);
+            nav.move(next.lat, next.lon);
+        }
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(legs[3].wpt);
+        expect(inTurn).toBeGreaterThan(20);
+    });
+
+    // A limit of the real unit: without turn anticipation no turn holds the bisector back, and one second after such an arc became active
+    // the KLN 89 trainer dropped it, exactly on course, with turns of 90 and of 120 degrees. It flew an arc of 120 degrees
+    // (2026-12-26, report-on-course.md, section 2). The unit goes on to the waypoints after it
+    it.each([[170, 90, false], [170, 120, false], [120, 90, true]])('without turn anticipation an arc of %d degrees after a turn of %d degrees is flown: %s (characterization of the KLN 89 trainer, #616)', (length, turn, flown) => {
+        expect(afterTurnOntoArc(length, turn, false) === 'QQQ').toBe(flown);
     });
 });

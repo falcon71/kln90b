@@ -79,6 +79,9 @@ flown. (The trainer evidence for this case is a single re-initialization, run A;
 
 ### 3.2 On the leg or off the leg
 
+Note (2026-12-26): sections 3.1 and 3.2 are superseded by
+[2026-12-26-614-on-course-design.md](../../../../docs/superpowers/specs/2026-12-26-614-on-course-design.md) (#614), which says what became of each call.
+
 Note (2026-10-29): the "off to on" decision below is superseded by
 [2026-10-29-turn-plan-decision-design.md](2026-10-29-turn-plan-decision-design.md), section 3.1 (#438): the plan is
 decided at the leg's first calculation and follows the cross track, so a lead plan holds off the leg up to the gate
@@ -136,6 +139,9 @@ Note (2026-10-29): the decision of the plan below is superseded by
   does not read the alert, so a turn still on the stack from the previous waypoint cannot sequence the next one.
 
 ### 3.4 Off the leg: |XTK| > 4.0 NM
+
+Note (2026-12-26): sections 3.1 and 3.2 are superseded by
+[2026-12-26-614-on-course-design.md](../../../../docs/superpowers/specs/2026-12-26-614-on-course-design.md) (#614), which says what became of each call.
 
 No turn anticipation and no turn path. The unit **sequences as soon as the next leg's segment is at least as close as
 the active leg's segment**, where the distance to a segment is the perpendicular distance while its foot lies between

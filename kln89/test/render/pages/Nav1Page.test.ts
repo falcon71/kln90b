@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {FROM, NavMode, TO} from '@klncore/data/NavState';
 import {HeadlessUnit} from '../../harness/boot';
@@ -103,6 +104,7 @@ describe('NAV 1, line 1 (the trainer, 2026-12-06)', () => {
  * ticks
  */
 async function planLeg(unit: HeadlessUnit, props: PageProps, toNm = 20, turnTo = 90): Promise<void> {
+    establishOnCourse(props.memory.nav);
     const start = here(props);
     const kaug = destination(start, 0, toNm);
     setFlightplan(props, 0, [

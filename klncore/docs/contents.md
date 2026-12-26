@@ -30,6 +30,8 @@ support, to see what already exists,** and add a line when something moves in.
   flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
   `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
   empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test.
+  `testing/nav/onCourse.ts` puts it on course (`establishOnCourse`, #614), as an aircraft is that flew the leg before the test
+  begins: a unit that has just started anticipates no turn yet.
   `testing/nav/msaGrid.ts` gives an `MSA` service over a test grid of named 1-degree cells (`msaOf`), or puts one into a
   booted unit's (`setMsaSectors`), so that a test does not depend on the shipped data.
   `testing/navdata/procedures.ts` builds SIDs, STARs and approaches that the core's `SidStar` conversion accepts,

@@ -35,12 +35,11 @@ const TOLERANCE_NM = 120 / 3600 + 0.02;
  *
  * Since #375 an anticipated turn is sequenced on the leg where the aircraft passes the bisector of the turn, once the turn
  * has started (checked in the KLN 89 trainer, 2026-10-20, docs/kln89-trainer-record.md). On this track the aircraft
- * never passes the bisector of the 36° left turn at EDSZ. It is sequenced instead by the rule off the leg (#157, the same
- * trainer checks): once the aircraft is more than 4.0 NM from the leg into EDSZ, the next leg's segment, whose nearest
- * point is EDSZ itself, is as close as the active one at EDSZ's abeam line, about 4.2 NM from EDSZ and two minutes after
- * passing it. A minute later the same rule takes EDNN, at the inside bisector of the turn at EDTW, with EDTW 17 NM away:
- * the aircraft, bound for EDNN, is then as close to the leg from EDTW to EDNN as to EDSZ. That is the trainer's rule off
- * the leg (it sequenced at the inside bisector 11 NM from the waypoint), not the bug of the report, which took EDNN two
+ * never passes the bisector of the 36° left turn at EDSZ. It is sequenced instead at EDSZ's abeam line, about 4.2 NM from EDSZ and
+ * two minutes after passing it (#157, the same trainer checks). A minute later EDNN follows, at the inside bisector of
+ * the turn at EDTW, with EDTW 17 NM away: the aircraft, bound for EDNN, is then as close to the course line of the leg from EDTW to EDNN
+ * as to that of the leg from EDSZ to EDTW. That is the trainer's rule (it sequenced at the inside bisector 11 NM from the waypoint;
+ * the bisector alone, not the nearer segment, #614, 2026-12-26), not the bug of the report, which took EDNN two
  * seconds after EDTW because the turn at EDSZ was still on the stack. That mechanism, a previous turn still on the stack
  * while the next waypoint is active, is held by the corner-cutting test in bisectorSequencing.test.ts and the 2.0 NM leg
  * test in turnLead.test.ts.
@@ -106,8 +105,7 @@ describe('a waypoint passed while flying away from the next one (#375)', () => {
     });
 
     // 4-8, 5-33: a waypoint is sequenced as it is passed, or within the anticipated turn just before it. In the minute
-    // after EDSZ EDTW is 13 NM away and moving farther, so neither is due, and the aircraft is still within 4.0 NM of the
-    // leg into EDSZ, so the rule off the leg does not apply either: EDNN, the waypoint after EDTW, cannot become active.
+    // after EDSZ EDTW is 13 NM away and moving farther, so neither is due: EDNN, the waypoint after EDTW, cannot become active.
     // The unit took EDNN two seconds after EDTW: the turn at EDSZ was still on the turn stack, which kept the waypoint
     // alert on for EDTW, and the old abeam test (alert on and the distance to the active waypoint no longer falling)
     // fired for EDTW
@@ -120,7 +118,7 @@ describe('a waypoint passed while flying away from the next one (#375)', () => {
     // geometry they read. The trainer cannot fly this track, because its aircraft always steers onto the active leg, so
     // nothing confirms it. The sim's earlier abeam sequencing on "the distance grows" (v2.2, the video of the report) took
     // EDSZ at once; there is no real-unit evidence for this case
-    it('keeps EDSZ until it is sequenced off the leg at its abeam line, then takes EDNN at the inside bisector at EDTW (characterization)', () => {
+    it('keeps EDSZ until it is sequenced at its abeam line, then takes EDNN at the inside bisector at EDTW (characterization)', () => {
         expect(afterEdsz).toHaveLength(RECORDED_S);
         const idents = afterEdsz.map(s => s.ident);
         const firstEdtw = idents.indexOf('EDTW');
@@ -129,8 +127,7 @@ describe('a waypoint passed while flying away from the next one (#375)', () => {
         expect(firstEdnn, JSON.stringify(idents)).toBeGreaterThan(firstEdtw);
         expect(idents, 'EDSZ, then EDTW, then EDNN').toEqual(idents.map((_, i) => i < firstEdtw ? 'EDSZ' : i < firstEdnn ? 'EDTW' : 'EDNN'));
 
-        // EDSZ: off the leg into it, and at its abeam line, where the distance to the leg equals the distance to EDSZ,
-        // the nearest point of the next leg's segment from behind EDSZ. Before, the aircraft was within 4.0 NM of the
+        // EDSZ: at its abeam line, more than 4.0 NM off the leg into it. Before, the aircraft was within 4.0 NM of the
         // leg or short of the line
         const atEdtw = afterEdsz[firstEdtw];
         const beforeEdtw = afterEdsz[firstEdtw - 1];
@@ -140,14 +137,14 @@ describe('a waypoint passed while flying away from the next one (#375)', () => {
         expect(atEdtw.distEdsz).toBeGreaterThan(4.0);
         expect(atEdtw.distEdsz).toBeLessThan(4.5);
 
-        // EDTW: off the leg from EDSZ, behind EDSZ on it (so its segment's distance is the distance to EDSZ), and where
-        // the leg from EDTW to EDNN has come as close as EDSZ: the inside bisector of the turn at EDTW, far from EDTW
+        // EDTW: off the leg from EDSZ, behind EDSZ on it, and where the line of the leg from EDTW to EDNN has come as close as
+        // that of the leg from EDSZ: the inside bisector of the turn at EDTW, far from EDTW
         const atEdnn = afterEdsz[firstEdnn];
         const beforeEdnn = afterEdsz[firstEdnn - 1];
         expect(atEdnn.offEdtwLeg).toBeGreaterThan(4.0);
         expect(atEdnn.alongEdtwLeg).toBeLessThan(0);
-        expect(atEdnn.offEdnnLeg).toBeLessThanOrEqual(atEdnn.distEdsz + TOLERANCE_NM);
-        expect(beforeEdnn.offEdnnLeg).toBeGreaterThanOrEqual(beforeEdnn.distEdsz - TOLERANCE_NM);
+        expect(atEdnn.offEdnnLeg).toBeLessThanOrEqual(atEdnn.offEdtwLeg + TOLERANCE_NM);
+        expect(beforeEdnn.offEdnnLeg).toBeGreaterThanOrEqual(beforeEdnn.offEdtwLeg - TOLERANCE_NM);
         expect(atEdnn.distEdtw).toBeGreaterThan(16);
     });
 });

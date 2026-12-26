@@ -103,8 +103,14 @@ export class NavState {
      */
     public legChangeDtkDelta: Degrees | null = null;
     /**
-     * #439: the seconds since the last check that turns the abeam plan into the turn plan (NavCalculator,
-     * TURN_PLAN_CHECK_PERIOD). It runs free, also over a new leg, and starts again at a power-on
+     * #614: whether the unit counts as on course, which gives the turns their lead: near enough to the active leg, the OBS course or the turn's
+     * circle, on a track close to its course (NavCalculator.updateOnCourse). One state for all legs: only a power-on resets it, to
+     * off, so a turn is anticipated once the aircraft was within 1 NM (the KLN 89 trainer, 2026-12-26)
+     */
+    public onCourse: boolean = false;
+    /**
+     * #614: the seconds since the lead last followed the on-course state (NavCalculator, TURN_PLAN_CHECK_PERIOD). It runs free, also over a
+     * new leg, and starts again at a power-on
      */
     public turnPlanCheckPhase: Seconds = 0;
 
@@ -160,7 +166,8 @@ export class NavState {
         this.toFrom = null;
         this.waypointAlert = false;
         this.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)
-        this.turnPlanCheckPhase = 0; //The check of the abeam plan runs from the power-on (#439)
+        this.onCourse = false; //#614
+        this.turnPlanCheckPhase = 0;
         this.isSelfTestActive = false; //A power-off during the self-test ends it (#400)
         //The power-off dropped the airspace messages (#412). Each is ended before its key goes: a search's answer that
         //came while the unit was off may have posted one after the handler was cleared, and it answers from its flag only
