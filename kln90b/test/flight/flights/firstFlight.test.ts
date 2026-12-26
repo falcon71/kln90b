@@ -42,7 +42,7 @@ describe('first flight', () => {
         const distAtTurnStart = distanceNm(flight.aircraft, abc);
         expect(distAtTurnStart).toBeGreaterThan(0.2);
         expect(distAtTurnStart).toBeLessThan(0.45);
-        // 4-8: the alert starts about 20 s before the turn (WPT_ALERT_WITH_TURN_ANTI) and stays on through it.
+        // 4-8: the alert starts about 20 s before the turn (21 s for its bank, #613) and stays on through it.
         // The monitor samples once per second, so it detects the alert by the flag: the light flashes before the turn (#437)
         // and is steady from its start, which the check below reads.
         expect(flight.sim.get('L:KLN90B_WptLight', 'bool')).toBe(1);

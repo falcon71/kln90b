@@ -10,15 +10,21 @@ import {Raim, raimStatus} from "../../gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
 import {KLNMagvar} from "./KLNMagvar";
 import {calcDistToDestination} from "../flightplan/DestinationDistance";
-import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "../../services/KLNNavmath";
+import {distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "../../services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, inboundLegLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, MIN_TURN_ANGLE, moreThanHalfCircleAhead, plannedBank, segmentDistance, turnLead} from "./SequencingGeometry";
 
 
-//KLN 90B 4-8
-const WPT_ALERT_WITH_TURN_ANTI = 20;
+/**
+ * #613: the waypoint alert before an anticipated turn starts this long before it, and longer by the bank of the turn divided by
+ * WPT_ALERT_BANK_RATE: 16 to 23 s, 18 and more except for small turns (KLN 90B 4-8, KLN 89 4-9; checked in the KLN 89 trainer, 2026-12-26,
+ * docs/kln89-trainer-record.md)
+ */
+const WPT_ALERT_WITH_TURN_ANTI: Seconds = 15;
+/** Degrees of bank a second, the roll rate the alert before a turn allows for (#613) */
+const WPT_ALERT_BANK_RATE = 3;
 const WPT_ALERT_WITHOUT_TURN_ANTI = 36;
 //#372: a waypoint without a turn while turn anticipation is enabled. Checked in the KLN 89 trainer, 2026-10-14; the
 //guide gives 36 s for a Direct To (KLN 90B 3-29) without this distinction
@@ -240,10 +246,10 @@ export class NavCalculator implements CalcTickable {
                 const anticipated = (arcTurnHere?.turnAngle ?? turnAngle) <= MAX_ANTICIPATED_TURN_ANGLE + TURN_ANGLE_MARGIN;
                 const ownArcTurn = arcTurnHere !== null && anticipated && this.bankForRadius(arcTurnHere.radius) <= MAX_BANK_ANGLE ? arcTurnHere : null;
                 const turnDirection = NavMath.getTurnDirection(fromDtk, nextDtk);
-                //#404: the lead is capped at 60 s of ground speed and half the inbound leg, and a capped turn is flown on
+                //#404, #612: the lead is capped at 60 s of ground speed and half the shorter leg, and a capped turn is flown on
                 //the tighter circle tangent to both legs (checked in the KLN 89 trainer, 2026-10-20)
                 const {lead, radius: turnRadius} = ownArcTurn === null
-                    ? turnLead(this.sensors.in.gps.groundspeed, turnAngle, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt))
+                    ? turnLead(this.sensors.in.gps.groundspeed, turnAngle, legLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), legLength(toLeg.wpt, nextPath, followingLeg.wpt))
                     : {lead: alongTrackDistance(legPath, toLeg.wpt, ownArcTurn.startOfTurn), radius: ownArcTurn.radius};
                 //The roll-in on top of the lead is a deliberate departure from the trainer, which adds none: the unit
                 //calculates at 1 Hz and can start a turn up to a second late, and the sim's autopilot and aircraft need
@@ -257,7 +263,7 @@ export class NavCalculator implements CalcTickable {
                 //#605: none for the circle of a turn at a DME arc (the maintainer, 2026-12-26). It is wide and needs little bank, so
                 //an autopilot ends up inside it and not outside, and the turn starts where the trainer starts it
                 const rollIn = ownArcTurn === null
-                    ? distanceToAchieveBankAngleChange(bankeAngleForStandardTurn(this.sensors.in.gps.groundspeed), this.sensors.in.gps.groundspeed) : 0;
+                    ? distanceToAchieveBankAngleChange(plannedBank(this.sensors.in.gps.groundspeed, turnAngle), this.sensors.in.gps.groundspeed) : 0;
                 const turnPoint = lead + rollIn;
                 //The turn starts at an along-track distance, measured along the inbound leg: on course it is the straight
                 //distance, off course it is not (checked in the KLN 89 trainer, 2026-10-20)
@@ -353,7 +359,7 @@ export class NavCalculator implements CalcTickable {
                         }
                     }
 
-                    nav.waypointAlert = this.isAlertWithTurn(legPath, along, turnPoint); //Arrow flashes until end of turn and the light remains on until end of turn: https://youtu.be/S1lt2W95bLA?si=C45kt8pik15Iodoy&t=2245
+                    nav.waypointAlert = this.isAlertWithTurn(legPath, along, turnPoint, turnAngle < MIN_TURN_ANGLE ? Infinity : turnRadius); //Arrow flashes until end of turn and the light remains on until end of turn: https://youtu.be/S1lt2W95bLA?si=C45kt8pik15Iodoy&t=2245
 
                     //#375: sequenced where the aircraft crosses the bisector of the turn, the line through the waypoint that
                     //halves the angle between the legs: on course the middle of the turn, for a big turn well before the
@@ -387,7 +393,10 @@ export class NavCalculator implements CalcTickable {
                 }
 
             } else {
-                this.tickWithoutTurn(toLeg, this.alertTimeWithoutTurn());
+                //#613: a fly-over has the alert of a waypoint without turn anticipation with it on too (KLN 90B 4-9, KLN 89 4-10;
+                //checked in the KLN 89 trainer, 2026-12-26), also as the last waypoint (the design's call: the trainer's program flies
+                //every fly-over so, but none was flown as the last one)
+                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTimeWithoutTurn());
             }
         } else {
             nav.waypointAlert = false;
@@ -638,9 +647,9 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * The alert time of a waypoint without a turn: no following leg, a fly-over, a waypoint followed by a copy of itself,
-     * or turn anticipation off. 15 s with turn anticipation on (#372), 36 s with it off (KLN 90B 4-9). Not for a turn of more than
-     * MAX_ANTICIPATED_TURN_ANGLE, whose alert takes the 36 s whatever the setting (#444)
+     * The alert time of a waypoint without a turn: no following leg, a waypoint followed by a copy of itself, or turn
+     * anticipation off. 15 s with turn anticipation on (#372), 36 s with it off (KLN 90B 4-9, KLN 89 4-10). Not for a fly-over (#613) and a turn
+     * of more than MAX_ANTICIPATED_TURN_ANGLE (#444), whose alerts take the 36 s whatever the setting
      */
     private alertTimeWithoutTurn(): Seconds {
         return this.turnAnticipation.get() ? WPT_ALERT_NO_TURN_WITH_TURN_ANTI : WPT_ALERT_WITHOUT_TURN_ANTI;
@@ -779,9 +788,8 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * Whether the aircraft will reach a point ahead on the active leg within the time, at the closure rate along the leg:
-     * the ground speed times the cosine of the angle between the track and the leg. False while the aircraft does not
-     * close on the point, and once it is past it. For the abeam line of the active waypoint (alongToPoint the
+     * Whether the aircraft will reach a point ahead on the active leg within the time, at the closure rate along the leg
+     * (closureAlong). False while the aircraft does not close on the point, and once it is past it. For the abeam line of the active waypoint (alongToPoint the
      * along-track distance to the waypoint): past it the waypoint is sequenced off the leg on the outside, and the abeam
      * turn is on the stack on the abeam plan, but at the MAP neither happens, and the alert would otherwise stay on
      * through the whole missed approach (#157)
@@ -790,24 +798,32 @@ export class NavCalculator implements CalcTickable {
      * @param time
      */
     private isWithinTimeOfAlong(legPath: GeoCircle, alongToPoint: NauticalMiles, time: Seconds): boolean {
+        const closure = this.closureAlong(legPath);
+        return alongToPoint >= 0 && closure > 0 && alongToPoint / closure * HOURS_TO_SECONDS <= time;
+    }
+
+    /**
+     * The closure rate along the active leg: the ground speed times the cosine of the angle between the track and the leg. 0
+     * without a track or a course of the leg, negative while the aircraft flies back along it
+     * @param legPath the path of the active leg
+     */
+    private closureAlong(legPath: GeoCircle): Knots {
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
-        if (track === null || alongToPoint < 0) {
-            return false;
-        }
         const legDtk = dtkAtClosest(legPath, this.sensors.in.gps.coords);
-        if (legDtk === null) {
-            return false;
+        if (track === null || legDtk === null) {
+            return 0;
         }
-        const closure = this.sensors.in.gps.groundspeed * Math.cos(UnitType.DEGREE.convertTo(NavMath.diffAngle(legDtk, track), UnitType.RADIAN)) / HOURS_TO_SECONDS;
-        return closure > 0 && alongToPoint / closure <= time;
+        return this.sensors.in.gps.groundspeed * Math.cos(UnitType.DEGREE.convertTo(NavMath.diffAngle(legDtk, track), UnitType.RADIAN));
     }
 
     /**
      * The waypoint alert of a waypoint with a turn to anticipate (KLN 90B 4-8). On the turn plan it starts
-     * WPT_ALERT_WITH_TURN_ANTI before the turn point at the closure rate along the leg, or once the aircraft is inside the
-     * turn point, and not with the plan, which is decided as soon as the leg is active (#438; checked in the KLN 89
-     * trainer, 2026-10-29: 20 to 23 s of along-track closure before the turn point on every pass of the turn plan). It is a
-     * condition of each calculation, so an edit of the next leg that moves the turn point more than 20 s away pauses it
+     * WPT_ALERT_WITH_TURN_ANTI and a second for each WPT_ALERT_BANK_RATE of the turn's bank (#613) before the turn point at the
+     * closure rate along the leg, or once the aircraft is inside the turn point, and not with the plan, which is decided as
+     * soon as the leg is active (#438; checked in the KLN 89 trainer, 2026-10-29 and 2026-12-26). The bank is the one of the
+     * turn's circle at that closure, at most MAX_BANK_ANGLE. The trainer has no roll-in; here the time counts back from the
+     * turn point with it, where the DTK changes (the design's call). It is a
+     * condition of each calculation, so an edit of the next leg that moves the turn point farther away pauses it
      * (#408, the trainer's a3 and a4, 2026-10-27). It holds while the aircraft is TO the waypoint: without a turn (at the
      * MAP, or when the aircraft turned away before the turn point) it ends once the waypoint is behind. On the abeam plan
      * it starts WPT_ALERT_ABEAM_TURN before the abeam line, at the closure rate along the leg, and not while the aircraft
@@ -816,15 +832,17 @@ export class NavCalculator implements CalcTickable {
      * @param legPath the path of the active leg
      * @param along the along-track distance to the active waypoint
      * @param turnPoint the along-track distance to the active waypoint at which the turn of the turn plan starts
+     * @param turnRadius the radius of that turn, Infinity for a next leg straight ahead, which needs no bank
      */
-    private isAlertWithTurn(legPath: GeoCircle, along: NauticalMiles, turnPoint: NauticalMiles): boolean {
+    private isAlertWithTurn(legPath: GeoCircle, along: NauticalMiles, turnPoint: NauticalMiles, turnRadius: NauticalMiles): boolean {
         const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.turnStack.length > 0) {
             return true;
         }
         if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD) {
+            const bank = Math.min(this.bankForRadius(turnRadius, this.closureAlong(legPath)), MAX_BANK_ANGLE);
             return this.navState.toFrom === TO
-                && (along <= turnPoint || this.isWithinTimeOfAlong(legPath, along - turnPoint, WPT_ALERT_WITH_TURN_ANTI));
+                && (along <= turnPoint || this.isWithinTimeOfAlong(legPath, along - turnPoint, WPT_ALERT_WITH_TURN_ANTI + bank / WPT_ALERT_BANK_RATE));
         }
         return activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.isWithinTimeOfAlong(legPath, along, WPT_ALERT_ABEAM_TURN);
     }
@@ -910,16 +928,16 @@ export class NavCalculator implements CalcTickable {
         const offArc = !fromLeg.path.isGreatCircle();
         const next = toLeg.arcData;
         if (offArc && next === undefined) {
-            return arcTurn(fromLeg.path, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), toLeg.wpt, nextDtk, 'off');
+            return arcTurn(fromLeg.path, legLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), toLeg.wpt, nextDtk, 'off');
         } else if (!offArc && next !== undefined) {
-            return arcTurn(next.circle, inboundLegLength(next.entryPoint, next.circle, next.endPoint), toLeg.wpt, fromDtk, 'onto');
+            return arcTurn(next.circle, legLength(next.entryPoint, next.circle, next.endPoint), toLeg.wpt, fromDtk, 'onto');
         }
         return null;
     }
 
-    /** The bank angle at which the aircraft flies a circle of this radius at its ground speed */
-    private bankForRadius(radius: NauticalMiles): Degrees {
-        return NavMath.bankAngle(this.sensors.in.gps.groundspeed, UnitType.NMILE.convertTo(radius, UnitType.METER));
+    /** The bank angle at which an aircraft flies a circle of this radius, by default at the ground speed */
+    private bankForRadius(radius: NauticalMiles, speed: Knots = this.sensors.in.gps.groundspeed): Degrees {
+        return NavMath.bankAngle(speed, UnitType.NMILE.convertTo(radius, UnitType.METER));
     }
 
     /**

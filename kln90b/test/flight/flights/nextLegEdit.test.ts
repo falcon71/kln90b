@@ -19,16 +19,18 @@ const bankDeg = (gs: number) => Math.min(Math.atan(gs / 362.1) / DEG, 25);
 const rollInNm = (gs: number) => bankDeg(gs) / 5 * gs / 3600;
 /**
  * The uncapped lead r·tan(θ/2), with r = V² / (11.26 · tan(bank)) ft (V in knots, the pilot's formula): r is 0.635 NM at
- * 120 kt. None of the turns here reaches the caps of 60 s of ground speed or half the inbound leg
+ * 120 kt. None of the turns here reaches the caps of 60 s of ground speed or half the shorter leg
  */
 const leadNm = (gs: number, turnDeg: number) => gs ** 2 / (11.26 * Math.tan(bankDeg(gs) * DEG)) / 6076.12 * Math.tan(turnDeg / 2 * DEG);
 /** The turn point: the along-track distance before the waypoint at which the turn of the turn plan starts */
 const turnPoint = (turnDeg: number) => leadNm(GS, turnDeg) + rollInNm(GS);
 /**
- * Where the alert of the turn plan starts on course: 20 s of along-track closure before the turn point, which on course
- * is the ground speed (4-8, #438)
+ * How long before the turn point the alert of the turn plan starts: 15 s and a third of the turn's bank, 21.1 s at 120 kt (4-8;
+ * checked in the KLN 89 trainer, 2026-12-26, #613)
  */
-const alertPoint = (turnDeg: number) => turnPoint(turnDeg) + GS * 20 / 3600;
+const ALERT_S = 15 + bankDeg(GS) / 3;
+/** Where it starts on course, at the along-track closure, which on course is the ground speed (#438) */
+const alertPoint = (turnDeg: number) => turnPoint(turnDeg) + GS * ALERT_S / 3600;
 /** One calculation tick (1 s) of flight */
 const TICK_NM = GS / 3600;
 /** The along-track distance measured at the GPS position the last calculation used: the planar measure's tolerance */
@@ -119,26 +121,28 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
         expect(TP_90).toBeCloseTo(0.757, 3);
         expect(TP_30).toBeCloseTo(0.292, 3);
         expect(turnPoint(120)).toBeCloseTo(1.222, 3);
-        expect(alertPoint(30)).toBeCloseTo(0.959, 3);
+        // 21.1 s more, 0.704 NM (#613)
+        expect(ALERT_S).toBeCloseTo(21.11, 2);
+        expect(alertPoint(30)).toBeCloseTo(0.996, 3);
     });
 
     it('starts the turn at the new lead when the next leg is changed before the turn (KLN 89 trainer, 2026-10-27, a3, a4)', async () => {
         const {flight, aw, spr} = await boot();
         await flight.flyUntil(() => alongBefore(flight.aircraft) <= 1.3, {timeout: 600, description: '1.3 NM before ABC'});
-        // Preconditions: the alert of the 90° turn is on (it starts 1.42 NM before ABC), no turn has started
+        // Preconditions: the alert of the 90° turn is on (it starts 1.46 NM before ABC), no turn has started
         expect(flight.nav.waypointAlert).toBe(true);
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
         expect(turnStackLength(flight.unit)).toBe(0);
 
         insertLeg(flight.unit, 2, spr);
         await flight.fly(1);
-        // The new turn point is about 1.0 NM away, 30 s at 120 kt: more than the 20 s of the alert, which pauses (a3, a4).
+        // The new turn point is about 1.0 NM away, 30 s at 120 kt: more than the 21 s of the alert, which pauses (a3, a4).
         // The plan is decided again at once, the turn plan on course; its alert is a condition of each calculation (#438)
         expect(flight.nav.activeIdent).toBe('ABC');
         expect(flight.nav.waypointAlert).toBe(false);
         expect(turnStackLength(flight.unit)).toBe(0);
 
-        // It comes back 20 s before the new turn point, within the calculation tick after it, measured at the GPS position
+        // It comes back 21 s before the new turn point, within the calculation tick after it, measured at the GPS position
         await flight.flyUntil(() => flight.nav.waypointAlert || turnStackLength(flight.unit) > 0, {timeout: 60, description: 'the alert at ABC again'});
         expect(turnStackLength(flight.unit)).toBe(0);
         const alertAlong = gpsAlongBefore(flight);
@@ -465,7 +469,7 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(angleBetween(flight.nav.dtkTrue, courseDeg(ABC_POS, KBBB_POS))).toBeLessThan(1);
         // Line 2 is the cross track to the leg, the aircraft still turning onto it
         expect(Math.abs(flight.nav.xtkNm! - legXtk())).toBeLessThan(0.01);
-        // KBBB's own alert, 20 s before the turn point of its 90° turn onto KCCC (1.42 NM before KBBB), is far away
+        // KBBB's own alert, 21 s before the turn point of its 90° turn onto KCCC (1.46 NM before KBBB), is far away
         expect(distanceNm(flight.aircraft, KBBB_POS)).toBeGreaterThan(10);
         expect(flight.nav.waypointAlert).toBe(false);
     });
@@ -672,7 +676,7 @@ const ABEAM_TURN_AT = 0.8;
 async function bootAbeamPass(o: { withFront?: boolean } = {}) {
     const course = 170;
     const startNorth = 12;
-    const startAlong = alertPoint(60) + (startNorth - 3.6) * Math.tan(10 * DEG);
+    const startAlong = 1.156 + (startNorth - 3.6) * Math.tan(10 * DEG);
     const start = pointFrom(pointFrom(ABC_POS, 270, startAlong), 0, startNorth);
     const booted = await boot({withKccc: false, kbbbCourse: 150, start, trackTrue: course, pilot: trackPilot(ABEAM_TURN_AT, course, 90), withFront: o.withFront});
     expect(booted.aw.turnPlan).toBe(TurnPlan.AT_ABEAM);

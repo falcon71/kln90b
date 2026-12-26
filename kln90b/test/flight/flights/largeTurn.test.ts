@@ -8,7 +8,7 @@ import {turnStackLength} from '../../harness/readers';
 
 describe('a turn close to 180° at a waypoint (#76, #404)', () => {
     // Checked in the KLN 89 trainer, 2026-10-20 (docs/kln89-trainer-record.md): the lead r·tan(θ/2) is capped at 60 s of
-    // ground speed and at half the inbound leg, and the capped turn is flown; the waypoint is not skipped (#404). This
+    // ground speed and at half the shorter leg, and the capped turn is flown; the waypoint is not skipped (#404). This
     // replaces the #76 rule of e7cc3ca, which took the next leg at once when the uncapped lead exceeded the distance to the
     // waypoint. The Pilot's Guide 4-8 and 4-9 do not cover this case. Here the uncapped lead of the 175° turn at 120 kt
     // (0.63 NM × tan(87.5°), about 14.4 NM) is longer than the 10 NM leg; the cap is 60 s of 120 kt, 2.0 NM (half the leg

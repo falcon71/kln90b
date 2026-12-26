@@ -793,7 +793,7 @@ await flight.flyUntil(() => flight.nav.activeIdent === 'ABC', {timeout: 30, desc
   taken from the standard-rate radius at 120 kt; the upper bound leaves room for the roll-in and one calculation tick.
 - The unit switches DTK and XTK at the start of the turn but sequences at the closest approach to the waypoint (4-8), so
   sequencing is checked separately, below 0.1 NM.
-- The waypoint alert comes on about 20 s before the turn (`WPT_ALERT_WITH_TURN_ANTI`) and stays on through it.
+- The waypoint alert comes on about 20 s before the turn (21 s for its bank, #613) and stays on through it.
 - Right after `jump(nmBefore('KBBB', 10))`, the navigation model's DIS matches the independent great-circle distance to
   KBBB. At 5 NM to go, both the model's DIS and the SimVar `GPS WP DISTANCE` match it. Both checks use 0.04 NM, one
   calculation tick at 120 kt. The NAV 1 page's DIS row is then compared with the model's calculated distance.

@@ -1059,9 +1059,12 @@ sim.
 - Sequencing (not in OBS mode, GS > 2):
     - With `turnAnticipation` on and the waypoint not fly-over or duplicated, it takes the lead from `turnLead`
       (`SequencingGeometry.ts`, #404, checked in the KLN 89 trainer, 2026-10-20). The lead is r·tan(θ/2), where r is the
-      standard-rate radius with the bank limited to 25° (`bankeAngleForStandardTurn(gs)`, `services/KLNNavmath.ts`). It
-      is capped at 60 s of ground speed (`LEAD_CAP_TIME`) and at half the inbound leg. The inbound leg
-      (`inboundLegLength`) is the distance between the waypoints, along the arc for a DME arc, and from where a Direct To
+      radius at the planned bank (`plannedBank`): standard rate (`bankeAngleForStandardTurn(gs)`, `services/KLNNavmath.ts`), at
+      most 25°, at most the turn angle and at least 3° (#615, checked in the KLN 89 trainer, 2026-12-26). It
+      is capped at 60 s of ground speed (`LEAD_CAP_TIME`) and at half of the shorter of the inbound and the
+      outbound leg (#612, checked in the KLN 89 trainer, 2026-12-26), so the circles of two turns between straight legs do not overlap (the second
+      one's roll-in reaches into the first). A leg
+      (`legLength`) is the distance between the waypoints, along the arc for a DME arc, and from where a Direct To
       was activated.
     - A turn of more than `MAX_ANTICIPATED_TURN_ANGLE` (175°, the course leaving the waypoint minus the course arriving
       at it, compared with a margin of 0.001° for the rounding of the courses) is not anticipated (#444, checked in the
@@ -1070,7 +1073,7 @@ sim.
       the lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg, the sequencing at
       FROM, and the 36 s alert of 4-9 although turn anticipation is on. Off the leg the off-leg rule below stays (the
       design's call; the trainer flew these turns only within 1 NM of the leg).
-    - The turn point is the lead plus the roll-in (`distanceToAchieveBankAngleChange`, the bank at 5 deg/s), measured
+    - The turn point is the lead plus the roll-in (`distanceToAchieveBankAngleChange`, the planned bank at 5 deg/s), measured
       along the track: the along-track distance to the waypoint (`alongTrackDistance`), which on course is the straight
       distance. The trainer adds no roll-in, so this is a deliberate departure: a 1 Hz calculation, autopilot lag, and
       SimVars that the display shares. Users reported overshoots before the roll-in was added. The sim flights of
@@ -1197,10 +1200,12 @@ sim.
       2026-12-15).
 - Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
 - **The MAP is never auto-sequenced.**
-- Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (20 s) before the turn point at the
+- Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (15 s) plus a third of the turn's bank in
+  seconds (18.1 s at 60 kt, 21.1 s at 120 kt, 23.3 s from about 170 kt on; #613, checked in the KLN 89 trainer, 2026-12-26: the bank
+  its circle needs at the closure, at most 25°, also a circle at a DME arc) before the turn point, the roll-in included, at the
   along-track closure rate, or once inside the turn point, and not with the plan (#438, checked in the KLN 89 trainer,
   2026-10-29), while the aircraft is TO the waypoint (so it ends past the MAP, where no turn is started). It is a
-  condition of each calculation, so a #408 edit that moves the turn point more than 20 s away pauses it. On the abeam
+  condition of each calculation, so a #408 edit that moves the turn point farther away pauses it. On the abeam
   plan `WPT_ALERT_ABEAM_TURN` (15 s) before the abeam line at the along-track closure rate, none with the plan
   (checked in the KLN 89 trainer, 2026-10-20); off the leg `WPT_ALERT_OFF_LEG` (36 s) before the abeam line at the closure rate on the outside of the
   turn and none on the inside, where the inside bisector sequences first (#157, checked in the KLN 89 trainer,
@@ -1210,7 +1215,8 @@ sim.
   new leg (#406). Before a waypoint without a turn 15 s with turn anticipation
   on (`WPT_ALERT_NO_TURN_WITH_TURN_ANTI`, #372, measured in the KLN 89 trainer) or 36 s with it off
   (`WPT_ALERT_WITHOUT_TURN_ANTI`). A turn of more than 175° flown over takes the 36 s with turn anticipation on too
-  (#444, checked in the KLN 89 trainer, 2026-10-29: 36 to 39 s before the waypoint). The alert of a waypoint without a
+  (#444, checked in the KLN 89 trainer, 2026-10-29: 36 to 39 s before the waypoint), and so does a fly-over (#613, checked
+  2026-12-26; as the last waypoint too, the design's call), but not in OBS mode, which has 15 s for every waypoint. The alert of a waypoint without a
   turn ends once the waypoint is behind (FROM), unless a turn is still being flown.
 - At the end of the tick, after the sequencing, it publishes `navPage.steeringPath`, the path roll steering follows: the
   leg path without a turn (also the OBS leg, an arc's circle and, past a final leg without length, the leg before it),

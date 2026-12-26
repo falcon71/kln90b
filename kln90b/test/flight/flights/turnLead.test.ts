@@ -75,7 +75,7 @@ async function bootBeforeCappedTurn(turnDeg: number, groundspeedKt = 239) {
 }
 
 // Checked in the KLN 89 trainer, 2026-10-20 (docs/kln89-trainer-record.md): the turn starts at r·tan(θ/2) before the
-// waypoint, capped at 60 s of ground speed and at half the inbound leg, and a capped turn is flown, the waypoint is not
+// waypoint, capped at 60 s of ground speed and at half the shorter leg, and a capped turn is flown, the waypoint is not
 // skipped (#404, which replaces the skip of #76). The sim adds the roll-in on top of the capped lead.
 describe('the turn anticipation distance (#404)', () => {
     it('starts a 171° turn at 239 kt 4.0 NM before the waypoint plus the roll-in (KLN 89 trainer, 2026-10-20, #404)', async () => {

@@ -31,6 +31,12 @@ const leadNm = (gs: number, turnDeg: number) => gs ** 2 / (11.26 * Math.tan(bank
 
 /** The turn point: the along-track distance before WWW at which the turn of the turn plan starts */
 const TP = leadNm(GS, 120) + rollInNm(GS);
+/**
+ * How long before the turn point the alert of the turn plan starts (4-8; checked in the KLN 89 trainer, 2026-12-26, #613): 15 s and
+ * a third of the bank at which the circle of this radius is flown at the closure along the leg, at most 25°
+ */
+const alertSeconds = (closureKt: number, radiusNm: number) =>
+    15 + Math.min(Math.atan((closureKt * 1852 / 3600) ** 2 / (9.80665 * radiusNm * 1852)) / DEG, 25) / 3;
 /** One calculation tick (1 s) of flight */
 const TICK_NM = GS / 3600;
 /** The aircraft's position against the GPS position the calculation used */
@@ -144,8 +150,8 @@ async function boot(path: LatLon[], pilot?: Pilot, next = NEXT, kbbbNm = 20, kbb
 // the design, docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.1). The plan is decided at the
 // first calculation of a leg, however far the turn point is, by a gate that grows with the ground speed: the turn plan
 // up to 83 s of it and at most 4.9 NM of cross track, the abeam plan beyond. From then on a turn plan becomes the abeam
-// plan once the cross track is beyond the gate, and an abeam plan stays. The turn plan's alert starts 20 s of
-// along-track closure before the turn point, not with the plan
+// plan once the cross track is beyond the gate, and an abeam plan stays. The turn plan's alert starts by the
+// along-track closure before the turn point (#613), not with the plan
 describe('the turn plan follows the cross track (#438)', () => {
     it('computes the gate as 83 s of ground speed, capped at 4.9 NM and floored at 1.0 NM', () => {
         // The trainer's brackets: lead with 1.30 and abeam with 1.48 NM at 60 kt, lead with 2.7 and abeam with 2.8 at
@@ -325,11 +331,11 @@ describe('the turn plan follows the cross track (#438)', () => {
         expect(flight.nav.activeIdent).toBe('KBBB');
     });
 
-    it('starts the lead plan\'s alert 20 s of closure before the turn point, not at the decision', async () => {
+    it('starts the lead plan\'s alert by the closure before the turn point, not at the decision', async () => {
         // On 035, converging at 30°, from 4.5 NM right 10 NM before WWW: within the gate, so the turn plan from the first
-        // calculation, 1.37 NM right where the alert is due and 0.70 NM at the turn point. 20 s at the closure along the
-        // leg, 239 kt × cos 30°, are 1.150 NM, not the 1.328 NM of 20 s at the ground speed (4-8; checked in the KLN 89
-        // trainer, 2026-10-29: 20 to 23 s of along-track closure on every lead pass)
+        // calculation, 1.4 NM right where the alert is due and 0.70 NM at the turn point. The closure along the leg is 239 kt ×
+        // cos 30°, 207 kt, at which the turn's circle needs 19.2° of bank: 21.4 s and 1.230 NM, not the 23.3 s and 1.549 NM of the
+        // ground speed (4-8; checked in the KLN 89 trainer, 2026-10-29 and 2026-12-26, #613)
         const start = at(10, 4.5);
         const {flight, aw} = await boot([start, pointFrom(start, INBOUND - 30, 30)], trackPilot(-100, INBOUND - 30, INBOUND - 30));
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
@@ -338,12 +344,14 @@ describe('the turn plan follows the cross track (#438)', () => {
         await flight.flyUntil(() => flight.nav.waypointAlert || turnStackLength(flight.unit) > 0 || flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'the alert at WWW'});
         expect(flight.nav.activeIdent).toBe('WWW');
         expect(turnStackLength(flight.unit)).toBe(0);
-        // Within the calculation tick after the turn point came within 20 s, measured at the GPS position the calculation
+        // Within the calculation tick after the turn point came within that time, measured at the GPS position the calculation
         // used
         const closureNm = GS * Math.cos(30 * DEG) / 3600;
+        const seconds = alertSeconds(GS * Math.cos(30 * DEG), leadNm(GS, 120) / Math.tan(60 * DEG));
+        expect(seconds).toBeCloseTo(21.4, 1);
         const beforeTurnPoint = gpsAlongBefore(flight) - TP;
-        expect(beforeTurnPoint).toBeGreaterThanOrEqual(20 * closureNm - closureNm - GPS_TOLERANCE_NM);
-        expect(beforeTurnPoint).toBeLessThanOrEqual(20 * closureNm + GPS_TOLERANCE_NM);
+        expect(beforeTurnPoint).toBeGreaterThanOrEqual(seconds * closureNm - closureNm - GPS_TOLERANCE_NM);
+        expect(beforeTurnPoint).toBeLessThanOrEqual(seconds * closureNm + GPS_TOLERANCE_NM);
 
         // It holds up to the turn start at the turn point, and with the turn
         await flight.flyUntil(() => {
@@ -528,10 +536,10 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
     });
 
     // The passes are identical up to the check phase set before their calculations, which places the switch before the
-    // point 20 s of closure before the turn point in one and after it in the other
+    // point where the alert is due, about 20 s of closure before the turn point, in one and after it in the other
     it.each([
-        ['at 20 s of closure before the turn point, after the switch', 6, true],
-        ['at the switch, past the point 20 s of closure before the turn point', 11, false],
+        ['at its time of closure before the turn point, after the switch', 6, true],
+        ['at the switch, past its time of closure before the turn point', 11, false],
     ])('starts the turn at the turn point when the switch comes before it, the alert %s', async (_, phase, switchFirst) => {
         // Below 1.0 NM where the along-track distance to WWW is the lead plus 1.0 NM, 0.88 NM before the turn point: the
         // switch comes at most 0.34 NM later, before the turn point
@@ -541,7 +549,8 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         const log = describeSamples(samples);
         const below = samples.findIndex(s => Math.abs(s.xtk) < 1.0);
         const switched = samples.findIndex(s => s.plan === TurnPlan.AT_LEAD);
-        const within20 = samples.findIndex(s => s.along - TP_439 <= 20 * CLOSURE_439);
+        const seconds = alertSeconds(GS_439 * Math.cos(20 * DEG), LEAD_439 / Math.tan(75 * DEG));
+        const withinTime = samples.findIndex(s => s.along - TP_439 <= seconds * CLOSURE_439);
         const alert = samples.findIndex(s => s.alert);
         const start = samples.length - 1;
         expect(samples[start].ident, log).toBe('WWW');
@@ -549,12 +558,12 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         expect(switched, `below 1.0 NM at ${below}`).toBe(nextCheck(phase, below));
         expect(samples[switched].along, 'precondition: the switch before the turn point').toBeGreaterThan(TP_439 + 2 * TICK_439);
         if (switchFirst) {
-            expect(switched, 'precondition: the switch before the 20 s').toBeLessThan(within20);
+            expect(switched, 'precondition: the switch before the alert is due').toBeLessThan(withinTime);
         } else {
-            expect(switched, 'precondition: the switch after the 20 s').toBeGreaterThan(within20);
+            expect(switched, 'precondition: the switch after the alert is due').toBeGreaterThan(withinTime);
         }
         // The alert starts in the later of the two calculations
-        expect(alert, log).toBe(Math.max(switched, within20));
+        expect(alert, log).toBe(Math.max(switched, withinTime));
         // The turn starts at the turn point, within the calculation tick ahead (NavCalculator starts it a tick early
         // rather than late), as a circle, with the alert on
         expect(samples[start].along, log).toBeGreaterThanOrEqual(TP_439 + TICK_439 - CLOSURE_439 - GPS_TOLERANCE_NM);
@@ -702,13 +711,15 @@ describe('the turn start off course on the leg (#157)', () => {
         const {flight, aw} = await boot([start, pointFrom(start, INBOUND - 30, 30)], trackPilot(7.0, INBOUND - 30, INBOUND));
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
 
-        // The alert starts 20 s before the turn point at the along-track closure, on the parallel the ground speed
-        // (#438): within the calculation tick after the turn point came within 20 s, at the GPS position it used
+        // The alert starts 15 s and a third of the 25° of bank before the turn point at the along-track closure, on the
+        // parallel the ground speed (#438, #613): within the calculation tick after it was due, at the GPS position it used
+        const seconds = alertSeconds(GS, leadNm(GS, 120) / Math.tan(60 * DEG));
+        expect(seconds).toBeCloseTo(23.3, 1);
         await flight.flyUntil(() => flight.nav.waypointAlert || flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'the alert at WWW'});
         expect(flight.nav.activeIdent).toBe('WWW');
         const beforeTurnPoint = gpsAlongBefore(flight) - TP;
-        expect(beforeTurnPoint).toBeGreaterThanOrEqual(20 * TICK_NM - TICK_NM - GPS_TOLERANCE_NM);
-        expect(beforeTurnPoint).toBeLessThanOrEqual(20 * TICK_NM + GPS_TOLERANCE_NM);
+        expect(beforeTurnPoint).toBeGreaterThanOrEqual(seconds * TICK_NM - TICK_NM - GPS_TOLERANCE_NM);
+        expect(beforeTurnPoint).toBeLessThanOrEqual(seconds * TICK_NM + GPS_TOLERANCE_NM);
         expect(Math.abs(xtkRight(flight.aircraft) - 1.4), 'about 1.4 NM right at the alert').toBeLessThan(0.2);
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
         expect(turnStackLength(flight.unit)).toBe(0);
@@ -1169,7 +1180,7 @@ describe('the turn start off course on the leg (#157)', () => {
         // Wings level on the inbound leg. The plan's own turn at WWW starts at 3.43 NM; the Direct To WWW entered about
         // 2.6 NM before WWW replaces it. The Direct To leg starts where it is activated, so its lead is half of it
         // (#404), and it has no cross track: the turn plan is taken in the first calculation of the Direct To (#438),
-        // with the alert on, as the turn point is less than 20 s away, and the turn starts at that leg's turn point
+        // with the alert on, as the turn point is less than 23 s away, and the turn starts at that leg's turn point
         const start = at(8, 0);
         const {flight, aw} = await boot([start, W_POS], new ManualPilot());
         await flight.flyUntil(() => alongBefore(flight.aircraft) <= 2.7, {timeout: 120, description: '2.7 NM before WWW'});
@@ -1177,7 +1188,7 @@ describe('the turn start off course on the leg (#157)', () => {
         await flight.flyUntil(() => aw.isDctNavigation(), {timeout: 5, description: 'the Direct To active'});
         const legNm = distanceNm(aw.getFromWpt()!, W_POS);
         const tpDct = legNm / 2 + rollInNm(GS);
-        // Preconditions: activated within 20 s of that leg's turn point and outside it
+        // Preconditions: activated inside the alert of that leg's turn point, 23 s, and outside the turn point
         expect(legNm).toBeLessThan(tpDct + 20 * TICK_NM - 0.3);
         expect(legNm).toBeGreaterThan(tpDct + 0.5);
 

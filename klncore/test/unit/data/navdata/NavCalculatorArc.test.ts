@@ -397,7 +397,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
             // Within the distance of one calculation, 0.033 NM, before the start of the circle, with no roll-in (#605)
             expect(distanceNm(turnStart.pos, Q_POS)).toBeGreaterThan(TURN_START_NM - 0.005);
             expect(distanceNm(turnStart.pos, Q_POS)).toBeLessThan(TURN_START_NM + 0.04);
-            // 20 s before the start of the turn, 0.67 NM
+            // 17.8 s before the start of the turn, 0.59 NM (#613)
             const alertStart = flown.find(s => s.alert)!;
             expect(distanceNm(alertStart.pos, Q_POS)).toBeGreaterThan(distanceNm(turnStart.pos, Q_POS) + 0.5);
             expect(distanceNm(alertStart.pos, Q_POS)).toBeLessThan(2.35);
@@ -686,6 +686,18 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
         expect(Math.abs(courseDeg(STATION, nav.gps.coords) - ONTO.endRadial)).toBeLessThan(0.5);
         expect(Math.abs(nav.state.desiredTrack! - (courseDeg(STATION, nav.gps.coords) + 90 - 360))).toBeLessThan(0.3);
         expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('QQQ');
+    });
+
+    // #613; the KLN 89 trainer, 2026-12-26 (report-arc-turns.md, section 2): 15 s and a third of the bank the circle of 1.40 NM needs,
+    // which is 2.1 degrees at 60 kt, 8.4 at 119 and 22.5 at 200 kt. The turns of straight legs would have 18.1, 21.0 and 23.3 s
+    it.each<['onto' | 'off', number, number]>([['onto', 60, 15.7], ['onto', 119, 17.8], ['onto', 200, 22.5], ['off', 60, 15.7], ['off', 119, 17.8], ['off', 200, 22.5]])('starts the alert before the turn %s the arc at %d kt %d s ahead', (where, gs, seconds) => {
+        const alertAt = (s: number) => {
+            const nav = start(where, (where === 'onto' ? ONTO : OFF).startNm + s * gs / 3600, gs);
+            nav.tick();
+            return nav.state.waypointAlert;
+        };
+        expect(alertAt(seconds - 0.4)).toBe(true);
+        expect(alertAt(seconds + 0.4)).toBe(false);
     });
 
     it('shows the next leg\'s course from the start of the turn off the arc', () => {

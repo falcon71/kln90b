@@ -401,9 +401,9 @@ describe('waypoint alert in OBS mode (checked in the KLN 89 trainer, 2026-10-14)
 
 // 4-8: with turn anticipation the alert starts about 20 s before the turn begins. The turn at ABC is 34.4° at 120 kt:
 // the standard-rate radius is v / (3°/s) = 0.637 NM, so the turn needs R * tan(17.2°) = 0.197 NM of lead, plus up to
-// 0.12 NM to roll into the bank (18.3° at 5°/s, 3.7 s): it begins 0.20 to 0.32 NM before ABC. 20 s at 120 kt are
-// 0.667 NM, so the alert starts 0.86 to 0.99 NM before ABC: off at 1.05 NM, on at 0.84 NM. That holds the 20 s to about
-// +-3 s; firstFlight.test.ts holds 10 to 30 s in flight.
+// 0.12 NM to roll into the bank (18.3° at 5°/s, 3.7 s): it begins 0.20 to 0.32 NM before ABC. The alert starts 21.1 s
+// before it (15 s and a third of the bank, #613), 0.703 NM at 120 kt, so 0.90 to 1.02 NM before ABC: off at 1.05 NM, on at
+// 0.84 NM; firstFlight.test.ts holds 10 to 30 s in flight.
 describe('waypoint alert with turn anticipation (4-8)', () => {
     it('starts about 20 s before the turn begins', async () => {
         const {unit, kaaa, abc} = await onStandardRoute();
