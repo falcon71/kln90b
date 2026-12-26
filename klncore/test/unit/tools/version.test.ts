@@ -14,7 +14,8 @@ async function build(files: Record<string, string>, version: string): Promise<st
         resolveId: source => source in files ? source : null,
         load: id => files[id] ?? null,
     };
-    const bundle = await rollup({input: Object.keys(files)[0], plugins: [memory, versionInSource(version)]});
+    // The entry has a name of its own: rollup would take it from the id, and a Windows path has no file name on Linux
+    const bundle = await rollup({input: {main: Object.keys(files)[0]}, plugins: [memory, versionInSource(version)]});
     return (await bundle.generate({format: 'es'})).output[0].code;
 }
 
