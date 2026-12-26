@@ -768,6 +768,22 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 
+    // A turn stands for the leg that is flown after it. The waypoint's own turn outlives its sequencing (#624), a turn left over from the
+    // waypoint before does not
+    it.each([[true, 'circle', 1], [false, 'circle', 0], [true, 'abeam turn', 1], [false, 'abeam turn', 0]])('at a sequencing with a turn of the waypoint\'s own %s (%s) keeps %d turns', (own, kind, kept) => {
+        const {aw, fpl} = activeOnBC();
+        fpl.insertLeg(3, user(vor('ZZZ', 49, 9)));
+        expect(aw.getActiveFplIdx()).toBe(2);
+        aw.turnStack.push(kind === 'circle' ? anyTurn() : runOut());
+        aw.ownTurnStarted = own;
+
+        aw.sequenceToNextWaypoint();
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.turnStack).toHaveLength(kept);
+        expect(aw.ownTurnStarted).toBe(false);
+    });
+
     // 3d: the run-out of a zero-size abeam turn stays (one pass, medium)
     it('keeps the run-out of an abeam turn of the previous waypoint (KLN 89 trainer, 3d)', () => {
         const {aw, fpl} = activeOnBC();

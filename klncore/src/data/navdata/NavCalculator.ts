@@ -340,6 +340,11 @@ export class NavCalculator implements CalcTickable {
                     //program, which kept the end fix with up to 155 degrees ahead, 2026-12-15,
                     //docs/kln89-trainer-record.md; the turn off an arc: KLN 90B 6-18, KLN 89 5-25). With more than 180
                     //degrees ahead the end fix is sequenced whatever the bisector says (arcAbandoned)
+                    //#621: neither counts while the turn onto this leg is still flown: right after a sharp turn onto a long arc has
+                    //passed its middle the aircraft can be past the line of the end fix and fly nearly the course of the leg before, which
+                    //crosses it forward. The real unit does not look at the next waypoint before a turn has ended (flown in the KLN 89
+                    //trainer with turns of 120 to 140 degrees onto arcs of 160 and 170, 2026-12-26, docs/kln89-trainer-record.md)
+                    const turnOntoLegFlown = activeWaypoint.turnStack.length > 0 && !activeWaypoint.ownTurnStarted;
                     //#605: the bisector of a turn at a DME arc goes through the corner of its circle. A turn that has started
                     //keeps its own, whatever the ground speed is by then
                     const bisector: TurnBisector = (activeWaypoint.ownTurnStarted ? activeWaypoint.turnStack.find(entry => entry.turnBisector !== undefined)?.turnBisector : undefined)
@@ -347,9 +352,9 @@ export class NavCalculator implements CalcTickable {
                             : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk});
                     if (toLeg.fixType !== KLNFixType.MAP //don't move missed approach waypoint!
                         && !arcNotReached
-                        && (passed || arcAbandoned
+                        && (passed || !turnOntoLegFlown && (arcAbandoned
                             || bisectorSide(bisector.wpt, bisector.inboundDtk, bisector.nextDtk, this.sensors.in.gps.coords) >= 0
-                            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(bisector.inboundDtk, bisector.nextDtk)))) {
+                            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(bisector.inboundDtk, bisector.nextDtk))))) {
                         this.sequenceToNextWaypoint();
                         console.log("moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt());
                     }

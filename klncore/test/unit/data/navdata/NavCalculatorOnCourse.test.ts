@@ -707,3 +707,82 @@ describe('the cross track of an abeam turn after its waypoint has changed (#624)
         expect(Math.abs(nav.state.xtkToActive! + distanceNm(W, nav.gps.coords))).toBeLessThan(0.005);
     });
 });
+
+// The KLN 89 trainer, 2026-12-26 (report-on-course.md, section 1): in a turn the unit does not look at the next waypoint
+describe('the next bisector while the turn onto the leg is flown (#621)', () => {
+    /** The last leg of the plan replaced: 120 degrees left at NNN, 4 NM past WWW, whose bisector 2.5 NM left of the leg lies 4.3 NM before NNN */
+    function withSharpLeftAtNnn(nav: FakeNav): FakeNav {
+        const o = pointFrom(plan(nav).getLegs()[2].wpt, IN + 90 - 120, 20);
+        plan(nav).deleteLeg(3);
+        plan(nav).insertLeg(3, {wpt: vor('PPP', o.lat, o.lon), type: KLNLegType.USER});
+        return nav;
+    }
+
+    /** The aircraft `past` WWW along the leg to NNN and 2.5 NM left of it */
+    function placeLeft(nav: FakeNav, past: number, track = IN + 90): void {
+        const p = pointFrom(pointFrom(W, IN + 90, past), IN, 2.5);
+        nav.move(p.lat, p.lon);
+        nav.gps.trackTrue = (track + 360) % 360;
+        nav.tick();
+    }
+
+    it('does not count before a turn of no size has run out either', () => {
+        const nav = withSharpLeftAtNnn(setup({along: 0.05, right: -2, onCourse: false, outbound: 4}));
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        nav.gps.trackTrue = IN + 45;
+        flyUntil(nav, () => active(nav) !== 'WWW');
+        expect(active(nav)).toBe('NNN');
+        placeLeft(nav, -0.2);
+        placeLeft(nav, -0.1);
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack).toHaveLength(1);
+        placeLeft(nav, 0.01);
+        expect(active(nav)).toBe('PPP');
+    });
+
+    it('counts at once when the waypoint\'s own turn replaces the one onto the leg', () => {
+        const nav = withSharpLeftAtNnn(setup({along: 1, outbound: 4}));
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const mid = pointFrom(W, IN + 90, 0.1);
+        nav.move(mid.lat, mid.lon);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        // Inside the turn point of NNN, 0.9 NM before it, and past its bisector. On a track 100 degrees off the leg the turn at WWW has not ended
+        placeLeft(nav, 2.0, IN - 10);
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        placeLeft(nav, 3.1, IN - 10);
+        expect(active(nav)).toBe('PPP');
+        expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0); // the turn at NNN
+        expect(nav.state.desiredTrack!).toBeCloseTo((IN - 30 + 360) % 360, 0);
+    });
+
+    it('does not count before that turn has ended', () => {
+        // 90 degrees right at WWW, and at NNN, 4 NM on, 120 degrees left. The aircraft is 2.5 NM left of the leg to NNN, the inside of
+        // the turn there and past its bisector, which lies 2.5 / tan 30 = 4.3 NM before NNN. The turn at WWW ends LEAD past WWW
+        const nav = setup({along: 1, outbound: 4});
+        const last = plan(nav).getLegs()[2].wpt;
+        const o = pointFrom(last, IN + 90 - 120, 20);
+        plan(nav).deleteLeg(3);
+        plan(nav).insertLeg(3, {wpt: vor('PPP', o.lat, o.lon), type: KLNLegType.USER});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const place = (past: number) => {
+            const p = pointFrom(pointFrom(W, IN + 90, past), IN, 2.5);
+            nav.move(p.lat, p.lon);
+            nav.gps.trackTrue = IN + 90;
+            nav.tick();
+        };
+        const mid = pointFrom(W, IN + 90, 0.1);
+        nav.move(mid.lat, mid.lon);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        for (const past of [0.2, 0.4, LEAD - 0.1]) {
+            place(past);
+            expect(active(nav), `${past} NM past WWW`).toBe('NNN');
+            expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        }
+        place(LEAD + 0.05);
+        expect(active(nav)).toBe('PPP');
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+    });
+});

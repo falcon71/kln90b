@@ -1162,6 +1162,10 @@ sim.
       they are flown over (#444). It does not read the waypoint alert, so a turn still on the stack from the previous
       waypoint cannot sequence the next one. Since a turn ends only past the bisector, a turn's normal end comes in or
       after the calculation that sequences its waypoint.
+    - **It does not count while the turn onto the active leg is still flown** (#621, the KLN 89 trainer, 2026-12-26): the real unit does not
+      look at the next waypoint before a turn has ended. Without that rule a long arc joined by a sharp turn was skipped. It still is where
+      no turn is flown: off course on the inside of the turn, as in the trainer, and without turn anticipation (below). The start of the
+      waypoint's own turn may still replace that turn (above).
     - **On a DME arc's leg the bisector counts only while the track also crosses it forward by more than 5 degrees**
       (`crossesBisectorForward`, #591; the program of the KLN 89 trainer, 2026-12-15). The bisector is a straight line
       that meets the arc's circle a second time, 180 degrees less the turn before the end fix for a turn toward the VOR:

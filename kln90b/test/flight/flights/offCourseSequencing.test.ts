@@ -838,14 +838,12 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(aw.turnStack.every(e => e.abeamTurnSign === null), 'nothing of the run-out under the new turn').toBe(true);
     });
 
-    // A run-out stands for the leg that was active when it was made, so the next change of the active waypoint drops it
-    // (the design's call, not flown in the trainer). Here the next waypoint is sequenced on its own abeam plan, without
-    // a turn of its own: a 30° left turn at WWW onto 035, passed parallel 3.5 NM right of the inbound leg at 119 kt,
-    // never on course, so that WWW takes the abeam plan; KBBB 0.5 NM on, with a 90° right turn onto 125. From
-    // WWW's abeam line the aircraft flies 035 about 3 NM right of the leg to KBBB, the inside of KBBB's turn: KBBB takes
-    // the abeam plan too, and the aircraft is past KBBB's inside bisector at once, while WWW's abeam line on the leg to
-    // KBBB is still ahead. Kept, the run-out of WWW showed the DTK and XTK of the leg to KBBB with KCCC active
-    it('drops the run-out when the next waypoint is sequenced without a turn of its own (the design\'s call)', async () => {
+    // The real unit does not look at the next waypoint before a turn has ended (#621, the KLN 89 trainer, 2026-12-26). A 30° left turn
+    // at WWW onto 035, passed parallel 3.5 NM right of the inbound leg at 119 kt, never on course, so that WWW takes the abeam plan;
+    // KBBB 0.5 NM on, with a 90° right turn onto 125. From WWW's abeam line the aircraft flies 035 about 3 NM right of the leg
+    // to KBBB, the inside of KBBB's turn, and is past KBBB's inside bisector at once. KBBB waits for the end of the run-out
+    // at WWW, abeam of WWW on the leg to KBBB, and is sequenced there without a turn of its own
+    it('sequences the next waypoint at its inside bisector only once the run-out has ended (#621)', async () => {
         const next = 35;
         const gs = 119;
         const tickNm = gs / 3600;
@@ -853,37 +851,33 @@ describe('the turn start off course on the leg (#157)', () => {
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 600, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(aw.turnStack.map(e => e.abeamTurnSign !== null), 'precondition: the run-out of WWW').toEqual([true]);
-        let runOutBefore = false;
-        let ownTurnBefore = true;
-        let xtkToKbbbBefore = NaN;
-        await flight.flyUntil(() => {
-            if (flight.nav.activeIdent !== 'KBBB') return true;
-            runOutBefore = turnStackLength(flight.unit) === 1 && aw.turnStack[0].abeamTurnSign !== null;
-            ownTurnBefore = aw.ownTurnStarted;
-            xtkToKbbbBefore = crossTrackNm(flight.aircraft, W_POS, next);
-            return false;
-        }, {timeout: 120, description: 'KBBB sequenced'});
-        expect(flight.nav.activeIdent).toBe('KCCC');
-        expect(runOutBefore, 'precondition: the run-out on the stack up to the sequencing of KBBB').toBe(true);
-        expect(ownTurnBefore, 'precondition: KBBB has no turn of its own').toBe(false);
-        // Precondition: off course on the leg to KBBB, so KBBB is on the abeam plan, and sequenced past its inside bisector
-        expect(xtkToKbbbBefore).toBeGreaterThan(1.0);
-        expect(xtkToKbbbBefore).toBeLessThan(4.0 - 0.1);
-        // Precondition: WWW's abeam line on the leg to KBBB is more than a tick ahead, so the run-out did not end by itself
-        const pos = flight.aircraft;
-        expect(distanceNm(W_POS, pos) * Math.cos((courseDeg(W_POS, pos) - next) * DEG)).toBeLessThan(-tickNm - POSITION_TOLERANCE_NM);
-
-        // In the calculation that sequences KBBB: the DTK and the signed XTK of the leg to KCCC, nothing on the stack, and
-        // roll steering on that leg (the old leg lies about 3 NM away)
         const kbbb = pointFrom(W_POS, next, 0.5);
+        /** Past WWW along the leg to KBBB */
+        const pastWww = () => distanceNm(W_POS, flight.aircraft) * Math.cos((courseDeg(W_POS, flight.aircraft) - next) * DEG);
+        let waited = 0;
+        while (flight.nav.activeIdent === 'KBBB') {
+            expect(turnStackLength(flight.unit)).toBe(1);
+            expect(aw.ownTurnStarted).toBe(false);
+            expect(pastWww()).toBeLessThan(POSITION_TOLERANCE_NM);
+            // Past KBBB's bisector, the line through it at a right angle to 080
+            if (distanceNm(kbbb, flight.aircraft) * Math.cos((courseDeg(kbbb, flight.aircraft) - next - 45) * DEG) > 0) waited++;
+            await flight.fly(1);
+        }
+        expect(waited, 'seconds past the bisector of KBBB').toBeGreaterThan(5);
+        expect(flight.nav.activeIdent).toBe('KCCC');
+        expect(pastWww()).toBeGreaterThan(-POSITION_TOLERANCE_NM);
+        expect(pastWww()).toBeLessThan(tickNm + POSITION_TOLERANCE_NM);
+
+        // In that calculation: the DTK and the signed XTK of the leg to KCCC, nothing on the stack, and roll steering on that leg
+        // (the old leg lies about 3 NM away)
+        const pos = flight.aircraft;
         const legCourse = courseDeg(kbbb, pointFrom(kbbb, next + 90, 20));
         const navPage = flight.unit.props.memory.navPage;
         expect(turnStackLength(flight.unit)).toBe(0);
         expect(angleBetween(flight.nav.dtkTrue, legCourse)).toBeLessThan(1);
         expect(Math.abs(flight.nav.xtkNm! - crossTrackNm(pos, kbbb, legCourse))).toBeLessThan(0.02);
         expect(Math.abs(navPage.steeringPath!.distance(pos) * EARTH_RADIUS_NM - crossTrackNm(pos, kbbb, legCourse))).toBeLessThan(0.02);
-        // No alert for KCCC, the last waypoint, 20 NM away, from the next calculation on. The calculation of the
-        // sequencing still shows the alert KBBB's own branch decided before it sequenced KBBB, as at every sequencing
+        // No alert for KCCC, the last waypoint, 20 NM away
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe('KCCC');
         expect(turnStackLength(flight.unit)).toBe(0);

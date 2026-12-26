@@ -890,19 +890,21 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
 
 // KLN 90B 6-16 to 6-18, KLN 89 5-22 to 5-25. Right after a sharp turn onto a long arc has passed its middle, the arc is active and
 // the aircraft still flies nearly the course of the leg before it. That course can cross the bisector of the end fix forward
-// (#591), a line on whose far side a long arc begins. Whether the KLN 89 trainer drops the arc too is not checked
-describe('the engine after a sharp turn onto a DME arc of 170 degrees (#621)', () => {
+// (#591), a line on whose far side a long arc begins. The KLN 89 trainer flies the arc: it does not look at the next waypoint
+// before the turn has ended (flown 2026-12-26 with arcs of these lengths and turns, 10 and 12 NM, docs/kln89-trainer-data/2026-12-26/report-on-course.md)
+describe('the engine after a sharp turn onto a long DME arc (#621)', () => {
     /**
-     * A leg of 6 NM to PPP, a right arc of 12 NM and 170 degrees to QQQ and a leg to RRR, with a right turn of `turn` degrees at both
+     * A leg of 6 NM to PPP, a right arc of 12 NM and `length` degrees to QQQ and a leg to RRR, with a right turn of `turn` degrees at both
      * ends. The aircraft at 120 kt flies the unit's own path, turning with at most 3 degrees a second, from the leg to 60 s
      * after the arc became active
      * @returns the active waypoint then
      */
-    function afterTurnOntoArc(turn: number): string {
-        const {p, P, Q, arcData} = rightArc(270, 80);
+    function afterTurnOntoArc(length: number, turn: number): string {
+        const end = (270 + length) % 360;
+        const {p, P, Q, arcData} = rightArc(270, end);
         const inbound = 360 - turn;
         const s = pointFrom(p, inbound + 180, 6);
-        const r = pointFrom(Q, 80 + 90 + turn, 15);
+        const r = pointFrom(Q, (end + 90 + turn) % 360, 15);
         const legs = [vor('SSS', s.lat, s.lon), P, Q, vor('RRR', r.lat, r.lon)].map(wpt => ({wpt, type: KLNLegType.USER} as KLNFlightplanLeg));
         legs[1].arcData = arcData;
         const from = pointFrom(p, inbound + 180, 5);
@@ -925,11 +927,35 @@ describe('the engine after a sharp turn onto a DME arc of 170 degrees (#621)', (
         return active();
     }
 
-    it('keeps the arc active after a turn of 90 degrees (control of the pin)', () => {
-        expect(afterTurnOntoArc(90)).toBe('QQQ');
+    // 90 degrees is a control: there the aircraft never crosses the line forward
+    it.each([[170, 90], [170, 120], [170, 130], [160, 140]])('keeps an arc of %d degrees active after a turn of %d degrees', (length, turn) => {
+        expect(afterTurnOntoArc(length, turn)).toBe('QQQ');
     });
 
-    it.fails('keeps the arc active after a turn of 120 degrees (#621)', () => {
-        expect(afterTurnOntoArc(120)).toBe('QQQ');
+    // By the same rule an arc of more than 180 degrees, which the unit cannot fly (#590), is abandoned only once the turn onto it has ended
+    it('abandons an arc of 200 degrees after the turn onto it, not in it', () => {
+        const {p, P, Q, arcData} = rightArc(270, 110);
+        const s = pointFrom(p, 270, 6);
+        const r = pointFrom(Q, 290, 6);
+        const legs = [vor('SSS', s.lat, s.lon), P, Q, vor('RRR', r.lat, r.lon)].map(wpt => ({wpt, type: KLNLegType.USER} as KLNFlightplanLeg));
+        legs[1].arcData = arcData;
+        const from = pointFrom(p, 270, 3);
+        const nav = navWithLegs(legs, {lat: from.lat, lon: from.lon, groundspeed: 120, trackTrue: 90, turnAnticipation: true});
+        let inTurn = 0;
+        for (let t = 0; t < 400 && nav.state.activeWaypoint.getActiveWpt() !== legs[3].wpt; t++) {
+            nav.tick();
+            if (nav.state.activeWaypoint.getActiveWpt() === Q) {
+                expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+                inTurn++;
+            }
+            const path = nav.state.steeringPath!;
+            const wanted = NavMath.diffAngle(nav.gps.trackTrue, path.bearingAt(path.closest(nav.gps.coords, new GeoPoint(0, 0))));
+            nav.gps.trackTrue = (nav.gps.trackTrue + Math.max(-3, Math.min(3, wanted)) + 360) % 360;
+            const next = pointFrom(nav.gps.coords, nav.gps.trackTrue, 120 / 3600);
+            nav.move(next.lat, next.lon);
+        }
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(legs[3].wpt);
+        expect(inTurn).toBeGreaterThan(20);
     });
+
 });
