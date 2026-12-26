@@ -133,7 +133,7 @@ export class Nav2Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.ticksToLookUp--;
         if (this.ticksToLookUp <= 0) {
             this.lookUp();
@@ -175,7 +175,7 @@ export class Nav2Page extends FourLinePage {
         return `${formatBearing3(null)}${DEGREE}Fr ${formatDistance4(null)}${this.props.unitFormat.distanceUnit()}`;
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         if (this.isCursorActive()) {
             return super.enter();
         }
@@ -200,7 +200,7 @@ export class Nav2Page extends FourLinePage {
     }
 
     /** Leaving the page or a power-off: a look-up still to come changes nothing, and an open entry of Ref is dropped */
-    public destroy(): void {
+    public override destroy(): void {
         this.lookUpCount++;
         this.children.get('reference').cancel();
         super.destroy();

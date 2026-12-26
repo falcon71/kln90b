@@ -206,7 +206,7 @@ export class Oth2Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.refreshRows();
         this.layoutRows();
@@ -216,7 +216,7 @@ export class Oth2Page extends FourLinePage {
         }
     }
 
-    public setCurrentPage(page: number): void {
+    public override setCurrentPage(page: number): void {
         super.setCurrentPage(page);
         this.layoutRows();
     }

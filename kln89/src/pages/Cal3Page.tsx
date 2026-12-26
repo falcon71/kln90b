@@ -76,7 +76,7 @@ export class Cal3Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         c.get('time').text = this.timeText();
         c.get('elapsedPad').text = this.elapsedPad();

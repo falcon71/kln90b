@@ -20,11 +20,11 @@ export class FreetextEditor extends Editor<string> {
      * evening block of 2026-10-15). The click is clockwise in both records; the other direction gives the A too, which no
      * record shows. The numeric editors keep the blank of Editor.setEntered
      */
-    innerLeft(): boolean {
+    override innerLeft(): boolean {
         return this.startEntryWithA(super.innerLeft.bind(this));
     }
 
-    innerRight(): boolean {
+    override innerRight(): boolean {
         return this.startEntryWithA(super.innerRight.bind(this));
     }
 

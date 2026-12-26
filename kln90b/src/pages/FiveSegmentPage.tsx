@@ -35,7 +35,7 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
     protected abstract readonly cursorController: CursorController;
     protected requiresRedraw: boolean = true;
 
-    abstract render(): VNode
+    abstract override render(): VNode
 
     tick(blink: boolean): void {
         if (this.requiresRedraw) {
@@ -230,7 +230,7 @@ export class FiveSegmentPage extends DisplayComponent<FivePageProps> implements 
     }
 
 
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get("lPage").destroy();
         this.children.get("rPage").destroy();
         this.children.get("statusLine").destroy();

@@ -48,18 +48,18 @@ export abstract class MakeRoomQuestionPage extends FourLinePage {
         this.cursorController.setCursorActive(true);
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         this.mainPage.popPage(this);
         this.onContinue();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.cancel();
         return true;
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.cancel();
         return true;
     }
@@ -68,7 +68,7 @@ export abstract class MakeRoomQuestionPage extends FourLinePage {
      * No stop at the mode field of the frame: the knobs do nothing on the question (a call of the design of session 13,
      * section 8.2: the trainer showed the knobs doing nothing)
      */
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
@@ -78,32 +78,32 @@ export abstract class MakeRoomQuestionPage extends FourLinePage {
     }
 
     /** The knobs do nothing and keep the page (#385), also should its cursor ever be off */
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         return true;
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         return true;
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         return true;
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         return true;
     }
 
     /** The pulled inner knob does nothing, and does not reach the prompt as the pushed one */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return true;
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return true;
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 }

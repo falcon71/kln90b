@@ -166,7 +166,7 @@ export class Apt8Page extends AptPage {
     }
 
     /** CRSR, and `D Base` / `Expire` when it turns the cursor on while the data base is not current (5-1; the trainer) */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         const wasOn = this.isCursorActive();
         const handled = super.cursorPressed();
         if (!wasOn && this.isCursorActive() && !this.props.database.isAiracCurrent()) {
@@ -197,7 +197,7 @@ export class Apt8Page extends AptPage {
         );
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.alive = false;
         super.destroy();
     }

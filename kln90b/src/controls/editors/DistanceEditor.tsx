@@ -29,7 +29,7 @@ export class DistanceEditor extends Editor<number> {
      * #341: the KLN 89 trainer shows the distance as whole NM from 1000 NM on (checked 2026-10-12). 999.95 NM is the code's
      * rounding boundary (its tenth would round to 1000.0). The right alignment in the five cells is the code's own layout
      */
-    protected idleText(): string | null {
+    protected override idleText(): string | null {
         if (this.value === null || this.value < 999.95) {
             return null;
         }
@@ -50,7 +50,7 @@ export class DistanceEditor extends Editor<number> {
         return Promise.resolve(Number(String(rawValue[0]) + String(rawValue[1]) + String(rawValue[2]) + "." + String(rawValue[3])));
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.tickIdleText();
         if (!TickController.checkRef(this.dotRef)) {

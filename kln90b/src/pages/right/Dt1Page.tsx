@@ -49,7 +49,7 @@ export class Dt1Page extends SixLineHalfPage {
         );
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         const page = mainPage.getLeftPage();
         this.setPage(page instanceof FplPage ? this.fplPage : this.otherPage);
@@ -58,7 +58,7 @@ export class Dt1Page extends SixLineHalfPage {
         this.displayPage.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.displayPage.render(), this.ref.instance);
     }

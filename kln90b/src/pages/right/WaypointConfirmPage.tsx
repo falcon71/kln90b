@@ -81,11 +81,11 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
         return (<div ref={this.ref}>{this.pageTreeController.currentPage.render()}</div>);
     }
 
-    isEnterAccepted(): boolean {
+    override isEnterAccepted(): boolean {
         return true;
     }
 
-    enter(): Promise<EnterResult> {
+    override enter(): Promise<EnterResult> {
         //Normally, the calling edtor will handle the enter event. This does not work, when the editor is one the right page (like REF), so we delegate the event page to the parent manually
         const props = this.props as WaypointConfirmProps;
         if (props.callingEditor == null) {
@@ -113,7 +113,7 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
      * #359). A left-side editor has the left cursor on its field and takes CLR there; the REF to FPL confirmation
      * (#291) keeps its CLR
      */
-    public hasOpenEntry(): boolean {
+    public override hasOpenEntry(): boolean {
         const props = this.props as WaypointConfirmProps;
         if (props.callingEditor == null) {
             return false;
@@ -122,7 +122,7 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
         return this.parent !== mainPage.getLeftPage();
     }
 
-    clear(): boolean {
+    override clear(): boolean {
         if (!this.hasOpenEntry()) {
             return false;
         }
@@ -133,11 +133,11 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
         return this.props.scanLists.aptScanlist; //Doesn't really matter, we disable scanning anyway by overwriting the scan methods
     }
 
-    scanLeft(): boolean {
+    override scanLeft(): boolean {
         return false; //We don't scan here
     }
 
-    scanRight(): boolean {
+    override scanRight(): boolean {
         return false; //We don't scan here
     }
 
@@ -149,7 +149,7 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
         throw new Error("No nearestLists either");
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.pageTreeController.currentPage.render(), this.ref.instance);
     }

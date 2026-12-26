@@ -70,12 +70,12 @@ export class Dt4Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const futureLegs = this.props.memory.navPage.activeWaypoint.getFutureLegs();
         const destLeg = futureLegs.length > 0 ? futureLegs[futureLegs.length - 1] : null;
         const activeWaypoint = this.props.memory.navPage.activeWaypoint;

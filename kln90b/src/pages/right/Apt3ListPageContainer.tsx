@@ -93,7 +93,7 @@ export class Apt3ListPageContainer extends WaypointPage<AirportFacility> {
         </pre>);
     }
 
-    public changeFacility(fac: string | AirportFacility) {
+    public override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         this.children.get("apt").setValue(this.ident);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
@@ -113,14 +113,14 @@ export class Apt3ListPageContainer extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    setCurrentPage(page: number) {
+    override setCurrentPage(page: number) {
         this.currentPage = page;
         this.getCurrentPage()?.setCurrentPage(page);
 
         super.setCurrentPage(page);
     }
 
-    protected redraw() {
+    protected override redraw() {
         this.children.get("nearestSelector").setFacility(this.facility);
     }
 

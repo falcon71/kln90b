@@ -93,7 +93,7 @@ export class NdbPage extends WaypointPage<NdbFacility> {
         return this.props.scanLists.ndbScanlist;
     }
 
-    protected changeFacility(fac: string | NdbFacility) {
+    protected override changeFacility(fac: string | NdbFacility) {
         super.changeFacility(fac);
         this.children.get("ndb").setValue(this.ident);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
@@ -105,7 +105,7 @@ export class NdbPage extends WaypointPage<NdbFacility> {
         }
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         this.children.get("nearestSelector").setFacility(this.facility);
         this.children.get("coordOrNearestView").setFacility(this.facility);

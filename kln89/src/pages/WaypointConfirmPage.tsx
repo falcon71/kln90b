@@ -125,7 +125,7 @@ export class WaypointConfirmPage extends FourLinePage {
      * No stop at the mode field of the frame: the outer knob leaves the page (the KLN 89 trainer, 2026-12-08; design of
      * session 13, section 8.2). Its cursor is off, and it keeps the shared NO_CURSOR_CONTROLLER
      */
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
@@ -147,7 +147,7 @@ export class WaypointConfirmPage extends FourLinePage {
         return (<div ref={this.containerRef}>{this.view.render()}</div>);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.rerender && TickController.checkRef(this.containerRef)) {
             this.containerRef.instance.innerHTML = '';
             FSComponent.render(this.view.render(), this.containerRef.instance);
@@ -161,37 +161,37 @@ export class WaypointConfirmPage extends FourLinePage {
      * groundspeed in row 1 as it does over that page in the tree (a call: no trainer reading covers the approval of the
      * active waypoint). shownWaypoint stays null: the Direct To page takes its default only from a page of the tree
      */
-    public showsActiveWaypoint(): boolean {
+    public override showsActiveWaypoint(): boolean {
         return this.view.showsActiveWaypoint();
     }
 
     /** The entry of the field waits for the approval: keyboard mode stays on, and its Enter approves */
-    public continuesEntry(): boolean {
+    public override continuesEntry(): boolean {
         return true;
     }
 
     /** The Ent prompt flashes while the approval shows */
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return true;
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         this.mainPage.popPage(this);
         this.result.approved();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.mainPage.popPage(this);
         this.result.cleared();
         return true;
     }
 
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         return this.turn(-1);
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         return this.turn(1);
     }
 
@@ -206,11 +206,11 @@ export class WaypointConfirmPage extends FourLinePage {
         return true;
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         return this.leaveType(-1);
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         return this.leaveType(1);
     }
 
@@ -221,7 +221,7 @@ export class WaypointConfirmPage extends FourLinePage {
         return true;
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.end();
         const page = new (this.view.constructor as new (props: PageProps) => FourLinePage)(this.props);
         //Closes this page, and the page it was pushed over
@@ -240,15 +240,15 @@ export class WaypointConfirmPage extends FourLinePage {
         }
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return true;
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return true;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.view.destroy();
         super.destroy();
     }

@@ -61,7 +61,7 @@ export class NearestFssPage extends NearestResultPage {
         return rows;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.updateContacts();
         super.tick(blink);
     }

@@ -125,7 +125,7 @@ export class Vor1Page extends VorPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.layout.show();
         const facility = this.facility;
         const c = this.children;
@@ -193,7 +193,7 @@ export class Vor2Page extends VorPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.children.get('magvar').text = formatStationVariation(this.facility);
     }
 }

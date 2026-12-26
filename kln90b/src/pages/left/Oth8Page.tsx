@@ -57,14 +57,14 @@ export class Oth8Page extends SixLineHalfPage {
         }
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         if (this.props.planeSettings.input.fuelComputer.fuelUsedTransmitted) {
             this.requiresRedraw = true;
         }
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (!this.props.planeSettings.input.fuelComputer.fuelUsedTransmitted) {
             return; //5-41: without the fuel used output the page keeps its dashes
         }

@@ -140,7 +140,7 @@ abstract class TripPage extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.wptHeadRef, this.fplHeadRef, this.fromRef, this.firstRef, this.toRef, this.lastRef)) {
             return;
@@ -172,7 +172,7 @@ abstract class TripPage extends FourLinePage {
     }
 
     /** Leaving the page or a power-off: an answer still to come for Fr or To changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.shared.from.cancel();
         this.shared.to.cancel();
         super.destroy();

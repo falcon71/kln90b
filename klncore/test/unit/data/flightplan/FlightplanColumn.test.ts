@@ -42,7 +42,7 @@ const varAt = (p: LatLonInterface): number => (p.lat - 46) * 10;
 
 /** The unit's variation with the invented model at a waypoint; the present variation stays 0 (its tick is not run) */
 class InventedMagvar extends KLNMagvar {
-    public getMagvarForCoordinates(coords: LatLonInterface): number {
+    public override getMagvarForCoordinates(coords: LatLonInterface): number {
         return varAt(coords);
     }
 }

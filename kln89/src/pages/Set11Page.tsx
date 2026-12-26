@@ -56,7 +56,7 @@ export class Set11Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.children.get('rest').text = this.props.userSettings.getSetting('minBrightness').get() === DEFAULT_STEP ? ' Default ' : ' '.repeat(9);
     }

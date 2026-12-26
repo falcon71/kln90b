@@ -25,7 +25,7 @@ type FplPageChildren = {
  * section 8.3). It never wraps (#218)
  */
 class FplCursorController extends CursorController {
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         if (this.stepInside(1)) {
             return true;
         }
@@ -38,7 +38,7 @@ class FplCursorController extends CursorController {
         return handled;
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         if (this.stepInside(-1)) {
             return true;
         }
@@ -361,7 +361,7 @@ export class NumberedFplHeader extends FplHeader {
  */
 export abstract class FplPage extends FourLinePage {
     readonly pageType = 'FPL';
-    abstract readonly pageNumber: number;
+    abstract override readonly pageNumber: number;
     readonly children: UIElementChildren<FplPageChildren>;
     readonly cursorController: CursorController;
     protected readonly fpl: Flightplan;
@@ -391,7 +391,7 @@ export abstract class FplPage extends FourLinePage {
     /** Puts the cursor, which CRSR has just turned on (on the first field's first stop), where the page wants it */
     protected abstract placeCursor(): void;
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         const wasOn = this.isCursorActive();
         const handled = super.cursorPressed();
         if (!wasOn && this.isCursorActive()) {
@@ -405,7 +405,7 @@ export abstract class FplPage extends FourLinePage {
      * Q8). The header is the first field and a stop while it asks, so the cursor comes to it. With the cursor on, CLR goes
      * to the field under the cursor
      */
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.isCursorActive()) {
             return super.clear();
         }
@@ -424,7 +424,7 @@ export abstract class FplPage extends FourLinePage {
      * OBS back to Leg turns the cursor off from anywhere on the page, as CRSR does (the KLN 89 trainer, 2026-12-08,
      * section 2: FPL 0 from row 1 and from the column label, 4 of 4; a call for the numbered plans)
      */
-    public obsToLeg(): void {
+    public override obsToLeg(): void {
         if (this.isCursorActive()) {
             this.cursorPressed();
         }
@@ -440,7 +440,7 @@ export abstract class FplPage extends FourLinePage {
     }
 
     /** The list's rows follow the question before the header and the list tick, so that both show it in the same tick */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.children.get('list').setRows(this.children.get('header').question ? 3 : this.rows);
     }
@@ -484,13 +484,13 @@ export class Fpl0Page extends FplPage {
      * The waypoint under the cursor on a waypoint row, the default of the Direct To page (3-33, rule 1; 4-12); null with
      * the cursor off or elsewhere (the label, the blank end position, an entry row)
      */
-    public shownWaypoint(): Facility | null {
+    public override shownWaypoint(): Facility | null {
         const idx = this.shownFplIdx();
         return idx === null ? null : this.fpl.getLegs()[idx].wpt;
     }
 
     /** The index of the waypoint under the cursor (shownWaypoint), so that the Direct To flies that copy (#493) */
-    public shownFplIdx(): number | null {
+    public override shownFplIdx(): number | null {
         return this.children.get('list').cursorLeg();
     }
 }

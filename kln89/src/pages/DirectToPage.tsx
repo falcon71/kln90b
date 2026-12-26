@@ -193,7 +193,7 @@ export class DirectToPage extends FourLinePage {
         );
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (!this.isCursorActive()) {
             return true; //CLR does nothing with the cursor off (the trainer, 2026-12-07)
         }
@@ -208,7 +208,7 @@ export class DirectToPage extends FourLinePage {
         return true;
     }
 
-    public async enter(): Promise<EnterResult> {
+    public override async enter(): Promise<EnterResult> {
         if (!this.isCursorActive()) {
             return EnterResult.Handled_Keep_Focus; //ENT does nothing with the cursor off, no Direct To (the trainer, 2026-12-07)
         }
@@ -359,7 +359,7 @@ export class DirectToPage extends FourLinePage {
     }
 
     /** A page in `ACTIVATE:` whose mode changed to Leg goes back to `DIRECT TO:` (the KLN 90B's DirectToPage.tick) */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (this.activateMode && !this.props.modeController.isObsModeActive()) {
             this.activateMode = false;
@@ -371,7 +371,7 @@ export class DirectToPage extends FourLinePage {
      * CRSR turns the cursor off and on (the trainer, 2026-12-07, sections 3 and 4). Off, the default and an open entry
      * are dropped (the editor closes the entry when it loses the cursor); on again, the field is blank
      */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.default = null;
         return super.cursorPressed();
     }
@@ -380,15 +380,15 @@ export class DirectToPage extends FourLinePage {
      * The pulled inner knob with the cursor off closes the page and acts on the page beneath, as the pushed knobs do
      * (the trainer, 2026-12-07, section 6). With the cursor on the turn goes to the field as the pushed knob's (MainPage)
      */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_LEFT);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_RIGHT);
     }
 
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return this.isCursorActive() ? null : PAGE_ID;
     }
 
@@ -396,17 +396,17 @@ export class DirectToPage extends FourLinePage {
      * The cursor never reaches the mode field here: the outer knob stays on the waypoint field (the KLN 89 trainer,
      * 2026-12-06 and 2026-12-08; design of session 13, section 8.2)
      */
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
     /** NRST pops the page before it pushes the menu, so that CLR on the menu returns to the page beneath (the trainer) */
-    public closesForNearestMenu(): boolean {
+    public override closesForNearestMenu(): boolean {
         return true;
     }
 
     /** Leaving the page or a power-off: an answer still to come for the field changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get('ident').cancel();
         super.destroy();
     }

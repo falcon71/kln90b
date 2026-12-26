@@ -118,7 +118,7 @@ export class Cal7Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const unitFormat = this.props.unitFormat;
         const gps = this.props.gps;

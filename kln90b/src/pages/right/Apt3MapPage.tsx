@@ -40,7 +40,7 @@ export class Apt3MapPage extends WaypointPage<AirportFacility> {
         return this.children.get("canvas").render();
     }
 
-    public changeFacility(fac: string | AirportFacility) {
+    public override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         const facility = unpackFacility(this.facility);
         this.numPages = facility && !isUserWaypoint(facility) && facility.runways.length > 0 ? 1 : 0;
@@ -50,7 +50,7 @@ export class Apt3MapPage extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         //3-43, #476: a runway entry with a single designation (a helipad such as H1) has only one end and no line to
         //draw, so it is left out

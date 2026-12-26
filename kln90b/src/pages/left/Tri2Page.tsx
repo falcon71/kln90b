@@ -64,7 +64,7 @@ export class Tri2Page extends AirspaceListPage {
     }
 
     /** The search starts in the display tick once the fix is valid; a fix lost later keeps the list (#528) */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.waitingForSearch && this.props.sensors.in.gps.isValid()) {
             this.search(this.props.memory.triPage.tri1To, true);
         }

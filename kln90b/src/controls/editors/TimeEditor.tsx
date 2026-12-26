@@ -44,7 +44,7 @@ export class TimeEditor extends Editor<TimeStamp> {
     }
 
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.colonRef)) {
             return;

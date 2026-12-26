@@ -52,7 +52,7 @@ export class MagvarEditor extends Editor<number> {
         return Promise.resolve(newValue);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.degreeRef)) {
             return;

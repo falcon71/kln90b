@@ -146,7 +146,7 @@ export class KLNGPSSatComputer extends GPSSatComputer {
      *
      * @param simTime
      */
-    public isAlmanacValid(simTime?: number): boolean {
+    public override isAlmanacValid(simTime?: number): boolean {
         switch (this.search?.mode ?? SearchMode.Idle) {
             case SearchMode.Acquisition:
                 return true; //The start model has decided (#62)
@@ -169,7 +169,7 @@ export class KLNGPSSatComputer extends GPSSatComputer {
      * update's positions: at power-on their reset emptied the lost set, and no calculation tick has run yet to refill it.
      * A lost satellite keeps the channel the forced update gives it and is searched there (#469, wrapReachability)
      */
-    public acquireAndUseSatellites(): void {
+    public override acquireAndUseSatellites(): void {
         this.onBeforeForcedAcquisition?.();
         this.search?.end();
         this.search?.applyInhibits(); //A deliberate guard: end() applies too, but this path must never run unblocked

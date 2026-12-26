@@ -66,7 +66,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      */
     protected waitingForSearch = false;
 
-    protected redraw() {
+    protected override redraw() {
         const later = this.currentPage > 0;
         const lines = this.pageLines[this.currentPage] ?? [];
 
@@ -87,7 +87,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * Turned back onto the page: the last page of the list, or, while the search runs, the last page of its result
      * (#525)
      */
-    public showLastPage(): void {
+    public override showLastPage(): void {
         if (this.computing || this.waitingForSearch) {
             this.lastPageRequested = true;
         } else {
@@ -99,7 +99,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * Pressing CRSR does nothing from the second page on: the trainer shows no cursor there and the page has no field
      * (5-4, trainer 2026-11-28, #526)
      */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         if (this.currentPage > 0) {
             return true;
         }

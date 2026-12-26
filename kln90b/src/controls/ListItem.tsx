@@ -176,15 +176,15 @@ export class ConfirmListItem<T> extends SimpleListItem<T> {
         super({bus: confirmProps.bus, value: confirmProps.value, fulltext: confirmProps.text});
     }
 
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return this.confirmProps.trigger === 'enter' || this.isEntered;
     }
 
-    public isClearAccepted(): boolean {
+    public override isClearAccepted(): boolean {
         return this.confirmProps.trigger === 'clear' || this.isEntered;
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         if (this.isEntered) {
             this.isEntered = false;
             this.confirmProps.onConfirm(this.confirmProps.value);
@@ -197,7 +197,7 @@ export class ConfirmListItem<T> extends SimpleListItem<T> {
         return Promise.resolve(EnterResult.Not_Handled);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.isEntered) {
             this.isEntered = false;
             return true;
@@ -209,7 +209,7 @@ export class ConfirmListItem<T> extends SimpleListItem<T> {
         return false;
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         if (!TickController.checkRef(this.ref)) {
             return;
         }

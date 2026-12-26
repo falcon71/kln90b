@@ -28,17 +28,17 @@ class TestVorList extends VorNearestList {
         super(withTryGet(client, loaded), position, FacilitySearchType.Vor, FacilityType.VOR, settings(), options);
     }
 
-    protected searchSize(): number {
+    protected override searchSize(): number {
         return this.size;
     }
 
-    protected keeps(icao: IcaoValue): boolean {
+    protected override keeps(icao: IcaoValue): boolean {
         return !this.refused.includes(icao.ident.trim());
     }
 }
 
 class TestAirportList extends AirportNearestList {
-    protected minRunwayLengthFt(): number {
+    protected override minRunwayLengthFt(): number {
         return 3000;
     }
 }

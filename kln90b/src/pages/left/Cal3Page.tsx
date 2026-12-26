@@ -68,12 +68,12 @@ export class Cal3Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const headingAvailable = this.props.sensors.in.isHeadingAvailable();
         if (headingAvailable !== this.headingShown) {
             this.headingShown = headingAvailable;

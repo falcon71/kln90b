@@ -69,17 +69,17 @@ export class StartupDuplicateWaypointPage extends FullScreenPage {
         this.mainPage.popOverlayPage();
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.close(null);
         return true;
     }
 
     /** CRSR does nothing; the cursor stays on */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return true;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.result(null);
         super.destroy();
     }

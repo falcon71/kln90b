@@ -16,7 +16,7 @@ const SPACE_LETTERS = ["О", "П", "Р", "С", "Т", "У", "Ф", "Х", "Ц", "Ч
 export class SuperDeviationBar extends DeviationBar {
 
 
-    render(): VNode {
+    override render(): VNode {
         return (<span class="super-deviation-bar">
             <span ref={this.ref} class="d-none"></span>
             <span ref={this.flagRef}>&nbspШ&nbspШ&nbspШ&nbspШ<span
@@ -24,7 +24,7 @@ export class SuperDeviationBar extends DeviationBar {
         </span>);
     }
 
-    protected buildDeviationScale(): string {
+    protected override buildDeviationScale(): string {
         const scale = this.to ? " Ш Ш Ш Ш Ш Щ Ш Ш Ш Ш Ш " : " Ш Ш Ш Ш Ш Ъ Ш Ш Ш Ш Ш ";
         const dev = -Utils.Clamp(this.deviation! / this.xtkScale, -1, 1);
 

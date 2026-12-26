@@ -71,7 +71,7 @@ export class Set5Page extends SixLineHalfPage {
 
     }
 
-    protected redraw() {
+    protected override redraw() {
         super.redraw();
         if (!TickController.checkRef(this.ref)) {
             return;

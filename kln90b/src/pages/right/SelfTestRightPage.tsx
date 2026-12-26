@@ -81,13 +81,13 @@ export class SelfTestRightPage extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
 
     }
 
-    protected redraw() {
+    protected override redraw() {
         this.children.get("altitude").text = this.formatAlt();
 
         const timezone = this.props.userSettings.getSetting("timezone").get();

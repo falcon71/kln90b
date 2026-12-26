@@ -14,7 +14,7 @@ export class AirportSelector extends WaypointSelector<AirportFacility> {
         super(props, 4, FacilitySearchType.Airport, state, changed);
     }
 
-    protected isValidResult(facility: Facility): boolean {
+    protected override isValidResult(facility: Facility): boolean {
         return WAYPOINT_KINDS.apt.isValid(facility);
     }
 }

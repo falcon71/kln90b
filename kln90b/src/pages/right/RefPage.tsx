@@ -83,7 +83,7 @@ export class RefPage extends SixLineHalfPage {
         );
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         const page = mainPage.getLeftPage();
         if (page instanceof FplPage) {

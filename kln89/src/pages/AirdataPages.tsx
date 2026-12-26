@@ -84,7 +84,7 @@ abstract class AirdataPage extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const rows = this.rows();
         c.get('row0').text = rows[0];

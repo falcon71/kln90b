@@ -19,11 +19,11 @@ class FobField extends StepField {
         super(FIELD_CELLS, text, step);
     }
 
-    isEnterAccepted(): boolean {
+    override isEnterAccepted(): boolean {
         return true;
     }
 
-    enter(): Promise<EnterResult> {
+    override enter(): Promise<EnterResult> {
         this.onEnter();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }

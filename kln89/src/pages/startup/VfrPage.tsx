@@ -48,7 +48,7 @@ export class VfrPage extends FullScreenPage {
     }
 
     /** CRSR does nothing: the cursor cannot be turned off, so ENT always acknowledges (an assumption, see above) */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return false;
     }
 

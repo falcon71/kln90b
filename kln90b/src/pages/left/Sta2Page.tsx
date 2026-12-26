@@ -48,12 +48,12 @@ export class Sta2Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const gps = this.props.sensors.in.gps;
         //An invalid solution can still carry a finite estimate (EPE above the limit), so the validity decides
         this.children.get("posError").text = gps.isValid() ? formatEpe(gps.solution.epeNm) : formatEpe(null);

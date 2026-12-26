@@ -40,7 +40,7 @@ export class PanelXmlErrorPage extends DisplayComponent<PanelXmlErrorPageProps> 
         </div>);
     }
 
-    public onAfterRender(thisNode: VNode): void {
+    public override onAfterRender(thisNode: VNode): void {
         this.okRef.instance.onclick = this.ok.bind(this);
     }
 

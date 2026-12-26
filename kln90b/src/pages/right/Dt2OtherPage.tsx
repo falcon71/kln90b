@@ -83,12 +83,12 @@ export class Dt2OtherPage extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const navState = this.props.memory.navPage;
 
         const to = navState.activeWaypoint.getActiveWpt();

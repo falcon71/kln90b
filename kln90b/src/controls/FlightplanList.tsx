@@ -107,7 +107,7 @@ class DeleteFplButton extends Button {
         super("DELETE FPL?", deleteFpl, cancel);
     }
 
-    public setFocused(focused: boolean) {
+    public override setFocused(focused: boolean) {
         const lostFocus = this.isFocused && !focused;
         super.setFocused(focused);
         if (lostFocus && this.isVisible) {
@@ -749,7 +749,7 @@ export class FlightplanList extends List {
         this.editPlan.load(fpl);
     }
 
-    public refresh(children: UIElementChildren<any>): void {
+    public override refresh(children: UIElementChildren<any>): void {
         const scrollIdx = this.scrollIdx; //#319 a rebuild keeps the page where it was (4-4, 4-8)
         super.refresh(children);
         if (this.children === children && scrollIdx > 0) {
@@ -769,7 +769,7 @@ export class FlightplanList extends List {
         };
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         const actIdx = this.activeWaypoint.getActiveFplIdx();
         if (this.editPlan.flightplan.idx === 0 && !this.cursorController.cursorActive && actIdx !== -1) {
             //4-8 the active waypoint will always be visible
@@ -834,7 +834,7 @@ export class FlightplanList extends List {
         this.editPlan.refreshFpl();
     }
 
-    protected getRowChild(row: number): UiElement | null {
+    protected override getRowChild(row: number): UiElement | null {
         const childList = this.children.getall();
         if (row !== 5 || this.isLastWaypointInView(childList.length)) {
             return super.getRowChild(row);
@@ -854,7 +854,7 @@ export class FlightplanList extends List {
         return Math.max(this.lastWaypointChildIdx(numChildren) - (this.height - 1), 0);
     }
 
-    protected calculateRequiredScrollIdx(focusedIdx: number) {
+    protected override calculateRequiredScrollIdx(focusedIdx: number) {
         const childList = this.children.getall();
         let requiredScrollIdx = this.scrollIdx;
         if (focusedIdx < requiredScrollIdx) {

@@ -52,12 +52,12 @@ export class SelfTestLeftPage extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         this.children.get("obsIn").bearing = this.props.sensors.in.obsMag;
     }
 }

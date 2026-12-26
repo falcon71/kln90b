@@ -119,7 +119,7 @@ export class Int1Page extends IntPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         showPosition(this.children.get('latitude'), this.children.get('longitude'), this.facility);
     }
 }
@@ -211,7 +211,7 @@ export class Int2Page extends IntPage {
         return this.children.get('ident');
     }
 
-    protected changeFacility(facility: IntersectionFacility | null, ident: string): void {
+    protected override changeFacility(facility: IntersectionFacility | null, ident: string): void {
         super.changeFacility(facility, ident);
         this.searchReference();
     }
@@ -262,7 +262,7 @@ export class Int2Page extends IntPage {
      * The intersection given back when the page before was left on an ident without a match changes the state after
      * this page was built, without changeFacility (WaypointPage.tick): it is searched here
      */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.facility !== this.searchedFacility) {
             this.searchReference();
         }
@@ -275,7 +275,7 @@ export class Int2Page extends IntPage {
     }
 
     /** Rad and Dis; the field Ref draws itself */
-    protected redraw(): void {
+    protected override redraw(): void {
         const c = this.children;
         const facility = this.facility;
         const reference = this.shownReference();
@@ -291,7 +291,7 @@ export class Int2Page extends IntPage {
     }
 
     /** Leaving the page or a power-off: an answer still to come for the reference changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.referenceSearch++;
         this.children.get('reference').cancel();
         super.destroy();

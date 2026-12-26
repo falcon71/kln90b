@@ -147,7 +147,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
     }
 
     /** A click on the ident ends the creation, whatever it finds (the maintainer, 2026-12-05) */
-    protected selected(facility: UserFacility | null, ident: string): void {
+    protected override selected(facility: UserFacility | null, ident: string): void {
         this.creation = null;
         super.selected(facility, ident);
     }
@@ -156,7 +156,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
      * A waypoint shown ends the creation; the page then swaps when its state asks for another page. A hosted page shows
      * no waypoint: its host takes it (UsrPageHost.found)
      */
-    protected changeFacility(facility: UserFacility | null, ident: string): void {
+    protected override changeFacility(facility: UserFacility | null, ident: string): void {
         if (facility !== null && this.host !== null) {
             this.host.found(facility);
             return;
@@ -190,7 +190,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
      * The page the tree shows for this one: USR 0 when the state asks for it, the empty state included, so that this page
      * never shows first; this page is then destroyed unshown
      */
-    public standIn(): FourLinePage {
+    public override standIn(): FourLinePage {
         this.takeEmptyIdent();
         if (!this.asksForUsr0()) {
             return this;
@@ -269,7 +269,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
     }
 
     /** A page another USR page has replaced over its state passes it on unchanged */
-    protected givesBackOnLeave(): boolean {
+    protected override givesBackOnLeave(): boolean {
         return this.isApproval() || newestPage.get(this.state()) === this;
     }
 
@@ -277,7 +277,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
      * Leaving the page. Leaving the type (no other USR page replaced this one) forgets the creation; an ident without a
      * match with no waypoint to give back is forgotten too, and the state is fresh again
      */
-    public destroy(): void {
+    public override destroy(): void {
         const leavesType = !this.isApproval() && newestPage.get(this.state()) === this;
         super.destroy();
         if (leavesType) {
@@ -401,7 +401,7 @@ export class Usr1Page extends UsrPage {
         moveUserWaypoint(this.props, facility, lat, lon);
     }
 
-    protected changeFacility(facility: UserFacility | null, ident: string): void {
+    protected override changeFacility(facility: UserFacility | null, ident: string): void {
         this.children.get('latitude').clear();
         this.children.get('longitude').clear();
         super.changeFacility(facility, ident);
@@ -423,7 +423,7 @@ export class Usr1Page extends UsrPage {
      * The editors and the bearing line draw themselves. Without a waypoint the bearing line is no cursor stop, and the
      * coordinates are stops only in a creation
      */
-    protected redraw(): void {
+    protected override redraw(): void {
         //No coordinate takes the cursor on ACT 1 (the KLN 89 trainer, 2026-11-29, #546)
         const readonly = (this.facility === null && this.creation === null) || this.isAct();
         this.children.get('latitude').isReadonly = readonly;
@@ -529,7 +529,7 @@ export class Usr2Page extends UsrPage {
         return this.children.get('ident');
     }
 
-    protected changeFacility(facility: UserFacility | null, ident: string): void {
+    protected override changeFacility(facility: UserFacility | null, ident: string): void {
         this.children.get('reference').cancel();
         this.children.get('radial').clear();
         this.children.get('distance').clear();
@@ -701,7 +701,7 @@ export class Usr2Page extends UsrPage {
      * A waypoint that moved or changed under the page, without a click or a scan of its own (an approval's USR 1 over
      * this page, the waypoint given back when the page before was left on an ident without a match): searched again
      */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const facility = this.facility;
         if (facility !== this.searchedFacility || (facility !== null && (facility.lat !== this.searchedLat || facility.lon !== this.searchedLon))) {
             this.searchReference();
@@ -710,7 +710,7 @@ export class Usr2Page extends UsrPage {
     }
 
     /** The fields draw themselves; without a waypoint Ref, Rad and Dis are cursor stops only in the R/D form */
-    protected redraw(): void {
+    protected override redraw(): void {
         //Ref, Rad and Dis take no cursor on ACT 2 (the KLN 89 trainer, 2026-11-29, #546)
         const readonly = (this.facility === null && this.creation === null) || this.isAct();
         this.children.get('reference').isReadonly = readonly;
@@ -722,7 +722,7 @@ export class Usr2Page extends UsrPage {
      * Leaving the page or a power-off: an answer still to come for the reference changes nothing. A page left is not
      * shown again (a new visit builds a new page), so the increment is defensive
      */
-    public destroy(): void {
+    public override destroy(): void {
         this.referenceSearch++;
         this.children.get('reference').cancel();
         super.destroy();
@@ -800,7 +800,7 @@ export class Usr3Page extends UsrPage {
         );
     }
 
-    protected changeFacility(facility: UserFacility | null, ident: string): void {
+    protected override changeFacility(facility: UserFacility | null, ident: string): void {
         this.remarkRows.dropOpenLines();
         if (facility === null && this.remarkRows.lines().some(line => line.isFocused)) {
             this.cursorController.focusField(this.selector().cell(0));
@@ -808,7 +808,7 @@ export class Usr3Page extends UsrPage {
         super.changeFacility(facility, ident);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.remarkRows.setReadonly(this.facility === null);
     }
 }
@@ -868,22 +868,22 @@ export class Usr0Page extends UsrPage {
         return this.children.get('ident');
     }
 
-    public slotClass(): new (props: PageProps) => FourLinePage {
+    public override slotClass(): new (props: PageProps) => FourLinePage {
         return this.replaced;
     }
 
     /** The inner knob does nothing on USR 0 (the trainer, 2026-12-05: four clicks both ways) */
-    public innerKnobWalksPages(): boolean {
+    public override innerKnobWalksPages(): boolean {
         return false;
     }
 
     /** USR 0 is the page an ident without a match asks for */
-    protected asksForUsr0(): boolean {
+    protected override asksForUsr0(): boolean {
         return false;
     }
 
     /** A waypoint shown, by a click or a scan: the page USR 0 replaced shows it */
-    protected follow(): void {
+    protected override follow(): void {
         if (this.facility !== null) {
             this.replaceBy(new this.replaced(this.props, null, this.own));
         }

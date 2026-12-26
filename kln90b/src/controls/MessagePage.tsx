@@ -28,7 +28,7 @@ export class MessagePage extends SixLinePage {
         return <pre ref={this.ref}> </pre>;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (this.requiresRedraw) {
             this.redraw();
@@ -39,7 +39,7 @@ export class MessagePage extends SixLinePage {
     /**
      * Cycles through the message pages. True, if there are no more messages and the page should be removed
      */
-    public msg(): boolean {
+    public override msg(): boolean {
         this.currentPage++;
         if (this.currentPage >= this.pages.length) {
             const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
@@ -51,7 +51,7 @@ export class MessagePage extends SixLinePage {
         return true;
     }
 
-    public enter(): boolean {
+    public override enter(): boolean {
         const nearestList = this.props.nearestLists.aptNearestList.getNearestList();
         if (nearestList.length > 0) {  //see https://youtu.be/Q6m7_CVGPCg?t=12, the just removes the page, if the nearestlist is empty
             const mainPage = this.props.pageManager.getCurrentPage() as MainPage;

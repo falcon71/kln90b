@@ -80,11 +80,11 @@ export class WaypointTypePage extends SixLineHalfPage {
      * The question is open until it is answered: MainPage gives CLR to this side before the waypoint page on the right,
      * whose editor would otherwise take it (our choice)
      */
-    public hasOpenEntry(): boolean {
+    public override hasOpenEntry(): boolean {
         return true;
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.answer(null);
         return true;
     }
@@ -93,7 +93,7 @@ export class WaypointTypePage extends SixLineHalfPage {
      * The cursor stays on: without it, ENT would go to the waypoint page on the right and approve the waypoint without
      * an answer (our choice)
      */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return true;
     }
 

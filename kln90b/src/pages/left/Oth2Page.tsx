@@ -56,7 +56,7 @@ export class Oth2Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         //#251, 3-52: the Center of the present position is looked up again every 10 s while the page is shown, one
         //search at a time, as NAV 2 does with its VOR
         this.ticksToSearch--;
@@ -66,7 +66,7 @@ export class Oth2Page extends SixLineHalfPage {
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         if (this.centers.length === 0) {
             this.children.get("line1").text = "OUTSIDE";
             this.children.get("line2").text = "ARTCC";

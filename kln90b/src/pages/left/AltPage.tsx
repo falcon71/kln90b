@@ -61,7 +61,7 @@ export class AltPage extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
 
         if (isBaroTransmitted(this.props.planeSettings)) {
@@ -69,7 +69,7 @@ export class AltPage extends SixLineHalfPage {
         }
     }
 
-    protected redraw() {
+    protected override redraw() {
         super.redraw();
 
         if (this.isAlertOn()) {

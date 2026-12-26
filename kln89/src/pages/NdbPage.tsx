@@ -120,7 +120,7 @@ export class Ndb1Page extends NdbPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.layout.show();
         const facility = this.facility;
         const c = this.children;

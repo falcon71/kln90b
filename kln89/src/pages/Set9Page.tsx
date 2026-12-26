@@ -135,7 +135,7 @@ export class Set9Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!this.installed) {
             return;

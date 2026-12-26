@@ -133,7 +133,7 @@ class GatedClient extends MemoryFacilityClient {
     public readonly searched: string[] = [];
     public readonly waiting: (() => void)[] = [];
 
-    public searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
+    public override searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
         this.searched.push(ident);
         const result = super.searchByIdentWithIcaoStructs(filter, ident, maxItems);
         if (!this.gateClosed) {
@@ -1389,12 +1389,12 @@ class LoadGatedClient extends MemoryFacilityClient {
     public readonly searched: string[] = [];
     public readonly waiting: (() => void)[] = [];
 
-    public searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
+    public override searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
         this.searched.push(ident);
         return super.searchByIdentWithIcaoStructs(filter, ident, maxItems);
     }
 
-    public getFacility(type: any, icao: any): Promise<any> {
+    public override getFacility(type: any, icao: any): Promise<any> {
         const result = super.getFacility(type, icao);
         if (this.gatedIdent === null || (typeof icao === 'string' ? ICAO.stringV1ToValue(icao) : icao).ident !== this.gatedIdent) {
             return result;

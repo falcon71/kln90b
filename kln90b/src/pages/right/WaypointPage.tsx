@@ -131,7 +131,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
 
     public abstract getScanlist(): Scanlist;
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         if (this.followsMemory && this.facility !== null && this.getMemory().facility === null) {
             //#487: the waypoint was removed (VolatileMemory.onFacilityRemoved), and the page goes to its empty state, as
             //the USR page of the KLN 89 trainer did (2026-11-26). Each page updates its fields in changeFacility
@@ -165,7 +165,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         this.changeFacility(fac);
     }
 
-    scanLeft(): boolean {
+    override scanLeft(): boolean {
         if (this.scanHandler.isSearchRunning) {
             return true;
         }
@@ -197,7 +197,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         return true;
     }
 
-    scanRight(): boolean {
+    override scanRight(): boolean {
         if (this.scanHandler.isSearchRunning) {
             return true;
         }

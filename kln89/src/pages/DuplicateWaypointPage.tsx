@@ -67,7 +67,7 @@ export class DuplicateWaypointPage extends FourLinePage {
         this.mainPage.popPage(this);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.close(null);
         return true;
     }
@@ -76,7 +76,7 @@ export class DuplicateWaypointPage extends FourLinePage {
      * CRSR does nothing; the cursor stays on. With the cursor on, MainPage gives the knobs, the pulled inner knob
      * too, to the list, and never pops the page for a knob
      */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return true;
     }
 
@@ -84,15 +84,15 @@ export class DuplicateWaypointPage extends FourLinePage {
      * No stop at the mode field of the frame: the outer knob stops at row 1 (the KLN 89 trainer, 2026-12-08; design of
      * session 13, section 8.2)
      */
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.result(null);
         super.destroy();
     }

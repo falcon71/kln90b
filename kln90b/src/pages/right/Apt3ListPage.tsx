@@ -66,7 +66,7 @@ export class Apt3ListPage extends WaypointPage<AirportFacility> {
         </div>);
     }
 
-    public changeFacility(fac: string | AirportFacility) {
+    public override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         this.currentPage = 0;
         const facility = unpackFacility(this.facility);
@@ -82,7 +82,7 @@ export class Apt3ListPage extends WaypointPage<AirportFacility> {
         this.isVisible = visible;
     }
 
-    protected redraw() {
+    protected override redraw() {
         if (this.facility === null) {
             this.ref.instance.classList.add("d-none");
         } else {

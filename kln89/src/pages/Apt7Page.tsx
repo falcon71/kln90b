@@ -218,17 +218,17 @@ export class Apt7Page extends AptPage {
     }
 
     /** A new airport, or an ident without a match: its screens at once, which the status column reads before this page's tick */
-    protected changeFacility(facility: AirportFacility | null, ident: string): void {
+    protected override changeFacility(facility: AirportFacility | null, ident: string): void {
         super.changeFacility(facility, ident);
         this.syncLists();
     }
 
-    public showLastPage(): void {
+    public override showLastPage(): void {
         super.showLastPage();
         this.lastForNextAirport = this.facility === null || this.facility !== this.listFor;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.syncLists();
         this.lastForNextAirport = false;
         this.children.get('word').text = this.typeWord();
@@ -236,7 +236,7 @@ export class Apt7Page extends AptPage {
     }
 
     /** CRSR, and `D Base` / `Expire` when it turns the cursor on while the data base is not current (5-1; the trainer) */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         const wasOn = this.isCursorActive();
         const handled = super.cursorPressed();
         if (!wasOn && this.isCursorActive() && !this.props.database.isAiracCurrent()) {
@@ -249,12 +249,12 @@ export class Apt7Page extends AptPage {
      * Cells 16 and 17 of the ACT row, blank: the type's word follows in 18 to 21 as an element of its own (rowZero), since
      * it changes with the screen while the ACT row is drawn once (WaypointPage.rowZero)
      */
-    protected actValue(facility: AirportFacility): string {
+    protected override actValue(facility: AirportFacility): string {
         return '  ';
     }
 
     /** On ACT 7 the ACT row with the type's word in cells 18 to 21 (the trainer, F1); the page's own row on APT 7 */
-    protected rowZero(plain: VNode): VNode {
+    protected override rowZero(plain: VNode): VNode {
         if (!this.isAct() || this.facility === null) {
             return super.rowZero(plain);
         }
@@ -288,7 +288,7 @@ export class Apt7Page extends AptPage {
         );
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.alive = false;
         super.destroy();
     }

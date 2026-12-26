@@ -45,7 +45,7 @@ export class VorFreqEditor extends Editor<number> {
         return Promise.resolve(newValue);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.dotRef)) {
             return;

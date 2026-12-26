@@ -137,7 +137,7 @@ export class List implements UiElement {
  * Used on APT 7 and APT 8 pages. The last item is always visible
  */
 export class LastItemAlwaysVisibleList extends List {
-    protected getRowChild(row: number): UiElement | null {
+    protected override getRowChild(row: number): UiElement | null {
         const childList = this.children.getall();
         if (row !== this.height - 1 || this.isLastElementInView(childList.length)) {
             return super.getRowChild(row);
@@ -146,7 +146,7 @@ export class LastItemAlwaysVisibleList extends List {
         return childList[childList.length - 1];
     }
 
-    protected calculateRequiredScrollIdx(focusedIdx: number) {
+    protected override calculateRequiredScrollIdx(focusedIdx: number) {
         const childList = this.children.getall();
         let requiredScrollIdx = this.scrollIdx;
         if (focusedIdx < requiredScrollIdx) {
@@ -175,5 +175,5 @@ export class LastItemAlwaysVisibleList extends List {
  */
 export class Apt8IafList extends LastItemAlwaysVisibleList {
 
-    protected classes = "apt-8-iaf-list";
+    protected override classes = "apt-8-iaf-list";
 }

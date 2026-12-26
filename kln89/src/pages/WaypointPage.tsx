@@ -448,7 +448,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * page also by its number: only the active copy of a waypoint FPL 0 holds twice, and a Direct To target outside the
      * plan only while the active waypoint is outside the plan (KLN 89 4-11; the KLN 89 trainer, 2026-11-27, #491)
      */
-    public showsActiveWaypoint(): boolean {
+    public override showsActiveWaypoint(): boolean {
         const shown = this.facility;
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
         const active = activeWaypoint.getActiveWpt();
@@ -474,7 +474,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     }
 
     /** The waypoint shown, the default of the Direct To page (3-33; the KLN 89 trainer, 2026-12-06: VOR 1, APT 1) */
-    public shownWaypoint(): Facility | null {
+    public override shownWaypoint(): Facility | null {
         return this.facility;
     }
 
@@ -533,11 +533,11 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         this.changeFacility(facility, ident);
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return this.scanEvent(-1);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return this.scanEvent(1);
     }
 
@@ -715,7 +715,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         this.changeFacility(facility, facility.icaoStruct.ident);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.restoreIfFresh();
         const state = this.state();
         //The page is built before the page left gives its waypoint back for an ident without a match (destroy), so the
@@ -766,7 +766,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * Leaving the page, by a page change or a power-off: the answers that are still to come change nothing, and an ident
      * without a match gives way to the last waypoint the page showed
      */
-    public destroy(): void {
+    public override destroy(): void {
         this.selector().cancel();
         this.scanHandler.cancel();
         this.restoreCount++;

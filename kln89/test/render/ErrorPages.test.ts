@@ -10,7 +10,7 @@ afterEach(() => {
 
 /** A page whose display tick throws */
 class TickThrowsTestPage extends NoFieldTestPage {
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         throw new Error('the tick failed');
     }
 }
@@ -19,7 +19,7 @@ class TickThrowsTestPage extends NoFieldTestPage {
 class FirstTickThrowsTestPage extends NoFieldTestPage {
     private thrown = false;
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (!this.thrown) {
             this.thrown = true;
             throw new Error('the first tick failed');
@@ -30,7 +30,7 @@ class FirstTickThrowsTestPage extends NoFieldTestPage {
 
 /** A page whose handler of the inner knob throws */
 class KnobThrowsTestPage extends NoFieldTestPage {
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         throw new Error('the knob failed');
     }
 }

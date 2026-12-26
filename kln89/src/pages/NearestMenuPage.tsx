@@ -31,7 +31,7 @@ class MenuChoice extends Button {
         }, CursorLook.UnderlineStaysLit);
     }
 
-    enter(): Promise<EnterResult> {
+    override enter(): Promise<EnterResult> {
         this.chosen();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
@@ -102,7 +102,7 @@ export class NearestMenuPage extends FourLinePage {
     }
 
     /** CRSR does nothing; the cursor stays on (the trainer, 2026-12-06) */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return true;
     }
 
@@ -110,17 +110,17 @@ export class NearestMenuPage extends FourLinePage {
      * OBS changes the mode and keeps the cursor on the choice, the course not underlined (the KLN 89 trainer, 2026-12-08;
      * design of session 13, section 3a). The menu takes the stop at the mode field all the same
      */
-    public obsMovesCursor(): boolean {
+    public override obsMovesCursor(): boolean {
         return false;
     }
 
     /** CLR returns to the page before, with its cursor off (the trainer, 2026-12-06) */
-    public clear(): boolean {
+    public override clear(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
@@ -128,7 +128,7 @@ export class NearestMenuPage extends FourLinePage {
      * MSG drops the menu, so that the second MSG returns to the page beneath (a call of the design of session 8b,
      * section 7.4). NRST on the menu pops it before it asks this (MainPage.nearestPressed)
      */
-    public closesForNearestMenu(): boolean {
+    public override closesForNearestMenu(): boolean {
         return true;
     }
 

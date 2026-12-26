@@ -99,7 +99,7 @@ export class SuperNav5Page extends SevenLinePage {
         </div>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
         this.redraw();
     }
@@ -112,7 +112,7 @@ export class SuperNav5Page extends SevenLinePage {
         return this.props.hardware.isScanPulled && !this.rCursorController.cursorActive;
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.isScanWindowShown()) {
             const didSomething = this.children.get("directTo").clear();
             if (!didSomething) {
@@ -134,11 +134,11 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return this.children.get("directTo").scanRight();
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return this.children.get("directTo").scanLeft();
     }
 
@@ -147,7 +147,7 @@ export class SuperNav5Page extends SevenLinePage {
         return this.children.get("directTo").getDirectToTarget();
     }
 
-    public enter(): boolean {
+    public override enter(): boolean {
         if (this.isScanWindowShown() && this.children.get("directTo").enter()) {
             return true;
         }

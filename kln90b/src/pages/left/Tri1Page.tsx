@@ -82,7 +82,7 @@ export class Tri1Page extends SixLineHalfPage {
     }
 
     /** About once a second while shown: every fourth display tick (#528) */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.ticks = (this.ticks + 1) % RECOMPUTE_EVERY_TICKS;
         if (this.ticks === 0) {

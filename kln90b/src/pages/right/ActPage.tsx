@@ -47,7 +47,7 @@ export class ActPagePage extends WaypointPage<Facility> {
     private readonly innerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
 
-    constructor(public props: PageProps) {
+    constructor(public override props: PageProps) {
         super(ActPagePage.buildProps(props));
         this.shownLeg = this.activeIdx === -1 ? null : props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
 
@@ -110,7 +110,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         return this.props.scanLists.aptScanlist; //Doesn't really matter, we disable scanning anyway by overwriting the scan methods
     }
 
-    scanLeft(): boolean {
+    override scanLeft(): boolean {
         if (this.activeIdx === -1) {
             return false;
         }
@@ -123,7 +123,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         return true;
     }
 
-    scanRight(): boolean {
+    override scanRight(): boolean {
         if (this.activeIdx === -1) {
             return false;
         }
@@ -140,28 +140,28 @@ export class ActPagePage extends WaypointPage<Facility> {
      * NO ACTIVE WAYPOINT shows no field, so the hidden SupPage placeholder behind it must not take the cursor, ENT or CLR:
      * CRSR would show the cursor with nothing to edit, and ENT would act on its USER POS? (#492)
      */
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         if (this.facility === null) {
             return false;
         }
         return this.pageTreeController.currentPage.isEnterAccepted();
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         if (this.facility === null) {
             return Promise.resolve(EnterResult.Not_Handled);
         }
         return this.pageTreeController.currentPage.enter();
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.facility === null) {
             return false;
         }
         return this.pageTreeController.currentPage.clear();
     }
 
-    public getCursorController(): CursorController {
+    public override getCursorController(): CursorController {
         if (this.facility === null) {
             return NO_CURSOR_CONTROLLER;
         }
@@ -176,7 +176,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         throw new Error("No nearestLists either");
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
 
         const expectedWaypoint = this.getExpectedActiveWaypoint();
@@ -195,7 +195,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         }
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (this.facility === null) {
             this.noActiveRef.instance.classList.remove("d-none");
             this.innerRef.instance.classList.add("d-none");

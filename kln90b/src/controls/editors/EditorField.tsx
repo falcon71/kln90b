@@ -116,15 +116,15 @@ export class AlphabetEditorField extends EditorField {
  */
 export class FirstIdentEditorField extends AlphabetEditorField {
 
-    incrementChar() {
+    override incrementChar() {
         this.value = this.value === null || this.value >= this.charset.length - 1 ? 1 : this.value + 1;
     }
 
-    decrementChar() {
+    override decrementChar() {
         this.value = this.value === null || this.value <= 1 ? this.charset.length - 1 : this.value - 1;
     }
 
-    public keyboard(key: string): boolean {
+    public override keyboard(key: string): boolean {
         return key !== ' ' && super.keyboard(key);
     }
 }
@@ -180,15 +180,15 @@ export class NumberEditorField extends EditorField {
  */
 export class LatitudeTensEditorField extends NumberEditorField {
 
-    incrementChar() {
+    override incrementChar() {
         this.value = this.value === null || this.value >= 8 ? 0 : this.value + 1;
     }
 
-    decrementChar() {
+    override decrementChar() {
         this.value = this.value === null ? 0 : this.value <= 0 ? 8 : this.value - 1;
     }
 
-    public keyboard(key: string): boolean {
+    public override keyboard(key: string): boolean {
         return key !== '9' && super.keyboard(key);
     }
 }
@@ -212,7 +212,7 @@ export class RunwaySurfaceEditorField extends EditorField {
     /**
      * #109: the keyboard is the project's own feature; H selects HRD and S selects SFT
      */
-    public keyboard(key: string): boolean {
+    public override keyboard(key: string): boolean {
         const idx = this.charset.findIndex(surface => surface[0] === key);
         if (idx === -1) {
             return super.keyboard(key);

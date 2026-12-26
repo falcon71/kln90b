@@ -67,7 +67,7 @@ export abstract class FplPage extends SixLineHalfPage {
     /**
      * 4-5
      */
-    public clear(): boolean {
+    public override clear(): boolean {
         if (!this.cursorController.cursorActive) {
             this.children.get("wptList").askDeleteAll();
             return true;

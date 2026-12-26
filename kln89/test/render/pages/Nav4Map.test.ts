@@ -671,7 +671,7 @@ describe('NAV 4: heading up (3-43; design of session 16, section 14)', () => {
 describe('NAV 4: the boxes of its text (the KLN 89 trainer, 2026-12-08, sections 9 and 11, F4)', () => {
     /** NAV 4 with the box of the scan field, which Task 12's scan hands to the map: cells 17 to 22 of shifted row 3 */
     class BoxedNav4Page extends Nav4Page {
-        protected clearBoxes(): readonly ClearBox[] {
+        protected override clearBoxes(): readonly ClearBox[] {
             return [[70, 31, 42, 9]];
         }
     }

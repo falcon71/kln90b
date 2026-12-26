@@ -10,14 +10,14 @@ const managerJob = (list: FacilityLoaderScanlist) => (list as unknown as { listM
 
 /** A sim that returns every match, whatever maxItems asks for */
 class IgnoringMaxItemsClient extends MemoryFacilityClient {
-    public searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, _maxItems?: number): Promise<IcaoValue[]> {
+    public override searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, _maxItems?: number): Promise<IcaoValue[]> {
         return super.searchByIdentWithIcaoStructs(filter, ident, 1_000_000);
     }
 }
 
 /** A sim that returns new ICAO objects for every search, as Coherent does */
 class FreshCopyClient extends MemoryFacilityClient {
-    public searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
+    public override searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
         return super.searchByIdentWithIcaoStructs(filter, ident, maxItems).then(r => r.map(i => ICAO.value(i.type, i.region, i.airport, i.ident)));
     }
 }

@@ -94,11 +94,11 @@ export class MessagePage extends FullScreenPage {
     }
 
     /** Whether MainPage keeps the page bar of the page beneath: while the page lists messages, not with `No Message` */
-    public keepsPageBar(): boolean {
+    public override keepsPageBar(): boolean {
         return this.pages.length > 0;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.shownPages <= this.currentPage && this.currentPage < this.pages.length) {
             const active = this.props.messageHandler.getMessages();
             for (const message of this.pages[this.currentPage]) {
@@ -111,7 +111,7 @@ export class MessagePage extends FullScreenPage {
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const text = this.rows().join('\n');
         if (this.ref.instance.textContent !== text) {
             this.ref.instance.textContent = text;

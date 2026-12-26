@@ -92,7 +92,7 @@ export class Sta5Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.refreshDefaultEta();
         this.showBars();
         super.tick(blink);

@@ -79,7 +79,7 @@ export class PowerOnPage extends DisplayComponent<PowerOnPageProps> implements P
         }
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.destroyed = true;
         if (this.timer !== null) {
             window.clearTimeout(this.timer);

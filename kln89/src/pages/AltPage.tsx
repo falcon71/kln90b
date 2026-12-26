@@ -72,32 +72,32 @@ export abstract class AltPage extends FourLinePage {
         this.cursorController.focusField(this.openingField());
     }
 
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return this.isCursorActive() ? null : this.pageId().padEnd(STATUS_COLUMNS, ' ');
     }
 
     /** NRST drops the page, so that CLR on the menu returns to the page beneath (A5); ALT over it, MainPage.altPressed */
-    public closesForNearestMenu(): boolean {
+    public override closesForNearestMenu(): boolean {
         return true;
     }
 
     /** MSG keeps the page beneath the message page, whose second MSG returns to it (A5) */
-    public closesForMessagePage(): boolean {
+    public override closesForMessagePage(): boolean {
         return false;
     }
 
     /** MSG leaves the cursor on, so that the second MSG returns to the page with its cursor on its field (A5) */
-    public keepsCursorUnderMessagePage(): boolean {
+    public override keepsCursorUnderMessagePage(): boolean {
         return true;
     }
 
     /** The inner knob with the cursor off swaps the two pages, either way (A4) */
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         this.swap();
         return true;
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         this.swap();
         return true;
     }
@@ -111,11 +111,11 @@ export abstract class AltPage extends FourLinePage {
      * The pulled inner knob with the cursor off closes the page and acts on the page beneath, as the outer knob does (a
      * call). With the cursor on the turn goes to the field as the pushed knob's (MainPage; the trainer, B: the barometer)
      */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_LEFT);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_RIGHT);
     }
 
@@ -221,7 +221,7 @@ export class Alt1Page extends AltPage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         const c = this.children;
         const metric = this.baroMetric();
@@ -508,7 +508,7 @@ export class Alt2Page extends AltPage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         //4-18 figure 4-63: the cursor brought onto the vertical speed starts VNAV; resting there does not (the KLN 90B's
         //Nav4Page.tick). Here, before anything is drawn, so that this tick shows the started path
         const focused = this.verticalSpeedFocused();

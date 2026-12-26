@@ -426,7 +426,7 @@ class SteppingInt1Page extends Int1Page {
         super(props);
     }
 
-    protected scanlist(): Scanlist {
+    protected override scanlist(): Scanlist {
         const idents = this.idents;
         return {
             isEmpty: () => false,

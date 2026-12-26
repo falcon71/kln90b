@@ -36,7 +36,7 @@ export abstract class MakeRoomPage extends SixLineHalfPage {
      * The question is an open entry (#222, #380): it takes CLR before the right page, which holds an open entry itself
      * while APT 7 or APT 8 is on a selection step (#383), so CLR cancels the question instead of stepping the load back
      */
-    public hasOpenEntry(): boolean {
+    public override hasOpenEntry(): boolean {
         return true;
     }
 
@@ -51,12 +51,12 @@ export abstract class MakeRoomPage extends SixLineHalfPage {
         </pre>);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.onCancel();
         return true;
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.onCancel();
         return true;
     }

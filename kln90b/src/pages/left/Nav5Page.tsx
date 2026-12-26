@@ -59,12 +59,12 @@ export class Nav5Page extends SixLineHalfPage {
         </div>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         if (!this.props.sensors.in.gps.isValid()) {
             this.children.get("canvas").clear();
             return;

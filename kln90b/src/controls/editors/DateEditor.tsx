@@ -51,7 +51,7 @@ export class DateEditor extends Editor<TimeStamp> {
         return Promise.resolve(newDate);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.space1Ref, this.space2Ref)) {
             return;

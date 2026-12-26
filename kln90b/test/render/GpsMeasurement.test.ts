@@ -24,7 +24,7 @@ class RecordingMeasurement extends ExactMeasurement {
     /** Per update: the sim time it got, and E:ABSOLUTE TIME in seconds at the call */
     public readonly times: [number, number][] = [];
 
-    public update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
+    public override update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
         this.calls.push('update');
         this.times.push([simTimeS, SimVar.GetSimVarValue('E:ABSOLUTE TIME', 'seconds')]);
         this.last = {
@@ -34,7 +34,7 @@ class RecordingMeasurement extends ExactMeasurement {
         super.update(simTimeS, truthLat, truthLon, inputs);
     }
 
-    public restart(): void {
+    public override restart(): void {
         this.calls.push('restart');
         super.restart();
     }
@@ -42,7 +42,7 @@ class RecordingMeasurement extends ExactMeasurement {
 
 /** A receiver that is 3 NM north of the truth: whatever the unit shows or compares at that offset came from the strategy */
 class NorthOffsetMeasurement extends ExactMeasurement {
-    public update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
+    public override update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
         super.update(simTimeS, truthLat, truthLon, inputs);
         this.lat = truthLat + 3 / 60;
     }
@@ -50,7 +50,7 @@ class NorthOffsetMeasurement extends ExactMeasurement {
 
 /** A receiver with a ground speed and a track of its own, far from those of the sim (0 kt, no move) */
 class FixedVelocityMeasurement extends ExactMeasurement {
-    public update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
+    public override update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
         super.update(simTimeS, truthLat, truthLon, inputs);
         this.groundspeedKt = 77;
         this.trackTrue = 123;

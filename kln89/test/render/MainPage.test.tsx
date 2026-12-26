@@ -22,7 +22,7 @@ class TwoScreensTestPage extends treeClass('SET', 2) {
     readonly pageNumber = 3;
     readonly children = NO_CHILDREN;
     readonly cursorController = new CursorController(NO_CHILDREN);
-    numPages = 2;
+    override numPages = 2;
 
     render(): VNode {
         return (<pre>{'A' + ' '.repeat(15) + '\n\n\n' + ' '.repeat(15) + 'Z'}</pre>);

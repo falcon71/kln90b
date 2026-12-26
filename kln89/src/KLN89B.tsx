@@ -30,15 +30,15 @@ import {ELEMENT_NAME, TEMPLATE_ID} from "./BorrowedIdentity";
 class KLN89B extends BaseInstrument {
     private readonly core = new KLN89BCore(SIM_PLATFORM);
 
-    get templateID(): string {
+    override get templateID(): string {
         return TEMPLATE_ID;
     }
 
-    get isInteractive(): boolean {
+    override get isInteractive(): boolean {
         return true;
     }
 
-    Init(): void {
+    override Init(): void {
         super.Init();
 
         // noinspection JSIgnoredPromiseFromCall
@@ -46,11 +46,11 @@ class KLN89B extends BaseInstrument {
     }
 
     /** The sim calls it when a sound the instrument asked for has played; the tone generator plays the next tone */
-    public onSoundEnd(soundEventId: Name_Z): void {
+    public override onSoundEnd(soundEventId: Name_Z): void {
         this.core.onSoundEnd(soundEventId);
     }
 
-    onInteractionEvent(args: Array<string>): void {
+    override onInteractionEvent(args: Array<string>): void {
         super.onInteractionEvent(args);
         this.core.onInteractionEvent(args);
     }

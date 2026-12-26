@@ -194,7 +194,7 @@ class ListCursorController extends CursorController {
         super(children);
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         if (this.cursorActive && this.cursorField === VISIBLE_ROWS - 1 && this.list.scroll(1)) {
             this.dropQuestion();
             return true;
@@ -202,7 +202,7 @@ class ListCursorController extends CursorController {
         return super.outerRight();
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         if (this.cursorActive && this.cursorField === 0 && this.list.scroll(-1)) {
             this.dropQuestion();
             return true;
@@ -347,7 +347,7 @@ export abstract class WaypointListPage extends FourLinePage {
         );
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.subscriptions.forEach(subscription => subscription.destroy());
         super.destroy();
     }

@@ -88,7 +88,7 @@ export class Cal7Page extends SixLineHalfPage {
         </pre>);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (this.wpt === null) {
             this.children.get("rise").time = null;
             this.children.get("set").time = null;

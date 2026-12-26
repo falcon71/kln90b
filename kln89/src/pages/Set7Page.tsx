@@ -117,7 +117,7 @@ export class Set7Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         const c = this.children;
         const detail = this.props.userSettings.getSetting('airspaceAlertEnabled').get();
