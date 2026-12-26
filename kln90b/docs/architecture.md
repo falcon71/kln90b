@@ -970,8 +970,8 @@ Flightplan really is dead simple".
   (`TurnPlan.AT_LEAD`/`AT_ABEAM`, where the turn starts) belong to the active waypoint: they are cleared when the active
   leg changes (`setActiveIdx` with a new index), by `clearTurnStack()` and by `VolatileMemory.reset`; an edit in front of
   the active leg moves its index and keeps them (#440, below). The turn stack itself survives the
-  sequencing, because the turn onto the next leg is still being flown; an abeam turn on it becomes its run-out then
-  (`TurnStackEntry.runOut`, #406, below).
+  sequencing, because the turn onto the next leg is still being flown; a turn left over
+  from the waypoint before does not outlive that change (#624).
 - A change of the following leg also resets part of that state (#408). `ActiveWaypoint` remembers the instance of the
   leg after the active waypoint (`followingLeg`, set again by every `setActiveIdx`), and `assertToMatchesFplIdx()`
   compares it by instance once the active leg has matched, also for a Direct To to an FPL 0 waypoint. When it differs
@@ -1120,20 +1120,19 @@ sim.
     - On `AT_LEAD` the turn starts at the turn point along the track, whatever the cross track is by then, up to the limit above.
     - On `AT_ABEAM` it starts at the abeam line (TO turns FROM) as the abeam turn, a turn of no size: one
       `TurnStackEntry` with `abeamTurnSign` set, whose XTK is that sign times the distance to the waypoint (FLY L for a
-      left turn) and whose DTK is the next leg's. No end-of-turn test pops it. Roll steering steers on the next leg at
-      once (the aircraft is farther from a circle of no size than its radius). This is the real unit's dogleg: it only
-      happens when a waypoint is passed off course, and a default autopilot coupled then steers back toward
-      the waypoint until the bisector.
-    - When its waypoint is sequenced, `ActiveWaypoint.setActiveIdx` replaces the abeam turn by its run-out
-      (`TurnStackEntry.runOut`, `isRunOut`, #406): an entry whose path and DTK path are the new leg and whose switch
-      point is the old waypoint. So XTK and DTK are the new leg's, and the entry on the stack keeps the waypoint alert
-      on. It ends (`NavCalculator.isPastEndOfRunOut`) once the aircraft is past the abeam line of the old waypoint on
-      the new leg, within the tick ahead: the far end of a turn of no size, as the turn circle ends at its far end
-      (checked in the KLN 89 trainer, 2026-10-27: no track angle, cross track or time ends it). It also ends at the
-      limit of the cross track. It stands for the leg that was active when it was made, so
-      any later change of the active index drops it: the next waypoint's own turn replaces it like any leftover turn, a
-      sequencing of the next waypoint without a turn of its own drops it (`setActiveIdx`), and a Direct To clears it
-      with the stack. Leftover turn circles are kept as before. Roll steering does not treat it as a turn circle.
+      left turn) and whose DTK is the next leg's. It does not end before its waypoint is sequenced. Roll steering steers on the next leg at
+      once (`steerOnPathForDtk`). On the inside of the turn, where the bisector comes first, there is none (#624). This is the real unit's dogleg: it only
+      happens when a waypoint is passed off course or at 50 kt and below, and a default autopilot coupled then steers back toward
+      the waypoint until the turn ends.
+    - When its waypoint is sequenced the abeam turn stays on the stack as its run-out (#406), which keeps the waypoint alert on. The
+      DTK is the new leg's, and the XTK stays the distance to the old waypoint (#624, checked in the KLN 89 trainer, 2026-11-30 and
+      2026-12-26). It ends (`NavCalculator.isPastEndOfRunOut`) once the aircraft is past the abeam line of the old waypoint on
+      the new leg, the far end of a turn of no size, as the turn circle ends at its far end
+      (checked in the KLN 89 trainer, 2026-10-27 and 2026-12-26: no track angle, cross track or time ends it), and where its XTK is that of the new
+      leg. It also ends at the limit of the cross track. Any turn left over from a waypoint stands for the leg that was active when
+      its waypoint was sequenced, so a later change of the active index drops it (`setActiveIdx`): the next waypoint's own turn
+      replaces it, a sequencing of the next waypoint without a turn of its own drops it, and a Direct To clears it
+      with the stack. Roll steering steers on the new leg.
     - A capped turn is flown on the tighter circle that is tangent to both legs at the lead (radius lead / tan(θ/2)). The
       aircraft cannot fly that circle at 25° of bank, so it lags it. An uncapped turn uses the circle of radius r.
     - At the start of the turn plan's turn it pushes two `TurnStackEntry`s: the pre-turn straight segment (the roll-in)
@@ -1281,8 +1280,8 @@ comment gives the sources for the 1 Hz rate.
   error (the framework's `LNavRollSteerComputer`), at most `MAX_BANK_ANGLE` (25).
 - On a curved path (turn circle, DME arc) the bank the circle needs at the ground speed is added, in full on the path
   and fading out within one turn radius at 25 degrees of bank.
-- On the circle of an anticipated turn (`turnStack[0].path`, not a DME arc, nor the run-out of an abeam turn, whose
-  path is the new leg, #406) the command never banks against the turn; that side is held at 0, so an aircraft inside
+- On the circle of an anticipated turn (`turnStack[0].path`, not a DME arc, nor an abeam turn, which
+  steers on the next leg) the command never banks against the turn; that side is held at 0, so an aircraft inside
   the turn near its start gets no wrong-way bank (#100).
 - Beyond 150 degrees of track error the turn direction is latched: the shorter way when the error first exceeds 150
   (`navPage.rollSteeringLatch`, with a copy of the path it was chosen on), so a turn does not reverse while the error

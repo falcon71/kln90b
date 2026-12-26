@@ -290,13 +290,13 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
         expect(flight.nav.activeIdent).toBe('SPB');
         expect(angleBetween(courseDeg(ABC_POS, flight.aircraft), 60)).toBeLessThan(3);
 
-        // The abeam turn became the run-out of ABC on the leg to SPB (#406), a leftover of the previous waypoint and not
+        // The abeam turn at ABC runs out on the leg to SPB (#406), a leftover of the previous waypoint and not
         // SPB's own turn: an edit of the leg after SPB keeps it, and the alert with it (the design, section 2.3; the
         // design's call, not flown in the trainer). This pilot flies on along 090, away from the abeam line of ABC on
-        // that leg, so the run-out lasts until the aircraft is 4.0 NM from the leg, more than a minute
+        // that leg, so the run-out lasts until the aircraft is 4.0 NM from ABC, more than a minute
         expect(turnStackLength(flight.unit)).toBe(1);
         const runOut = aw.turnStack[0];
-        expect(runOut.isRunOut).toBe(true);
+        expect(runOut.abeamTurnSign).not.toBeNull();
         insertLeg(flight.unit, 3, spr);
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe('SPB');
@@ -344,7 +344,7 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
         expect(flight.nav.activeIdent).toBe('SPB');
         expect(angleBetween(courseDeg(ABC_POS, flight.aircraft), 60)).toBeLessThan(3);
         expect(turnStackLength(flight.unit)).toBe(1);
-        expect(aw.turnStack[0].isRunOut).toBe(true);
+        expect(aw.turnStack[0].abeamTurnSign).not.toBeNull();
         expect(angleBetween(flight.nav.dtkTrue, 210)).toBeLessThan(1);
     });
 
@@ -364,7 +364,7 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
         expect(bearing, 'precondition: before the line 060, where both legs are nearest at ABC').toBeLessThan(58);
         const entries = [...aw.turnStack];
         expect(entries.length, 'precondition: the run-out of the abeam turn').toBe(1);
-        expect(entries[0].isRunOut).toBe(true);
+        expect(entries[0].abeamTurnSign).not.toBeNull();
         const xtkBefore = flight.nav.xtkNm!;
 
         insertLeg(flight.unit, 3, kccc);
@@ -427,7 +427,7 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(flight.nav.activeIdent, 'precondition: KBBB is active').toBe('KBBB');
         expect(aw.getActiveFplIdx(), 'precondition: KBBB is leg 2').toBe(2);
         expect(turnStackLength(flight.unit), 'precondition: the turn of ABC is on the stack').toBeGreaterThan(0);
-        expect(aw.turnStack.some(entry => entry.isRunOut), 'precondition: a turn circle, not a run-out').toBe(false);
+        expect(aw.turnStack.some(entry => entry.abeamTurnSign !== null), 'precondition: a turn circle, not a run-out').toBe(false);
         return {...booted, entries: [...aw.turnStack]};
     }
 
@@ -532,7 +532,7 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(aw.getActiveFplIdx(), 'precondition: KBBB is leg 2, from ABC').toBe(2);
         expect(turnStackLength(flight.unit)).toBe(1);
         const runOut = aw.turnStack[0];
-        expect(runOut.isRunOut).toBe(true);
+        expect(runOut.abeamTurnSign).not.toBeNull();
         await flight.fly(1);
         expect(aw.turnStack[0], 'precondition: the run-out lasts').toBe(runOut);
 

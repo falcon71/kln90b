@@ -738,27 +738,25 @@ describe('the turn start off course on the leg (#157)', () => {
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 5, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(angleBetween(courseDeg(W_POS, flight.aircraft), 95)).toBeLessThan(3);
-        // #406: the abeam turn becomes the run-out of WWW on the leg to KBBB, which keeps the alert on until the aircraft
+        // #406: the abeam turn runs out on the leg to KBBB, which keeps the alert on until the aircraft
         // is past the abeam line of WWW on that leg (checked in the KLN 89 trainer, 2026-10-27, docs/kln89-trainer-record.md;
         // this test expected the alert to go off at the sequencing before). This pilot flies on along 065, away from that
-        // line, so the run-out ends only once the aircraft is more than 4.0 NM from the leg to KBBB (the design's call,
-        // not flown in the trainer)
+        // line, so the run-out ends only once the aircraft is more than 4.0 NM from WWW, the limit of every turn (#614, #624)
         expect(turnStackLength(flight.unit)).toBe(1);
         expect(flight.nav.waypointAlert).toBe(true);
         await flight.flyUntil(() => !flight.nav.waypointAlert, {timeout: 120, description: 'the run-out of WWW ended'});
         expect(flight.nav.activeIdent).toBe('KBBB');
-        const offNext = Math.abs(crossTrackNm(flight.aircraft, W_POS, NEXT));
-        expect(offNext).toBeGreaterThan(4.0 - POSITION_TOLERANCE_NM);
-        // Within the calculation after the aircraft went beyond 4.0 NM: on 065 it moves away from the leg on 305 by
-        // sin 120° of a tick per calculation
-        expect(offNext).toBeLessThan(4.0 + TICK_NM * Math.sin(120 * DEG) + POSITION_TOLERANCE_NM);
+        // In the calculation after the one beyond 4.0 NM
+        const toWww = distanceNm(flight.aircraft, W_POS);
+        expect(toWww).toBeGreaterThan(4.0 - POSITION_TOLERANCE_NM);
+        expect(toWww).toBeLessThan(4.0 + 2 * TICK_NM + POSITION_TOLERANCE_NM);
         expect(turnStackLength(flight.unit)).toBe(0);
     });
 
     // #406: after an abeam turn the alert ends where the turn in use ends, the abeam line of the waypoint on the new leg:
     // not at the sequencing, nor at a track angle, a cross track or a time (checked in the KLN 89 trainer, 2026-10-27,
     // docs/kln89-trainer-record.md and kln89-trainer-data/2026-10-27/report.md: the 2026-10-20 runs R2 and R6 re-read,
-    // 53 s and 41 s after the sequencing, and run a8). Until then line 2 shows the XTK of the new leg (R6)
+    // 53 s and 41 s after the sequencing, and run a8). Until then line 2 shows the distance to the waypoint (#624, 2026-11-30, 2026-12-26)
     it('keeps the alert after an abeam turn until the aircraft is past the waypoint\'s abeam line on the next leg (KLN 89 trainer, 2026-10-27, R2, R6, a8; #406)', async () => {
         const {flight, aw} = await boot(ABEAM_PASS, onToNextPilot(), NEXT, 20, 40, GS, false);
         let planAtWww: TurnPlan | null = null;
@@ -771,12 +769,10 @@ describe('the turn start off course on the leg (#157)', () => {
         // outside bisector the aircraft is as far from the new leg as from the inbound one (at most 4 NM) and projects
         // before the old waypoint's abeam line on the new leg
         expect(turnStackLength(flight.unit)).toBe(1);
-        expect(aw.turnStack[0].isRunOut).toBe(true);
+        expect(aw.turnStack[0].abeamTurnSign).not.toBeNull();
 
-        // Sampled once a second from the sequencing until the alert is off. The run-out ends with the abeam line within
-        // the tick ahead, as a turn circle ends (the trainer's R2, R6 and a10 ended 0.02 to 0.17 NM before the line): the
-        // alert is on while the line is more than a tick ahead, and off in the calculation after that, within one tick
-        // before the line or on it
+        // Sampled once a second from the sequencing until the alert is off: on up to the abeam line, and off in the first
+        // calculation past it (the KLN 89 trainer, 2026-12-26: 0.02 NM past it)
         const samples: string[] = [];
         for (let s = 0; ; s++) {
             const nav = flight.nav;
@@ -786,17 +782,15 @@ describe('the turn start off course on the leg (#157)', () => {
             if (!nav.waypointAlert) break;
             expect(s, samples.join(' ')).toBeLessThan(120);
             expect(nav.activeIdent).toBe('KBBB');
-            expect(along, samples.join(' ')).toBeLessThan(-TICK_NM + POSITION_TOLERANCE_NM);
-            // Signed: the XTK of the leg to KBBB, positive right of it (FLY L), where the aircraft comes from (the outside
-            // of the left turn at WWW)
-            expect(crossTrackNm(pos, W_POS, NEXT), samples.join(' ')).toBeGreaterThan(0);
-            expect(Math.abs(nav.xtkNm! - crossTrackNm(pos, W_POS, NEXT)), samples.join(' ')).toBeLessThan(0.02);
+            expect(along, samples.join(' ')).toBeLessThan(POSITION_TOLERANCE_NM);
+            // Signed: the distance to WWW, positive for the left turn (FLY L)
+            expect(Math.abs(nav.xtkNm! - distanceNm(pos, W_POS)), samples.join(' ')).toBeLessThan(0.02);
             expect(angleBetween(nav.dtkTrue, NEXT), samples.join(' ')).toBeLessThan(1);
             await flight.fly(1);
         }
         const alongAtEnd = alongPastOnNext(flight.aircraft);
-        expect(alongAtEnd, samples.join(' ')).toBeGreaterThanOrEqual(-TICK_NM - POSITION_TOLERANCE_NM);
-        expect(alongAtEnd, samples.join(' ')).toBeLessThan(POSITION_TOLERANCE_NM);
+        expect(alongAtEnd, samples.join(' ')).toBeGreaterThanOrEqual(-POSITION_TOLERANCE_NM);
+        expect(alongAtEnd, samples.join(' ')).toBeLessThan(TICK_NM + POSITION_TOLERANCE_NM);
         expect(samples.length - 1, 'seconds of alert after the sequencing (R6: 41 s, R2: 53 s)').toBeGreaterThanOrEqual(5);
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(turnStackLength(flight.unit)).toBe(0);
@@ -828,7 +822,7 @@ describe('the turn start off course on the leg (#157)', () => {
             expect(s, samples.join(' ')).toBeLessThan(60);
             expect(flight.nav.activeIdent, samples.join(' ')).toBe('KBBB');
             expect(flight.nav.waypointAlert, samples.join(' ')).toBe(true);
-            runOutBefore = turnStackLength(flight.unit) === 1 && aw.turnStack[0].isRunOut;
+            runOutBefore = turnStackLength(flight.unit) === 1 && aw.turnStack[0].abeamTurnSign !== null;
             await flight.fly(1);
         }
         expect(runOutBefore, 'precondition: the run-out on the stack in the calculation before KBBB\'s turn starts').toBe(true);
@@ -841,7 +835,7 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(flight.nav.waypointAlert).toBe(true);
         expect(turnStackLength(flight.unit)).toBeGreaterThan(0);
-        expect(aw.turnStack.every(e => !e.isRunOut), 'nothing of the run-out under the new turn').toBe(true);
+        expect(aw.turnStack.every(e => e.abeamTurnSign === null), 'nothing of the run-out under the new turn').toBe(true);
     });
 
     // A run-out stands for the leg that was active when it was made, so the next change of the active waypoint drops it
@@ -858,13 +852,13 @@ describe('the turn start off course on the leg (#157)', () => {
         const {flight, aw} = await boot([at(10, 3.5), at(-20, 3.5)], onToNextPilot(next, false), next, 0.5, 90, gs, false);
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 600, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
-        expect(aw.turnStack.map(e => e.isRunOut), 'precondition: the run-out of WWW').toEqual([true]);
+        expect(aw.turnStack.map(e => e.abeamTurnSign !== null), 'precondition: the run-out of WWW').toEqual([true]);
         let runOutBefore = false;
         let ownTurnBefore = true;
         let xtkToKbbbBefore = NaN;
         await flight.flyUntil(() => {
             if (flight.nav.activeIdent !== 'KBBB') return true;
-            runOutBefore = turnStackLength(flight.unit) === 1 && aw.turnStack[0].isRunOut;
+            runOutBefore = turnStackLength(flight.unit) === 1 && aw.turnStack[0].abeamTurnSign !== null;
             ownTurnBefore = aw.ownTurnStarted;
             xtkToKbbbBefore = crossTrackNm(flight.aircraft, W_POS, next);
             return false;
@@ -903,7 +897,7 @@ describe('the turn start off course on the leg (#157)', () => {
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(turnStackLength(flight.unit), 'precondition: the run-out on the stack').toBe(1);
-        expect(aw.turnStack[0].isRunOut).toBe(true);
+        expect(aw.turnStack[0].abeamTurnSign).not.toBeNull();
 
         await flight.panel.directTo('KCCC');
         expect(turnStackLength(flight.unit)).toBe(0);

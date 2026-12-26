@@ -608,4 +608,102 @@ describe('no lead at 50 kt and below (#611)', () => {
         expect(turned).toBeGreaterThan(86);
         expect(nav.state.waypointAlert).toBe(false);
     });
+
+    // KLN 89 trainer: the arrow flashes until the next leg is taken, once the aircraft is past the waypoint on it. The program has no
+    // tolerance there. An aircraft that turns at 3 degrees a second from the waypoint on flies back along a next leg 120 or 150
+    // degrees away at first: a circle of radius r passes abeam of the waypoint again after twice the angle over 90
+    it.each([[120, 20], [150, 40]])('keeps the alert of a sharp turn on until the aircraft is past the waypoint on the next leg: %d degrees, %d s', (turn, seconds) => {
+        const nav = setup({along: 0.1, gs: 48, turn});
+        flyUntil(nav, () => active(nav) === 'NNN');
+        let t = 0;
+        while (nav.state.waypointAlert) {
+            nav.gps.trackTrue = IN + Math.min(++t * 3, turn);
+            fly(nav);
+            expect(t).toBeLessThan(120);
+        }
+        expect(Math.abs(t - seconds)).toBeLessThan(2.5);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-26 (report-on-course.md, section 6; 2026-11-30 too): the cross track of a turn of no size stays the
+// distance to the waypoint until the turn ends, abeam of the waypoint on the next leg, although the next waypoint is active
+describe('the cross track of an abeam turn after its waypoint has changed (#624)', () => {
+    /** The flown pass: 118 kt, 2 NM on the outside of 90 degrees, never on course, halfway between the courses from the abeam line on */
+    function passOutside(turn: number): FakeNav {
+        const nav = setup({along: 0.5, right: turn > 0 ? -2 : 2, turn, gs: 118, onCourse: false});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        nav.gps.trackTrue = (IN + turn / 2 + 360) % 360;
+        return nav;
+    }
+
+    it.each([90, -90])('is the distance to the waypoint up to the end of the turn, a turn of %d degrees', turn => {
+        const nav = passOutside(turn);
+        const out = IN + turn;
+        /** Right of the leg to NNN and past WWW along it */
+        const onNext = () => {
+            const [nm, angle] = [distanceNm(W, nav.gps.coords), (courseDeg(W, nav.gps.coords) - out) * DEG];
+            return {xtk: nm * Math.sin(angle), past: nm * Math.cos(angle)};
+        };
+        let atChange: number | null = null;
+        for (let t = 0; nav.state.activeWaypoint.turnStack.length > 0; t++) {
+            expect(t).toBeLessThan(150);
+            const dist = distanceNm(W, nav.gps.coords);
+            expect(Math.abs(nav.state.xtkToActive! + Math.sign(turn) * dist)).toBeLessThan(0.005);
+            expect(Math.abs((nav.state.desiredTrack! - out + 540) % 360 - 180)).toBeLessThan(0.5);
+            expect(nav.state.waypointAlert).toBe(true);
+            if (active(nav) === 'NNN' && atChange === null) {
+                atChange = dist;
+                // The trainer: 1.43 NM where the cross track to the next leg is 1.04
+                expect(dist).toBeCloseTo(1.41, 1);
+                expect(Math.abs(onNext().xtk)).toBeLessThan(1.1);
+            }
+            fly(nav);
+        }
+        expect(atChange).not.toBeNull();
+        // It ends abeam of WWW on the next leg, where both are the same: 2.0 NM
+        expect(active(nav)).toBe('NNN');
+        expect(Math.abs(onNext().past)).toBeLessThan(0.07);
+        expect(Math.abs(nav.state.xtkToActive!)).toBeCloseTo(2.0, 1);
+        expect(nav.state.waypointAlert).toBe(false);
+    });
+
+    // On the inside the bisector comes before the abeam line. With both in one calculation there is no turn of no size, whose cross track
+    // counts from the outside: the XTK goes on as the one of the leg
+    it.each([[0, 2, 120], [2, 2, 480], [3, 2, 480], [-2, -2, 480], [-3, -2, 480]])('does not jump to the other side on the inside of a turn of %d degrees, %d NM right, %d kt', (turn, right, gs) => {
+        // The last calculation before the waypoint lies 0.05 NM before the abeam line, short of the bisector, and the next one past both
+        const nav = setup({along: 0.05 + 10 * gs / 3600, right, turn, gs, onCourse: false});
+        let changed = 0;
+        for (let t = 0; t < 90 && changed < 5; t++) {
+            fly(nav);
+            expect(Math.abs(nav.state.xtkToActive! - right), `calculation ${t}`).toBeLessThan(0.05);
+            expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+            changed += active(nav) === 'NNN' ? 1 : 0;
+        }
+        expect(changed).toBe(5);
+    });
+
+    it('is kept until the waypoint has changed, also past the abeam line on the next leg', () => {
+        const nav = setup({along: 0.05, right: -2, onCourse: false});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const turn = nav.state.activeWaypoint.turnStack[0];
+        // 0.5 NM past WWW on the course of the next leg, but 1 NM before it on the leg: before the bisector
+        const pos = pointFrom(at(1, 0), IN + 90, 0.5);
+        nav.move(pos.lat, pos.lon);
+        nav.tick();
+        expect(active(nav)).toBe('WWW');
+        expect(nav.state.activeWaypoint.turnStack).toEqual([turn]);
+        expect(nav.state.xtkToActive!).toBeCloseTo(-Math.hypot(1, 0.5), 2);
+    });
+
+    it('is kept with the turn through an edit of FPL 0 in front', () => {
+        const nav = passOutside(90);
+        flyUntil(nav, () => active(nav) === 'NNN');
+        fly(nav);
+        const turn = nav.state.activeWaypoint.turnStack[0];
+        plan(nav).deleteLeg(0);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack).toEqual([turn]);
+        expect(Math.abs(nav.state.xtkToActive! + distanceNm(W, nav.gps.coords))).toBeLessThan(0.005);
+    });
 });

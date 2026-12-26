@@ -281,7 +281,10 @@ export class NavCalculator implements CalcTickable {
                         //earth is round. At the end fix FROM can come a few meters before the end radial for the same reason,
                         //hence the distance of one calculation: the turn starts with FROM there, as at any waypoint
                         const atAbeam = activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && nav.toFrom === FROM
-                            && (legPath.isGreatCircle() || along <= tickDistance);
+                            && (legPath.isGreatCircle() || along <= tickDistance)
+                            //#624: on the inside of the turn, past the bisector already, it is sequenced there without a turn (below). The turn of no
+                            //size is one of the outside: its XTK would jump to the other side
+                            && !(nav.xtkToActive! * (turnDirection === "right" ? 1 : -1) > 0.001 && bisectorSide(toLeg.wpt, fromDtk, nextDtk, this.sensors.in.gps.coords) >= 0);
                         if (beyondLimit) {
                             passed = atLead || atAbeam;
                         } else if (atLead) {
@@ -301,18 +304,18 @@ export class NavCalculator implements CalcTickable {
                             //Since we add a few seconds before the turn to reach the desired bank angle, we need to keep the old path for a short moment
                             this.lastTurnStackDistance = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(startOfTurn), UnitType.NMILE);
                             activeWaypoint.startOwnTurn(
-                                new TurnStackEntry(turnCircle, endOfTurn, nextPath, turnBisector, null, false, fixedDtk),
-                                new TurnStackEntry(fromPath, startOfTurn, nextPath, undefined, null, false, fixedDtk));
+                                new TurnStackEntry(turnCircle, endOfTurn, nextPath, turnBisector, null, fixedDtk),
+                                new TurnStackEntry(fromPath, startOfTurn, nextPath, undefined, null, fixedDtk));
                             this.legChange = true; //KLN 90B 4-8: the DTK switches to the next leg with the turn (#434)
                             console.log("turn: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt(), along, turnPoint);
                         } else if (atAbeam) {
                             //The abeam turn reproduces the real unit: on the abeam plan the turn starts at the abeam line as a
                             //turn of no size at the waypoint, XTK is the distance to the waypoint with the sign of the side the
                             //turn goes to, and DTK is the next leg's, until the bisector (line 2 equal to the distance for 35 to
-                            //115 s, checked in the KLN 89 trainer, 2026-10-20). It only happens when a waypoint is passed off
-                            //course, in practice when hand flying; a default autopilot coupled at that moment steers
-                            //back toward the waypoint until the bisector. Roll steering steers on the next leg at once, because
-                            //the aircraft is farther from a circle of no size than its radius (steeringPath)
+                            //115 s, checked in the KLN 89 trainer, 2026-10-20). It happens when a waypoint is passed off
+                            //course, in practice when hand flying, and at 50 kt and below (#611); a default autopilot coupled at that moment steers
+                            //back toward the waypoint until the turn ends. Roll steering steers on the next leg at once
+                            //(TurnStackEntry.abeamTurn)
                             activeWaypoint.startOwnTurn(TurnStackEntry.abeamTurn(toLeg.wpt, nextPath, turnDirection));
                             this.legChange = true; //The DTK is the next leg's from the abeam line (#434)
                             console.log("abeam turn: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt());
@@ -483,9 +486,8 @@ export class NavCalculator implements CalcTickable {
     /**
      * Pops the entry on top of the turn stack once the aircraft is past its end, so that XTK and DTK follow the next
      * entry or the leg again. Run once per calculation, before the course values, and not in the pass after the decisions
-     * (#407), so an entry pushed by the decisions cannot end in the calculation that pushed it. The abeam turn has no end
-     * of its own: at the sequencing of its waypoint it becomes its run-out (ActiveWaypoint.setActiveIdx, #406), which
-     * ends by isPastEndOfRunOut
+     * (#407), so an entry pushed by the decisions cannot end in the calculation that pushed it. The abeam turn ends only
+     * after its waypoint was sequenced, by isPastEndOfRunOut (#406)
      * @param tickDistance the distance flown in one calculation tick
      */
     private popEndedTurn(tickDistance: NauticalMiles): void {
@@ -495,8 +497,8 @@ export class NavCalculator implements CalcTickable {
         }
         const turnStackEntry = activeWaypoint.turnStack[activeWaypoint.turnStack.length - 1];
         const distFromCurrent = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(turnStackEntry.switchPoint), UnitType.NMILE);
-        if (turnStackEntry.isRunOut ? this.isPastEndOfRunOut(turnStackEntry, tickDistance)
-            : turnStackEntry.abeamTurnSign === null && (turnStackEntry.turnBisector !== undefined ? this.isPastEndOfTurn(turnStackEntry, turnStackEntry.turnBisector, tickDistance)
+        if (turnStackEntry.abeamTurnSign !== null ? !activeWaypoint.ownTurnStarted && this.isPastEndOfRunOut(turnStackEntry)
+            : (turnStackEntry.turnBisector !== undefined ? this.isPastEndOfTurn(turnStackEntry, turnStackEntry.turnBisector, tickDistance)
             : distFromCurrent <= tickDistance || distFromCurrent > this.lastTurnStackDistance!)) {
             console.debug("Reached end of turn", distFromCurrent, this.lastTurnStackDistance, activeWaypoint.turnStack);
             //We have reached the end of the turn, XTK will now use the normal leg again
@@ -527,7 +529,9 @@ export class NavCalculator implements CalcTickable {
         if (turnStack.length > 0) {
             //KLN 90B 4-8 XTK will be based on a smooth turn
             const turnStackEntry = turnStack[turnStack.length - 1];
-            nav.xtkToActive = turnStackEntry.abeamTurnSign !== null ? turnStackEntry.abeamTurnSign * nav.distToActive!
+            //#624: an abeam turn is measured to its own waypoint, which is no longer the active one in the run-out
+            nav.xtkToActive = turnStackEntry.abeamTurnSign !== null
+                ? turnStackEntry.abeamTurnSign * UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(turnStackEntry.switchPoint), UnitType.NMILE)
                 : UnitType.GA_RADIAN.convertTo(turnStackEntry.path.distance(this.sensors.in.gps.coords), UnitType.NMILE);
         } else {
             nav.xtkToActive = UnitType.GA_RADIAN.convertTo(legPath.distance(this.sensors.in.gps.coords), UnitType.NMILE);
@@ -579,8 +583,7 @@ export class NavCalculator implements CalcTickable {
      * circle (turnStack[0]), so that the bank is established when the circle begins. More than one radius from the circle
      * the turn is no path to follow: beyond its center the closest point lies on the far side, where the circle runs
      * backward, and farther outside the circle steering back to it is a detour. The aircraft then steers on the next leg
-     * (pathForDtk) until the turn ends. The run-out of an abeam turn (#406) has the new leg as its path, so it is steered
-     * on as the leg, and RollSteeringController does not treat it as a turn circle
+     * (pathForDtk) until the turn ends. An abeam turn steers on the next leg from its start (TurnStackEntry.abeamTurn)
      */
     private steeringPath(legPath: GeoCircle): GeoCircle {
         const turnStack = this.navState.activeWaypoint.turnStack;
@@ -843,16 +846,16 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * #406: the run-out of an abeam turn ends once the aircraft is past the abeam line of the old waypoint on the new leg
-     * (within the tick ahead, as the end of a turn circle), the far end of the turn of no size (checked in the KLN 89
-     * trainer, 2026-10-27: R2, R6 and a10 ended 0.02 to 0.17 NM before that line). A track angle, a cross track or a time
+     * #406: an abeam turn whose waypoint was sequenced ends once the aircraft is past the abeam line of the old waypoint on the new leg
+     * (read in the KLN 89 trainer's program, and flown to 0.02 NM past it, 2026-12-26; the runs R2, R6 and a10 of 2026-10-27, read from the
+     * screen, ended 0.02 to 0.17 NM before it), the far end of the turn of no size. Not within the tick ahead, as a turn circle: after a sharp turn
+     * at the waypoint a slow aircraft would be past it at once. A track angle, a cross track or a time
      * does not end it: an aircraft that does not progress along the new leg keeps the alert on (run a1), up to the limit that ends
      * every turn (endTurnAtLimit)
-     * @param entry the run-out (TurnStackEntry.runOut)
-     * @param tickDistance the distance flown in one calculation tick
+     * @param entry the abeam turn (TurnStackEntry.abeamTurn)
      */
-    private isPastEndOfRunOut(entry: TurnStackEntry, tickDistance: NauticalMiles): boolean {
-        return alongTrackDistance(entry.pathForDtk, entry.switchPoint, this.sensors.in.gps.coords) <= tickDistance;
+    private isPastEndOfRunOut(entry: TurnStackEntry): boolean {
+        return alongTrackDistance(entry.pathForDtk, entry.switchPoint, this.sensors.in.gps.coords) < 0;
     }
 
     /**

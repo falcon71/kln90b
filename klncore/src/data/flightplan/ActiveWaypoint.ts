@@ -51,15 +51,10 @@ export class TurnStackEntry {
                 /**
                  * Non-null marks the abeam turn, a turn of no size at the waypoint (the design,
                  * docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3): XTK is abeamTurnSign times
-                 * the distance to the waypoint, -1 for a right turn and +1 for a left turn. No end-of-turn test pops it;
-                 * when the waypoint is sequenced, ActiveWaypoint replaces it by its run-out (runOut, #406)
+                 * the distance to the waypoint, -1 for a right turn and +1 for a left turn. It stays on the stack when the
+                 * waypoint is sequenced, as its run-out (abeamTurn)
                  */
                 public readonly abeamTurnSign: number | null = null,
-                /**
-                 * #406: marks the run-out of an abeam turn, which keeps the waypoint alert on after the sequencing until
-                 * the aircraft is past the abeam line of the old waypoint (switchPoint) on the new leg (runOut)
-                 */
-                public readonly isRunOut: boolean = false,
                 /**
                  * #605: the DTK of the whole turn onto a DME arc, the arc's tangent where the turn ends; null: the DTK of
                  * pathForDtk next to the aircraft (checked in the KLN 89 trainer, 2026-12-26)
@@ -69,26 +64,21 @@ export class TurnStackEntry {
 
     /**
      * The abeam turn at the waypoint: a circle of no size there, whose XTK is the distance to the waypoint with the sign
-     * of the side the turn goes to and whose DTK is the next leg's (abeamTurnSign)
+     * of the side the turn goes to and whose DTK is the next leg's (abeamTurnSign). Roll steering steers on the next leg from the
+     * start (steerOnPathForDtk). Once the waypoint is sequenced it runs out on the new leg: it lasts until the aircraft is past the
+     * abeam line of the waypoint on that leg, the far end of a turn of no size (NavCalculator.isPastEndOfRunOut), and keeps the
+     * alert on (#406, #156; checked in the KLN 89 trainer, 2026-10-27: the 2026-10-20 runs R2 and R6 re-read, 53 s and 41 s
+     * after the sequencing, and run a8). Its XTK stays the distance to the waypoint, which at that line is the XTK of the new leg
+     * (#624; checked in the KLN 89 trainer, 2026-11-30 and 2026-12-26)
      * @param wpt the waypoint
      * @param nextPath the path of the next leg
      * @param turnDirection the direction of the turn at the waypoint
      */
     public static abeamTurn(wpt: LatLonInterface, nextPath: GeoCircle, turnDirection: "left" | "right"): TurnStackEntry {
         const point = new GeoPoint(wpt.lat, wpt.lon);
-        return new TurnStackEntry(GeoCircle.createFromPoint(point, 0), point, nextPath, undefined, turnDirection === "left" ? 1 : -1);
-    }
-
-    /**
-     * #406: what is left of an abeam turn once its waypoint is sequenced. The alert of the abeam turn lasts until the
-     * aircraft is past the abeam line of the waypoint on the new leg, the far end of a turn of no size, and not until the
-     * sequencing (checked in the KLN 89 trainer, 2026-10-27: the 2026-10-20 runs R2 and R6 re-read, 53 s and 41 s after
-     * the sequencing, and run a8). Until then XTK and DTK are those of the new leg (R6), so its path and its DTK path are
-     * both the new leg; NavCalculator.isPastEndOfRunOut ends it. Any entry on the stack keeps the alert on (#156)
-     * @param abeam the abeam turn: its switchPoint is the waypoint, its pathForDtk the next leg
-     */
-    public static runOut(abeam: TurnStackEntry): TurnStackEntry {
-        return new TurnStackEntry(abeam.pathForDtk, abeam.switchPoint, abeam.pathForDtk, undefined, null, true);
+        const turn = new TurnStackEntry(GeoCircle.createFromPoint(point, 0), point, nextPath, undefined, turnDirection === "left" ? 1 : -1);
+        turn.steerOnPathForDtk = true;
+        return turn;
     }
 }
 
@@ -329,15 +319,14 @@ export class ActiveWaypoint {
         this.followingLeg = activeIdx >= 0 ? this.fpl0.getLegs()[activeIdx + 1] ?? null : null;
         if (this.fplIdx !== activeIdx) {
             this.fplIdx = activeIdx;
+            //The waypoint's own turn is still flown onto the next leg, also an abeam turn (TurnStackEntry.abeamTurn). A turn left over from
+            //the waypoint before stands for the leg that was active until now, so it goes, where it would show the old leg's DTK
+            //and XTK (the design's call, not flown in the trainer). A Direct To, an activation and a power-on clear the
+            //stack anyway (clearTurnStack)
+            if (!this.ownTurnStarted) {
+                this.turnStack = [];
+            }
             this.clearTurnState();
-            //A turn circle is still flown onto the next leg. #406: the abeam turn becomes its run-out on the next leg,
-            //which keeps the alert on until the abeam line of its waypoint on that leg (TurnStackEntry.runOut). A run-out
-            //stands for the leg that was active when it was made, so it goes at the next change of the active leg, also
-            //at a sequencing without a turn of its own, where it would show the old leg's DTK and XTK (the design's
-            //call, not flown in the trainer). A Direct To, an activation and a power-on clear the stack anyway
-            //(clearTurnStack)
-            this.turnStack = this.turnStack.filter(entry => !entry.isRunOut)
-                .map(entry => entry.abeamTurnSign === null ? entry : TurnStackEntry.runOut(entry));
         }
     }
 
@@ -422,7 +411,9 @@ export class ActiveWaypoint {
      *   (onFollowingLegChanged, #408);
      * - the leg before the active waypoint, the entry of the active arc (#420): the from waypoint, a copy made at the
      *   activation, is made again, so the pages, the map and the previous-waypoint outputs show the moved entry. The arc
-     *   keeps its circle, so the path does not change. A Direct To flies from its own origin and keeps it.
+     *   keeps its circle, so the path does not change. The turn circle left over from the old entry stays, but an abeam turn there
+     *   goes: it would measure the XTK to a point that is no longer in the plan (#624; the design's call). A Direct To flies from its own
+     *   origin and keeps it.
      * A move of any other entry changes nothing here
      * @param idx the index of the moved leg in FPL 0
      */
@@ -435,6 +426,9 @@ export class ActiveWaypoint {
             if (!this.isDirectTo) {
                 const legs = this.fpl0.getLegs();
                 this.from = this.fromLegOf(legs[idx], legs[activeIdx]);
+                if (!this.ownTurnStarted) {
+                    this.turnStack = this.turnStack.filter(entry => entry.abeamTurnSign === null);
+                }
             }
         } else if (idx === activeIdx) {
             this.recalculatePath();
@@ -675,7 +669,7 @@ export class ActiveWaypoint {
      * - the run-out of an abeam turn (#406) stays, and its alert with it (3d, one pass, medium; there the alert ended
      *   later than without the edit, which one pass cannot explain and which is not modeled).
      * Only while the active leg is still the nearest (#551, assertToMatchesFplIdx). The index is set directly, as in the
-     * Direct To branch: setActiveIdx would clear the plan and turn the stack into run-outs. The #408 check of the leg
+     * Direct To branch: setActiveIdx would clear the turn state. The #408 check of the leg
      * after the active waypoint follows, as there
      * @param legs the legs of FPL 0
      * @param idx the new index of the active leg
@@ -683,7 +677,7 @@ export class ActiveWaypoint {
     private followActiveLeg(legs: KLNFlightplanLeg[], idx: number): void {
         this.fplIdx = idx;
         if (!this.ownTurnStarted) {
-            this.turnStack = this.turnStack.filter(entry => entry.isRunOut);
+            this.turnStack = this.turnStack.filter(entry => entry.abeamTurnSign !== null);
         }
         this.publisher.pub("activeWaypointChanged", this.fplIdx);
         this.assertFollowingLegUnchanged(legs);

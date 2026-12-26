@@ -657,6 +657,19 @@ describe('ActiveWaypoint.onArcEntryMoved on the entry of the active arc (KLN 90B
         expect(aw.turnPlan).toBeNull();
     });
 
+    it('drops an abeam turn left over from the entry when the entry of the active arc moves, whose XTK would count to the old one (#624)', () => {
+        const {aw, fpl, legs} = arcActive();
+        const leftover = TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left');
+        aw.turnStack.push(leftover);
+        expect(aw.ownTurnStarted).toBe(false); // Precondition: the turn on the stack is not QQQ's own
+
+        fpl.setArcEntry(1, movedArcData(legs[1].arcData!, 300));
+        aw.onArcEntryMoved(1);
+
+        expect(aw.turnStack).toEqual([]);
+        expect(aw.turnPlan).toBeNull();
+    });
+
     // After the arc and its end QQQ are flown, MOVE ? is still offered on its entry (KLN 90B 6-17); the entry is two legs before the
     // active waypoint RRR, whose from waypoint is QQQ
     it('changes nothing when an entry two legs before the active waypoint moves (#420)', () => {
@@ -699,7 +712,7 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
     };
 
     /** The run-out of an abeam turn at ABC onto the leg to DEF (#406) */
-    const runOut = () => TurnStackEntry.runOut(TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left'));
+    const runOut = () => TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left');
 
     /**
      * The open box A B C D with the aircraft 20 NM along the leg B - C: DEF is active from ABC. Records the indexes the
@@ -939,7 +952,7 @@ describe('ActiveWaypoint when the active SID or STAR is replaced by one of the s
     };
 
     /** The run-out of an abeam turn at ABC onto the leg to DEF (#406) */
-    const runOut = () => TurnStackEntry.runOut(TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left'));
+    const runOut = () => TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left');
 
     /** Replaces SIDA1 SIDA2 by SIDB1 SIDB2 in one batch, as Apt7Page.loadNow does it */
     function swapSid(fpl: Flightplan, sidB1 = pointFrom(A, 180, 10), sidB2 = pointFrom(B, 300, 20)) {
@@ -1300,7 +1313,7 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
     it('keeps the next leg and the run-out at an insert at the start past the bisector (KLN 89 trainer, 2026-11-30, E2)', () => {
         const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
         aw.sequenceToNextWaypoint();
-        const runOut = TurnStackEntry.runOut(TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left'));
+        const runOut = TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left');
         aw.turnStack.push(runOut);
         const pos = pointFrom(B, 110, 3);
         coords.set(pos.lat, pos.lon);
