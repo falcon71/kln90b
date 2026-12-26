@@ -54,12 +54,12 @@ export class Oth6Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const fob = this.props.sensors.in.fuelComputer.fob;
         const ff = this.props.sensors.in.fuelComputer.getTotalFuelFlow(); //Null while a failed input leaves a value missing (#458)
 

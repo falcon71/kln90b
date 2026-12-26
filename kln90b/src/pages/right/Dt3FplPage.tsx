@@ -67,12 +67,12 @@ export class Dt3FplPage extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         const page = mainPage.getLeftPage();
 

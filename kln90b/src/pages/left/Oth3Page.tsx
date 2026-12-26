@@ -39,7 +39,7 @@ export class Oth3Page extends SixLineHalfPage {
         this.subscription = this.props.bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(this.refreshList.bind(this));
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.subscription.destroy(); //#96
         super.destroy();
     }

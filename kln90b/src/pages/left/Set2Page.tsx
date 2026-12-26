@@ -70,7 +70,7 @@ export class Set2Page extends SixLineHalfPage {
         this.cursorController = new CursorController(this.children);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
 
@@ -87,7 +87,7 @@ export class Set2Page extends SixLineHalfPage {
         </pre>);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const now = this.props.sensors.in.gps.timeZulu.atTimezone(TIMEZONES[this.timezoneSetting.get()]);
 
         this.children.get("date").setValue(now);

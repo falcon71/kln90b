@@ -40,17 +40,17 @@ class FirstCellSelectField extends SelectField {
         this.changedCallback(this.value);
     }
 
-    innerLeft(): boolean {
+    override innerLeft(): boolean {
         this.step(-1);
         return true;
     }
 
-    innerRight(): boolean {
+    override innerRight(): boolean {
         this.step(1);
         return true;
     }
 
-    public keyboard(key: string): boolean {
+    public override keyboard(key: string): boolean {
         return key !== ' ' && super.keyboard(key);
     }
 }

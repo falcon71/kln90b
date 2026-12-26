@@ -57,7 +57,7 @@ export abstract class NearestResultPage extends FourLinePage {
         return text.join('\n');
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (!TickController.checkRef(this.rowsRef)) {
             return;
         }
@@ -68,56 +68,56 @@ export abstract class NearestResultPage extends FourLinePage {
     }
 
     /** The page id while the cursor is off; `*CRSR*` of the status column while it is on */
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return this.isCursorActive() ? null : this.pageId().padEnd(STATUS_COLUMNS, ' ').substring(0, STATUS_COLUMNS);
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
-    public closesForNearestMenu(): boolean {
+    public override closesForNearestMenu(): boolean {
         return true;
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         this.setCurrentPage((this.currentPage - 1 + this.numPages) % this.numPages);
         return true;
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         this.setCurrentPage((this.currentPage + 1) % this.numPages);
         return true;
     }
 
     /** With the cursor on the mode field the pulled knob is the cursor's: it steps the OBS course (design 8.2) */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return !this.isCursorActive();
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return !this.isCursorActive();
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         return true;
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         return Promise.resolve(EnterResult.Not_Handled);
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         super.cursorPressed();
         return true;
     }

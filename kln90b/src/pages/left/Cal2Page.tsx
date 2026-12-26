@@ -54,7 +54,7 @@ export class Cal2Page extends SixLineHalfPage {
         </pre>);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         //we do actually want set the CAL 3 page, when the page is only viewed and no values are changed. This is based on the KLN-89 trainer
         const tas = this.calculateTas();
         this.props.userSettings.getSetting('cal3Tas').set(tas);

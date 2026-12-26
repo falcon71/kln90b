@@ -136,7 +136,7 @@ export class WelcomePage extends DisplayComponent<WelcomePageProps | PageProps> 
         return "";
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.propsReadySub?.destroy(); //#96
         super.destroy();
     }

@@ -58,7 +58,7 @@ export class NearestCtrPage extends NearestResultPage {
         return rows;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.ticksToSearch--;
         if (this.ticksToSearch <= 0 && !this.isSearching) {
             this.lookUp();

@@ -25,18 +25,18 @@ export class MtbfEditor extends Editor<number> {
         </span><span ref={this.idleRef} class="d-none"></span></span>);
     }
 
-    protected idleText(): string | null {
+    protected override idleText(): string | null {
         if (this.value === null || this.value === 0) {
             return " OFF";
         }
         return `${this.value}H`.padStart(4, " ");
     }
 
-    public isClearAccepted(): boolean {
+    public override isClearAccepted(): boolean {
         return this.isEntered || (this.value ?? 0) > 0;
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.isEntered) {
             return super.clear();
         }
@@ -48,7 +48,7 @@ export class MtbfEditor extends Editor<number> {
         return false;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.tickIdleText();
     }

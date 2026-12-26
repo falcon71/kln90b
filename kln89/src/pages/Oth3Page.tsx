@@ -158,7 +158,7 @@ export class Oth3Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.refreshDefaults();
         this.showRows();
         const fieldsShown = this.currentPage === 0;
@@ -318,7 +318,7 @@ export class Oth3Page extends FourLinePage {
     }
 
     /** Leaving the page or a power-off: the series stops, and an answer still to come for the destination changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get('dest').cancel();
         this.props.raimSeries.cancel();
         super.destroy();

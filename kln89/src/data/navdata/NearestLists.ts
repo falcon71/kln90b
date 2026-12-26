@@ -38,13 +38,13 @@ class AptList extends AirportNearestList {
         super(loader, position, FacilitySearchType.Airport, FacilityType.Airport, settings, OPTIONS);
     }
 
-    protected minRunwayLengthFt(): number {
+    protected override minRunwayLengthFt(): number {
         const unit: AltitudeUnit = this.unitFormat.altitudeUnit() === 'm' ? 'm' : 'ft';
         return filterLengthFt(this.settings.getSetting("nearestAptMinRunwayLength").get(), unit);
     }
 
     /** SET 6 can change before the session exists; the filters are set at init then */
-    public updateFilters(): void {
+    public override updateFilters(): void {
         if (this.session !== undefined) {
             super.updateFilters();
         }
@@ -52,11 +52,11 @@ class AptList extends AirportNearestList {
 }
 
 class IntList extends NearestList<FacilitySearchType.Intersection, IntersectionFacility> {
-    protected searchSize(): number {
+    protected override searchSize(): number {
         return INT_SEARCH_SIZE;
     }
 
-    protected keeps(icao: IcaoValue): boolean {
+    protected override keeps(icao: IcaoValue): boolean {
         return !isCodedTerminalIntersection(icao);
     }
 
@@ -66,7 +66,7 @@ class IntList extends NearestList<FacilitySearchType.Intersection, IntersectionF
 
 /** The user waypoints, which live in the repository alone; the trainer finds them up to 200 NM (2026-12-06) */
 class UsrList extends NearestList<FacilitySearchType.User, UserFacility> {
-    protected keeps(icao: IcaoValue): boolean {
+    protected override keeps(icao: IcaoValue): boolean {
         return icao.region === USER_WAYPOINT;
     }
 

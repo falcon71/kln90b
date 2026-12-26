@@ -53,7 +53,7 @@ export class Set8Page extends SixLineHalfPage {
         </pre>);
     }
 
-    protected redraw() {
+    protected override redraw() {
         super.redraw();
 
         const enabled = this.props.userSettings.getSetting("airspaceAlertEnabled").get();

@@ -259,7 +259,7 @@ describe('Super NAV 5 message prompt (3-16, 3-36)', () => {
         const lapsing = new class extends OneTimeMessage {
             public valid = true;
 
-            public isConditionValid(): boolean {
+            public override isConditionValid(): boolean {
                 return this.valid && super.isConditionValid();
             }
         }(['NEW MESSAGE']);

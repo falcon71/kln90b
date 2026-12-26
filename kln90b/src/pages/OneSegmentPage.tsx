@@ -7,7 +7,7 @@ export abstract class SevenLinePage extends DisplayComponent<PageProps> implemen
     abstract readonly rCursorController: CursorController;
     abstract children: UIElementChildren<any>;
 
-    abstract render(): VNode
+    abstract override render(): VNode
 
     enter(): boolean {
         return false;

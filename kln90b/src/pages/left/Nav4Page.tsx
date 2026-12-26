@@ -77,7 +77,7 @@ abstract class Nav4Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.requiresRedraw = true;
         super.tick(blink);
 
@@ -92,7 +92,7 @@ abstract class Nav4Page extends SixLineHalfPage {
 
     protected abstract getPageSide(): PageSide;
 
-    protected redraw() {
+    protected override redraw() {
         //We need to set everything, because this page could be open on both sides
         this.children.get("title").text = this.getTitleString();
         if (this.props.sensors.in.airdata.pressureAltitude === null) {

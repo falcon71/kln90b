@@ -10,7 +10,7 @@ export class VorSelector extends WaypointSelector<VorFacility> {
     }
 
 
-    protected isValidResult(facility: VorFacility): boolean {
+    protected override isValidResult(facility: VorFacility): boolean {
         return isInDatabase(facility);
     }
 }

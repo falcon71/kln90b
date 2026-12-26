@@ -39,7 +39,7 @@ You are free to include the KLN 90B into your aircraft. If you do, write me a me
 ## Building
 
 This is one project of a monorepo; the [README of the repository root](../README.md) lists the others. You need
-Node 22.18 or newer. From the repository root:
+Node 22.22 or newer. From the repository root:
 
 ```bash
 npm install                  # once

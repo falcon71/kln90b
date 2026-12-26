@@ -155,14 +155,14 @@ export class ActPage extends FourLinePage {
     }
 
     /** The cursor is the page's shown, so each page shown gets the mode field (design of session 13, section 8.2) */
-    public setModeField(field: ModeField): void {
+    public override setModeField(field: ModeField): void {
         this.modeField = field;
         this.noActiveCursor.setLeadingField(field, () => field.showsCourse(), () => this.modeStopNow());
         this.inner?.setModeField(field);
     }
 
     /** CRSR is the page shown's (class comment); with nothing active the mode field's cursor */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return this.inner === null ? super.cursorPressed() : this.inner.cursorPressed();
     }
 
@@ -175,7 +175,7 @@ export class ActPage extends FourLinePage {
         return this.inner === null ? <pre>{NO_ACTIVE_ROWS.join('\n')}</pre> : this.inner.render();
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.shown === null) {
             this.shown = this.activeEntry();
             if (this.shown !== null) {
@@ -187,7 +187,7 @@ export class ActPage extends FourLinePage {
     }
 
     /** Shows the page built last in place of the one before */
-    protected redraw(): void {
+    protected override redraw(): void {
         if (!TickController.checkRef(this.containerRef)) {
             return;
         }
@@ -202,7 +202,7 @@ export class ActPage extends FourLinePage {
      * step forward and a step back cannot be told apart, but they arrive at the same screen (only a VOR, an NDB and an
      * intersection have two, one screen per page), so the walk is the same
      */
-    public setCurrentPage(page: number): void {
+    public override setCurrentPage(page: number): void {
         if (this.inner === null || page === this.currentPage) {
             return;
         }
@@ -240,11 +240,11 @@ export class ActPage extends FourLinePage {
         this.currentPage = this.pageIdx + inner.currentPage;
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return this.scan(-1);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return this.scan(1);
     }
 
@@ -322,12 +322,12 @@ export class ActPage extends FourLinePage {
         this.requiresRedraw = true;
     }
 
-    public showsActiveWaypoint(): boolean {
+    public override showsActiveWaypoint(): boolean {
         return this.inner !== null && this.inner.showsActiveWaypoint();
     }
 
     /** The waypoint shown, the default of the Direct To page (3-33) */
-    public shownWaypoint(): Facility | null {
+    public override shownWaypoint(): Facility | null {
         return this.shown?.facility ?? null;
     }
 
@@ -335,7 +335,7 @@ export class ActPage extends FourLinePage {
      * The index in FPL 0 of the copy shown (#493): null outside the plan and with nothing active, and when FPL 0 no
      * longer holds the waypoint at that index
      */
-    public shownFplIdx(): number | null {
+    public override shownFplIdx(): number | null {
         const shown = this.shown;
         if (shown === null || shown.fplIdx === null) {
             return null;
@@ -344,11 +344,11 @@ export class ActPage extends FourLinePage {
         return leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, shown.facility.icaoStruct) ? shown.fplIdx : null;
     }
 
-    public hasMoreScreens(): boolean {
+    public override hasMoreScreens(): boolean {
         return this.inner !== null && this.inner.numPages > 1;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.inner?.destroy();
         super.destroy();
     }

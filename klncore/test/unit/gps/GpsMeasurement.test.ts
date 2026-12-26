@@ -172,7 +172,7 @@ class FixedErrors extends GpsErrorModel {
         super();
     }
 
-    public update(_dtS: number, _prns: readonly number[], _coefficients: Float64Array, _altitudeErrorM: number | null, out: Float64Array): void {
+    public override update(_dtS: number, _prns: readonly number[], _coefficients: Float64Array, _altitudeErrorM: number | null, out: Float64Array): void {
         out.set(this.fixed);
     }
 }

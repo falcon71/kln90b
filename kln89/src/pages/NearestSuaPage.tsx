@@ -49,8 +49,8 @@ type SuaChildren = {
  *   (the builder's call); from an area without a rank it goes to rank 1. The other keys are those of the base.
  */
 export class NearestSuaPage extends NearestResultPage {
-    readonly children: UIElementChildren<SuaChildren>;
-    numPages = 2;
+    override readonly children: UIElementChildren<SuaChildren>;
+    override numPages = 2;
 
     private area: AirspaceArea;
     private shownRows = '';
@@ -143,7 +143,7 @@ export class NearestSuaPage extends NearestResultPage {
         return row.padEnd(PAGE_COLUMNS, ' ').substring(0, PAGE_COLUMNS);
     }
 
-    render(): VNode {
+    override render(): VNode {
         const rows = this.rows();
         return (
             <pre>
@@ -156,7 +156,7 @@ export class NearestSuaPage extends NearestResultPage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const shown = this.rows().join('\n');
         if (shown !== this.shownRows) {
             this.shownRows = shown;
@@ -165,7 +165,7 @@ export class NearestSuaPage extends NearestResultPage {
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (!TickController.checkRef(this.row0Ref, this.typeRef, this.row2Ref, this.row3Ref)) {
             return;
         }
@@ -177,7 +177,7 @@ export class NearestSuaPage extends NearestResultPage {
     }
 
     /** The next rank of the list, on the page shown; it stops at the last (3-31) */
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         if (this.isCursorActive()) {
             return false; //the pulled knob steps the OBS course on the mode field (design 8.2)
         }
@@ -186,7 +186,7 @@ export class NearestSuaPage extends NearestResultPage {
     }
 
     /** The previous rank of the list; it stops at rank 1 */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         if (this.isCursorActive()) {
             return false;
         }

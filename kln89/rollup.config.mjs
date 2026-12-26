@@ -1,7 +1,5 @@
-import typescript from '@rollup/plugin-typescript';
 import resolve from '@rollup/plugin-node-resolve';
-import scss from "rollup-plugin-scss";
-import versionInjector from "rollup-plugin-version-injector";
+import sass from "rollup-plugin-sass";
 import fs from "fs";
 import {
 	checkEphemerisSources,
@@ -10,16 +8,19 @@ import {
 	warnUnusualEphemeris,
 	writePackagedEphemeris
 } from "../klncore/tools/ephemeris.mts";
-import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
+import {klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {copyMsa} from "../klncore/tools/msaAsset.mts";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
+import {IMPORT_EXTENSIONS, typescriptBundle} from "../klncore/tools/typescriptBundle.mts";
+import {injectVersion, unitVersion, versionInSource} from "../klncore/tools/version.mts";
 import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
 import {writeFonts} from "./tools/font/font.mts";
 import {ASSETS_DIR, BUNDLE_FILE, EPHEMERIS_ASSETS_DIR, INSTRUMENT_DIR, STYLESHEET_FILE} from "./tools/packageFiles.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln89`;
+const instrumentDir = `${buildTargetDir}/${INSTRUMENT_DIR}`;
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
@@ -33,11 +34,9 @@ const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln89
 function copyResourcesAndUpdateManifest(userConfig) {
 	return {
 		generateBundle() {
-			const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-
 			fs.cpSync('resources', userConfig.outputPath, {recursive: true});
-			const content = fs.readFileSync('resources/manifest.json', 'utf8').replace('[VI]{version}[/VI]', version);
-			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
+			const manifest = fs.readFileSync('resources/manifest.json', 'utf8');
+			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, injectVersion(manifest, unitVersion(), 'manifest.json'));
 
 			writeFonts(`${userConfig.outputPath}/${INSTRUMENT_DIR}/${ASSETS_DIR}`);
 			writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
@@ -54,27 +53,25 @@ export default {
 	output: {
 		sourcemap: true,
 		// TEMPORARY: the path and file names of the KLN 90B, so that an aircraft built for the KLN 90B loads the unit
-		dir: `${buildTargetDir}/${INSTRUMENT_DIR}`,
+		dir: instrumentDir,
 		entryFileNames: BUNDLE_FILE,
 		format: 'es'
 	},
 	plugins: [
 		// TEMPORARY: the stylesheet under the name of the KLN 90B's, which the bridge page of an aircraft links
-		scss({ fileName: STYLESHEET_FILE }),
+		sass({api: 'modern', output: `${instrumentDir}/${STYLESHEET_FILE}`}),
 		klncoreAlias(),
 		// NAV 4's map draws from the pictures of font/map.glyphs, imported as text (src/controls/map/Nav4Map.tsx)
 		glyphsAsText(),
-		resolve(),
+		resolve({extensions: IMPORT_EXTENSIONS}),
 		// msa.json of the core, beside the ephemeris file
 		copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,
 		}),
-		versionInjector({
-			injectInComments: false,
-		}),
-		// The plugin compiles what lies under its filter root, by default this folder. The core lies beside it.
-		typescript({filterRoot: KLNCORE_FILTER_ROOT}),
+		// The sources that ship, the core's among them, against what Coherent GT has
+		typescriptBundle('tsconfig.src.json'),
+		versionInSource(unitVersion()),
 		// Fails the build on syntax the sim's engine cannot parse: such a script is not run at all
 		coherentSyntax(),
 	]

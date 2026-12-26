@@ -83,7 +83,7 @@ type Nav4Children = {
  * field of the page
  */
 class MenuPrompt extends Button {
-    enter(): Promise<EnterResult> {
+    override enter(): Promise<EnterResult> {
         void super.enter();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
@@ -255,7 +255,7 @@ export class Nav4Page extends FourLinePage {
     }
 
     /** The map's canvas and the text on its shifted grid: the menu, `Menu?` and the range */
-    public renderMapLayer(): VNode | null {
+    public override renderMapLayer(): VNode | null {
         const open = this.props.memory.nav4.menuOpen;
         return (
             <div>
@@ -272,7 +272,7 @@ export class Nav4Page extends FourLinePage {
         );
     }
 
-    public statusRowField(): Field | null {
+    public override statusRowField(): Field | null {
         return this.row3;
     }
 
@@ -281,36 +281,36 @@ export class Nav4Page extends FourLinePage {
      * also not the mode field of the frame, which is a stop before row 3 while the menu is closed (design of session 13,
      * section 8.3)
      */
-    public modeStopNow(): boolean {
+    public override modeStopNow(): boolean {
         return !this.props.memory.nav4.menuOpen;
     }
 
     /** The pull: the field on the active waypoint, the cursor off and the menu closed (the trainer, section 9) */
-    public scanPulled(): void {
+    public override scanPulled(): void {
         if (this.cursorController.cursorActive) {
             this.cursorPressed();
         }
         this.startScan(true);
     }
 
-    public scanPushed(): void {
+    public override scanPushed(): void {
         this.moveLeg = null;
         this.startScan(false);
     }
 
     /** Back on top after a pushed page: the field starts again on the active waypoint (the trainer, section 9) */
-    public shownAgain(): void {
+    public override shownAgain(): void {
         this.startScan(this.props.hardware.isScanPulled);
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         if (this.endMove()) {
             return true; //An inner click ends the question and steps nothing, as on FPL 0
         }
         return this.scan(-1);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         if (this.endMove()) {
             return true;
         }
@@ -318,17 +318,17 @@ export class Nav4Page extends FourLinePage {
     }
 
     /** The Direct To default (3-44): the field's waypoint while the knob is pulled, else the active waypoint */
-    public shownWaypoint(): Facility | null {
+    public override shownWaypoint(): Facility | null {
         return this.shownEntry()?.facility ?? null;
     }
 
     /** The index in FPL 0 of the copy shownWaypoint names (#493); null off the plan and with nothing */
-    public shownFplIdx(): number | null {
+    public override shownFplIdx(): number | null {
         return this.shownEntry()?.fplIdx ?? null;
     }
 
     /** CRSR turns the cursor on at the range, or off, which closes the menu */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.moveLeg = null; //The cursor takes ENT and CLR from the scan field
         const wasOn = this.cursorController.cursorActive;
         const handled = this.cursorController.toggleCursor();
@@ -345,7 +345,7 @@ export class Nav4Page extends FourLinePage {
      * CLR: on row 3 it cycles the field; with the cursor off, on the range, on `Menu?` or in the menu it toggles the
      * declutter, and in the menu it also closes the menu back to `Menu?` (the trainer, sections 6, 7 and 10)
      */
-    public clear(): boolean {
+    public override clear(): boolean {
         const cursor = this.cursorController;
         if (this.scanShown && !cursor.cursorActive && this.clearScanned()) {
             return true;
@@ -365,12 +365,12 @@ export class Nav4Page extends FourLinePage {
     }
 
     /** The scan field's question takes ENT: the status column flashes the Ent prompt */
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return this.pendingMove() !== null || super.isEnterAccepted();
     }
 
     /** ENT on ` MOVE?`: the core moves the entry; with no question it is the cursor's */
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         const leg = this.pendingMove();
         if (leg === null) {
             return super.enter();
@@ -388,15 +388,15 @@ export class Nav4Page extends FourLinePage {
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return NO_PAGE_ID;
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (TickController.checkRef(this.promptRef, this.rangeRef)) {
             const open = this.props.memory.nav4.menuOpen;
             this.menu.show(open);

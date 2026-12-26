@@ -87,7 +87,7 @@ export class Apt6Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         this.children.get("nearestSelector").setFacility(this.facility);
         if (facility === null) {
@@ -100,7 +100,7 @@ export class Apt6Page extends WaypointPage<AirportFacility> {
         }
     }
 
-    protected changeFacility(fac: string | AirportFacility) {
+    protected override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
         this.children.get("apt").setValue(this.ident);

@@ -17,7 +17,7 @@ type SuperNav5Field2SelectorTypes = {
 
 export class SuperNav5Field2Selector extends SelectField {
 
-    public children: UIElementChildren<SuperNav5Field2SelectorTypes>;
+    public override children: UIElementChildren<SuperNav5Field2SelectorTypes>;
 
 
     private constructor(valueSet: string[], private readonly setting: UserSetting<SuperNav5Field2>, private readonly state: NavPageState, private readonly sensors: Sensors, planeSettings: KLN90PlaneSettings, private readonly modeController: ModeController, changedCallback: (value: number) => void) {
@@ -36,7 +36,7 @@ export class SuperNav5Field2Selector extends SelectField {
         setting.set(field);
     }
 
-    public render(): VNode {
+    public override render(): VNode {
         return (
             <span><span ref={this.ref}>{this.valueSet[this.value]}</span>{this.children.get("obsdtk").render()}</span>);
     }
@@ -45,7 +45,7 @@ export class SuperNav5Field2Selector extends SelectField {
      * 3-35
      * @param blink
      */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (!TickController.checkRef(this.ref)) {
             return;
         }

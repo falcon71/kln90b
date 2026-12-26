@@ -45,7 +45,7 @@ export class MagvarEditor extends Editor<number> {
     }
 
     /** During an entry CLR drops it; on the closed field it toggles Auto and manual */
-    clear(): boolean {
+    override clear(): boolean {
         if (this.isEntered) {
             return super.clear();
         }
@@ -53,7 +53,7 @@ export class MagvarEditor extends Editor<number> {
         return true;
     }
 
-    isClearAccepted(): boolean {
+    override isClearAccepted(): boolean {
         return true;
     }
 }

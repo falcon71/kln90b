@@ -110,7 +110,7 @@ export class Set1Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.okRef, this.noOkRef)) {
             return;
@@ -122,7 +122,7 @@ export class Set1Page extends FourLinePage {
     }
 
     /** Leaving the page or a power-off: an answer still to come for the ident changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get('ident').cancel();
         super.destroy();
     }

@@ -60,7 +60,7 @@ export class Sta1Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
 
         this.numPages = this.getRows().length <= 4 ? 1 : 2;
@@ -72,7 +72,7 @@ export class Sta1Page extends SixLineHalfPage {
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const rows = this.getRows();
 
         if(this.currentPage === 0){

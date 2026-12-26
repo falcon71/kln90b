@@ -67,12 +67,12 @@ export class Oth5Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
 
         const futureLegs = this.props.memory.navPage.activeWaypoint.getFutureLegs();
         const destLeg = futureLegs.length > 0 ? futureLegs[futureLegs.length - 1] : null;

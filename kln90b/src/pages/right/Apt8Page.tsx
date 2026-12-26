@@ -88,11 +88,11 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
      * Every step after the approach list is a selection step, and CLR steps back through it before FPL 0 sees it
      * (6-5; AVsoftech KLN 90B trainer, 2026-10-23, #383). These are the steps clear() answers.
      */
-    public hasOpenEntry(): boolean {
+    public override hasOpenEntry(): boolean {
         return super.hasOpenEntry() || !(this.currentApt8Page instanceof Apt8IAPPage);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.currentApt8Page instanceof Apt8IAPPage) {
             return false;
         } else if (this.currentApt8Page instanceof Apt8IAFPage) {
@@ -133,11 +133,11 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
         return true;
     }
 
-    public getCursorController(): CursorController {
+    public override getCursorController(): CursorController {
         return this.currentApt8Page.getCursorController();
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.children.set("page", this.currentApt8Page);
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.currentApt8Page.render(), this.ref.instance);
@@ -151,7 +151,7 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
         return this.props.nearestLists.aptNearestList;
     }
 
-    protected changeFacility(fac: string | AirportFacility) {
+    protected override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         this.currentApt8Page = new Apt8IAPPage({
             ...this.props,
@@ -399,7 +399,7 @@ class Apt8IAPPage extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const facility = unpackFacility(this.facility);
         let selectedItem: SimpleListItem<ApproachProcedure> | null = null;
         if (facility === null) {

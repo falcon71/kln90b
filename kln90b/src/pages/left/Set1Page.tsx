@@ -68,7 +68,7 @@ export class Set1Page extends SixLineHalfPage {
         this.children.get("confirm").setVisible(this.isConfirmShown());
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         //#521: the coordinates follow the GPS position, also with the cursor on, until the pilot enters an editor or changes
         //a value (the KLN 89 trainer, 2026-11-29; the video of a real unit shows them change to the fix's position)
         const held = this.changed || this.cursorController.hasEnteredField() || this.children.get("wpt").isWaitingForConfirmation();

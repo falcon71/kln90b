@@ -155,7 +155,7 @@ export class Cal8Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.followUserWaypoint();
         const c = this.children;
         const wpt = this.waypoint();
@@ -207,7 +207,7 @@ export class Cal8Page extends FourLinePage {
     }
 
     /** Leaving the page or a power-off: an answer still to come for the waypoint changes nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get('wpt').cancel();
         super.destroy();
     }

@@ -32,17 +32,17 @@ import {SIM_PLATFORM} from "./KLN90BPlatform";
 class KLN90B extends BaseInstrument {
     private readonly core = new KLN90BCore(SIM_PLATFORM, args => this.onInteractionEvent(args));
 
-    get templateID(): string {
+    override get templateID(): string {
         return 'KLN90B';
     }
 
 
-    get isInteractive(): boolean {
+    override get isInteractive(): boolean {
         return true;
     }
 
 
-    Init() {
+    override Init() {
         super.Init();
 
         // noinspection JSIgnoredPromiseFromCall
@@ -53,15 +53,15 @@ class KLN90B extends BaseInstrument {
      * A callback for when sounds are done playing.  This is needed to support the sound server.
      * @param soundEventId The sound that got played.
      */
-    public onSoundEnd(soundEventId: Name_Z): void {
+    public override onSoundEnd(soundEventId: Name_Z): void {
         this.core.onSoundEnd(soundEventId);
     }
 
-    connectedCallback(): void {
+    override connectedCallback(): void {
         super.connectedCallback();
     }
 
-    onInteractionEvent(args: Array<string>): void {
+    override onInteractionEvent(args: Array<string>): void {
         super.onInteractionEvent(args);
         this.core.onInteractionEvent(args);
     }

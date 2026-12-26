@@ -59,7 +59,7 @@ export class DataBasePage extends FullScreenPage {
     }
 
     /** CRSR does nothing (the trainer) */
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         return false;
     }
 

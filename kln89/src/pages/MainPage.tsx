@@ -969,7 +969,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         return `${type === null ? 0 : pageBarColumn(type) * DOT_WIDTH_PX}px`;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.overlayStack.destroyAll();
         this.pageStack.destroyAll();
         this.statusColumn.destroy();

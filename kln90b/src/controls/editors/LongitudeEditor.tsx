@@ -65,7 +65,7 @@ export class LongitudeEditor extends Editor<Longitude> {
         return Promise.resolve(eastWest * (degrees + minutes / 60));
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.degreeRef, this.dotRef)) {
             return;

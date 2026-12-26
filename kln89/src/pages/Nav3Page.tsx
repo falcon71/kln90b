@@ -101,7 +101,7 @@ export class Nav3Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         c.get('time').text = this.timeText();
         c.get('depart').text = this.departText();

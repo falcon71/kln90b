@@ -198,7 +198,7 @@ export class SupPage extends WaypointPage<UserFacility> {
         return this.props.scanLists.supScanlist;
     }
 
-    protected changeFacility(fac: string | UserFacility) {
+    protected override changeFacility(fac: string | UserFacility) {
         super.changeFacility(fac);
         this.children.get("sup").setValue(this.ident);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
@@ -207,7 +207,7 @@ export class SupPage extends WaypointPage<UserFacility> {
         this.calculateRef();
     }
 
-    protected redraw() {
+    protected override redraw() {
         if (!TickController.checkRef(this.mainRef)) {
             return;
         }
@@ -534,11 +534,11 @@ export class SupPage extends WaypointPage<UserFacility> {
         return true;
     }
 
-    scanLeft(): boolean {
+    override scanLeft(): boolean {
         return this.onCreated === null ? super.scanLeft() : false; //#262 the creation page shows only its ident
     }
 
-    scanRight(): boolean {
+    override scanRight(): boolean {
         return this.onCreated === null ? super.scanRight() : false; //#262 the creation page shows only its ident
     }
 }

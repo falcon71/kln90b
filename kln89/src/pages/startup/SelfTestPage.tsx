@@ -167,7 +167,7 @@ export class SelfTestPage extends FullScreenPage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         //The inputs change once a second on the calculation tick; the DOM changes here. The distance is drawn once: the
         //unit of SET 8 cannot change while this page shows

@@ -94,7 +94,7 @@ export class Nav4Row3Field extends CyclicField {
     }
 
     /** The marker and the value in its two elements; the cursor underlines both, not the marker */
-    public render(): VNode {
+    public override render(): VNode {
         this.followMode();
         const text = this.shown();
         const look = this.isFocused ? 'underlined' : '';
@@ -104,7 +104,7 @@ export class Nav4Row3Field extends CyclicField {
         );
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.followMode();
         if (!TickController.checkRef(this.headRef, this.tailRef)) {
             return;
@@ -123,7 +123,7 @@ export class Nav4Row3Field extends CyclicField {
     }
 
     /** The next choice; in OBS mode followMode turns a step onto the DTK into the groundspeed, so the DTK is skipped */
-    public clear(): boolean {
+    public override clear(): boolean {
         super.clear();
         this.followMode();
         return true;

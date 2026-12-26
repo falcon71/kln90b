@@ -43,7 +43,7 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         );
     }
 
-    setCurrentPage(page: number) {
+    override setCurrentPage(page: number) {
 
         const prevPage = this.getCurrentPage();
         super.setCurrentPage(page);
@@ -59,7 +59,7 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         }
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         super.tick(blink);
         this.getCurrentPage().tick(blink);
     }
@@ -68,11 +68,11 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    public getCursorController(): CursorController {
+    public override getCursorController(): CursorController {
         return this.getCurrentPage().cursorController;
     }
 
-    protected changeFacility(fac: string | AirportFacility) {
+    protected override changeFacility(fac: string | AirportFacility) {
         //3-44, #475: while the cursor is on the identifier of the runway list, the page stays on the list. Moving to the
         //diagram of the airport entered would take the cursor away in the middle of the entry
         const keepList = this.getCursorController().cursorActive && this.getCurrentPage() === this.listPage;
@@ -92,7 +92,7 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         this.children = this.getCurrentPage().children;
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.getCurrentPage().render(), this.ref.instance);
     }

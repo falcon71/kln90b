@@ -27,7 +27,7 @@ export class SuperNav5Field1Selector extends SelectField {
      * 3-35
      * @param blink
      */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (!TickController.checkRef(this.ref)) {
             return;
         }

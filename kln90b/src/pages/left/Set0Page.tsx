@@ -29,7 +29,7 @@ export class Set0Page extends SixLinePage {
     public readonly lCursorController: CursorController;
     public readonly rCursorController: CursorController = NO_CURSOR_CONTROLLER;
 
-    readonly name: string = "SET 0";
+    override readonly name: string = "SET 0";
 
     private step: number = 0;
 
@@ -62,7 +62,7 @@ export class Set0Page extends SixLinePage {
         );
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
         if (this.requiresRedraw) {
             this.redraw();
@@ -84,7 +84,7 @@ export class Set0Page extends SixLinePage {
         }
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.step === 0) {
             // 2-5, the note after step 7: repeated CLR ends the update and brings back the starting page, which has no cursor
             if (this.lCursorController.cursorActive) {

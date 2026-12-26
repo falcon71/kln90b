@@ -81,7 +81,7 @@ export class WaypointEditor extends Editor<Facility | null> {
         </span>);
     }
 
-    async enter(): Promise<EnterResult> {
+    override async enter(): Promise<EnterResult> {
         if (this.isCreationPageOpen()) {
             //#262 ENT belongs to the creation page on the right, or to the page it pushed (the approval of a REF waypoint)
             return EnterResult.Not_Handled;
@@ -193,28 +193,28 @@ export class WaypointEditor extends Editor<Facility | null> {
 
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.children.walk((child) => (child as EditorField).isParentBlink = this.isAwaitingConfirmation);
 
         super.tick(blink);
 
     }
 
-    outerLeft(): boolean {
+    override outerLeft(): boolean {
         if (this.isAwaitingConfirmation) {
             return true; //We don't want the cursor to move
         }
         return super.outerLeft();
     }
 
-    outerRight(): boolean {
+    override outerRight(): boolean {
         if (this.isAwaitingConfirmation) {
             return true; //We don't want the cursor to move
         }
         return super.outerRight();
     }
 
-    innerLeft(): boolean {
+    override innerLeft(): boolean {
         this.cancelCreation(); //#262 the ident is changed: its creation page goes
         if (this.isAwaitingConfirmation) { //3-28 Note: If an incorrect identifier has been entered, you may immediately start using the left inner knob to re-enter the correct identifier
             this.cancelAwaitingConfirmation();
@@ -227,7 +227,7 @@ export class WaypointEditor extends Editor<Facility | null> {
         return handled;
     }
 
-    innerRight(): boolean {
+    override innerRight(): boolean {
         this.cancelCreation(); //#262 the ident is changed: its creation page goes
         if (this.isAwaitingConfirmation) { //3-28 Note: If an incorrect identifier has been entered, you may immediately start using the left inner knob to re-enter the correct identifier
             this.cancelAwaitingConfirmation();
@@ -250,21 +250,21 @@ export class WaypointEditor extends Editor<Facility | null> {
         reportErrors(this.onCharChanged(), this.props.bus);
     }
 
-    isEnterAccepted(): boolean {
+    override isEnterAccepted(): boolean {
         if (this.isCreationPageOpen()) {
             return false; //#262 MainPage passes ENT on to the right side, where the creation page is open
         }
         return super.isEnterAccepted();
     }
 
-    isClearAccepted(): boolean {
+    override isClearAccepted(): boolean {
         if (this.props.clearBlanks === false || this.clearKeepsValue()) {
             return super.isClearAccepted();
         }
         return true;
     }
 
-    clear(): boolean {
+    override clear(): boolean {
         if (this.props.clearBlanks === false || this.clearKeepsValue()) {
             return super.clear();
         }
@@ -339,7 +339,7 @@ export class WaypointEditor extends Editor<Facility | null> {
      * 3-14: The following characters are automatically appended based on the first match
      * @protected
      */
-    protected async onCharChanged(): Promise<void> {
+    protected override async onCharChanged(): Promise<void> {
         if (this.cursorIndex == 4) {
             return Promise.resolve();
         }
@@ -378,7 +378,7 @@ export class WaypointEditor extends Editor<Facility | null> {
         return key === " " && (!this.isEntered || this.isAwaitingConfirmation || this.cursorIndex === 0);
     }
 
-    public keyboard(key: string): boolean {
+    public override keyboard(key: string): boolean {
         if (this.refusesKey(key)) {
             return false; //before the creation page and the approval are cancelled below
         }
@@ -399,7 +399,7 @@ export class WaypointEditor extends Editor<Facility | null> {
         return DuplicateWaypointPage.selectDuplicateWaypoint(props);
     }
 
-    protected setEntered(isEntered: boolean) {
+    protected override setEntered(isEntered: boolean) {
         if (!isEntered) {
             this.cancelCreation(); //#262 the cursor was turned off or the page left: the creation page goes
         }

@@ -103,7 +103,7 @@ export abstract class UsedAsPage extends FourLinePage {
     }
 
     /** The rows scroll so that the cursor's entry shows */
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         const cursor = this.entries.findIndex(entry => entry.isFocused);
         if (cursor !== -1) {
@@ -128,18 +128,18 @@ export abstract class UsedAsPage extends FourLinePage {
         this.mainPage.popPage(this);
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         const index = this.entries.findIndex(entry => entry.isFocused);
         this.close(index === -1 ? null : index);
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.close(null);
         return true;
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         this.close(null);
         return true;
     }
@@ -148,15 +148,15 @@ export abstract class UsedAsPage extends FourLinePage {
      * No stop at the mode field of the frame: the outer knob stops at the first entry (a call of the design of session
      * 13, section 8.2, for the fly-over question; the trainer showed the use page's knob only clockwise)
      */
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.result(null);
         super.destroy();
     }

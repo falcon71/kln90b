@@ -90,7 +90,7 @@ export class Apt2Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         this.children.get("nearestSelector").setFacility(this.facility);
         if (facility === null) {
@@ -100,7 +100,7 @@ export class Apt2Page extends WaypointPage<AirportFacility> {
         }
     }
 
-    protected changeFacility(fac: string | AirportFacility) {
+    protected override changeFacility(fac: string | AirportFacility) {
         super.changeFacility(fac);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
         this.children.get("apt").setValue(this.ident);
@@ -178,7 +178,7 @@ export class Apt2DBPage extends WaypointPage<AirportFacility> {
         </div>);
     }
 
-    public changeFacility(fac: NearestWpt<AirportFacility> | string | AirportFacility): void {
+    public override changeFacility(fac: NearestWpt<AirportFacility> | string | AirportFacility): void {
         super.changeFacility(fac);
     }
 
@@ -186,7 +186,7 @@ export class Apt2DBPage extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         if (facility === null || isUserWaypoint(facility)) {
             this.mainRef.instance.classList.add("d-none");
@@ -377,7 +377,7 @@ export class Apt2UserPage extends WaypointPage<AirportFacility> {
         </div>);
     }
 
-    public changeFacility(fac: NearestWpt<AirportFacility> | string | AirportFacility): void {
+    public override changeFacility(fac: NearestWpt<AirportFacility> | string | AirportFacility): void {
         super.changeFacility(fac);
     }
 
@@ -385,7 +385,7 @@ export class Apt2UserPage extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         if (facility === null || !isUserWaypoint(facility)) {
             this.mainRef.instance.classList.add("d-none");

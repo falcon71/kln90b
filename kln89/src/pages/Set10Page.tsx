@@ -62,7 +62,7 @@ export class Set10Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         const c = this.children;
         c.get('voltage').text = formatVolts(this.props.busMonitor.voltage, 7);

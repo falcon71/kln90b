@@ -18,7 +18,7 @@ export class CdiScaleField extends SelectField {
         this.shown = shown;
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         //The choices follow the mode at every display tick (#260)
         this.shown.scales = selectableScales(this.navState);
         this.valueSet = this.shown.scales.map(formatScale);

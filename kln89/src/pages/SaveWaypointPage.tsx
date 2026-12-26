@@ -180,7 +180,7 @@ export class SaveWaypointPage extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.identRow, this.questionRow)) {
             return;
@@ -195,7 +195,7 @@ export class SaveWaypointPage extends FourLinePage {
     }
 
     /** Not with the cursor on the mode field `Leg`, where the Ent prompt goes off (the KLN 89 trainer, 2026-12-06) */
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         if (!this.isCursorActive() || this.cursorController.hasCursorOnLeadingField()) {
             return false;
         }
@@ -206,7 +206,7 @@ export class SaveWaypointPage extends FourLinePage {
      * ENT saves from the ident or answers the question. On the mode field, where the Ent prompt is off, it does nothing
      * (a call of the design of session 13, section 8.2: the mode field takes ENT and does nothing)
      */
-    public async enter(): Promise<EnterResult> {
+    public override async enter(): Promise<EnterResult> {
         if (!this.isCursorActive() || this.cursorController.hasCursorOnLeadingField()) {
             return EnterResult.Handled_Keep_Focus;
         }
@@ -235,7 +235,7 @@ export class SaveWaypointPage extends FourLinePage {
         return EnterResult.Handled_Keep_Focus;
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (!this.isCursorActive()) {
             return true;
         }
@@ -252,7 +252,7 @@ export class SaveWaypointPage extends FourLinePage {
         return true;
     }
 
-    public cursorPressed(): boolean {
+    public override cursorPressed(): boolean {
         if (this.overwritten !== null) {
             this.closeQuestion();
         }
@@ -284,26 +284,26 @@ export class SaveWaypointPage extends FourLinePage {
     }
 
     /** With the cursor off the inner knob does nothing (the trainer) */
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         return true;
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         return true;
     }
 
     /** With the cursor off the outer knob returns to NAV 2 and does nothing there (the trainer) */
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return this.isCursorActive() ? null : PAGE_ID;
     }
 }

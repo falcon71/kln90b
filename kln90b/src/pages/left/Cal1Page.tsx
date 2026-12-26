@@ -53,7 +53,7 @@ export class Cal1Page extends SixLineHalfPage {
         </pre>);
     }
 
-    protected redraw() {
+    protected override redraw() {
         const pressureAlt = indicatedAlt2PressureAlt(this.props.userSettings.getSetting('cal12IndicatedAltitude').get(), this.props.userSettings.getSetting('cal12Barometer').get());
         this.children.get("pressure").altitude = pressureAlt;
         this.children.get("density").altitude = pressureAlt2DensityAlt(pressureAlt, this.props.userSettings.getSetting('cal1SAT').get());

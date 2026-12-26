@@ -49,12 +49,12 @@ export class Oth10Page extends SixLineHalfPage {
             </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.children.get("sat").temperature = this.props.sensors.in.airdata.sat;
         this.children.get("tat").temperature = this.props.sensors.in.airdata.tat;
         this.children.get("pressureAlt").altitude = this.props.sensors.in.airdata.pressureAltitude;

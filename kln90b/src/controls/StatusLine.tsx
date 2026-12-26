@@ -212,7 +212,7 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
         this.props.sensors.out.setWptAlertLight(isWptLightOn(this.props.memory.navPage, blink));
     }
 
-    destroy() {
+    override destroy() {
         console.log("destroy StatusLine");
         this.sub.destroy();
         this.endScratchpad(); //a screen change or a power-off leaves no entry behind

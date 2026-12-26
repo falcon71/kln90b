@@ -37,5 +37,5 @@ export class AltitudeDisplay implements UiElement {
 }
 
 export class ElevationDisplay extends AltitudeDisplay {
-    protected readonly rounding: number = 10;
+    protected override readonly rounding: number = 10;
 }

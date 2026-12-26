@@ -249,12 +249,12 @@ export class InnerKnobButton extends Button {
     /** +1 for a clockwise click, -1 for a counterclockwise one */
     public readonly turns: number[] = [];
 
-    innerLeft(): boolean {
+    override innerLeft(): boolean {
         this.turns.push(-1);
         return true;
     }
 
-    innerRight(): boolean {
+    override innerRight(): boolean {
         this.turns.push(1);
         return true;
     }
@@ -266,7 +266,7 @@ export class ScanTestPage extends FourLinePage {
     readonly pageNumber = 1;
     readonly children: UIElementChildren<{ field: InnerKnobButton }>;
     readonly cursorController: CursorController;
-    numPages = 2;
+    override numPages = 2;
     /** +1 for a clockwise click of the pulled knob, -1 for a counterclockwise one */
     public readonly scans: number[] = [];
     /** `pulled` or `pushed` for each call of scanPulled and scanPushed, with the knob's position the hardware had then */
@@ -280,24 +280,24 @@ export class ScanTestPage extends FourLinePage {
         this.cursorController = new CursorController(this.children);
     }
 
-    public scanPulled(): void {
+    public override scanPulled(): void {
         this.knob.push(`pulled ${this.props.hardware.isScanPulled}`);
     }
 
-    public scanPushed(): void {
+    public override scanPushed(): void {
         this.knob.push(`pushed ${this.props.hardware.isScanPulled}`);
     }
 
-    public shownAgain(): void {
+    public override shownAgain(): void {
         this.shownAgainAt.push(this.scans.length);
     }
 
     /** Scans with the cursor off; with the cursor on it refuses, as a page without a scan of its own there */
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return this.scan(-1);
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return this.scan(1);
     }
 
@@ -330,7 +330,7 @@ export class NoModeStopTestPage extends FourLinePage {
         this.cursorController = new CursorController(this.children);
     }
 
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
@@ -349,7 +349,7 @@ export class NoFieldTestPage extends FourLinePage {
     readonly children = NO_CHILDREN;
     readonly cursorController = NO_CURSOR_CONTROLLER;
 
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
@@ -364,7 +364,7 @@ export class ScreensTestPage extends FourLinePage {
     readonly pageNumber = 4;
     readonly children = NO_CHILDREN;
     readonly cursorController = new CursorController(NO_CHILDREN);
-    numPages = 3;
+    override numPages = 3;
 
     render(): VNode {
         return pre(`Screens${rest(7)}`);
@@ -384,7 +384,7 @@ export class StatusRowTestPage extends FourLinePage {
         this.cursorController = new CursorController(this.children);
     }
 
-    public statusRow(): string | null {
+    public override statusRow(): string | null {
         return 'DTK123';
     }
 
@@ -415,7 +415,7 @@ export class StatusFieldTestPage extends FourLinePage {
         this.cursorController = new CursorController(this.children);
     }
 
-    public statusRowField(): Field | null {
+    public override statusRowField(): Field | null {
         return this.children.get('row3');
     }
 
@@ -434,7 +434,7 @@ export class MapGridTestPage extends FourLinePage {
     readonly children = NO_CHILDREN;
     readonly cursorController = new CursorController(NO_CHILDREN);
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
@@ -442,7 +442,7 @@ export class MapGridTestPage extends FourLinePage {
         return pre();
     }
 
-    public renderMapLayer(): VNode | null {
+    public override renderMapLayer(): VNode | null {
         // The attributes as the JSX of a page passes them
         const shifted = (row: string, column: string, text: string) => FSComponent.buildComponent('pre',
             {'data-grid': 'map', 'data-row': row, 'data-column': column} as unknown as ComponentProps, text);
@@ -457,7 +457,7 @@ export class ActiveWaypointTestPage extends FourLinePage {
     readonly children = NO_CHILDREN;
     readonly cursorController = new CursorController(NO_CHILDREN);
 
-    public showsActiveWaypoint(): boolean {
+    public override showsActiveWaypoint(): boolean {
         return true;
     }
 
@@ -473,7 +473,7 @@ export class NoBarTestPage extends FourLinePage {
     readonly children = NO_CHILDREN;
     readonly cursorController = new CursorController(NO_CHILDREN);
 
-    public hasPageBar(): boolean {
+    public override hasPageBar(): boolean {
         return false;
     }
 
@@ -491,12 +491,12 @@ export class InnerKnobTestPage extends FourLinePage {
     /** +1 for a clockwise click, -1 for a counterclockwise one */
     public readonly turns: number[] = [];
 
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         this.turns.push(-1);
         return true;
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         this.turns.push(1);
         return true;
     }
@@ -559,12 +559,12 @@ export class FullScreenFieldsTestPage extends FullScreenPage {
         this.cursorController = new CursorController(this.children);
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         this.scans.push(-1);
         return true;
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         this.scans.push(1);
         return true;
     }

@@ -37,7 +37,7 @@ export class SuperNav1Page extends SixLinePage {
     public readonly rCursorController = NO_CURSOR_CONTROLLER;
     readonly children: UIElementChildren<SuperNav1PageTypes>;
 
-    readonly name: string = "NAV 1";
+    override readonly name: string = "NAV 1";
 
     constructor(props: PageProps) {
         super(props);
@@ -68,7 +68,7 @@ export class SuperNav1Page extends SixLinePage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         super.tick(blink);
         const navState = this.props.memory.navPage;
 

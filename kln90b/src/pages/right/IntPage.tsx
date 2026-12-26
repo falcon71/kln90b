@@ -156,7 +156,7 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         return isCodedTerminalIntersection(facility.icaoStruct);
     }
 
-    protected changeFacility(fac: string | IntersectionFacility) {
+    protected override changeFacility(fac: string | IntersectionFacility) {
         super.changeFacility(fac);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
         this.children.get("int").setValue(this.ident);
@@ -165,7 +165,7 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         this.calculateRef();
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         if (facility === null) {
             if (this.userIntersection === null) {

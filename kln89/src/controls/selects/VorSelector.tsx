@@ -11,7 +11,7 @@ export class VorSelector extends WaypointSelector<VorFacility> {
         super(props, 3, FacilitySearchType.Vor, state, changed);
     }
 
-    protected isValidResult(facility: Facility): boolean {
+    protected override isValidResult(facility: Facility): boolean {
         return WAYPOINT_KINDS.vor.isValid(facility);
     }
 }

@@ -26,7 +26,7 @@ export class NdbFreqEditor extends Editor<number> {
     }
 
     /** #287: figure 3-153, a database NDB (the read-only field) on a whole kHz shows the integer, right-aligned */
-    protected idleText(): string | null {
+    protected override idleText(): string | null {
         if (!this.isReadonly || this.value === null || Math.abs(this.value - Math.round(this.value)) > 0.001) {
             return null;
         }
@@ -53,7 +53,7 @@ export class NdbFreqEditor extends Editor<number> {
         return Promise.resolve(newValue);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         this.tickIdleText();
         if (!TickController.checkRef(this.dotRef)) {

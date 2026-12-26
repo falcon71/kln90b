@@ -57,12 +57,12 @@ export class Oth7Page extends SixLineHalfPage {
         }
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
 
         this.children.get("ff1").fuelFlow = this.props.sensors.in.fuelComputer.fuelFlow1;
         this.children.get("ff2").fuelFlow = this.props.sensors.in.fuelComputer.fuelFlow2;

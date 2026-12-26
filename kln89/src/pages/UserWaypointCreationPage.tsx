@@ -91,13 +91,13 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
     }
 
     /** The cursor is the page's shown, so each page shown gets the mode field (design of session 13, section 8.2) */
-    public setModeField(field: ModeField): void {
+    public override setModeField(field: ModeField): void {
         this.modeField = field;
         this.view.setModeField(field);
     }
 
     /** The tree's slot of the USR type, from which the outer knob counts */
-    public slotClass(): new (props: PageProps) => FourLinePage {
+    public override slotClass(): new (props: PageProps) => FourLinePage {
         return Usr1Page;
     }
 
@@ -105,7 +105,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         return (<div ref={this.containerRef}>{this.view.render()}</div>);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         if (this.rerender && TickController.checkRef(this.containerRef)) {
             this.containerRef.instance.innerHTML = '';
             FSComponent.render(this.view.render(), this.containerRef.instance);
@@ -131,15 +131,15 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         this.result.created(facility);
     }
 
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return this.view.isEnterAccepted();
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         return this.view.enter();
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.view.clear()) {
             return true;
         }
@@ -151,11 +151,11 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         return false;
     }
 
-    public innerLeft(): boolean {
+    public override innerLeft(): boolean {
         return this.walk(-1);
     }
 
-    public innerRight(): boolean {
+    public override innerRight(): boolean {
         return this.walk(1);
     }
 
@@ -169,11 +169,11 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         return true;
     }
 
-    public outerLeft(): boolean {
+    public override outerLeft(): boolean {
         return this.leaveType(-1);
     }
 
-    public outerRight(): boolean {
+    public override outerRight(): boolean {
         return this.leaveType(1);
     }
 
@@ -185,15 +185,15 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         return true;
     }
 
-    public scanLeft(): boolean {
+    public override scanLeft(): boolean {
         return !this.isCursorActive() || this.view.scanLeft();
     }
 
-    public scanRight(): boolean {
+    public override scanRight(): boolean {
         return !this.isCursorActive() || this.view.scanRight();
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.view.destroy();
         super.destroy();
     }

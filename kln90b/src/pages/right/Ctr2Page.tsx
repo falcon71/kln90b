@@ -83,7 +83,7 @@ export class Ctr2Page extends SixLineHalfPage {
         )
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         //#301 5-26: the computation is gone once the plan page on the left was left. The layout follows the waypoints.
         syncCtrState(this.props);
 
@@ -98,7 +98,7 @@ export class Ctr2Page extends SixLineHalfPage {
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (this.currentPage >= this.props.memory.ctrPage.waypoints.length) {
             return;
         }

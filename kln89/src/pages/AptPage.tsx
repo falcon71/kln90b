@@ -164,17 +164,17 @@ export class Apt1Page extends AptPage {
     }
 
     /** The rank is a stop at rank 1 only (3-29; the KLN 89 trainer, 2026-12-06) */
-    protected rankIsStop(): boolean {
+    protected override rankIsStop(): boolean {
         return this.rank() === 1;
     }
 
     /** The cursor parked on the rank stop follows the nearest airport (3-29; spec of session 7a, section 8.6) */
-    protected followingRankField(): RankField | null {
+    protected override followingRankField(): RankField | null {
         return this.children.get('rank');
     }
 
     /** The elevation on ACT 1, as this page shows it (KLN 89 4-11, figures 4-38 and 4-40; the video at 06:12) */
-    protected actValue(facility: AirportFacility): string {
+    protected override actValue(facility: AirportFacility): string {
         return formatElevation(this.props.unitFormat, facility);
     }
 
@@ -193,7 +193,7 @@ export class Apt1Page extends AptPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.layout.show();
         const facility = this.facility;
         const c = this.children;
@@ -331,12 +331,12 @@ export class Apt2Page extends AptPage {
     }
 
     /** The rank is a stop at rank 1 only (3-29; the KLN 89 trainer, 2026-12-06) */
-    protected rankIsStop(): boolean {
+    protected override rankIsStop(): boolean {
         return this.rank() === 1;
     }
 
     /** The cursor parked on the rank stop follows the nearest airport (3-29; spec of session 7a, section 8.6) */
-    protected followingRankField(): RankField | null {
+    protected override followingRankField(): RankField | null {
         return this.children.get('rank');
     }
 
@@ -355,7 +355,7 @@ export class Apt2Page extends AptPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.layout.show();
         const facility = this.facility;
         const c = this.children;
@@ -451,7 +451,7 @@ export class Apt3Page extends AptPage {
         );
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const facility = this.facility;
         if (facility !== this.loadedFor) {
             this.askSim(facility);
@@ -513,7 +513,7 @@ export class Apt3Page extends AptPage {
     }
 
     /** Leaving the page: the sim's answers that are still to come change nothing and report nothing */
-    public destroy(): void {
+    public override destroy(): void {
         this.loadCount++;
         super.destroy();
     }
@@ -552,12 +552,12 @@ abstract class AptListPage<R> extends AptPage {
      */
     private lastForNextAirport = false;
 
-    public showLastPage(): void {
+    public override showLastPage(): void {
         super.showLastPage();
         this.lastForNextAirport = this.facility === null || this.facility !== this.listFor;
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const facility = this.facility;
         if (facility !== this.listFor) {
             this.listFor = facility;
@@ -834,7 +834,7 @@ export class Apt6Page extends AptPage {
      * click's late answer) leaves no line to edit: the cursor on a line goes to the first ident cell, where it lands at
      * CRSR (the KLN 89 trainer, 2026-12-05), and not to the last cell, as the cursor's rule for a field gone would put it
      */
-    protected changeFacility(facility: AirportFacility | null, ident: string): void {
+    protected override changeFacility(facility: AirportFacility | null, ident: string): void {
         this.remarkRows.dropOpenLines();
         if (facility === null && this.remarkRows.lines().some(line => line.isFocused)) {
             this.cursorController.focusField(this.selector().cell(0));
@@ -842,7 +842,7 @@ export class Apt6Page extends AptPage {
         super.changeFacility(facility, ident);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.remarkRows.setReadonly(this.facility === null);
     }
 }

@@ -153,7 +153,7 @@ export class FourSegmentPage extends DisplayComponent<FourPageProps> implements 
         return false;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.children.get("page").destroy();
         this.children.get("statusLine").destroy();
         super.destroy();

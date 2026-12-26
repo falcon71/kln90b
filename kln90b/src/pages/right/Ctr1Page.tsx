@@ -81,7 +81,7 @@ export class Ctr1Page extends SixLineHalfPage {
     }
 
 
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         switch (this.props.memory.ctrPage.state) {
             case CtrState.FPL:
             case CtrState.CALCULATED:
@@ -92,7 +92,7 @@ export class Ctr1Page extends SixLineHalfPage {
         }
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         switch (this.props.memory.ctrPage.state) {
             case CtrState.NO_FPL:
             case CtrState.DONE:
@@ -160,7 +160,7 @@ export class Ctr1Page extends SixLineHalfPage {
         );
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         const page = syncCtrState(this.props); //#301
         const pageState = this.props.memory.ctrPage;
         let shown: NodeReference<HTMLPreElement>;

@@ -87,7 +87,7 @@ export class DirectToPage extends SixLineHalfPage {
      * field or off (the trainer, 2026-12-07). An entry or a question left open there is dropped, as ENT does, which turns
      * that cursor off: the next ENT must not act on it (#483)
      */
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.cursorController.cursorActive && this.children.get("wpt").isBlank()) {
             const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
             mainPage.popLeftPage();
@@ -97,7 +97,7 @@ export class DirectToPage extends SixLineHalfPage {
         return super.clear();
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
 
         if (this.activateMode && !this.props.modeController.isObsModeActive()) {

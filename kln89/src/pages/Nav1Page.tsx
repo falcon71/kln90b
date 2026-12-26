@@ -144,7 +144,7 @@ export class Nav1Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.fromRef, this.symbolRef, this.arrowRef, this.identRef, this.dtkLabelRef,
             this.dtkRef, this.trackRef, this.eteRef)) {
@@ -168,11 +168,11 @@ export class Nav1Page extends FourLinePage {
     }
 
     /** CLR steps the line under the cursor; with the cursor off it does nothing (the trainer, 2026-12-06) */
-    public clear(): boolean {
+    public override clear(): boolean {
         return this.cursorController.cursorActive ? super.clear() : false;
     }
 
-    public showsActiveWaypoint(): boolean {
+    public override showsActiveWaypoint(): boolean {
         return true;
     }
 

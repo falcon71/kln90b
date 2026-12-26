@@ -63,7 +63,7 @@ export class Nav2Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         this.ticksToSearch--;
         if (this.ticksToSearch <= 0) {
             this.searchNearestVor();
@@ -72,7 +72,7 @@ export class Nav2Page extends SixLineHalfPage {
         super.tick(blink);
     }
 
-    protected redraw() {
+    protected override redraw() {
         if (this.props.sensors.in.gps.isValid()) {
             this.children.get("lat").latitude = this.props.sensors.in.gps.coords.lat;
             this.children.get("lon").longitude = this.props.sensors.in.gps.coords.lon;

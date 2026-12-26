@@ -235,7 +235,7 @@ export class Cal4Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const unitFormat = this.props.unitFormat;
         const prs = this.pressureAltitude();
@@ -310,7 +310,7 @@ export class Cal5Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const unitFormat = this.props.unitFormat;
         c.get('prsUnit').text = altitudeUnitText(unitFormat);
@@ -396,7 +396,7 @@ export class Cal6Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const unitFormat = this.props.unitFormat;
         const tas = this.shownTas();

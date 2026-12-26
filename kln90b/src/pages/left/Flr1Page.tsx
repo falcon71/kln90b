@@ -45,28 +45,28 @@ export class FlrPage extends SixLineHalfPage implements CustomPageTreeController
         return (<div ref={this.ref}>{this.pageTreeController.currentPage.render()}</div>);
     }
 
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return this.pageTreeController.currentPage.isEnterAccepted();
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         return this.pageTreeController.currentPage.enter();
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         return this.pageTreeController.currentPage.clear();
     }
 
-    public getCursorController(): CursorController {
+    public override getCursorController(): CursorController {
         return this.pageTreeController.currentPage.getCursorController();
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.pageTreeController.currentPage.render(), this.ref.instance);
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.shownPage.destroy(); //#96: the FLR 2 and FLR 3 pages hold a subscription
         super.destroy();
     }
@@ -92,12 +92,12 @@ class ServiceButton extends Button {
         super("SERVICE?", () => undefined, () => undefined); //enter and clear are overridden
     }
 
-    public setFocused(focused: boolean): void {
+    public override setFocused(focused: boolean): void {
         this.isEntered = false;
         super.setFocused(focused);
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         if (this.isEntered) {
             this.isEntered = false;
             this.onConfirmed();
@@ -110,16 +110,16 @@ class ServiceButton extends Button {
     /**
      * Without a question the button has no use for CLR, so the other side gets it (#483)
      */
-    public isClearAccepted(): boolean {
+    public override isClearAccepted(): boolean {
         return this.isEntered;
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         this.isEntered = false;
         return true;
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
         if (TickController.checkRef(this.ref)) {
             const text = this.isEntered ? "CONFIRM?" : "SERVICE?";
@@ -168,7 +168,7 @@ export class Flr1Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         super.tick(blink);
         //The text is written only when it changed (the DOM changes only in display ticks)
         if (TickController.checkRef(this.batteryRef)) {

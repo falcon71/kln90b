@@ -38,7 +38,7 @@ export class TakehomePage extends SixLinePage {
     }
 
 
-    enter(): boolean {
+    override enter(): boolean {
         this.props.pageManager.setCurrentPage(FiveSegmentPage, {
             ...this.props,
             lPage: new SelfTestLeftPage(this.props),
@@ -48,7 +48,7 @@ export class TakehomePage extends SixLinePage {
     }
 
 
-    isEnterAccepted(): boolean {
+    override isEnterAccepted(): boolean {
         return true;
     }
 }

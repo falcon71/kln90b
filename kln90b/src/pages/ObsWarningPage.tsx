@@ -26,7 +26,7 @@ export class ObswarningPage extends SixLinePage {
         </pre>);
     }
 
-    tick(blink: boolean) {
+    override tick(blink: boolean) {
         super.tick(blink);
         if (!this.props.modeController.isObsModeActive()) {
             this.props.pageManager.setCurrentPage(FourSegmentPage, {

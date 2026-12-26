@@ -16,7 +16,7 @@ export abstract class FullScreenPage extends DisplayComponent<PageProps> impleme
     protected requiresRedraw: boolean = true;
 
     /** A <pre> of four rows of 23 cells */
-    abstract render(): VNode;
+    abstract override render(): VNode;
 
     tick(blink: boolean): void {
         if (this.requiresRedraw) {

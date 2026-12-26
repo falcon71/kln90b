@@ -93,7 +93,7 @@ export class Set3Page extends FourLinePage {
         }
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (!TickController.checkRef(this.containerRef)) {
             return;
         }
@@ -103,7 +103,7 @@ export class Set3Page extends FourLinePage {
     }
 
     /** CLR: one screen back, the cursor on its prompt; on screen 1 the cursor off; with it off nothing (2-7) */
-    public clear(): boolean {
+    public override clear(): boolean {
         if (this.step === 0) {
             if (this.cursorController.cursorActive) {
                 this.cursorController.setCursorActive(false);

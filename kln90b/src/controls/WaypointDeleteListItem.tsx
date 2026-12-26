@@ -17,14 +17,14 @@ export class WaypointDeleteListItem extends SimpleListItem<Facility> {
         super(props);
     }
 
-    public setFocused(focused: boolean) {
+    public override setFocused(focused: boolean) {
         if (this.isEntered) {
             this.popPushedPage();
         }
         super.setFocused(focused);
     }
 
-    enter(): Promise<EnterResult> {
+    override enter(): Promise<EnterResult> {
         if (this.isEntered) {
             //5-20 steps 3 and 4 cover the deletion; the right page's return is by analogy to 3-14 (medium, #316)
             this.popPushedPage();
@@ -32,7 +32,7 @@ export class WaypointDeleteListItem extends SimpleListItem<Facility> {
         return super.enter();
     }
 
-    clear(): boolean {
+    override clear(): boolean {
         if (this.props.onDelete === undefined) {
             return false;
         }

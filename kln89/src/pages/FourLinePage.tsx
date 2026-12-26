@@ -32,7 +32,7 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     protected requiresRedraw: boolean = true;
 
     /** A <pre> of four rows of 16 cells */
-    abstract render(): VNode;
+    abstract override render(): VNode;
 
     tick(blink: boolean): void {
         if (this.requiresRedraw) {

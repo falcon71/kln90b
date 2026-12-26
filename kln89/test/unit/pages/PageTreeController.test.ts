@@ -25,7 +25,7 @@ class FirstPage extends TestPage {
 /** A page of three screens between two pages of one */
 class ScreensPage extends TestPage {
     readonly pageNumber = 2;
-    numPages = 3;
+    override numPages = 3;
 }
 
 class LastPage extends TestPage {
@@ -119,7 +119,7 @@ describe('FourLinePage.setCurrentPage', () => {
 class StandInPage extends TestPage {
     readonly pageNumber = 0;
 
-    slotClass(): new (props: PageProps) => FourLinePage {
+    override slotClass(): new (props: PageProps) => FourLinePage {
         return ScreensPage;
     }
 }
@@ -151,7 +151,7 @@ describe('PageTreeController, the slot of a page', () => {
 class AskingPage extends TestPage {
     readonly pageNumber = 3;
 
-    standIn(): FourLinePage {
+    override standIn(): FourLinePage {
         return new StandInPage(PROPS);
     }
 }
@@ -185,7 +185,7 @@ class APage extends AvailabilityPage {
 
 class BPage extends AvailabilityPage {
     readonly pageNumber = 2;
-    numPages = 2;
+    override numPages = 2;
 }
 
 class CPage extends AvailabilityPage {

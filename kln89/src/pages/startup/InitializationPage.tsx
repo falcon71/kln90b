@@ -219,7 +219,7 @@ export class InitializationPage extends FullScreenPage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         lockWhileFix(this.props, this.children.get('date'), this.children.get('time'));
         super.tick(blink);
         //The displays draw their text in their own tick, which follows this one
@@ -237,14 +237,14 @@ export class InitializationPage extends FullScreenPage {
     }
 
     /** The next input of a control ends the message and the entry of `WPT:`, and then acts as it would without them */
-    public beforeControl(): void {
+    public override beforeControl(): void {
         if (this.noSuchWaypoint) {
             this.noSuchWaypoint = false;
             this.children.get('waypoint').cancel();
         }
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.searchCount++;
         this.children.get('waypoint').cancel();
         super.destroy();

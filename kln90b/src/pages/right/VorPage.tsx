@@ -109,7 +109,7 @@ export class VorPage extends WaypointPage<VorFacility> {
         return this.props.scanLists.vorScanlist;
     }
 
-    protected changeFacility(fac: string | VorFacility | NearestWpt<VorFacility>) {
+    protected override changeFacility(fac: string | VorFacility | NearestWpt<VorFacility>) {
         super.changeFacility(fac);
 
         const facility = unpackFacility(this.facility);
@@ -125,7 +125,7 @@ export class VorPage extends WaypointPage<VorFacility> {
         }
     }
 
-    protected redraw() {
+    protected override redraw() {
         const facility = unpackFacility(this.facility);
         this.children.get("nearestSelector").setFacility(this.facility);
         this.children.get("coordOrNearestView").setFacility(this.facility);

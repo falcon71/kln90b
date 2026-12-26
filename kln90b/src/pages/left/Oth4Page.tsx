@@ -33,7 +33,7 @@ export class Oth4Page extends SixLineHalfPage {
         this.subscription = this.props.bus.getSubscriber<RemarksChangedEvent>().on("changed").handle(this.refreshList.bind(this));
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.subscription.destroy(); //#96
         super.destroy();
     }

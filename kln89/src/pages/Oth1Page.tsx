@@ -97,7 +97,7 @@ export class Oth1Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         const c = this.children;
         //receiverState allocates its rows on each call; judged small: at most eight rows, four times a second, only while OTH 1 shows

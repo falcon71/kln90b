@@ -179,7 +179,7 @@ class Nav4PixelContext extends MapPixelContext {
         }
     }
 
-    protected symbolTop(centerY: number, text: string): number {
+    protected override symbolTop(centerY: number, text: string): number {
         let top = Number.MAX_SAFE_INTEGER;
         let bottom = Number.MIN_SAFE_INTEGER;
         for (let i = 0; i < text.length; i++) {

@@ -42,7 +42,7 @@ export class ErrorPage extends DisplayComponent<ErrorPageProps> {
         </div>);
     }
 
-    public onAfterRender(thisNode: VNode): void {
+    public override onAfterRender(thisNode: VNode): void {
         this.okRef.instance.onclick = this.ok.bind(this);
         this.okSuppressRef.instance.onclick = this.okAndSuppress.bind(this);
     }

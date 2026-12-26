@@ -142,7 +142,7 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
         FSComponent.render(this.currentPage!.render()!, this.containerRef.instance);
     }
 
-    destroy() {
+    override destroy() {
         console.log("destroy PageContainer");
         if (this._isLeftKeyboardActive || this._isRightKeyboardActive) { //Very important that we clean up, otherwise the user cannot click anything
             this.resetKeyboard();

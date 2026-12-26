@@ -61,12 +61,12 @@ export class Oth1Page extends SixLineHalfPage {
         </pre>);
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         this.updateContacts();
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const lines = this.buildLines();
         for (let i = 0; i < lines.length; i++) {
             this.children.get(`line${i}` as keyof Oth1PageTypes).text = lines[i];

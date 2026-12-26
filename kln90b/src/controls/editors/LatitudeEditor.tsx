@@ -61,7 +61,7 @@ export class LatitudeEditor extends Editor<Latitude> {
         return Promise.resolve(northSouth * (degrees + minutes / 60));
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         super.tick(blink);
         if (!TickController.checkRef(this.spaceRef, this.degreeRef, this.dotRef)) {
             return;

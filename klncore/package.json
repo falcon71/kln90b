@@ -3,6 +3,7 @@
   "//": "Never released on its own: the units compile its sources into their bundles.",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Logic shared by the KLN 90B and the KLN 89B",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json",

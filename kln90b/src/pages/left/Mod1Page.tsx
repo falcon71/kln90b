@@ -43,11 +43,11 @@ export class Mod1Page extends SixLineHalfPage {
         </pre>);
     }
 
-    public isEnterAccepted(): boolean {
+    public override isEnterAccepted(): boolean {
         return this.props.modeController.isObsModeActive() && !this.props.planeSettings.input.externalSwitches.legObsSwitchInstalled;
     }
 
-    public enter(): Promise<EnterResult> {
+    public override enter(): Promise<EnterResult> {
         if (!this.props.modeController.isObsModeActive() || this.props.planeSettings.input.externalSwitches.legObsSwitchInstalled) {
             return Promise.resolve(EnterResult.Not_Handled);
         }
@@ -55,12 +55,12 @@ export class Mod1Page extends SixLineHalfPage {
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         if (this.props.modeController.isObsModeActive()) {
             if (this.props.planeSettings.input.externalSwitches.legObsSwitchInstalled) {
                 this.children.get("title1").text = "PRESS GPS";

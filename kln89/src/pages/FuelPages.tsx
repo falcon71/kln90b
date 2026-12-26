@@ -142,7 +142,7 @@ export class Oth7Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const props = this.props;
         const c = this.children;
         const fuel = props.fuelComputer;
@@ -217,7 +217,7 @@ export class Oth8Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const props = this.props;
         const c = this.children;
         const unitFormat = props.unitFormat;
@@ -241,7 +241,7 @@ type FlowChildren = { row0: TextDisplay, row1: TextDisplay, row2: TextDisplay, r
 /** The two layouts of the flow and the used pages: a twin lists its engines, any other aircraft shows the total only */
 abstract class TotalsPage extends FourLinePage {
     readonly pageType = 'OTH';
-    abstract readonly pageNumber: number;
+    abstract override readonly pageNumber: number;
     readonly children: UIElementChildren<FlowChildren>;
     readonly cursorController: CursorController;
 
@@ -272,7 +272,7 @@ abstract class TotalsPage extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         const c = this.children;
         const [engine1, engine2, total] = this.values();
         const cell = (value: number | null) => formatFuel(value, VALUE_CELLS);

@@ -96,7 +96,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         </div>);
     }
 
-    public setCurrentPage(page: number): void {
+    public override setCurrentPage(page: number): void {
         super.setCurrentPage(page);
 
         this.currentApt7Page = new Apt7ProcedurePage({
@@ -112,7 +112,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    public changeFacility(fac: string | AirportFacility | NearestWpt<AirportFacility>) {
+    public override changeFacility(fac: string | AirportFacility | NearestWpt<AirportFacility>) {
         super.changeFacility(fac);
         this.refreshPageInformation();
         if (this.currentApt7Page instanceof Apt7ProcedurePage) {
@@ -135,11 +135,11 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
      * Every step after the procedure list is a selection step, and CLR steps back through it before FPL 0 sees it
      * (6-5; AVsoftech KLN 90B trainer, 2026-10-23, #383). These are the steps clear() answers.
      */
-    public hasOpenEntry(): boolean {
+    public override hasOpenEntry(): boolean {
         return super.hasOpenEntry() || !(this.currentApt7Page instanceof Apt7ProcedurePage);
     }
 
-    public clear(): boolean {
+    public override clear(): boolean {
         const type = this.getProcedureType();
 
         let step: number = 0;
@@ -282,11 +282,11 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         return true;
     }
 
-    public getCursorController(): CursorController {
+    public override getCursorController(): CursorController {
         return this.currentApt7Page.getCursorController();
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.children.set("page", this.currentApt7Page);
         this.ref.instance.innerHTML = "";
         FSComponent.render(this.currentApt7Page.render(), this.ref.instance);
@@ -667,7 +667,7 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
      * 3-24: the parent page counts its SID and STAR pages for the new airport and calls changeAirport on this page, so the
      * identifier, the active arrow and the procedure type follow too (#535)
      */
-    protected followNearest(fac: NearestWpt<AirportFacility>): void {
+    protected override followNearest(fac: NearestWpt<AirportFacility>): void {
         this.changeParentFacility(fac);
     }
 
@@ -679,7 +679,7 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
         return this.props.nearestLists.aptNearestList;
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         const facility = unpackFacility(this.facility);
         let selectedItem: SimpleListItem<Procedure> | null = null;
         this.children.get("nearestSelector").setFacility(this.facility);

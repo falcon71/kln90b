@@ -16,7 +16,7 @@ class LowBusVoltageMessage extends FlagMessage {
         super(['Low Bus Voltage', 'Check Charging System']);
     }
 
-    public onPowerOff(): void {
+    public override onPowerOff(): void {
         this.monitor.onPowerOff();
     }
 }

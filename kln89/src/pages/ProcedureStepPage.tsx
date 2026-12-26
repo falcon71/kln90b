@@ -39,16 +39,16 @@ export abstract class ProcedureStepPage extends FourLinePage {
     }
 
     /** CLR steps back: the page pops (class comment) */
-    public clear(): boolean {
+    public override clear(): boolean {
         this.mainPage.popPage(this);
         return true;
     }
 
-    public hasModeStop(): boolean {
+    public override hasModeStop(): boolean {
         return false;
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.alive = false;
         super.destroy();
     }

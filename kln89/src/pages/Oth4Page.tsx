@@ -72,7 +72,7 @@ export class Oth4Page extends WaypointListPage {
         return identCells(icao.ident, plan === null ? '' : ` ${plan}`);
     }
 
-    protected refusal(icao: IcaoValue): ScratchpadMessage | null {
+    protected override refusal(icao: IcaoValue): ScratchpadMessage | null {
         if (this.isActive(icao)) {
             return ACTIVE_WPT_REFUSAL;
         }

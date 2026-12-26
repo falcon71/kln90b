@@ -41,7 +41,7 @@ export abstract class FailureListPage extends SixLineHalfPage {
 
     protected abstract createItem(definition: FailureDefinition): ConfirmListItem<FailureKey>;
 
-    public destroy(): void {
+    public override destroy(): void {
         this.subscription.destroy();
         super.destroy();
     }
@@ -53,7 +53,7 @@ export abstract class FailureListPage extends SixLineHalfPage {
         </pre>);
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         if (this.listChanged) {
             this.listChanged = false;
             //A refresh replaces the entries, so a prompt that is open is cancelled

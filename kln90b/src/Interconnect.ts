@@ -148,7 +148,7 @@ export class LampOutput extends SimVarOutput {
         super(name, undefined, pass);
     }
 
-    public write(simVar: string, unit: SimVarValueType | string, value: number | boolean | string): void {
+    public override write(simVar: string, unit: SimVarValueType | string, value: number | boolean | string): void {
         if (this.pass.isRunning()) {
             super.write(simVar, unit, value);
             return;

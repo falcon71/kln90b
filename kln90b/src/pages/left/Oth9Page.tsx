@@ -62,12 +62,12 @@ export class Oth9Page extends SixLineHalfPage {
         }
     }
 
-    public tick(blink: boolean): void {
+    public override tick(blink: boolean): void {
         this.requiresRedraw = true;
         super.tick(blink);
     }
 
-    protected redraw(): void {
+    protected override redraw(): void {
         this.children.get("tas").speed = this.props.sensors.in.airdata.tas;
         this.children.get("mach").mach = this.props.sensors.in.airdata.mach;
         //Without the heading or the TAS (a failed input, #458) the wind is dashed. The layout is chosen when the page is

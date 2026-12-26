@@ -164,7 +164,7 @@ export class Set2Page extends FourLinePage {
         );
     }
 
-    tick(blink: boolean): void {
+    override tick(blink: boolean): void {
         lockWhileFix(this.props, this.children.get('date'), this.children.get('time'));
         super.tick(blink);
         //Decided before the children tick, which read the time shown after this
@@ -190,7 +190,7 @@ export class Set2Page extends FourLinePage {
         this.lclRef.instance.classList.toggle('d-none', !lcl);
     }
 
-    public destroy(): void {
+    public override destroy(): void {
         this.zoneSubscription.destroy();
         super.destroy();
     }

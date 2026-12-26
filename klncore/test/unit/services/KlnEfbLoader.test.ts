@@ -31,7 +31,7 @@ const ghost = intersection('GHOST', 47.2, 8.2);
 class SlowFacilityClient extends MemoryFacilityClient {
     public gate: { ident: string; promise: Promise<void> } | null = null;
 
-    public async getFacility(type: FacilityType, icao: IcaoValue | string): Promise<Facility> {
+    public override async getFacility(type: FacilityType, icao: IcaoValue | string): Promise<Facility> {
         const ident = typeof icao === 'string' ? icao : icao.ident;
         if (this.gate !== null && ident.trim() === this.gate.ident) {
             await this.gate.promise;

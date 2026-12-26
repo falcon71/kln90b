@@ -15,7 +15,7 @@ The KLN 89B is in development and not released yet.
 
 ## Building
 
-You need Node 22.18 or newer.
+You need Node 22.22 or newer.
 
 ```bash
 npm install          # once
