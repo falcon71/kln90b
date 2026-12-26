@@ -2,6 +2,9 @@
 
 Date: 2026-10-29. Issues: #438, #439, #440, #443, #444 (bugs). Branch: `turn-plan-438-439-440`.
 
+Note (2026-12-26): sections 3.1 and 3.2 are superseded by
+[2026-12-26-614-on-course-design.md](../../../../docs/superpowers/specs/2026-12-26-614-on-course-design.md) (#614), which says what became of each call.
+
 A project: one commit with this design, the trainer data and the record, then one `fixes #NN` commit per issue, each with
 its tests and doc changes (CLAUDE.md).
 
