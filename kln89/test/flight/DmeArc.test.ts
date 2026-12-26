@@ -262,6 +262,19 @@ function trackMeetsArc(world: ArcWorld, from: LatLon, trackTrue: number): LatLon
     return pointFrom(from, trackTrue, lo);
 }
 
+/**
+ * #605: where the circle of the turn at an end of the arc touches the arc (KLN 89 4-9, 5-25; the KLN 89 trainer, 2026-12-26): 2 NM
+ * from the fix on the bisector of the turn, on its inside, and from there radially onto the arc. The arcs here are longer
+ * than the 10 NM from which on it is 2 NM
+ * @param fix the start or the end of the arc
+ * @param legCourse the course at the fix away from it along the straight leg, whichever way that is flown
+ * @param arcCourse the course at the fix away from it along the arc
+ */
+function contactPoint(world: ArcWorld, fix: LatLon, legCourse: number, arcCourse: number): LatLon {
+    const inside = pointFrom(fix, legCourse + angleDiff(arcCourse, legCourse) / 2, 2);
+    return pointFrom(world.auw, courseDeg(world.auw, inside), ARC_NM);
+}
+
 /** Shows FPL 0 and walks the cursor to the row of the ident and suffix: its cells 11 to 15 underlined */
 async function cursorOnRow(flight: Flight, identAndSuffix: string): Promise<number> {
     await showPage(flight.unit, 'FPL', 0);
@@ -342,13 +355,16 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
         expect(armedAt).toBeGreaterThan(29.9);
         expect(flight.nav.activeIdent).toBe('D020U');
 
-        // The turn onto the arc, anticipated: the DTK switches to the arc's tangent at the entry before the entry
+        // The turn onto the arc, anticipated: before the entry the DTK switches to the arc's tangent where the turn ends (#605)
         await flight.flyUntil(() => turnStarted(flight), {timeout: 600, description: 'the turn onto the arc'});
         expect(flight.nav.activeIdent).toBe('D020U');
-        expect(angleBetween(flight.nav.dtkTrue, tangentAt(world, entry))).toBeLessThan(0.5);
+        const ontoArc = contactPoint(world, entry, courseDeg(entry, m.neast), tangentAt(world, entry));
+        expect(angleBetween(flight.nav.dtkTrue, tangentAt(world, ontoArc))).toBeLessThan(0.5);
+        // About 90 degrees against the arc's direction: the circle starts 1.35 NM before the entry, for a = atan(2 sin 45 / (21 + 2 cos
+        // 45)) = 3.61 degrees 21 sin a + 21 (1 - cos a) / tan(90 - a) + the corner's 0.04 NM; the turn within a calculation of it
         const leadOntoArc = distanceNm(flight.aircraft, entry);
-        expect(leadOntoArc).toBeGreaterThan(0.4);
-        expect(leadOntoArc).toBeLessThan(1.2);
+        expect(leadOntoArc).toBeGreaterThan(1.3);
+        expect(leadOntoArc).toBeLessThan(1.45);
         await flight.flyUntil(() => flight.nav.activeIdent === 'CF12', {timeout: 60, description: 'the arc leg'});
         expect(distanceNm(flight.aircraft, entry)).toBeLessThan(1);
 
@@ -369,8 +385,11 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
         expect(flight.nav.activeIdent).toBe('CF12');
         expect(angleBetween(flight.nav.dtkTrue, final)).toBeLessThan(0.5);
         const leadOffArc = distanceNm(flight.aircraft, world.cf12);
-        expect(leadOffArc).toBeGreaterThan(0.4);
-        expect(leadOffArc).toBeLessThan(1.2);
+        // The circle starts where it touches the arc, about 1.5 NM before CF12 (#605)
+        const offArc = distanceNm(contactPoint(world, world.cf12, final, tangentAt(world, world.cf12) + 180), world.cf12);
+        expect(offArc).toBeCloseTo(1.51, 1);
+        expect(leadOffArc).toBeGreaterThan(offArc - 0.05);
+        expect(leadOffArc).toBeLessThan(offArc + 0.05);
         await flight.flyUntil(() => flight.nav.activeIdent === 'HENNI', {timeout: 60, description: 'the final leg'});
         await flight.flyUntil(() => angleBetween(flight.aircraft.trackTrue, final) < 1, {timeout: 120, description: 'established on the final'});
         expect(Math.abs(crossTrackNm(flight.aircraft, world.cf12, final))).toBeLessThan(0.3);
@@ -459,7 +478,7 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
         flight.pilot = navModeAutopilot();
         await showNav4(flight);
         const arcLeg = watchArcLeg(m);
-        await flight.fly(90);
+        await flight.fly(110);
         expect(arcLeg.checked).toBeGreaterThan(55);
         expect(flight.nav.activeIdent).toBe('CF12');
         // Round the arc from the new entry: ARC shows the radial, past the new entry's
@@ -509,9 +528,11 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
         expect(posts[1].active).toBe('D020U');
         expect(angleBetween(postedCourse(posts[1]), toEntry)).toBeLessThanOrEqual(1);
 
-        // The turn onto the arc posts its tangent at the entry with the DTK switch; then the arc
+        // The turn onto the arc posts the arc's tangent where the turn ends with the DTK switch (#605); then the arc
+        const straight = flight.nav.dtkTrue!;
         await flight.flyUntil(() => posts.length > 2, {timeout: 900, description: 'the post onto the arc'});
-        expect(posts[2].text).toBe(`GPS Course is ${Math.round(tangentAt(world, entry))}${DEGREE}`);
+        const ontoArc = contactPoint(world, entry, straight + 180, tangentAt(world, entry));
+        expect(posts[2].text).toBe(`GPS Course is ${Math.round(tangentAt(world, ontoArc))}${DEGREE}`);
         await flight.flyUntil(() => flight.nav.activeIdent === 'CF12' && !turnStarted(flight), {timeout: 120, description: 'on the arc leg'});
         const dtkOnArc = flight.nav.dtkTrue!;
 
@@ -525,8 +546,8 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
             return false;
         }, {timeout: 900, description: 'the turn at CF12'});
         expect(angleBetween(dtkOnArc, tangentAt(world, entry))).toBeLessThan(5);
-        // The turn starts about 0.8 NM, some 2 degrees of the arc, before CF12
-        expect(angleBetween(lastDtkOnArc, tangentAt(world, world.cf12))).toBeLessThan(3);
+        // The turn starts about 1.5 NM, some 4 degrees of the arc, before CF12 (#605)
+        expect(angleBetween(lastDtkOnArc, tangentAt(world, world.cf12))).toBeLessThan(5);
         expect(angleBetween(dtkOnArc, lastDtkOnArc)).toBeGreaterThan(70);
         expect(posts).toHaveLength(3);
         await flight.fly(2);

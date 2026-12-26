@@ -10,11 +10,11 @@ import {Raim, raimStatus} from "../../gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
 import {KLNMagvar} from "./KLNMagvar";
 import {calcDistToDestination} from "../flightplan/DestinationDistance";
-import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "../../services/KLNNavmath";
+import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "../../services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, bisectorSide, crossesBisectorForward, dtkAtClosest, inboundLegLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, inboundLegLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
 
 
 //KLN 90B 4-8
@@ -222,7 +222,6 @@ export class NavCalculator implements CalcTickable {
                 && toLeg.flyOver !== true
                 && !TO_GEOPOINT_CACHE.equals(followingLeg.wpt))  //Based on the KLN 89 trainer, it will overfly the waypoint, if it is duplicated
             {
-                const desiredBankAngle = bankeAngleForStandardTurn(this.sensors.in.gps.groundspeed);
                 const fromDtk = fromLeg.path.bearingAt(fromLeg.path.closest(toLeg.wpt, VEC3_CACHE)); //Important for DME arcs, we need the DTK at the end of the arc, not the current one. Also helps for very long GC legs
 
                 let nextDtk: number;
@@ -235,10 +234,17 @@ export class NavCalculator implements CalcTickable {
                     nextDtk = toLeg.arcData.circle.bearingAt(toLeg.arcData.entryPoint); //The waypoint itself can lie off the circle (#603)
                 }
                 const turnAngle = Math.abs(NavMath.diffAngle(fromDtk, nextDtk));
+                //#605: a turn onto or off a DME arc is flown on a circle of its own, while the aircraft can fly it. Its own angle
+                //decides whether it is anticipated at all, whatever the ground speed (checked in the KLN 89 trainer, 2026-12-26)
+                const arcTurnHere = this.arcTurnAt(fromLeg, toLeg, fromDtk, nextDtk);
+                const anticipated = (arcTurnHere?.turnAngle ?? turnAngle) <= MAX_ANTICIPATED_TURN_ANGLE + TURN_ANGLE_MARGIN;
+                const ownArcTurn = arcTurnHere !== null && anticipated && this.bankForRadius(arcTurnHere.radius) <= MAX_BANK_ANGLE ? arcTurnHere : null;
                 const turnDirection = NavMath.getTurnDirection(fromDtk, nextDtk);
                 //#404: the lead is capped at 60 s of ground speed and half the inbound leg, and a capped turn is flown on
                 //the tighter circle tangent to both legs (checked in the KLN 89 trainer, 2026-10-20)
-                const {lead, radius: turnRadius} = turnLead(this.sensors.in.gps.groundspeed, turnAngle, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt));
+                const {lead, radius: turnRadius} = ownArcTurn === null
+                    ? turnLead(this.sensors.in.gps.groundspeed, turnAngle, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt))
+                    : {lead: alongTrackDistance(legPath, toLeg.wpt, ownArcTurn.startOfTurn), radius: ownArcTurn.radius};
                 //The roll-in on top of the lead is a deliberate departure from the trainer, which adds none: the unit
                 //calculates at 1 Hz and can start a turn up to a second late, and the sim's autopilot and aircraft need
                 //time to roll in. Users reported overshoots before it was added, and the default autopilot follows the GPS
@@ -247,7 +253,12 @@ export class NavCalculator implements CalcTickable {
                 //rolled out 220 to 310 m inside the next leg at 130 kt with the roll-in, 15 to 67 m without it; a model of
                 //an autopilot that flies the planned bank ends about 40 m outside with it and about 300 m outside without
                 //it. aircraftTurns.test.ts holds the Duke's turns
-                const turnPoint = lead + distanceToAchieveBankAngleChange(desiredBankAngle, this.sensors.in.gps.groundspeed);
+                //
+                //#605: none for the circle of a turn at a DME arc (the maintainer, 2026-12-26). It is wide and needs little bank, so
+                //an autopilot ends up inside it and not outside, and the turn starts where the trainer starts it
+                const rollIn = ownArcTurn === null
+                    ? distanceToAchieveBankAngleChange(bankeAngleForStandardTurn(this.sensors.in.gps.groundspeed), this.sensors.in.gps.groundspeed) : 0;
+                const turnPoint = lead + rollIn;
                 //The turn starts at an along-track distance, measured along the inbound leg: on course it is the straight
                 //distance, off course it is not (checked in the KLN 89 trainer, 2026-10-20)
                 const along = alongTrackDistance(legPath, toLeg.wpt, this.sensors.in.gps.coords);
@@ -262,7 +273,6 @@ export class NavCalculator implements CalcTickable {
                 //before it, although turn anticipation is on: the trainer's alert started 36 to 39 s before the
                 //waypoint and ended with the sequencing. Off the leg the off-leg rule stays (the design's call: the
                 //trainer flew near-reversal turns only within 1 NM of the leg)
-                const anticipated = turnAngle <= MAX_ANTICIPATED_TURN_ANGLE + TURN_ANGLE_MARGIN;
                 if (anticipated) {
                     this.updateTurnPlan(Math.abs(legXtk));
                 }
@@ -306,17 +316,21 @@ export class NavCalculator implements CalcTickable {
                             const fromPath = new GeoCircle(fromLeg.path.center, fromLeg.path.radius);
 
                             //KLN 90B 4-8 We save information on how this turn was calculated
-                            const startOfTurn = new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon);
-                            startOfTurn.offset(NavMath.reciprocateHeading(fromDtk), UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
+                            const startOfTurn = ownArcTurn?.startOfTurn ?? new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon)
+                                .offset(NavMath.reciprocateHeading(fromDtk), UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
 
-                            const turnCircle = this.calculateTurnCircle(turnRadius, startOfTurn, fromDtk, turnDirection);
-                            const endOfTurn = new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon);
-                            endOfTurn.offset(nextDtk, UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
+                            const turnCircle = this.calculateTurnCircle(turnRadius, startOfTurn, ownArcTurn?.inboundDtk ?? fromDtk, turnDirection);
+                            const endOfTurn = ownArcTurn?.endOfTurn ?? new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon)
+                                .offset(nextDtk, UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
+                            const turnBisector: TurnBisector = ownArcTurn === null
+                                ? {wpt: new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon), inboundDtk: fromDtk, nextDtk: nextDtk}
+                                : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk};
+                            const fixedDtk = ownArcTurn !== null && toLeg.arcData !== undefined ? ownArcTurn.nextDtk : null;
                             //Since we add a few seconds before the turn to reach the desired bank angle, we need to keep the old path for a short moment
                             this.lastTurnStackDistance = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(startOfTurn), UnitType.NMILE);
                             activeWaypoint.startOwnTurn(
-                                new TurnStackEntry(turnCircle, endOfTurn, nextPath, {wpt: new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon), inboundDtk: fromDtk, nextDtk: nextDtk}),
-                                new TurnStackEntry(fromPath, startOfTurn, nextPath));
+                                new TurnStackEntry(turnCircle, endOfTurn, nextPath, turnBisector, null, false, fixedDtk),
+                                new TurnStackEntry(fromPath, startOfTurn, nextPath, undefined, null, false, fixedDtk));
                             this.legChange = true; //KLN 90B 4-8: the DTK switches to the next leg with the turn (#434)
                             console.log("turn: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt(), along, turnPoint);
                         } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && nav.toFrom === FROM
@@ -357,11 +371,16 @@ export class NavCalculator implements CalcTickable {
                     //program, which kept the end fix with up to 155 degrees ahead, 2026-12-15,
                     //docs/kln89-trainer-record.md; the turn off an arc: KLN 90B 6-18, KLN 89 5-25). With more than 180
                     //degrees ahead the end fix is sequenced whatever the bisector says (arcAbandoned)
+                    //#605: the bisector of a turn at a DME arc goes through the corner of its circle. A turn that has started
+                    //keeps its own, whatever the ground speed is by then
+                    const bisector: TurnBisector = (activeWaypoint.ownTurnStarted ? activeWaypoint.turnStack.find(entry => entry.turnBisector !== undefined)?.turnBisector : undefined)
+                        ?? (ownArcTurn === null ? {wpt: TO_GEOPOINT_CACHE.set(toLeg.wpt), inboundDtk: fromDtk, nextDtk: nextDtk}
+                            : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk});
                     if (toLeg.fixType !== KLNFixType.MAP //don't move missed approach waypoint!
                         && !arcNotReached
                         && (arcAbandoned
-                            || bisectorSide(toLeg.wpt, fromDtk, nextDtk, this.sensors.in.gps.coords) >= 0
-                            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(fromDtk, nextDtk)))) {
+                            || bisectorSide(bisector.wpt, bisector.inboundDtk, bisector.nextDtk, this.sensors.in.gps.coords) >= 0
+                            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(bisector.inboundDtk, bisector.nextDtk)))) {
                         this.sequenceToNextWaypoint();
                         console.log("moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt());
                     }
@@ -553,7 +572,8 @@ export class NavCalculator implements CalcTickable {
             const pathForDtk = turnStack.length > 0 ? turnStack[turnStack.length - 1].pathForDtk : legPath;
 
             //#433: on the VOR of the DME arc the DTK at the end of the arc
-            dtk = dtkAtClosest(pathForDtk, this.sensors.in.gps.coords) ?? pathForDtk.bearingAt(pathForDtk.closest(leg.toLeg.wpt, VEC3_CACHE));
+            dtk = (turnStack.length > 0 ? turnStack[turnStack.length - 1].fixedDtk : null)
+                ?? dtkAtClosest(pathForDtk, this.sensors.in.gps.coords) ?? pathForDtk.bearingAt(pathForDtk.closest(leg.toLeg.wpt, VEC3_CACHE));
             nav.desiredTrack = dtk;
             this.onArc = !pathForDtk.isGreatCircle();
 
@@ -873,6 +893,33 @@ export class NavCalculator implements CalcTickable {
         const to = legs[idx - 1];
         const path = from.arcData === undefined ? GeoCircle.createGreatCircle(from.wpt, to.wpt) : from.arcData.circle;
         return isNaN(path.center[0]) ? null : path;
+    }
+
+    /**
+     * #605: the turn at the active waypoint on the unit's own circle for a turn between a DME arc and a straight leg
+     * (SequencingGeometry.arcTurn), null for every other turn. tick uses it as long as the aircraft can fly it with
+     * MAX_BANK_ANGLE. A faster aircraft gets the turn of straight legs, which grows with the ground speed: the real unit has no
+     * such limit, and an aircraft overshoots there (the maintainer, 2026-12-26). Two arcs in a row get it too (the design's
+     * call: the trainer's rule was only read)
+     * @param fromLeg the start of the active leg
+     * @param toLeg the active waypoint
+     * @param fromDtk the course of the active leg at the waypoint
+     * @param nextDtk the course of the next leg there
+     */
+    private arcTurnAt(fromLeg: FromLeg, toLeg: KLNFlightplanLeg, fromDtk: Degrees, nextDtk: Degrees): ArcTurn | null {
+        const offArc = !fromLeg.path.isGreatCircle();
+        const next = toLeg.arcData;
+        if (offArc && next === undefined) {
+            return arcTurn(fromLeg.path, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), toLeg.wpt, nextDtk, 'off');
+        } else if (!offArc && next !== undefined) {
+            return arcTurn(next.circle, inboundLegLength(next.entryPoint, next.circle, next.endPoint), toLeg.wpt, fromDtk, 'onto');
+        }
+        return null;
+    }
+
+    /** The bank angle at which the aircraft flies a circle of this radius at its ground speed */
+    private bankForRadius(radius: NauticalMiles): Degrees {
+        return NavMath.bankAngle(this.sensors.in.gps.groundspeed, UnitType.NMILE.convertTo(radius, UnitType.METER));
     }
 
     /**

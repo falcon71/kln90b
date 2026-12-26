@@ -149,3 +149,21 @@ listener on the SDK's event-bus sync in the KDI 572 page, which recorded what re
   generic data listener or on the flow events for two minutes, the KLN's power-off and a swap to the GNS included. The
   GNS showed its position after the swap. The listener saw no GNS receiver traffic on either channel, before or after
   the fix, so the silence after the fix has no positive control; the GNS's position after the swap is the evidence.
+
+**2026-12-26** (a probe for #605 with the KLN 89: the turns onto and off a DME arc on the real unit's fixed circle, one desired
+track for the screen and the SimVars, the roll-in still added; Black Square Turbine Duke, default autopilot NAV, KTTS, heading
+150; FPL 0 TF1 5 NM ahead, the start of a clockwise arc of 10 NM and 60 degrees joined by a turn of 90 degrees to the left, TF2 its end,
+TF3 6 NM after 90 degrees right; 122 to 149 kt, wind 10 to 18 kt, up to 2400 ft)
+- **Both circles have a radius of 1.40 NM,** where the turn of straight legs has 0.7 NM at this speed.
+- **Onto the arc, 131 kt at the start:** the DTK jumped from 150 to 67 degrees, the Duke banked 28 degrees and was at most 0.53 NM inside the path,
+  46 s after the start. It then closed on the arc at a small angle, within 0.05 NM 155 s after the start.
+- **Off the arc, 124 kt:** at most 0.69 NM inside, 42 s after the start. At about 0.6 NM it banked 18 degrees the other way, turned back by 26
+  degrees and joined the leg, within 0.05 NM 86 s after the start.
+- The autopilot stayed in NAV all the time, and it was never more than 0.02 NM outside the path.
+- **The harness before the flight** (`TURBINE_DUKE` at 120 kt): 0.55 and 0.81 NM inside. At 200 kt it gives 0.11 and 0.10 NM: the circle does not grow
+  with the speed, and the turn of the aircraft does. The KLN 90B's roll steering stays within 0.06 NM at 120 to 200 kt.
+- **Without the roll-in** (the harness, four autopilots, 120 to 200 kt) the arc's turns come up to 0.13 NM closer to the path, while
+  turns between straight legs overshoot: with an autopilot that flies the planned bank 0.14 to 0.25 NM outside instead of up to 0.08.
+- **The maintainer's decisions:** rough but acceptable, as both Pilot's Guides warn of an autopilot in NAV mode on an arc (KLN 90B 6-18,
+  KLN 89 5-26). A desired track of its own for the autopilot is not wanted: the SimVar is user facing, and the unit does not send
+  a course it does not show. The roll-in goes for the circles at an arc only.

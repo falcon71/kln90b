@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {FixTypeFlags, GeoCircle, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
-import {ManualPilot} from '@klncore/testing/flight/pilots';
+import {ManualPilot, Pilot, TURBINE_DUKE} from '@klncore/testing/flight/pilots';
+import {AircraftOptions} from '@klncore/testing/flight/Aircraft';
 import {World} from '@klncore/testing/flight/World';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
@@ -9,7 +10,7 @@ import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';
 import {moveArcEntry} from '@klncore/data/flightplan/ArcEntryMove';
-import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
+import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
 
@@ -94,18 +95,16 @@ describe('DME arc flown', () => {
 
         const loadedAt = flight.t;
         let lastRadial = courseDeg(abc, flight.aircraft);
-        flight.monitor('on the 10 NM circle while ARCEN is active', f => {
-            if (f.nav.activeIdent !== 'ARCEN') return true;
+        flight.monitor('on the 10 NM circle before the turn at ARCEN', f => {
+            // From the turn at the arc's end on the aircraft flies the turn's own circle, which cuts the corner (#605)
+            if (f.nav.activeIdent !== 'ARCEN' || turnStackLength(f.unit) > 0) return true;
             const r = courseDeg(abc, f.aircraft);
             const step = angleDiff(r, lastRadial) * sign; // positive: the radial turns the way the arc runs
             lastRadial = r;
             // Quiet for the first 20 s, while the aircraft settles on the arc
             if (f.t - loadedAt < 20) return true;
             const off = distanceNm(abc, f.aircraft) - 10;
-            // The turn onto the next leg is anticipated and cuts the corner at the arc's end. At 120 kt the bank is
-            // 18.3 degrees (57.3 * atan(120 / 362.1)), the turn radius 0.63 NM, and a 90 degree turn cuts the corner by
-            // r * (sqrt(2) - 1) = 0.26 NM, so 0.3 NM holds it (measured 0.18)
-            if (Math.abs(off) >= 0.3) return `${off.toFixed(2)} NM off the 10 NM circle at ${(f.t - loadedAt).toFixed(0)} s`;
+            if (Math.abs(off) >= 0.05) return `${off.toFixed(2)} NM off the 10 NM circle at ${(f.t - loadedAt).toFixed(0)} s`;
             // The radial never steps back against the direction of the arc (a few thousandths of noise are allowed)
             return step > -0.01 || `the radial stepped back by ${step.toFixed(2)} degrees`;
         });
@@ -343,6 +342,7 @@ describe('MOVE ? on the arc entry that is the active waypoint (#442)', () => {
     it('drops the turn started onto the old entry when the active entry is moved (#442)', async () => {
         const {flight, aw, move} = await inTurnOntoArc();
         const oldEntries = [...aw.turnStack];
+        const oldEntry = {...flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt};
         expect(move()).toBe('moved');
         const moved = flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt;
         await flight.fly(1);
@@ -353,7 +353,111 @@ describe('MOVE ? on the arc entry that is the active waypoint (#442)', () => {
         expect(aw.ownTurnStarted).toBe(true);
         const circle = aw.turnStack.find(entry => entry.turnBisector !== undefined);
         expect(circle).toBeDefined();
-        expect(distanceNm(circle!.turnBisector!.wpt, moved)).toBeLessThan(0.01);
+        // The corner of the circle, where its bisector goes through, lies a few tenths of a mile from the entry (#605)
+        expect(distanceNm(circle!.turnBisector!.wpt, moved)).toBeLessThan(0.2);
+        expect(distanceNm(circle!.turnBisector!.wpt, moved)).toBeLessThan(distanceNm(circle!.turnBisector!.wpt, oldEntry));
+    });
+});
+
+// Pilot's Guide 4-8, 6-18; #605. The unit flies the turn between a DME arc and a straight leg on a circle that depends on the arc
+// and the size of the turn alone, up to the ground speed at which it needs 25 degrees of bank (checked in the KLN 89 trainer,
+// 2026-12-26). An arc of 60 degrees and 10 NM around ABC, clockwise from its 200 to its 260 radial, joined by a turn of 90
+// degrees to the left and left by one of 90 degrees to the right. By hand: the circles touch the arc 7.06 degrees past its
+// start, atan(2 sin 45 / (10 + 2 cos 45)), and 9.35 degrees before its end, atan(2 sin 45 / (10 - 2 cos 45)); the radius is 1.40 NM
+// for both
+describe('the turns onto and off a DME arc (#605)', () => {
+    const RADIUS_NM = 10;
+    /** NM before ARCBG, on the leg, and before ARCEN, straight, at which the circles start */
+    const START_ONTO = 1.32;
+    const START_OFF = 1.63;
+
+    async function onApproach(groundspeedKt: number, o: { pilot?: Pilot, aircraftOptions?: AircraftOptions } = {}) {
+        const abc = vor('ABC', 47.3, 8.3);
+        const at = (bearing: number, nm: number) => pointFrom(abc, bearing, nm);
+        const fix = (ident: string, p: LatLon) => intersection(ident, p.lat, p.lon);
+        const arcbg = fix('ARCBG', at(200, RADIUS_NM));
+        const arcen = fix('ARCEN', at(260, RADIUS_NM));
+        const inita = fix('INITA', at(200, RADIUS_NM + 12));
+        const fafaa = fix('FAFAA', at(260, 3));
+        const mapaa = fix('MAPAA', at(260, 1));
+        const kprc = withProcedures(airport('KPRC', mapaa.lat, mapaa.lon), {
+            approaches: [approach({
+                type: RNAV, runway: '08',
+                transitions: [{name: 'INITA', legs: [
+                    Leg.IF(inita, FixTypeFlags.IAF), Leg.TF(arcbg),
+                    Leg.AF(arcen, abc, {radiusNm: RADIUS_NM, fromRadial: 200, toRadial: 260, turn: LegTurnDirection.Right}), Leg.TF(fafaa, FixTypeFlags.FAF),
+                ]}],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            })],
+        });
+        const start = at(200, RADIUS_NM + 6);
+        const flight = await Flight.start({
+            world: new World({magvar: 0}).add(kprc, abc, arcbg, arcen, inita, fafaa, mapaa), storage: savedFlightplan(0, [kprc]),
+            panelXml: panelXml({...APR_ARM_SWITCH, ...HEADING_INPUT}),
+            aircraft: {...start, altitudeFt: 3000, groundspeedKt, trackTrue: courseDeg(start, abc)}, ...o,
+        });
+        await flight.panel.loadProcedure('APT 8');
+        await flight.fly(2);
+        expect(fplIdents(flight.unit)).toEqual(['INITA', 'ARCBG', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+        expect(flight.nav.activeIdent).toBe('ARCBG');
+        return {flight, abc, arcbg, arcen};
+    }
+
+    /** Flies both turns: where they start, and how far the aircraft gets inside and outside the unit's path from each start on */
+    async function flyTurns(f: Awaited<ReturnType<typeof onApproach>>, groundspeedKt: number) {
+        const {flight, abc, arcbg, arcen} = f;
+        const turns: { startNm: number, dtk: number, inside: number, outside: number }[] = [];
+        let onTurn = false;
+        // 6 NM to the arc, 10.5 NM of arc, less the corners, and about 4 NM of the 7 NM to FAFAA
+        for (let t = 0; t < 19.5 / groundspeedKt * 3600; t++) {
+            await flight.fly(1);
+            const started = turnStackLength(flight.unit) > 0;
+            if (started && !onTurn) {
+                turns.push({startNm: distanceNm(flight.aircraft, turns.length === 0 ? arcbg : arcen), dtk: flight.nav.dtkTrue!, inside: 0, outside: 0});
+            }
+            onTurn = started;
+            if (turns.length > 0) {
+                const turn = turns[turns.length - 1];
+                const inside = flight.nav.xtkNm! * (turns.length === 1 ? -1 : 1);
+                turn.inside = Math.max(turn.inside, inside);
+                turn.outside = Math.max(turn.outside, -inside);
+            }
+        }
+        expect(turns).toHaveLength(2);
+        expect(flight.unit.errors).toEqual([]);
+        // Onto the arc the course of the arc where the turn ends, 7.06 degrees past ARCBG; off it that of the inbound leg
+        expect(angleBetween(turns[0].dtk, 290 + 7.06)).toBeLessThan(0.3);
+        expect(angleBetween(turns[1].dtk, courseDeg(arcen, abc))).toBeLessThan(0.3);
+        return turns;
+    }
+
+    it.each([120, 200])('starts both at the same place at %d kt, and roll steering flies them precisely', async groundspeedKt => {
+        const turns = await flyTurns(await onApproach(groundspeedKt), groundspeedKt);
+        const calculation = groundspeedKt / 3600;
+        expect(turns[0].startNm).toBeGreaterThan(START_ONTO - 0.02 - calculation);
+        expect(turns[0].startNm).toBeLessThan(START_ONTO + 0.02 + calculation);
+        expect(turns[1].startNm).toBeGreaterThan(START_OFF - 0.02 - calculation);
+        expect(turns[1].startNm).toBeLessThan(START_OFF + 0.02 + calculation);
+        for (const turn of turns) {
+            expect(turn.inside).toBeLessThan(0.1);
+            expect(turn.outside).toBeLessThan(0.1);
+        }
+    });
+
+    // 6-18: an autopilot coupled in NAV mode may not fly an arc satisfactorily. The Turbine Duke's default autopilot sees the whole turn
+    // as a track error and cuts inside the wide circle: 0.53 NM onto the arc and 0.69 NM off it in the sim at 124 to 131 kt, with the
+    // roll-in the turns had then (docs/sim-flight-record.md, 2026-12-26). A change that moves the model out of these bands changes how
+    // such aircraft fly the turns, which has to be seen
+    it('is cut on the inside by the default autopilot measured in the sim, which finds back to the path', async () => {
+        const f = await onApproach(130, {pilot: TURBINE_DUKE.pilot(), aircraftOptions: TURBINE_DUKE.aircraftOptions});
+        const turns = await flyTurns(f, 130);
+        expect(turns[0].inside).toBeGreaterThan(0.35);
+        expect(turns[0].inside).toBeLessThan(0.6);
+        expect(turns[1].inside).toBeGreaterThan(0.5);
+        expect(turns[1].inside).toBeLessThan(0.75);
+        expect(Math.max(turns[0].outside, turns[1].outside)).toBeLessThan(0.1);
+        await f.flight.fly(20);
+        expect(Math.abs(f.flight.nav.xtkNm!)).toBeLessThan(0.05);
     });
 });
 

@@ -1076,6 +1076,27 @@ sim.
       SimVars that the display shares. Users reported overshoots before the roll-in was added. The sim flights of
       2026-11-02 ([sim-flight-record.md](sim-flight-record.md)) measured it with the Turbine Duke, whose default
       autopilot undershoots because it banks steeper than the planned turn, and kept it.
+    - **The turn between a DME arc and a straight leg has a circle of its own** (4-8, 6-18; #605, checked in the KLN 89 trainer,
+      2026-12-26), onto the arc and off it (`NavCalculator.arcTurnAt`, `SequencingGeometry.arcTurn`). It depends on the arc and
+      the size of the turn alone, not on the ground speed or a leg's length: it touches the arc at the point 0.2 times the arc's
+      length, at most 2.0 NM, from the waypoint on the bisector of the turn, moved radially onto the arc, and it touches the
+      straight leg. For 10 NM, 60 degrees and a turn of 90 degrees its radius is 1.40 NM.
+        - The bisector at which the waypoint is sequenced goes through the corner of this circle (`ArcTurn.corner`), where the
+          arc's tangent at that point meets the straight leg, a little off the waypoint. A started turn keeps its own.
+        - From the start of a turn onto the arc the DTK is the arc's tangent where the turn ends, and stays so until then
+          (`TurnStackEntry.fixedDtk`), as the trainer shows it. Off the arc it is the next leg's, as in any turn.
+        - The 175° count for the turn at the waypoint and for the one of the circle, which is a little larger in the direction of
+          the arc (`ArcTurn.turnAngle`), whatever the ground speed.
+        - A waypoint more than 0.1 NM off the arc's circle (#603) gets the turn of straight legs (the design's call): the circle is
+          built from the arc and would miss the leg to it.
+        - **It is used while the aircraft can fly it with 25° of bank** (the maintainer, 2026-12-26), about 212 kt in the
+          example. A faster aircraft gets the turn of straight legs at the arc too, but the angle of the
+          circle still decides whether it is anticipated. The real unit has no such limit.
+        - **It has no roll-in** (the maintainer, 2026-12-26): the circle is wide, so an autopilot ends up inside it.
+        - The default autopilot sees the whole turn as a track error and cuts well inside at low speed (the flight of 2026-12-26 in
+          [sim-flight-record.md](sim-flight-record.md)); 6-18 warns of autopilots on an arc. The GPS SimVars carry the DTK the unit
+          shows, never another one for the autopilot. Roll steering flies the circle precisely.
+        - Two arcs in a row have today's turn of straight legs between them (the design's call: the trainer's rule was only read).
     - Two regimes, chosen in every calculation by the cross track to the active leg's own path (not a turn circle)
       against `OFF_LEG_XTK` (4.0 NM, #157, checked in the KLN 89 trainer, 2026-10-20; not latched, so the regime can
       change from one calculation to the next). On the leg (|XTK| ≤ 4.0 NM) the turn plan, the turn start and the

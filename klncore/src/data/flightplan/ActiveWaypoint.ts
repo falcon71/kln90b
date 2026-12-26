@@ -59,7 +59,12 @@ export class TurnStackEntry {
                  * #406: marks the run-out of an abeam turn, which keeps the waypoint alert on after the sequencing until
                  * the aircraft is past the abeam line of the old waypoint (switchPoint) on the new leg (runOut)
                  */
-                public readonly isRunOut: boolean = false) {
+                public readonly isRunOut: boolean = false,
+                /**
+                 * #605: the DTK of the whole turn onto a DME arc, the arc's tangent where the turn ends; null: the DTK of
+                 * pathForDtk next to the aircraft (checked in the KLN 89 trainer, 2026-12-26)
+                 */
+                public readonly fixedDtk: Degrees | null = null) {
     }
 
     /**
@@ -92,6 +97,7 @@ export class TurnStackEntry {
  * (SequencingGeometry.bisectorSide)
  */
 export interface TurnBisector {
+    /** The point the line goes through: the waypoint, or the corner of the circle of a turn at a DME arc (ArcTurn.corner, #605) */
     readonly wpt: GeoPoint,
     readonly inboundDtk: Degrees,
     readonly nextDtk: Degrees,
@@ -104,7 +110,7 @@ export interface TurnBisector {
  * docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, sections 3.1 and 3.2)
  */
 export enum TurnPlan {
-    /** At the lead plus the roll-in before the waypoint */
+    /** At the lead plus the roll-in before the waypoint; at a DME arc at the start of the turn's own circle (#605) */
     AT_LEAD,
     /** Where the aircraft crosses the abeam line of the waypoint */
     AT_ABEAM,

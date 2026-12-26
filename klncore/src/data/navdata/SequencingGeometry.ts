@@ -1,4 +1,4 @@
-import {GeoCircle, GeoPoint, LatLonInterface, NavMath, UnitType} from "@microsoft/msfs-sdk";
+import {FlightPathUtils, GeoCircle, GeoPoint, LatLonInterface, NavMath, UnitType} from "@microsoft/msfs-sdk";
 import {Degrees, Knots, NauticalMiles, Seconds} from "../Units";
 import {bankeAngleForStandardTurn} from "../../services/KLNNavmath";
 
@@ -66,7 +66,7 @@ export function turnLead(groundspeed: Knots, turnAngle: Degrees, inboundLeg: Nau
 }
 
 /**
- * #404: the length of the leg flown into the waypoint, for the cap of the lead at half of it: the distance between its
+ * #404: the length of the leg flown into the waypoint, for the cap of the lead at half of it, or of a DME arc (#605): the distance between its
  * ends, or for a DME arc the length along the arc in its own direction, an end off the circle counting at its radial
  * @param from the start of the leg; for a Direct To where it was activated
  * @param path the path of the leg: its great circle, or the circle of the DME arc
@@ -79,6 +79,91 @@ export function inboundLegLength(from: LatLonInterface, path: GeoCircle, to: Lat
     path.closest(from, ARC_FROM_CACHE);
     path.closest(to, ARC_TO_CACHE);
     return UnitType.GA_RADIAN.convertTo(path.distanceAlong(ARC_FROM_CACHE, ARC_TO_CACHE, Math.PI), UnitType.NMILE);
+}
+
+/** #605: the inside offset of a turn at a DME arc: this part of the arc's length, at most MAX_ARC_TURN_OFFSET (arcTurn) */
+const ARC_TURN_OFFSET_PER_LENGTH = 0.2;
+const MAX_ARC_TURN_OFFSET: NauticalMiles = 2.0;
+
+/** #605: a smaller turn at a DME arc has no circle of its own: next to none is flown (the design's call) */
+const MIN_ARC_TURN_ANGLE: Degrees = 0.5;
+
+/**
+ * #605: how far off the arc's circle the waypoint may lie. The published distance of an arc is rounded to a tenth of a mile, and
+ * nearly every fix of an arc lies within that (AIRAC 2607). The circle is built from the point of the arc next to the waypoint,
+ * so farther off it would miss the straight leg, which leads to the waypoint itself (the design's call)
+ */
+const MAX_ARC_TURN_FIX_OFF: NauticalMiles = 0.1;
+
+/** #605: the turn between a DME arc and a straight leg, on a circle that touches both */
+export interface ArcTurn {
+    /**
+     * Where the arc's tangent at the point of contact meets the straight leg. The bisector of the turn, at which the
+     * waypoint is sequenced, goes through it and not through the waypoint
+     */
+    corner: GeoPoint;
+    /** The course at the start of the turn: the straight leg's, or the arc's tangent at the point of contact */
+    inboundDtk: Degrees;
+    /** The course at the end of the turn */
+    nextDtk: Degrees;
+    startOfTurn: GeoPoint;
+    endOfTurn: GeoPoint;
+    radius: NauticalMiles;
+    /**
+     * The larger of the turn at the waypoint and the one of the circle, which decides whether the turn is anticipated. In the
+     * direction of the arc the circle's is the larger one, and it can exceed 180, where there is no circle
+     */
+    turnAngle: Degrees;
+}
+
+/**
+ * #605: the turn onto or off a DME arc (KLN 90B 4-8, 6-18; KLN 89 4-9, 5-25). The unit builds it with the path: it depends on
+ * the arc and the size of the turn alone, not on the ground speed or the length of the straight leg (checked in the KLN 89
+ * trainer, 2026-12-26, docs/kln89-trainer-record.md: flown at 52 to 239 kt with turns of 30 to 170 degrees, and read in its
+ * program). The point ARC_TURN_OFFSET_PER_LENGTH of the arc's length from the fix on the bisector, on the inside of the turn,
+ * moved radially onto the arc, is where the circle touches the arc. The trainer also shortens the turn where the circle turns by more
+ * than 170 degrees, which only an aircraft slower than about 90 kt could fly; that is not copied (the design's call)
+ * @param arc the circle of the arc, in the direction it is flown
+ * @param arcLength the length of this arc
+ * @param fix the waypoint at the start or the end of the arc, which can lie slightly off its circle (#603)
+ * @param straightCourse the course of the straight leg at the waypoint
+ * @param side onto the arc at its start, or off it at its end
+ * @return null when there is next to no turn, or the waypoint lies too far off the circle
+ */
+export function arcTurn(arc: GeoCircle, arcLength: NauticalMiles, fix: LatLonInterface, straightCourse: Degrees, side: 'onto' | 'off'): ArcTurn | null {
+    const fixOnArc = arc.closest(fix, new GeoPoint(0, 0));
+    if (UnitType.GA_RADIAN.convertTo(fixOnArc.distance(fix), UnitType.NMILE) > MAX_ARC_TURN_FIX_OFF) {
+        return null;
+    }
+    const arcCourse = arc.bearingAt(fixOnArc);
+    const turn = side === 'onto' ? NavMath.diffAngle(straightCourse, arcCourse) : NavMath.diffAngle(arcCourse, straightCourse);
+    const half = Math.abs(turn) / 2 * DEG2RAD;
+    if (2 * half < MIN_ARC_TURN_ANGLE * DEG2RAD) {
+        return null;
+    }
+    const r = UnitType.GA_RADIAN.convertTo(FlightPathUtils.getTurnRadiusFromCircle(arc), UnitType.NMILE);
+    const offset = Math.min(ARC_TURN_OFFSET_PER_LENGTH * arcLength, MAX_ARC_TURN_OFFSET);
+    //A turn in the direction of the arc has its inside toward the VOR, a turn against it away from the VOR
+    const inward = (turn > 0) === (FlightPathUtils.getTurnDirectionFromCircle(arc) === 'right') ? 1 : -1;
+    //The angle at the VOR between the waypoint and the point of contact
+    const alpha = Math.atan2(offset * Math.sin(half), r - inward * offset * Math.cos(half));
+
+    const contact = arc.offsetDistanceAlong(fixOnArc, UnitType.NMILE.convertTo(r * alpha, UnitType.GA_RADIAN) * (side === 'onto' ? 1 : -1), new GeoPoint(0, 0), Math.PI);
+    const contactCourse = arc.bearingAt(contact);
+    const [inboundDtk, nextDtk] = side === 'onto' ? [straightCourse, contactCourse] : [contactCourse, straightCourse];
+    const rebuilt = 2 * half + inward * alpha;
+    //From the corner to either end of the turn
+    const lead = r * Math.sin(alpha) - inward * r * (1 - Math.cos(alpha)) / Math.tan(rebuilt);
+    const leadRad = UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN);
+    const corner = contact.copy().offset(side === 'onto' ? NavMath.reciprocateHeading(contactCourse) : contactCourse, leadRad);
+    const straightEnd = corner.copy().offset(side === 'onto' ? NavMath.reciprocateHeading(straightCourse) : straightCourse, leadRad);
+    return {
+        corner, inboundDtk, nextDtk,
+        startOfTurn: side === 'onto' ? straightEnd : contact,
+        endOfTurn: side === 'onto' ? contact : straightEnd,
+        radius: lead / Math.tan(rebuilt / 2),
+        turnAngle: Math.max(2 * half, rebuilt) / DEG2RAD,
+    };
 }
 
 /**

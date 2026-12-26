@@ -894,8 +894,9 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   (`onArcEntryMoved`) and returns `moved`, `noIntercept` or `gone` (the leg no longer a movable entry); the unit shows
   `No` / `Intcpt` on `noIntercept`, also when the aircraft has slowed down to 30 kt since the question. With turn
   anticipation on, the arc's end fix is sequenced at the bisector of its turn, which counts on an arc only while the
-  aircraft crosses it forward by more than 5 degrees (#591; the trainer's program, 2026-12-15);
-  `kln90b/docs/architecture.md` (`NavCalculator`) has the rule. An arc with more than 180
+  aircraft crosses it forward by more than 5 degrees (#591; the trainer's program, 2026-12-15). The turns onto and off
+  an arc are flown on a circle of their own, whatever the ground speed, up to the one at which it needs 25 degrees of bank
+  (4-9, 5-25; #605, the trainer, 2026-12-26). `kln90b/docs/architecture.md` (`NavCalculator`) has both rules. An arc with more than 180
   degrees ahead sequences its end fix at once, with turn anticipation on or off. That is a limit of the real unit, which
   cannot fly such an arc (the trainer dropped its end fix within seconds, 2026-12-15; the maintainer, #590), and
   `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts` holds it.

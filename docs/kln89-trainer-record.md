@@ -3036,7 +3036,7 @@ VOR-A's transition STE.
   APT 7 and APT 8 use the same code.
 - Outcome (the maintainer, 2026-12-15): both units take the unit's rule for the end fix (#591), drop an arc with more than
   180 degrees ahead as the unit does (#590), and follow the rest for #603. The fixed start of the turn is filed as #605.
-- Open: an arc as the last leg, a turn outbound off an arc, the turn onto an arc, the HSI's TO/FROM output.
+- Open: an arc as the last leg, a turn outbound off an arc, the turn onto an arc (both turns: 2026-12-26), the HSI's TO/FROM output.
 - Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed, its
   user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second DVD
   drive empty again.
@@ -3077,3 +3077,46 @@ maintainer's library, `2026-12-17/esa-reach/`)
 - Not checked on screen: a leg over the date line. In the program the MSA there would take a whole row around the earth.
 - Outcome (the maintainer, 2026-12-17): both units copy the routine, the slip included; the date line is not copied.
 - Left behind: running on CAL 1 with OBK to GRB, the position and the plans untouched.
+
+**2026-12-26, turns onto and off a DME arc (#605, #606)** (an agent check on the local KLN 89 trainer with hidden instances and
+modified copies of the data base, and a reading of the trainer's program; the data base in use was not touched, the VM not
+used; report: [kln89-trainer-data/2026-12-26/report-arc-turns.md](kln89-trainer-data/2026-12-26/report-arc-turns.md)). KAUW got STARs
+with left and right arcs of 7 and 10 NM around AUW, 8 to 130 degrees long, with turns of 30 to 170 degrees at both ends, flown at 45
+to 239 kt.
+- **The turn onto an arc is as fixed as the one off it, whatever the ground speed** (high). Both are the circle that touches the
+  arc and the straight leg. It touches the arc at the point 0.2 times the arc's length, at most 2.0 NM, from the fix on the
+  turn's bisector, moved radially onto the arc. No leg's length caps it. For 10 NM, 60 degrees and a turn of 90 degrees the
+  radius is 1.40 NM, and the turn starts 1.23 to 1.63 NM from the fix.
+- **The waypoint changes at the bisector through the point where the arc's tangent and the straight leg meet,** up to a few tenths
+  of a mile from the fix (high).
+- **The screen** shows the course at the end of the turn from its start on, onto an arc the arc's tangent where the turn ends, and the
+  distance to the real fix until the waypoint changes. The cross track is the distance to the circle (high).
+- **No anticipation** above 175 degrees, checked for the turn at the fix and again for the one of the circle, at 50 kt and below, and off
+  course (high; the next block).
+- **A computed entry** reached by a Direct To has the same turn (high). With nothing in front of the start fix there is none (read).
+- **The program marks a waypoint as "no anticipation"** by a bit of the data, also at an arc (high; the next block).
+- Open: two arcs in a row (read only).
+- Outcome (the maintainer, 2026-12-26): both units take the circle while it can be flown with 25 degrees of bank, and today's turn above that. One
+  desired track for the screen and the SimVars, and no roll-in on the circle. A test flight of it is in
+  `kln90b/docs/sim-flight-record.md`.
+
+**2026-12-26, turns between straight legs (#611 to #616)** (a second agent check of the same day and kind, with repeats of 42
+passes of October 2026; report:
+[kln89-trainer-data/2026-12-26/report-straight-turns.md](kln89-trainer-data/2026-12-26/report-straight-turns.md))
+- **One "on course" state decides whether a turn has a lead** (#614; high): gained with a cross track below 1 NM, kept below 5 NM, both
+  only with the track within 60 degrees of the desired track, and carried over from leg to leg. It is worked out in every
+  calculation; the lead follows it at a leg change and at every tenth calculation, never during a turn.
+- **It replaces the rules of 2026-10-20 to 2026-10-29 for the turn plan.** The gate of 83 s of ground speed came from the take-home
+  autopilot, which turns past 60 degrees when it starts far enough out; 4.9 NM is the 5 NM limit; the return below 1.0 NM with its
+  delay is the gain of the state. Beyond 4.0 NM there is no rule of its own: a turn with a larger cross track ends in the next
+  calculation. Not explained: the alert's end in pass a16, a Direct To turn of 117 degrees without a flashing arrow, and the
+  bursts of the alert after a SET 1 position or a delete.
+- **No lead at 50 kt and below** (#611; high; exactly 50 kt not flown).
+- **The lead is capped at half of the shorter of the inbound and the outbound leg** (#612; high), and at 60 s as known. So two turns
+  between straight legs cannot overlap.
+- **A small turn has a wider circle:** its bank is at most the turn angle (#615; high).
+- **The alert starts 15 s plus a third of the bank angle before the turn,** along the leg (#613; high). 15 s without a turn, 36 s with
+  anticipation off, at a fly-over and above 175 degrees.
+- **With anticipation off the bisector sequences too** on the inside of a turn, not at a fly-over (#616; high).
+- **The fly-over mark is a bit of the data base** (high): every approach of the demo data has it at the FAF, the MAP and the holding point.
+- Outcome: filed as #611 to #616 for both units.
