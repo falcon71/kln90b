@@ -46,7 +46,9 @@ support, to see what already exists,** and add a line when something moves in.
   a lat/lon, a point-bearing-distance, an airway exit or the present position) as the EFB names them.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin, the plugin that imports a glyph table as text
+- `tools/` is build tooling both units use: the rollup alias plugin, the plugin that type checks and compiles the
+  sources with TypeScript's own API (`typescriptBundle.mts`), the injection of a unit's version from its `package.json`
+  into `src/Version.ts` and `manifest.json` (`version.mts`), the plugin that imports a glyph table as text
   (`glyphsAsText.mjs`, for the maps), the TrueType writer the units' font builds use (`font/truetype.mts`), the
   generator of a package's `layout.json`, the check of a bundle for syntax the
   sim's engine cannot parse (`coherentSyntax.mts`, below) and the generator and checker of the ephemeris file

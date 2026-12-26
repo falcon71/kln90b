@@ -273,8 +273,10 @@ function facilityExpression(ident, type, region) {
 async function screenExpression(withMask) {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const source = fs.readFileSync(path.resolve(here, '../../../kln90b/test/harness/render/screen.ts'), 'utf8');
-    const {default: ts} = await import('typescript');
-    const js = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017}}).outputText;
+    const {API, ModuleKind, ScriptTarget} = await import('typescript/sync');
+    const api = new API();
+    const js = api.transpileModule(source, {compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2017}}).outputText;
+    api.close();
     return `(() => { const exports = {}; ${js}\n; const s = exports.Screen.read(); return ${withMask ? 's.dump()' : 's.text()'}; })()`;
 }
 

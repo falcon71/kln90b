@@ -22,8 +22,8 @@ For the wiring that takes many files to see, read **[docs/architecture.md](docs/
 Run them in this folder, or from the repository root with `-w kln90b`.
 
 ```bash
-npm run build          # rollup -c → ../build/falcon71-kln90b (a complete MSFS community package), ~7 s
-npm run typecheck      # tsc --noEmit; currently clean, ~3 s
+npm run build          # rollup -c → ../build/falcon71-kln90b (a complete MSFS community package), ~3 s
+npm run typecheck      # tsc --noEmit; currently clean, ~1 s
 npm test               # all tests of the KLN 90B (Vitest: unit, render, flight)
 npx vitest run --project flight   # one stage
 ```

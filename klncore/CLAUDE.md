@@ -12,8 +12,8 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
 - `testing/` is test support for all projects, imported as `@klncore/testing/…`: the fakes of the sim globals, the
   navdata fakes and builders, the receiver's boot, the unit-independent part of the flight tests, the navigation
   engine without a unit, procedure builders and the EFB's side. It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin, the glyph and font tools, the generator of a
-  package's `layout.json`, the check of a bundle for syntax the sim's engine cannot parse and the ephemeris
+- `tools/` is build tooling both units use: the rollup alias plugin, the TypeScript compiler as a rollup plugin, the
+  injection of a unit's version, the glyph and font tools, the generator of a package's `layout.json`, the check of a bundle for syntax the sim's engine cannot parse and the ephemeris
   generator. `ephemeris/` holds the ephemeris sources, and its README says how to update them.
 - `test/` holds the core's own tests, one Vitest project in Node.
 

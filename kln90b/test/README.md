@@ -948,7 +948,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   in the harness (its `SharedGlobal` never resolves). The DOP of a fresh context reads 0, which the page counts as
   available, so a test that reads only the bars cannot see whether `predict()` ran; the call test spies on both
   `setPosition` and `predict`.
-- **TypeScript 6 no longer includes `@types` automatically.** Harness files that use Node APIs carry
+- **TypeScript no longer includes `@types` automatically (since version 6).** Harness files that use Node APIs carry
   `/// <reference types="node" />`. The directive makes the Node types available to the whole `tsc` program, because the
   `include` of the root `tsconfig.json` compiles `kln90b/` and `test/` together; it does not keep Node APIs out of the
   code in `kln90b/`, so `tsc` will not catch an accidental Node call there.
@@ -1026,8 +1026,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   section 5).
 - **Fixes the suite cannot hold.** Some past fixes live where the harness does not reach: the glow and refresh of
   popped-out panels (#3); CSS-only changes such as the error screen's font, cut-off buttons and the color of flashing
-  editor fields (#11, `7bb08f2`, `88f5620`); the build's injection of the version into `manifest.json` and
-  `Version.ts` (#10; the tests never run rollup); the bundler setting that stopped minifying because a minified name
+  editor fields (#11, `7bb08f2`, `88f5620`); the bundler setting that stopped minifying because a minified name
   collided with a Coherent global (#16); the workaround that no longer zeroes the GPS SimVars after a hot swap, because
   the sim crashed (`d3c5230`); the order of the `GPS WP DESIRED TRACK` and track angle error writes, which mattered
   only because the sim overwrote one with the other (`0086363`; `FakeSim` keeps every SimVar apart); and the speed of

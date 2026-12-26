@@ -77,7 +77,7 @@ describe('KLN89B instrument', () => {
         expect([...template.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute('href'))).toEqual(['KLN90B.css']);
         // The build writes the stylesheet only because the instrument imports its source
         expect(fs.readFileSync('src/KLN89B.tsx', 'utf8')).toMatch(/^import '\.\.\/KLN89B\.scss';\r?$/m);
-        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain('scss({ fileName: STYLESHEET_FILE })');
+        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain('output: `${instrumentDir}/${STYLESHEET_FILE}`');
         // The build writes the stylesheet. A file of that name in the resources would be copied into the package too
         expect(fs.existsSync(`${PACKAGE}/KLN90B.css`)).toBe(false);
     });

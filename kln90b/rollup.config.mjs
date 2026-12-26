@@ -1,7 +1,5 @@
-import typescript from '@rollup/plugin-typescript';
 import resolve from '@rollup/plugin-node-resolve';
-import scss from "rollup-plugin-scss";
-import versionInjector from "rollup-plugin-version-injector";
+import sass from "rollup-plugin-sass";
 import fs from "fs";
 import {
 	checkEphemerisSources,
@@ -10,10 +8,12 @@ import {
 	warnUnusualEphemeris,
 	writePackagedEphemeris
 } from "../klncore/tools/ephemeris.mts";
-import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
+import {klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {copyMsa} from "../klncore/tools/msaAsset.mts";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
+import {IMPORT_EXTENSIONS, typescriptBundle} from "../klncore/tools/typescriptBundle.mts";
+import {injectVersion, unitVersion, versionInSource} from "../klncore/tools/version.mts";
 import {EPHEMERIS_ASSETS_DIR} from "./tools/packageFiles.mts";
 import {writeFonts} from "./tools/font/font.mts";
 import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
@@ -22,6 +22,7 @@ import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
 // The fonts lie in the Assets folder of the instrument, beside the ephemeris file
 const FONTS_DIR = EPHEMERIS_ASSETS_DIR;
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
+const instrumentDir = `${buildTargetDir}/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B`;
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
@@ -33,13 +34,9 @@ const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90
 function copyResourcesAndUpdateManifest(userConfig) {
 	return {
 		generateBundle(outputOptions, bundle) {
-			const packageFile = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-			const version = packageFile.version;
-
 			fs.cpSync('resources', userConfig.outputPath, {recursive: true});
-			let content = fs.readFileSync('resources/manifest.json', 'utf8');
-			content = content.replace('[VI]{version}[/VI]', version);
-			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
+			const manifest = fs.readFileSync('resources/manifest.json', 'utf8');
+			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, injectVersion(manifest, unitVersion(), 'manifest.json'));
 
 			writeFonts(`${userConfig.outputPath}/${FONTS_DIR}`);
 			writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
@@ -70,25 +67,23 @@ export default {
 	onwarn: failOnImportCycle,
 	output: {
 		sourcemap: true,
-		dir: `${buildTargetDir}/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B`,
+		dir: instrumentDir,
 		format: 'es'
 	},
 	plugins: [
-		scss({ fileName: 'KLN90B.css' }),
+		sass({api: 'modern', output: `${instrumentDir}/KLN90B.css`}),
 		klncoreAlias(),
 		// The map's glyph table is imported as text
 		glyphsAsText(),
-		resolve(),
+		resolve({extensions: IMPORT_EXTENSIONS}),
 		// msa.json of the core, beside the ephemeris file
 		copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,
 		}),
-		versionInjector({
-			injectInComments: false,
-		}),
-		// The plugin compiles what lies under its filter root, by default this folder. The core lies beside it.
-		typescript({filterRoot: KLNCORE_FILTER_ROOT}),
+		// The sources that ship, the core's among them, against what Coherent GT has
+		typescriptBundle('tsconfig.src.json'),
+		versionInSource(unitVersion()),
 		// Fails the build on syntax the sim's engine cannot parse: such a script is not run at all
 		coherentSyntax(),
 	]
