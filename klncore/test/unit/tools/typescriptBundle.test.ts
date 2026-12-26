@@ -61,6 +61,11 @@ describe('compileProject', () => {
         expect(modules.has(sourceKey(file))).toBe(true);
     });
 
+    it('reports a syntax error, from which the compiler recovers with a script of its own guess', () => {
+        write('src/a.ts', 'export const a = [1, 2;');
+        expect(compile().errors.join()).toMatch(/a\.ts\(1,23\).*TS1005/);
+    });
+
     it('reports a built-in newer than the lib of the tsconfig, as Coherent GT lacks it (#560)', () => {
         write('src/a.ts', 'export const a = [[1]].flatMap(x => x);');
         expect(compile().errors.join()).toContain('flatMap');
