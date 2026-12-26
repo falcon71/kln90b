@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Facility, GeoCircle, ICAO, LegTurnDirection, UnitType, UserFacilityUtils} from '@microsoft/msfs-sdk';
+import {Facility, GeoCircle, GeoPoint, ICAO, LegTurnDirection, NavMath, UnitType, UserFacilityUtils} from '@microsoft/msfs-sdk';
 import {TurnPlan} from '../../../../src/data/flightplan/ActiveWaypoint';
 import {ArcData} from '../../../../src/data/flightplan/ArcData';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
@@ -858,5 +858,51 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
             }
         }
         throw new Error('no turn');
+    });
+});
+
+// KLN 90B 6-16 to 6-18, KLN 89 5-22 to 5-25. Right after a sharp turn onto a long arc has passed its middle, the arc is active and
+// the aircraft still flies nearly the course of the leg before it. That course can cross the bisector of the end fix forward
+// (#591), a line on whose far side a long arc begins. Whether the KLN 89 trainer drops the arc too is not checked
+describe('the engine after a sharp turn onto a DME arc of 170 degrees (#621)', () => {
+    /**
+     * A leg of 6 NM to PPP, a right arc of 12 NM and 170 degrees to QQQ and a leg to RRR, with a right turn of `turn` degrees at both
+     * ends. The aircraft at 120 kt flies the unit's own path, turning with at most 3 degrees a second, from the leg to 60 s
+     * after the arc became active
+     * @returns the active waypoint then
+     */
+    function afterTurnOntoArc(turn: number): string {
+        const {p, P, Q, arcData} = rightArc(270, 80);
+        const inbound = 360 - turn;
+        const s = pointFrom(p, inbound + 180, 6);
+        const r = pointFrom(Q, 80 + 90 + turn, 15);
+        const legs = [vor('SSS', s.lat, s.lon), P, Q, vor('RRR', r.lat, r.lon)].map(wpt => ({wpt, type: KLNLegType.USER} as KLNFlightplanLeg));
+        legs[1].arcData = arcData;
+        const from = pointFrom(p, inbound + 180, 5);
+        const nav = navWithLegs(legs, {lat: from.lat, lon: from.lon, groundspeed: 120, trackTrue: inbound, turnAnticipation: true});
+        const active = () => nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident;
+        expect(active()).toBe('PPP');
+        let onArc = 0;
+        for (let t = 0; t < 600 && onArc < 60; t++) {
+            nav.tick();
+            if (active() !== 'PPP') {
+                onArc++;
+            }
+            const path = nav.state.steeringPath!;
+            const wanted = NavMath.diffAngle(nav.gps.trackTrue, path.bearingAt(path.closest(nav.gps.coords, new GeoPoint(0, 0))));
+            nav.gps.trackTrue = (nav.gps.trackTrue + Math.max(-3, Math.min(3, wanted)) + 360) % 360;
+            const next = pointFrom(nav.gps.coords, nav.gps.trackTrue, 120 / 3600);
+            nav.move(next.lat, next.lon);
+        }
+        expect(onArc).toBe(60);
+        return active();
+    }
+
+    it('keeps the arc active after a turn of 90 degrees (control of the pin)', () => {
+        expect(afterTurnOntoArc(90)).toBe('QQQ');
+    });
+
+    it.fails('keeps the arc active after a turn of 120 degrees (#621)', () => {
+        expect(afterTurnOntoArc(120)).toBe('QQQ');
     });
 });
