@@ -16,15 +16,24 @@ const sim = () => coreSimEnv().sim;
 describe('the fuel computer of the KLN 89', () => {
     it("an engine-running start enters the aircraft's fuel (a call)", async () => {
         sim().set('NUMBER OF ENGINES', 'number', 1);
-        sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         const unit = await bootUnit({panelXml: panel('LB', false), engineRunning: true});
         expect(unit.props().fuelComputer.fob).toBe(600);
         expect(unit.storage()['KLN89.TEST.profile_1.fuelOnBoard']).toBe(600);
     });
 
-    it("an engine-running start converts the aircraft's fuel to the configured unit (a call)", async () => {
+    it('an engine-running start takes the fuel from the EX1 variable, as the received fuel on board (#618)', async () => {
         sim().set('NUMBER OF ENGINES', 'number', 1);
         sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
+        const unit = await bootUnit({panelXml: panel('LB', false), engineRunning: true});
+        expect(unit.props().fuelComputer.fob).toBe(300);
+        expect(unit.storage()['KLN89.TEST.profile_1.fuelOnBoard']).toBe(300);
+    });
+
+    it("an engine-running start converts the aircraft's fuel to the configured unit (a call)", async () => {
+        sim().set('NUMBER OF ENGINES', 'number', 1);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         const unit = await bootUnit({panelXml: panel('KG', false), engineRunning: true});
         //600 lb * 0.45359237 kg per lb, independent of convertFromPounds
         expect(unit.props().fuelComputer.fob).toBeCloseTo(272.155422, 4);
@@ -33,7 +42,7 @@ describe('the fuel computer of the KLN 89', () => {
 
     it('an engine-running start clears the fuel used sample of an earlier flight (a call)', async () => {
         sim().set('NUMBER OF ENGINES', 'number', 1);
-        sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         sim().set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', 60);
         const unit = await bootUnit({
             panelXml: panel('LB', false), engineRunning: true,
@@ -45,7 +54,7 @@ describe('the fuel computer of the KLN 89', () => {
 
     it('a start by the knob keeps the stored fuel on board (a call)', async () => {
         sim().set('NUMBER OF ENGINES', 'number', 1);
-        sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         const unit = await bootUnit({panelXml: panel('LB', false), storage: {'KLN89.TEST.profile_1.fuelOnBoard': 42}});
         unit.panel.power();
         await unit.ticks(4);
@@ -85,7 +94,7 @@ describe('the fuel computer of the KLN 89', () => {
     });
 
     it('without a fuel computer the fob is not read (a call)', async () => {
-        sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         const unit = await bootUnit({engineRunning: true});
         expect(unit.props().fuelComputer.fob).toBe(0);
     });
@@ -108,7 +117,7 @@ describe('the fuel computer of the KLN 89', () => {
 
     it('keeps the counted-down fuel on board over a power cycle (a call)', async () => {
         sim().set('NUMBER OF ENGINES', 'number', 1);
-        sim().set('FUEL TOTAL QUANTITY WEIGHT', 'pounds', 600);
+        sim().set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 600);
         sim().set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', 0);
         const unit = await bootUnit({panelXml: panel('LB', false), engineRunning: true});
         await unit.ticks(8);

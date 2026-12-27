@@ -177,7 +177,7 @@ them.
 | With `Input.FuelComputer.IsInterfaced`: `ENG FUEL FLOW PPH:n`, `GENERAL ENG FUEL USED SINCE START:n` | The fuel flow and the fuel used of each engine, converted to the fuel computer's unit (RS-232 formats A to D, IM A-1 to A-7), for OTH 7 to 10. The fuel used only with `Input.FuelComputer.FuelUsedTransmitted` |
 | With `Input.FuelComputer.FOBTransmitted`: `FUEL TOTAL QUANTITY WEIGHT EX1` | The fuel on board the fuel computer sends |
 | With `Input.FuelComputer.IsInterfaced` and no `Input.FuelComputer.FullFuel`: `FUEL TOTAL CAPACITY`, `FUEL WEIGHT PER GALLON` | Once at the boot: the aircraft's capacity, which stands in for the installer's full fuel quantity (MNT 1, IM 2-62) that `Full?` of the Fuel on Board page loads |
-| With `Input.FuelComputer.IsInterfaced` and `FOBTransmitted` false: `FUEL TOTAL QUANTITY WEIGHT` | Once, at a start with the engine running: the aircraft's fuel is entered as the pilot's fuel on board, which the pilot would have entered on the Fuel on Board page; the fuel used counts it down from there |
+| With `Input.FuelComputer.IsInterfaced` and `FOBTransmitted` false: `FUEL TOTAL QUANTITY WEIGHT EX1` | Once, at a start with the engine running: the aircraft's fuel is entered as the pilot's fuel on board, which the pilot would have entered on the Fuel on Board page; the fuel used counts it down from there |
 
 The fuel computer converts the sim's pounds to its unit by `Input.FuelComputer.Type` for a volume. With
 `FOBTransmitted` false the pilot enters the fuel on board (on the Fuel on Board page of the start-up and on OTH 7), the

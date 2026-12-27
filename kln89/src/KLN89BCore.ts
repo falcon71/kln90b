@@ -579,7 +579,7 @@ export class KLN89BCore {
             const fuelSettings = planeSettings.input.fuelComputer;
             if (fuelSettings.isInterfaced && !fuelSettings.fobTransmitted) {
                 //Real unit: fictional, the pilot's entry on the Fuel on Board page
-                fuelComputer.enterFobAtEngineStart(fuelComputer.convertFromPounds(SimVar.GetSimVarValue("FUEL TOTAL QUANTITY WEIGHT", SimVarValueType.Pounds)));
+                fuelComputer.enterFobAtEngineStart(fuelComputer.convertFromPounds(SimVar.GetSimVarValue("FUEL TOTAL QUANTITY WEIGHT EX1", SimVarValueType.Pounds)));
             }
         }
 

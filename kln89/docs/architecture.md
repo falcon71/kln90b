@@ -1175,7 +1175,7 @@ Session 16 (`docs/superpowers/specs/2026-12-09-session-16-set-oth-design.md`).
       `FUEL WEIGHT PER GALLON`, converted by the fuel computer's `convertFromPounds` and rounded, at most 9999, back on
       the settings object at the boot (the ruling of the build: one conversion for every unit).
     - **A start with the engine running** shows no Fuel on Board page, and `KLN89BCore` enters the aircraft's
-      `FUEL TOTAL QUANTITY WEIGHT` as the pilot's fuel on board when the computer does not send it, after
+      `FUEL TOTAL QUANTITY WEIGHT EX1` as the pilot's fuel on board when the computer does not send it, after
       `forceReadyToUse()` has returned, because that power-on's power event reads the stored fuel on board first
       (design, section 12; the maintainer, 2026-12-09).
 - **The bus monitor** (`data/BusMonitor.ts`, `props.busMonitor`; 3-67, 3-68; design, section 7), a calculation
