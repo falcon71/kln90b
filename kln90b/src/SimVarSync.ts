@@ -63,8 +63,8 @@ export class SimVarSync {
             if (writeGpsSimvars) {
                 this.wtFlightplanSync.sync(); //The planner has not been written while the option was off
                 if (!this.hardware.isDisabled) { //The resume does it for a disabled unit
-                    //#458: the failed ports' GPS SimVars hold what the sim's own GPS wrote while the option was off
-                    this.failureOutputs.writeFailedNullStates();
+                    //#458, #610: the GPS SimVars hold what the sim's own GPS wrote while the option was off
+                    this.failureOutputs.writeNullStatesAtClaim(this.powerSupply.isPoweredOn());
                 }
             }
         }
@@ -87,8 +87,8 @@ export class SimVarSync {
             //Real unit: fictional, the sim's claim that this gauge writes the GPS SimVars
             this.interconnect.sim.write('GPS OVERRIDDEN', SimVarValueType.Bool, !disabled); //Allows other devices to write GPS vars
             if (!disabled) {
-                //#458: the failed ports' GPS SimVars hold what the unit that replaced this one wrote
-                this.failureOutputs.writeFailedNullStates();
+                //#458, #610: the GPS SimVars hold what the unit that replaced this one wrote
+                this.failureOutputs.writeNullStatesAtClaim(this.powerSupply.isPoweredOn());
                 this.wtFlightplanSync.sync(); //#398: the planner was not written while the unit was disabled
             }
         }

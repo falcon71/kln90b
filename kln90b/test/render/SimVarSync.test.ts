@@ -653,6 +653,101 @@ describe('a unit that is disabled at the load (public contract, #609)', () => {
     });
 });
 
+// #610: no tick runs while the unit is off, so a unit that claims the GPS then has to write the null state itself, as at a
+// power-off (#462). Otherwise a GPS-coupled autopilot follows the last values of whoever wrote the SimVars before. A unit
+// that is on writes no null state at a claim: its next tick has live values (failures/FailedOutputs.test.ts)
+describe('a claim of the GPS while the unit is off (public contract, #610)', () => {
+    /** What another GPS left on the SimVars: name, unit, its value, the null state's value */
+    const OTHER_GPS: [string, string, number | string, number | string][] = [
+        ['GPS WP DESIRED TRACK', 'radians', 1.5, 0],
+        ['GPS WP CROSS TRK', 'meters', 800, 0],
+        ['GPS WP DISTANCE', 'meters', 12345, 0],
+        ['GPS IS ACTIVE WAY POINT', 'bool', 1, 0],
+        ['GPS WP NEXT ID', 'string', 'OTHER', ''],
+        ['GPS FLIGHT PLAN WP COUNT', 'number', 3, 0],
+        ['GPS FLIGHT PLAN WP INDEX', 'number', 2, 0], // Above a count of 0 it crashes the sim (#462)
+    ];
+
+    const readGps = (unit: HeadlessUnit) => OTHER_GPS.map(([name, simUnit]) => unit.env.sim.get(name, simUnit));
+    const OTHER_VALUES = OTHER_GPS.map(([, , value]) => value);
+    const NULL_STATE = OTHER_GPS.map(([, , , value]) => value);
+
+    async function set(unit: HeadlessUnit, name: string, value: boolean): Promise<void> {
+        unit.env.sim.set(name, 'bool', value);
+        await vi.advanceTimersByTimeAsync(300);
+    }
+
+    function otherGpsWrites(unit: HeadlessUnit): void {
+        OTHER_GPS.forEach(([name, simUnit, value]) => unit.env.sim.set(name, simUnit, value));
+        expect(readGps(unit)).toEqual(OTHER_VALUES); // Precondition
+    }
+
+    const isPowered = (unit: HeadlessUnit) => unit.core['powerSupply']!.isPoweredOn();
+
+    it('the resume of a unit that lost its power while disabled writes the null state', async () => {
+        const unit = await bootOnStandardRoute({panelXml: CIRCUIT_XML, simVars: [{name: 'CIRCUIT ON:1', unit: 'bool', value: 1}]});
+        await set(unit, 'L:KLN90B_Disabled', true);
+        await set(unit, 'CIRCUIT ON:1', false);
+        await vi.advanceTimersByTimeAsync(2000); // Past the ride-through
+        expect(isPowered(unit)).toBe(false); // Precondition
+        otherGpsWrites(unit);
+
+        await set(unit, 'L:KLN90B_Disabled', false);
+
+        expect(unit.env.sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
+        expect(readGps(unit)).toEqual(NULL_STATE);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the resume of a unit that was off before the disable writes the null state', async () => {
+        const unit = await bootUnit({engineRunning: false});
+        await set(unit, 'L:KLN90B_Disabled', true);
+        otherGpsWrites(unit);
+
+        await set(unit, 'L:KLN90B_Disabled', false);
+
+        expect(readGps(unit)).toEqual(NULL_STATE);
+    });
+
+    // The failed port transmits nothing, but its null state is what a unit that is off leaves on it too (#458)
+    it('the null state reaches a failed port and the working ones', async () => {
+        const unit = await bootUnit({engineRunning: false, storage: {failure_arinc429Out: '{}'}});
+        await set(unit, 'L:KLN90B_Disabled', true);
+        otherGpsWrites(unit);
+
+        await set(unit, 'L:KLN90B_Disabled', false);
+
+        expect(readGps(unit)).toEqual(NULL_STATE);
+    });
+
+    it('the resume leaves the SimVars alone while WriteGpsSimvars is off', async () => {
+        const unit = await bootUnit({engineRunning: false});
+        await set(unit, 'L:KLN90B_Disabled', true);
+        await set(unit, 'L:KLN90B_WriteGpsSimvars', false);
+        otherGpsWrites(unit);
+
+        await set(unit, 'L:KLN90B_Disabled', false);
+
+        expect(readGps(unit)).toEqual(OTHER_VALUES);
+    });
+
+    // The sim's own GPS wrote the SimVars while the option was off
+    it('WriteGpsSimvars switched on writes the null state, but not while the unit is disabled', async () => {
+        const unit = await bootUnit({engineRunning: false});
+        await set(unit, 'L:KLN90B_WriteGpsSimvars', false);
+        otherGpsWrites(unit);
+        await set(unit, 'L:KLN90B_Disabled', true);
+        await set(unit, 'L:KLN90B_WriteGpsSimvars', true);
+        expect(readGps(unit)).toEqual(OTHER_VALUES);
+
+        await set(unit, 'L:KLN90B_WriteGpsSimvars', false);
+        await set(unit, 'L:KLN90B_Disabled', false);
+        await set(unit, 'L:KLN90B_WriteGpsSimvars', true);
+
+        expect(readGps(unit)).toEqual(NULL_STATE);
+    });
+});
+
 
 // The Hot Swapping wiki page: a disabled unit suspends and resumes where it left off, so the input meant for the unit
 // that replaced it must not reach it. The maintainer's ruling (#138): while the unit is disabled every H event is

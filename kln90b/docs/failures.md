@@ -186,7 +186,8 @@ A failed output port sends nothing, so the receiving equipment loses its data, f
 - At the moment of the failure, at a power-on while failed, at the resume of a hot swap and when
   `L:KLN90B_WriteGpsSimvars` switches the option on at runtime, the port writes its null state once, then nothing until
   repaired. The power-on and the resume are the unit's own null-state writes, which write the failed ports as every
-  other port; the failure and the runtime switch-on write only the failed ports. The ports of the null-state pass
+  other port; the failure and the runtime switch-on write only the failed ports. While the unit is off, the resume and
+  the runtime switch-on write the null state of every port (#610). The ports of the null-state pass
   (`Interconnect.writeNullState`) are the only ones that write during it:
   - the `L:KLN90B_*` outputs on it get what `SensorsOut.setPoweredOff` writes: `L:KLN90B_RollCommand` 0,
     `L:KLN90B_XTK` 0, `L:KLN90B_IntegrityWarn` false, `L:KLN90B_GPS_WP_BEARING` 0, and so on;

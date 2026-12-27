@@ -163,6 +163,25 @@ describe('hot swap', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    // The KLN 90B's #610, which the KLN 89 does not have: its resume always writes the null state. No tick runs while the
+    // unit is off, so nothing else would replace what the other unit wrote
+    it('put back while it is off, writes the null state over the other unit\'s values', async () => {
+        const {unit} = await navigatingUnit(ELECTRICITY_XML);
+        await setDisabled(unit, true);
+        coreSimEnv().sim.set('L:TEST_POWER', 'bool', false);
+        await unit.advance(2000); // Past the ride-through
+        const sim = coreSimEnv().sim;
+        sim.set('GPS WP DISTANCE', 'meters', 12345);
+        sim.set('GPS WP NEXT ID', 'string', 'OTHER');
+
+        await setDisabled(unit, false);
+
+        expect(sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
+        expect(sim.get('GPS WP DISTANCE', 'meters')).toBe(0);
+        expect(sim.get('GPS WP NEXT ID', 'string')).toBe('');
+        expect(unit.errors).toEqual([]);
+    });
+
     it('without Output.WriteGPSSimVars neither the disable nor the resume writes GPS OVERRIDDEN', async () => {
         const {unit} = await poweredUnit({facilities: testDatabase(), panelXml: NO_GPS_SIMVARS});
         await setDisabled(unit, true);

@@ -800,10 +800,11 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
 - **The null-state pass.** `Interconnect.writeNullState(ports | 'all', write)` runs `write` with a pass active: the
   listed ports write even while failed, and every other port drops its writes. A port that fails writes its null state
   once this way (`FailureOutputs`, on the `failureChanged` event, and when `SimVarSync` claims the GPS SimVars again at
-  a resume or a runtime switch-on of `L:KLN90B_WriteGpsSimvars`), and `Sensors` runs its power change and the boot reset
-  over `'all'`, so a port failed in an earlier session leaves its null state at the boot and at every power-on. From
-  then on a failed port writes nothing until the repair. `SensorsOut.writeNullState()` is the pass's write: the L:KLN90B
-  outputs of `setPoweredOff` plus the GPS SimVars of `reset`, without any change of state.
+  a resume or a runtime switch-on of `L:KLN90B_WriteGpsSimvars`; every port does at such a claim while the unit is off,
+  since no tick follows that would replace the other GPS's values, #610), and `Sensors` runs its power change and the
+  boot reset over `'all'`, so a port failed in an earlier session leaves its null state at the boot and at every
+  power-on. From then on a failed port writes nothing until the repair. `SensorsOut.writeNullState()` is the pass's
+  write: the L:KLN90B outputs of `setPoweredOff` plus the GPS SimVars of `reset`, without any change of state.
 - `test/render/Interconnect.test.ts` holds the SimVar-to-port table and fails on a SimVar that bypasses the ports.
 - **The failure state** (`src/failures/`). `Failures` is stateless: the state is the settings group of
   `KLN90BFailureSettings` (`failureMtbf`, and `failure_<key>` as `""` for working, `"{}"` for failed, with room for the

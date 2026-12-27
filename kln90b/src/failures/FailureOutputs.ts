@@ -40,9 +40,21 @@ export class FailureOutputs {
     }
 
     /**
-     * A pass over every effectively failed output port. SimVarSync calls it when the unit claims the GPS SimVars again:
-     * otherwise the failed port's GPS SimVars keep what another unit or the sim's own GPS last wrote. KLN90BCore calls
-     * it at the boot too, because the boot's own pass does not write the flag LVar
+     * The null states when the unit claims the GPS SimVars again (SimVarSync): they hold what another unit or the sim's own
+     * GPS last wrote. The next tick of a unit that is on replaces that with live values, except on a failed port. No tick
+     * runs while the unit is off, so then every port writes its null state, as at the power-off (#610)
+     */
+    public writeNullStatesAtClaim(isPoweredOn: boolean): void {
+        if (isPoweredOn) {
+            this.writeFailedNullStates();
+        } else {
+            this.interconnect.writeNullState('all', () => this.out.writeNullState());
+        }
+    }
+
+    /**
+     * A pass over every effectively failed output port: at a claim of a unit that is on, and at the boot, because the
+     * boot's own pass does not write the flag LVar (KLN90BCore)
      */
     public writeFailedNullStates(): void {
         this.writeNullStates(FAILABLE_OUTPUTS.filter(p => this.failures.isOutputFailed(p)));
