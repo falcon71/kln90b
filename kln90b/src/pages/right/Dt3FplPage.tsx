@@ -80,7 +80,7 @@ export class Dt3FplPage extends SixLineHalfPage {
         if (page instanceof FplPage) {
             const fplIndex = page.fplIdx;
             const fplIndices = page.getVisibleLegsIndices();
-            const actIdx = this.props.memory.navPage.activeWaypoint.getActiveFplIdx();
+            const actIdx = this.props.memory.navPage.activeWaypoint.getFplPageActiveIdx();
 
             const fpl = this.props.memory.fplPage.flightplans[fplIndex];
             const data = this.column;

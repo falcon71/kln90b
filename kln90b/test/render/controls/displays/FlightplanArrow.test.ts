@@ -15,7 +15,7 @@ import {Screen} from '../../../harness/render/screen';
  */
 function navState(activeIdx: number, dct = false, waypointAlert = false, distToActive: number | null = 10): NavPageState {
     return {
-        activeWaypoint: {getActiveFplIdx: () => activeIdx, isDctNavigation: () => dct},
+        activeWaypoint: {getFplPageActiveIdx: () => activeIdx, isDctNavigation: () => dct},
         waypointAlert,
         distToActive,
     } as unknown as NavPageState;

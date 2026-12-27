@@ -126,7 +126,8 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  * the options.
  *
  * - **The rows** are a window over the sequence of FlightplanView: the waypoints, the blank end position `n:_____` while
- *   the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row above them (`viewRows`). The list
+ *   the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row above them (`viewRows`), but not with
+ *   the cursor off while that is the only waypoint: then FPL 0 marks no active row (`getFplPageActiveIdx`, #633). The list
  *   has four lines of the page area, of which it shows the bottom `rows`: four on FPL 0, three under a header (a
  *   numbered plan's, and FPL 0's `Delete FPL?`, the trainer, Q8). `setRows` switches at run time; the page shows its
  *   header in the line the list leaves, so that no two elements share it.
@@ -206,10 +207,17 @@ export class FlightplanList implements MultiStopField {
     private top = 0;
     private leadingEmpty = false;
     /**
-     * The view the cursor scrolled, kept with the cursor off until FPL 0's active leg changes: the leg and whether it was
+     * The view the cursor scrolled, kept with the cursor off until FPL 0's active leg or its marking (`marked`) changes: the leg and whether it was
      * a Direct To when the cursor scrolled; null while the view is the one with the cursor off
      */
     private held: { leg: KLNFlightplanLeg | null, directTo: boolean } | null = null;
+    /**
+     * Whether FPL 0 marked an active row when the page last showed with the cursor off (getFplPageActiveIdx). A change ends
+     * the held view too, and the page shows from the plan's start: a plan that shrank to the target of a Direct To (#633), and
+     * the target of a Direct To deleted from a plan of any length (the trainer, 2026-12-27, 2 runs, and one without the
+     * deletion, which kept the scrolled view)
+     */
+    private marked = false;
     /** The cursor's stop: LABEL, or a position of the sequence */
     private stop: number = 0;
     /** The column's values; flightplanColumn reuses its objects */
@@ -649,9 +657,12 @@ export class FlightplanList implements MultiStopField {
             return;
         }
         const active = this.props.memory.nav.activeWaypoint;
+        const marked = active.getFplPageActiveIdx() !== -1;
+        const markedChanged = marked !== this.marked;
+        this.marked = marked;
         if (this.held !== null) {
             //A numbered plan has no active leg: its scrolled view stays while the page shows (the trainer, Q4)
-            if (!this.options.live || (active.getActiveLeg() === this.held.leg && active.isDctNavigation() === this.held.directTo)) {
+            if (!this.options.live || (active.getActiveLeg() === this.held.leg && active.isDctNavigation() === this.held.directTo && !markedChanged)) {
                 return;
             }
             this.held = null;
@@ -661,7 +672,7 @@ export class FlightplanList implements MultiStopField {
             this.leadingEmpty = false;
             return;
         }
-        const view = autoTop(this.items(), active.getActiveFplIdx(), active.isDctNavigation());
+        const view = autoTop(this.items(), active.getFplPageActiveIdx(), active.isDctNavigation());
         this.top = view.top;
         this.leadingEmpty = view.leadingEmpty;
     }
@@ -673,7 +684,7 @@ export class FlightplanList implements MultiStopField {
         }
         const nav = this.props.memory.nav;
         const active = nav.activeWaypoint;
-        return fpl0CellKind(idx, active.getActiveFplIdx(), active.isDctNavigation(), obsMode, nav.distToActive === null, null, choice);
+        return fpl0CellKind(idx, active.getFplPageActiveIdx(), active.isDctNavigation(), obsMode, nav.distToActive === null, null, choice);
     }
 
     /**
@@ -686,7 +697,7 @@ export class FlightplanList implements MultiStopField {
             return ' ';
         }
         const nav = this.props.memory.nav;
-        const activeIdx = nav.activeWaypoint.getActiveFplIdx();
+        const activeIdx = nav.activeWaypoint.getFplPageActiveIdx();
         //The arrow too shows only while the navigation is valid (4-8; a ruling of the review of session 10)
         if (activeIdx === -1 || nav.distToActive === null) {
             return ' ';

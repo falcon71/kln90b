@@ -1510,3 +1510,42 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
         expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
     });
 });
+
+// The KLN 89 trainer, 2026-12-27: with one waypoint in FPL 0 and a Direct To to it, FPL 0 drew no arrow, no empty row above
+// waypoint 1 and dashes for its value, while the ACT pages showed the arrow and the number 1 (docs/kln89-trainer-record.md)
+describe('ActiveWaypoint.getFplPageActiveIdx, the active row on the flight plan pages (#633)', () => {
+    it('is -1 during a Direct To to the only waypoint of FPL 0, which stays the active waypoint of the plan', () => {
+        const {aw} = activeWaypointWith([user(B)], A);
+        aw.directToFlightplanIndex(intersection('d', A.lat, A.lon), 0);
+
+        expect(aw.getFplPageActiveIdx()).toBe(-1);
+        expect(aw.getActiveFplIdx()).toBe(0);
+        expect(aw.isDctNavigation()).toBe(true);
+    });
+
+    it('is the index again once a second waypoint is appended or inserted in front', () => {
+        const {aw, fpl} = activeWaypointWith([user(B)], A);
+        aw.directToFlightplanIndex(intersection('d', A.lat, A.lon), 0);
+        fpl.insertLeg(1, user(C));
+        expect(aw.getFplPageActiveIdx()).toBe(0);
+        fpl.insertLeg(0, user(D));
+        expect(aw.getFplPageActiveIdx()).toBe(1);
+    });
+
+    it('is -1 again once the Direct To target is the only waypoint left', () => {
+        const {aw, fpl} = activeWaypointWith([user(A), user(B)], D);
+        aw.directToFlightplanIndex(intersection('d', D.lat, D.lon), 1);
+        expect(aw.getFplPageActiveIdx()).toBe(1);
+        fpl.deleteLeg(0);
+        expect(aw.getFplPageActiveIdx()).toBe(-1);
+        expect(aw.getActiveFplIdx()).toBe(0);
+    });
+
+    it('is the index of an active plan leg, and -1 with a Direct To outside the plan', () => {
+        const {aw} = activeWaypointWith([user(A), user(B)], pointFrom(B, 270, 5));
+        aw.activateFpl0();
+        expect(aw.getFplPageActiveIdx()).toBe(1);
+        aw.directTo(intersection('d', D.lat, D.lon), C);
+        expect(aw.getFplPageActiveIdx()).toBe(-1);
+    });
+});

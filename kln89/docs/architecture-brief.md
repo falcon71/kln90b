@@ -479,7 +479,7 @@ and [font.md](font.md) the display's.
       options, never branched on the plan's index. The header (`FplHeader`: `Use?`, `Use? Inverted?`, `Copy FPL 0?`,
       `Delete FPL?`) and the list are multi-stop fields (`MultiStopField`) that the page's `FplCursorController` walks
       stop by stop. FPL 0 follows the active leg with the cursor off; a view the cursor scrolled stays until the active
-      leg or the Direct To changes. The list owns one `WaypointEditor` and draws its entry in the row; a full plan
+      leg, the Direct To or the marking of an active row (`getFplPageActiveIdx`, #633) changes. The list owns one `WaypointEditor` and draws its entry in the row; a full plan
       pushes `FplMakeRoomPage` or refuses with `Fpl Is` / ` Full `, and a SID or STAR fly-over fix pushes
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
       (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode

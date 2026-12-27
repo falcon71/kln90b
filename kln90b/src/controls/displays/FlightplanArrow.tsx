@@ -45,7 +45,7 @@ export class FlightplanArrow implements UiElement {
             return;
         }
 
-        const activeIdx = this.navPageState.activeWaypoint.getActiveFplIdx();
+        const activeIdx = this.navPageState.activeWaypoint.getFplPageActiveIdx();
         if (activeIdx === this.idx && this.idx !== -1) { //The active waypoint
             if (this.navPageState.activeWaypoint.isDctNavigation()) {
                 this.ref.instance.innerText = "›";

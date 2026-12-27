@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {muteConsoleError} from '../../../harness/console';
@@ -122,6 +123,27 @@ describe('FPL 0 page, the active leg', () => {
         expect(rows.filter(r => r.startsWith('À'))).toEqual(['À 6:FB05   ']);
         expect(rows[5]).toBe(' 12:FB11   ');
         expect(rows.some(r => r.includes('FB10'))).toBe(false); // the waypoint before the last is skipped
+    });
+
+    // The KLN 89 trainer, 2026-12-27: only the flight plan page leaves the active waypoint unmarked, ACT keeps the arrow and the number
+    it('draws no arrow at the only waypoint of FPL 0 during a Direct To to it; ACT 1 keeps it (#633)', async () => {
+        const fix = line12()[2];
+        const unit = await bootUnit({facilities: line12(), position: pointFrom(START, 0, 2), storage: savedFlightplan(0, [fix])});
+        await settle(unit);
+        await unit.panel.directTo(fix.icaoStruct.ident, {waitMs: 2000});
+        await unit.panel.selectPage('L', 'FPL 0');
+
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        expect(aw.getActiveFplIdx()).toBe(0); // Precondition
+        expect(left().slice(1, 3)).toEqual(['  1:FB02   ', '  2:       ']);
+        await unit.panel.selectPage('R', 'ACT  ');
+        expect(Screen.read().rows('R')[0]).toBe('› 1 FB02  I');
+
+        unit.props.memory.fplPage.flightplans[0].insertLeg(1, {wpt: line12()[3], type: KLNLegType.USER});
+        await vi.advanceTimersByTimeAsync(1500);
+        await unit.panel.selectPage('L', 'FPL 1');
+        await unit.panel.selectPage('L', 'FPL 0');
+        expect(left().slice(1, 3)).toEqual(['› 1:FB02   ', '  2:FB03   ']);
     });
 
     // 4-8: the page follows the active leg. The KLN 89 trainer (2026-10-07) puts the waypoint

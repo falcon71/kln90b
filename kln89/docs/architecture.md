@@ -2115,9 +2115,11 @@ cells):
 - **The list** (`controls/FlightplanList.tsx`, its class comment has the rules) windows the rows over the plan's
   sequence by the pure functions of `controls/FlightplanView.ts` (`viewRows`, `autoTop`, `scrollTop`): the waypoints,
   the blank end position `n:_____` while the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row
-  above them; the last waypoint stays in the bottom row while the window does not reach the end. With the cursor off
+  above them, but not while it is the plan's only waypoint: that Direct To is drawn as one outside the plan
+  (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while the window does not reach the end. With the cursor off
   FPL 0 follows the active leg (`autoTop`, its from waypoint on top), computed in every display tick; a view the
-  cursor scrolled stays until the active leg's instance or the Direct To flag changes (a ruling of the plan). Cell 7
+  cursor scrolled stays until the active leg's instance or the Direct To flag changes (a ruling of the plan) or the
+  page begins or ends to mark an active row, as when the target of a Direct To is deleted (the trainer, 2026-12-27; #633). Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the
   waypoint alert (`symbolFlashes`); the leg symbols stay lit. The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,

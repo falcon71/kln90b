@@ -247,6 +247,111 @@ describe('FPL 0 with the cursor off (Q4, Q5)', () => {
         ]);
     });
 
+    // The trainer, 2026-12-27 (docs/kln89-trainer-record.md): only the FPL 0 page leaves the active waypoint unmarked
+    describe('FPL 0 with one waypoint during a Direct To to it (#633)', () => {
+        it('shows the waypoint on the top row beside the label, without the arrow and without an empty row above it', async () => {
+            const {unit, props} = await planUnit(0, ['ZNAMD']);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showFpl(unit, 0);
+            expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ZNAMD'), blankEndRow(2), BLANK, BLANK]);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('keeps the arrow and the number 1 on ACT 1', async () => {
+            const {unit, props} = await planUnit(0, ['ZNAMD']);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showPage(unit, 'ACT', 1);
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)[0].substring(0, 9)).toBe(`${ARROW} 1 ZNAMD`);
+        });
+
+        it('shows the arrow, the distance and the empty row once a second waypoint is appended', async () => {
+            const {unit, props} = await planUnit(0, ['ZNAMD']);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showFpl(unit, 0);
+            props.memory.flightplans[0].insertLeg(1, {wpt: wpt('ZNEAR'), type: KLNLegType.USER});
+            await unit.ticks(CALCULATION);
+            const idents = ['ZNAMD', 'ZNEAR'];
+            expect(pageRows(unit)).toEqual([
+                BLANK.substring(0, 12) + '>Dis',
+                fplRow(ARROW, 1, 'ZNAMD', whole(toGo(idents, 0, 0))),
+                fplRow(' ', 2, 'ZNEAR', whole(toGo(idents, 0, 1))),
+                blankEndRow(3),
+            ]);
+        });
+
+        it('loses the arrow and the distance when the other waypoint is deleted', async () => {
+            const {unit, props} = await planUnit(0, ['ZNEAR', 'ZNAMD']);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showFpl(unit, 0);
+            expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 2:ZNAMD`);
+            props.memory.flightplans[0].deleteLeg(0);
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ZNAMD'), blankEndRow(2), BLANK, BLANK]);
+        });
+
+        it('with the cursor on when the other waypoint is deleted: the empty row stays, dashes beside the waypoint, until the cursor goes off', async () => {
+            const {unit, props} = await planUnit(0, ['ZNAMD', 'ZNEAR']);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showFpl(unit, 0);
+            unit.panel.crsr();
+            await unit.ticks();
+            props.memory.flightplans[0].deleteLeg(1);
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)).toEqual([BLANK.substring(0, 12) + '>Dis', fplRow(' ', 1, 'ZNAMD', '----'), blankEndRow(2), BLANK]);
+            unit.panel.crsr();
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ZNAMD'), blankEndRow(2), BLANK, BLANK]);
+        });
+
+        it('a view the cursor scrolled in a longer plan is not kept once the waypoint is the only one left', async () => {
+            const idents = ['ZNAMD', 'ZNEAR', 'ZZAA', 'ZZTF', 'ZZSH'];
+            const {unit, props} = await planUnit(0, idents);
+            directTo(props, HOME, wpt('ZNAMD'));
+            await showFpl(unit, 0);
+            unit.panel.crsr();
+            await unit.ticks();
+            for (let i = 0; i < idents.length; i++) {
+                unit.panel.outer(1);
+                await unit.ticks();
+            }
+            unit.panel.crsr();
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)[0]).not.toBe(BLANK.substring(0, 12) + '>Dis'); // Precondition: the scrolled view is held
+            for (let i = idents.length - 1; i > 0; i--) {
+                props.memory.flightplans[0].deleteLeg(i);
+            }
+            await unit.ticks(CALCULATION);
+            expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ZNAMD'), blankEndRow(2), BLANK, BLANK]);
+        });
+    });
+
+    // The trainer, 2026-12-27: with the target deleted FPL 0 marks no row any more, and the page went back to its start;
+    // the same scrolled list without the deletion stayed
+    it.each([
+        {deleted: true, top: '1:ZCD12'},
+        {deleted: false, top: '6:ZZSH'},
+    ])('a scrolled view when the cursor goes off, the Direct To target deleted before: $deleted, starts at $top', async ({deleted, top}) => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 11));
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        if (deleted) {
+            props.memory.flightplans[0].deleteLeg(2);
+            await unit.ticks(CALCULATION);
+        }
+        for (let i = 0; i < 40 && !pageRows(unit)[0].startsWith('  6:'); i++) {
+            unit.panel.outer(1);
+            await unit.ticks();
+        }
+        expect(pageRows(unit)[0].substring(0, 4)).toBe('  6:'); // Precondition: scrolled
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        expect(pageRows(unit)[0].substring(2, 9).trimEnd()).toBe(top);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('FPL 0 during a Direct To to waypoint 3: the target one row below the top, the arrow on it', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         directTo(props, HOME, wpt('ZNEAR'));

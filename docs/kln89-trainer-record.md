@@ -3165,15 +3165,28 @@ settles what the check of 2026-12-11 (session 20, F8) left open.** The demo data
 - **The header goes with the last waypoint** (high for what the program is written to do; the unchanged trainer cannot show it): the program removes the
   waypoint, finds the procedure empty and clears its record. The cursor goes to the row that followed. With KMKE alone left, the
   screen and the stored plan are those after `DELETE STAR?`. One run each: the STAR's waypoint as the from waypoint, as the active waypoint, as the target
-  of a Direct To, as an inserted one, without the airport behind it, and the SID.
+  of a Direct To, during a Direct To to KMKE behind it (with and without a waypoint in front of the STAR), as an inserted one, without the airport behind it, and the SID.
 - **The crash is a defect of the program** (read; the wrong length was seen in every run): it looks up the procedure's first row after the waypoint
   is gone, finds none, and gets a negative length for a copy. So it comes with every last waypoint of a SID or STAR. Whether a real KLN 89 has
   the same defect is not known.
 - **The active leg** (one run each): the active waypoint deleted made the leg from the waypoint in front of the STAR to KMKE active; with KMKE alone
-  left nothing was active; a Direct To to the deleted waypoint went on outside the plan.
-- **A Direct To to the only waypoint of FPL 0 is shown as one outside the plan** (medium; no procedure needed for it): no arrow and no value
-  in its row. It was so when a deletion left the target alone in the plan, one waypoint or `DELETE STAR?` (4 runs), and when it was alone from the start
-  (1 run). There a waypoint appended behind it brought the arrow back; after `DELETE STAR?` it did not within the few seconds watched.
+  left nothing was active; a Direct To to the deleted waypoint went on outside the plan, and one to KMKE stayed on it, one number lower.
+- **A scrolled list goes back to the plan's start when the target of a Direct To was deleted** (high): the target deleted with the cursor
+  on, the list scrolled down or up, the cursor off: the page showed the header and the first rows at once (2 runs, 6 waypoints before). Without
+  the deletion the scrolled rows stayed (1 run), as in T23.
+- **A Direct To to the only waypoint of FPL 0 is not marked on the FPL 0 page** (high; no procedure needed for it; #633). The page draws
+  it as a Direct To outside the plan: no arrow, no empty row above waypoint 1, dashes in all four columns, blank in OBS mode. The value was
+  read at a STAR's last waypoint, whose header keeps the label off its row.
+    - **Only that page:** the Direct To belongs to the plan. The ACT pages show the arrow and the number 1 (without a number once the waypoint is
+      deleted too), and all NAV, CAL and OTH pages and the Direct To page were compared with a plan of two: only the destination differs.
+    - It is the same with one waypoint from the start, with the others deleted and after `DELETE STAR?`. A second waypoint entered in front or
+      behind brought the arrow and the distance back, after 2 to 3 s at the most.
+    - With the cursor on while the second waypoint is deleted, the empty row stays, the arrow goes and the value turns to dashes within 5 s;
+      with the cursor off the waypoint moves to the top row (1 run).
+- **A plan that is one procedure waypoint alone starts at the header** with the cursor off, also with nothing active: `TRUDO1-STAR`, `1.TRUDO`,
+  `2:_____` (2 runs, high). The empty row with the label comes only when the cursor goes back to the label.
+- Method: runs at 7 to 11 times the normal speed with many instances side by side at times lost the position and showed dashes everywhere;
+  the readings above are from runs at 4 to 5 times, or agree with them.
 - Outcome: both units already take the header with the last waypoint, and their plans agreed with the trainer's (the KLN 89 in every case,
-  the KLN 90B with a STAR between two en route waypoints). Different is only the Direct To to a plan's only waypoint: the KLN 89 keeps the
-  arrow and the distance (the KLN 90B was not checked for it). Open, for the maintainer.
+  the KLN 90B with a STAR between two en route waypoints); tests hold it now. The Direct To to a plan's only waypoint was filed as #633 for both
+  units and fixed. The start at the header is in the KLN 89's roadmap.

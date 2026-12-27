@@ -833,6 +833,21 @@ describe('deleting the last remaining waypoint of a SID or STAR (#592; the train
         expect(unit.errors).toEqual([]);
     });
 
+    // The header stands above the waypoint, so the label does not hide its value (the trainer, 2026-12-27). Only the
+    // waypoint's row is compared: the row above the header is an open point of the roadmap
+    it('a Direct To to the last remaining waypoint, alone in the plan: dashes and no arrow, blank in OBS mode (#633)', async () => {
+        const {unit, props, world} = await trudo1Unit(() => [], () => []);
+        directTo(props, HOME, world.trudo);
+        await leaveTrudo(unit, props);
+        await press(unit, 'crsr');
+        await unit.ticks(CALCULATION);
+        expect(pageRows(unit).filter(row => row.includes('1.TRUDO'))).toEqual([sidStarRow(' ', 1, 'TRUDO', '----')]);
+        unit.panel.obs();
+        await unit.ticks(CALCULATION);
+        expect(pageRows(unit).filter(row => row.includes('1.TRUDO'))).toEqual([sidStarRow(' ', 1, 'TRUDO', '')]);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('a waypoint the pilot inserted into the STAR holds the header until it is deleted as the last one', async () => {
         const {unit, props} = await trudo1Unit(() => [], w => [w.kmke]);
         const first = props.memory.flightplans[0].getLegs()[0];

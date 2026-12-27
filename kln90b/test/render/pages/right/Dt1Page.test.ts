@@ -117,6 +117,18 @@ describe('D/T 1 page', () => {
         ]);
     });
 
+    // The KLN 89 trainer, 2026-12-27: with one waypoint in FPL 0 the flight plan page is as during a Direct To outside the plan
+    it('is blank beside FPL 0 during a Direct To to the only waypoint of the plan (#633)', async () => {
+        const {kaaa} = dtWorld();
+        const unit = await bootOnDtWorld({legs: [kaaa], moving: false});
+        await unit.panel.directTo('KAAA', {waitMs: 2000});
+
+        const rows = await show(unit, 'FPL 0');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(0);
+        expect(Screen.read().rows('L')[1]).toBe('  1:KAAA   '); // precondition: the row beside it
+        expect(rows).toEqual(['DIS     ETE', ...Array(5).fill('           ')]);
+    });
+
     // 4-11: a Direct To to the first waypoint of FPL 0 makes leg 1 the active one, and every row from there on shows
     // its distance. The aircraft at rest 6.0 NM north of KAAA: KAAA, ABC, DEF and KBBB are 6.0, 36.1, 66.1 and 96.2 NM
     // away (0.1 degree of latitude is 6.01 NM, each further 0.5 degree 30.05 NM)

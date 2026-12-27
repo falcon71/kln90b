@@ -387,6 +387,18 @@ export class ActiveWaypoint {
     }
 
     /**
+     * The index of the active waypoint for the flight plan pages, -1 where they mark none. #633: with a single waypoint in
+     * FPL 0, a Direct To to it is drawn as one outside the plan: no arrow and no values. The Direct To belongs to the plan
+     * all the same, and every other page asks getActiveFplIdx: the ACT pages keep the arrow and the number (checked in the
+     * KLN 89 trainer, 2026-12-27, docs/kln89-trainer-record.md; for the KLN 90B by analogy, its guide has no such case).
+     * The trainer marked the waypoint again 2 to 3 s after a second one was entered, which is not modeled
+     */
+    public getFplPageActiveIdx(): number {
+        const idx = this.getActiveFplIdx();
+        return this.fpl0.getLegs().length > 1 ? idx : -1;
+    }
+
+    /**
      * When moving the intercept point of an arc, the pilot may change the current leg. In this case, the path must
      * be recalculated
      */

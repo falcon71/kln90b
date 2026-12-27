@@ -3698,6 +3698,11 @@ Real bugs that were not cheap to fix in the session that found them ("What holds
 what is wrong, how to see it (input, observed and expected), where in the code, the date, and the session that will
 work in that area next, if one will.
 
+- **FPL 0 with one procedure waypoint alone starts with an empty row** (2026-12-27, the trainer check for #592 and #633). Load a STAR
+  and delete every row but one, the airport too, then turn the cursor off. Observed: the empty row with `>Dis`, ` TRUDO1-STAR`,
+  `  1.TRUDO   ----`, `  2:_____`. Expected (the trainer, 2 runs, with a Direct To and with nothing active): the header on the top
+  row, the empty row only once the cursor goes back to the label. `autoTop` asks for it, but `viewRows` and
+  `FlightplanList.clampTop` show a sequence that fits from its start. No session is planned in that area.
 - **USR 2's R/D creation shows entered values that do not match the stored waypoint** (2026-12-06, the final review
   of session 6). On the USR type, start the R/D form for an ident (9C), type the same ident into `Ref`, which pushes
   its creation; choose `Present Pos?` and approve, so Ref holds the new 9C; then enter Rad and Dis. The ENT that fills

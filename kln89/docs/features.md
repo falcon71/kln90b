@@ -74,7 +74,8 @@ and follows it. The ACT pages show the pages of the active waypoint's type and s
 FPL 0:** it activates the nearest leg after an edit, sequences, anticipates the turns unless SET 4 disables it,
 raises the waypoint alert before each turn and the course message at a turn, and NAV 1 shows the active leg from
 waypoint to waypoint. A Direct To to a waypoint of the plan flies the copy the page shows and continues the plan
-after it, and its cancel returns to the plan.
+after it, and its cancel returns to the plan. While that waypoint is the only one of FPL 0, the FPL 0 page does not mark it
+(#633).
 **Approaches** (5-1, 5-5 to 5-10): on a unit approved for approaches APT 8 lists an airport's non-precision approaches
 and ACT 8 those of an airport the ACT pages show; CRSR there shows `D Base` / `Expire` with an expired data base. ENT on an approach runs the steps of its selection, the IAF list and the preview
 with `ADD TO FPL 0?`, then the question that replaces the approach FPL 0 holds and the one that deletes waypoints from
