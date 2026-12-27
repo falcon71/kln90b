@@ -553,7 +553,9 @@ prediction context of the main computer.
       clock and posts `SYSTEM TIME UPDATED` beyond 10 minutes (`GPS.timeUpdated`); before #465 only `gpsAcquired`
       did. The clock is carried over a hot-swap disable as over a power-off: `TickController` calls
       `onTicksStopped`, which keeps the first stop time while the ticks stand, and the first tick after it adds the
-      stopped sim time to `timeZulu`. A power-off while the ticks stand adds it at the power-off (`powerChanged`), and the
+      stopped sim time to `timeZulu`. A forced fix before that tick, as the Turn-On page of an engine-running start gives
+      it, carries the clock itself before it compares the time, and leaves the rest of the stop to the tick (#628). A
+      power-off while the ticks stand adds it at the power-off (`powerChanged`), and the
       power-on adds the off time as always.
     - **Recovery after a lost fix** (`GPS.fixLost`): with the clock off by more than `CLOCK_TOLERANCE` (era-wrapped,
       `receiverTimeDifference`) or the position 100 NM or more from the truth, `search.start(coords)` restarts the start

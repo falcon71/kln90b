@@ -451,6 +451,30 @@ describe('a hot-swap disable (#465)', () => {
         expect(unit.errors).toEqual([]);
     }, 60_000);
 
+    // Disabled before the instrument loads (#609), the unit is powered on, engine running, before its calculations exist
+    async function resumedAfterDisabledLoad(): Promise<HeadlessUnit> {
+        const unit = await bootUnit({simVars: [{name: 'L:KLN90B_Disabled', unit: 'bool', value: true}]});
+        await vi.advanceTimersByTimeAsync(15 * MINUTE);
+        unit.env.sim.set('L:KLN90B_Disabled', 'bool', false);
+        await settle(unit);
+        return unit;
+    }
+
+    it('a unit disabled at the load and resumed after 15 minutes has its fix and the right clock', async () => {
+        const unit = await resumedAfterDisabledLoad();
+        const gps = unit.props.sensors.in.gps;
+
+        expect(gps.isValid()).toBe(true);
+        expect(Math.abs(gps.timeZulu.getTimestamp() - simUnix(unit))).toBeLessThan(1500);
+        expect(unit.errors).toEqual([]);
+    }, 60_000);
+
+    // The forced acquisition of the Turn-On page comes before the first calculation tick after the resume, so it carries the
+    // clock over the stop itself. The test above holds the preconditions
+    it('a unit disabled at the load and resumed after 15 minutes posts no SYSTEM TIME UPDATED (#628)', async () => {
+        expect(timeMessages(await resumedAfterDisabledLoad())).toEqual([]);
+    }, 60_000);
+
     // The start model decides its start on the first tick after a power-on, from the receiver's clock. A disable right after
     // the power-on delays that tick by 15 minutes: the clock carried over makes it the warm start of the right time, not the
     // ACQ of a clock 15 minutes off, which acquires nothing (install manual 2-66)

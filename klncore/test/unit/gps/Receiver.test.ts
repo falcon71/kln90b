@@ -156,6 +156,70 @@ describe('the receiver without a unit', () => {
         expect(Math.abs(r.gps.timeZulu.getTimestamp() - Date.now())).toBeLessThan(2000);
     });
 
+    // #628: the ticks of a unit that is disabled for hot swapping stand, and the battery clock runs on (KLN 90B 3-53). A forced
+    // acquisition of an engine-running start can give the fix before the first tick that carries the clock over the stop:
+    // on the KLN 90B right after the resume, on the KLN 89 in the disabled unit itself when its satellites load late
+    describe('a forced fix while the ticks stand (#628)', () => {
+        const MINUTES_15 = 15 * 60_000;
+        const clockError = (r: BootedReceiver) => Math.abs(r.gps.timeZulu.getTimestamp() - Date.now());
+
+        async function stoppedReceiver(): Promise<BootedReceiver> {
+            const r = await bootReceiver({position: BERLIN, almanac: true});
+            r.powerOn();
+            r.gps.onTicksStopped();
+            return r;
+        }
+
+        it('after 15 minutes finds the clock right, and so does the first tick', async () => {
+            const r = await stoppedReceiver();
+            vi.advanceTimersByTime(MINUTES_15);
+
+            r.gps.gpsSatComputer.acquireAndUseSatellites();
+            expect(r.gps.isValid()).toBe(true); // Precondition: the fix came before any tick
+            expect(clockError(r)).toBeLessThan(1000);
+            r.tick(3);
+
+            expect(r.events).toEqual([]);
+            expect(clockError(r)).toBeLessThan(1000);
+        });
+
+        it('in the middle of the stop leaves the rest of it to the first tick', async () => {
+            const r = await stoppedReceiver();
+            vi.advanceTimersByTime(MINUTES_15);
+            r.gps.gpsSatComputer.acquireAndUseSatellites();
+            expect(r.gps.isValid()).toBe(true); // Precondition
+            vi.advanceTimersByTime(MINUTES_15);
+            r.tick(3);
+
+            expect(r.events).toEqual([]);
+            expect(clockError(r)).toBeLessThan(1000);
+        });
+
+        it('still reports a clock that was wrong before the stop, once', async () => {
+            const r = await stoppedReceiver();
+            r.gps.setClock(TimeStamp.create(Date.now() + 2 * HOUR));
+            vi.advanceTimersByTime(MINUTES_15);
+            r.gps.gpsSatComputer.acquireAndUseSatellites();
+            r.tick(3);
+
+            expect(r.events).toEqual(['timeUpdated']);
+            expect(clockError(r)).toBeLessThan(1000);
+        });
+    });
+
+    it('the clock counts a stop of the ticks once when they run again without a fix (#628)', async () => {
+        const r = await bootReceiver({position: BERLIN, almanac: true});
+        r.powerOn();
+        r.gps.onTicksStopped();
+        const before = r.gps.timeZulu.getTimestamp();
+
+        vi.advanceTimersByTime(15 * 60_000);
+        r.tick(20);
+
+        expect(r.gps.isValid()).toBe(false); // Precondition: a fix would correct the clock
+        expect(Math.abs(r.gps.timeZulu.getTimestamp() - before - 15 * 60_000 - 20_000)).toBeLessThan(2000);
+    });
+
     it('the clock runs on over a power cycle', async () => {
         const r = await bootReceiver({position: BERLIN, almanac: true});
         r.powerOn();

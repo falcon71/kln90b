@@ -479,7 +479,10 @@ export class GPS {
     private readonly acquiredPosition = new GeoPoint(0, 0);
     /** The given measurement strategy with the faulty satellite's error added (#460) */
     private readonly measurement: GpsMeasurement;
-    /** Sim time (s) the calculation ticks stopped at a hot-swap disable, or null while they run (#465) */
+    /**
+     * Sim time (s) up to which the clock has counted while the calculation ticks stand after a hot-swap disable: when they
+     * stopped, or a fix since then (#628). Null while they run (#465)
+     */
     private ticksStoppedAt: number | null = null;
     private lastPowerOffTime: number = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds); //Sim time (s) of construction or the last power-off. The battery clock runs on while the unit is off (3-53)
 
@@ -645,8 +648,7 @@ export class GPS {
         if (this.ticksStoppedAt !== null) {
             //#465: the first tick after a hot-swap disable. The battery clock ran on while the ticks stood, as over a
             //power-off (3-53): without it, the general time check and the clock rule of a lost fix would see it behind
-            const stoppedMs = (simTime - this.ticksStoppedAt) * 1000;
-            this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + stoppedMs);
+            const stoppedMs = this.carryClockOverStop(simTime);
             this.ticksStoppedAt = null;
             if (!this.isValid()) {
                 //The search reads it before the solution. #471: with 0400 the receiver's own clock runs on over the stop too
@@ -1312,6 +1314,9 @@ export class GPS {
         const firstFix = !this._hadFixSincePowerOn;
         this._hadFixSincePowerOn = true;
         const timeNow = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+        //#628: a forced acquisition can come before the first tick after a hot-swap disable, or while the ticks still stand.
+        //The battery clock ran on, so it is right when the GPS time is compared with it below
+        this.carryClockOverStop(timeNow);
         console.log(`gpsAcquired in ${timeNow - this.gpsStartTime} seconds`);
         const actualUnixTime = this.absoluteTimeToUNIXTime(timeNow);
         const calculatedTime = this.calculateGPSTime(this.timeZulu.getTimestamp(), this.solutionTime(actualUnixTime));
@@ -1352,11 +1357,27 @@ export class GPS {
         }
     }
 
+    /**
+     * Carries the battery clock over the time the ticks have stood since a hot-swap disable (KLN 90B 3-53), and counts the
+     * rest of the stop from now on. Nothing while the ticks run
+     * @param simTime The sim time now, in seconds
+     * @returns the time carried, in ms
+     */
+    private carryClockOverStop(simTime: number): number {
+        if (this.ticksStoppedAt === null) {
+            return 0;
+        }
+        const stoppedMs = (simTime - this.ticksStoppedAt) * 1000;
+        this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + stoppedMs);
+        this.ticksStoppedAt = simTime;
+        return stoppedMs;
+    }
+
     private powerChanged(evt: PowerEventData) {
-        if (!evt.isPowered && this.ticksStoppedAt !== null) {
+        if (!evt.isPowered) {
             //#465, final review (2026-11-08): a power-off while the ticks stand after a hot-swap disable. The battery clock
             //ran over the disable (3-53), which no tick has counted; the off time is counted from lastPowerOffTime below
-            this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + (SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds) - this.ticksStoppedAt) * 1000);
+            this.carryClockOverStop(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds));
         }
         this.trackedSincePowerOn.fill(0); //Both at the power-on and at the power-off
         this.deselectedPrns.fill(0); //KLN 89 3-64 is silent; the receiver forgets its other choices at a power cycle
