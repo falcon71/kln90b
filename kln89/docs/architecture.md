@@ -2679,7 +2679,8 @@ SID's screens are the STAR's layout with the program's texts, calls of the desig
 - **USR 1**: the latitude and the longitude (the editors of SET 1, which show the template without a value) and the
   bearing line. ENT on a changed coordinate moves the stored waypoint (`moveUserWaypoint`, over `repository.update`; USR
   2's moves use it too).
-- **USR 2**: `Ref`, the untyped field with the approval and `'creation'`, `Rad` (`RadialEditor`) and `Dis`
+- **USR 2**: `Ref`, the untyped field with the approval, which refuses an ident no waypoint has with `NoSuch` / `Wpt` (the
+  trainer, 2026-12-27; #635), `Rad` (`RadialEditor`) and `Dis`
   (`DistanceEditor`). The reference is the nearest VOR, searched when the page is built and when the waypoint moves
   or changes; a typed `Ref` keeps the position and recomputes `Rad` and `Dis`; a typed `Rad` or `Dis` moves the
   waypoint on the great circle from the reference, the radial turned true by the reference's variation. Without a
@@ -2777,8 +2778,8 @@ through the shown view's constructor with the props alone, so every class of a v
 
 **The creation of a user waypoint from an untyped field** (`pages/UserWaypointCreationPage.tsx`; design of session 6,
 section 7) is pushed on the page stack by `MainPage.startUserWaypointCreation` when a `WaypointEditor` with `'creation'`
-finds no waypoint at ENT (SET 1, `Ref` of INT 2 and of USR 2; `WPT:` of the Initialization page has its own
-`unknown`). Like the approval it hosts views: `Usr0Page` with the ident and the cursor on `User Pos L/L?`, then
+finds no waypoint at ENT (SET 1, `Ref` of INT 2; `WPT:` of the Initialization page and `Ref` of USR 2 have their own
+`unknown`, #635). Like the approval it hosts views: `Usr0Page` with the ident and the cursor on `User Pos L/L?`, then
 `Usr1Page` to `Usr3Page`, all built over a `UsrPageState` of the page's own (their `own` parameter), so the USR type's
 state stays as it was. A hosted page has the creation page as its `host` (`UsrPageHost`): its `replaceBy` swaps the view
 through the host instead of `MainPage.setPage`, and its `changeFacility` gives a waypoint to the host instead of
@@ -2787,8 +2788,7 @@ pops itself and the editor goes on to the approval with that waypoint. The page 
 under USR, and the cursor and the children are the view's, so MainPage gives the knobs to the view while the cursor is
 on. CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
 (never USR 0) and the outer knob closes the entry and shows the next type counted from USR (`slotClass()` `Usr1Page`).
-A typed ident a user waypoint already has goes to that waypoint's approval (a call). `Ref` of USR 2 opens a creation
-too, also on a USR 2 that a creation page shows, which then pushes a second creation page over the first.
+A typed ident a user waypoint already has goes to that waypoint's approval (a call).
 
 **The Duplicate Waypoint pages** (3-15, 3-16) share the list `controls/DuplicateList.tsx`, a `Field` that is always
 entered, so the cursor controller gives it the outer knob: rows 1 to 3, nearest first, with the count on the first

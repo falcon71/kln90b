@@ -190,6 +190,22 @@ describe('SUP page', () => {
         expect(rightRows()).toEqual([' QQ        ', '           ', 'CREATE NEW ', 'WPT AT:    ', 'USER POS?  ', 'PRES POS?  ']);
     });
 
+    // C-2, as REF of USR 2 in the KLN 89 trainer (2026-12-27): an unknown ident in REF starts no second creation
+    it('refuses an ident no waypoint has in REF with NO SUCH WPT and offers no creation for it (C-2, #635)', async () => {
+        const unit = await createNewQq();
+        await unit.panel.cursorTo('R', 'USER POS?');
+        await unit.panel.ent();
+        await unit.panel.outer('R', -3);
+        expect(unit.panel.focused('R')).toEqual({row: 1, col: 18, text: '_____'}); // precondition: the REF field
+        const messages = collectStatusMessages(unit);
+        await unit.panel.enterIdent('R', 'ZZZ');
+        await unit.panel.ent();
+        expect(messages).toEqual(['NO SUCH WPT']);
+        expect(rightRows()[0]).toBe(' QQ        ');
+        expect(rightRows().join('')).not.toContain('CREATE NEW');
+        expect(unit.errors).toEqual([]);
+    });
+
     // 5-16 step 7 (figure 5-55) for the airport, 5-18 for SUP ("the first method is similar"): PRES POS? creates the
     // waypoint at the present position and the cursor goes off
     it('creates the waypoint at the present position with PRES POS? (5-16, 5-18)', async () => {

@@ -3198,3 +3198,8 @@ settles what the check of 2026-12-11 (session 20, F8) left open.** The demo data
 - So `Ref` of USR 2 differs from `Ref` of INT 2 and from SET 1, which start a creation (2026-12-05), and from the guide's general note on 4-30.
 - Outcome: #635. Our USR 2 offers the creation there; it is to follow the trainer, the guide's note being an error (the maintainer,
   2026-12-27).
+
+**2026-12-27, `Ref` of USR 2 inside a creation started elsewhere (#635)** (a second short check of the day)
+- **It refuses an unknown ident there too** (1 run, high): the unknown `QZ` typed on SET 1, `User Pos R/D?`, the unknown `QX` in `Ref`: `NoSuch` /
+  ` Wpt`, `Ref` blank with the cursor on it, the form still on screen. An outer click moved the cursor to `Rad` and left the message.
+- Outcome: #635, fixed: `Ref` of USR 2 refuses the ident wherever the page shows.

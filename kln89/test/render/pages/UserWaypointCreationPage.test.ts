@@ -531,78 +531,54 @@ describe('the creation of a user waypoint from an untyped ident field', () => {
     });
 });
 
-describe('the creation from the Ref of USR 2 (the ruling of the controller for session 6)', () => {
+// The trainer, 2026-12-27: Ref of USR 2 is an exception to the guide's note on 4-30, by which an unknown ident starts a creation
+describe('Ref of USR 2 starts no creation (#635)', () => {
     /** Types the ident into the Ref of USR 2, which has the cursor, and presses ENT */
     async function enterRef(unit: HeadlessUnit, ident: string): Promise<void> {
         await typeIdent(unit, ident, 1, 16);
         unit.panel.ent();
-        await unit.ticks(2);
-    }
-
-    /** Present Pos? on the creation choices that show, then ENT on the approval */
-    async function createAtPresentPosition(unit: HeadlessUnit, ident: string): Promise<void> {
-        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
-        unit.panel.outer(2);
-        unit.panel.ent();
         await unit.ticks();
-        await expectApproval(unit, ident);
-        unit.panel.ent();
-        await unit.ticks(2);
     }
 
-    it('on USR 2 of a stored waypoint an unknown Ref creates a waypoint, which becomes the Ref; the stored waypoint stays', async () => {
+    it('on USR 2 of a stored waypoint an unknown Ref is refused: the reference, Rad and Dis stay, the cursor on Ref', async () => {
         const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}});
         coreSimEnv().magvar = () => 0;
         const zqa = addUserWaypoint(props, 'ZQA', ZQA.lat, ZQA.lon);
         await showPage(unit, 'USR', 2);
         await unit.ticks(2);
-        expect(pageRows(unit)[0]).toBe(' ZQA            ');
+        const before = pageRows(unit);
+        expect(before[0]).toBe(' ZQA            ');
+        expect(before[1]).toBe(' Ref:    KLO    ');
         unit.panel.crsr();
         unit.panel.outer(5); //from the first ident cell to Ref
         await unit.ticks();
         const count = userWaypointCount(props);
+        const page = mainPage(unit).getPage();
         await enterRef(unit, 'ZQE');
-        await createAtPresentPosition(unit, 'ZQE');
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr2Page);
-        expect(userWaypointCount(props)).toBe(count + 1);
-        expect(zqe(props)).not.toBeNull();
+        expect(scratchpad(unit)).toEqual(['NoSuch', ' Wpt  ']);
+        expect(mainPage(unit).getPage()).toBe(page);
+        expect(pageRows(unit)).toEqual(before);
+        expect(pageMask(unit)).toEqual(ON_REF);
+        expect(userWaypointCount(props)).toBe(count);
         expect([zqa.lat, zqa.lon]).toEqual([ZQA.lat, ZQA.lon]);
-        expect(pageRows(unit)).toEqual([' ZQA            ', ...expectedRows({...HOME, eastVariation: 0}, 'ZQE', ZQA, 'nm', SIM_EARTH_NM)]);
-        expect(pageMask(unit)).toEqual(ON_RAD);
         expect(unit.errors).toEqual([]);
     });
 
-    it('nested in the R/D form of a pushed creation: CLR on its choices returns to the form, and its waypoint becomes the Ref of the form', async () => {
+    it('in the R/D form of a creation pushed from SET 1 an unknown Ref is refused too, and the form stays', async () => {
         const {unit, props} = await fieldUnit(SET1);
         await enterZqe(unit, SET1);
-        const outer = mainPage(unit).getPage();
+        const creation = mainPage(unit).getPage();
         unit.panel.outer(1); //User Pos R/D?
         unit.panel.ent();
         await unit.ticks();
         expect(pageRows(unit)).toEqual([' ZQE            ', ...RD_FORM]);
-        expect(pageMask(unit)).toEqual(ON_REF);
         const count = userWaypointCount(props);
-
         await enterRef(unit, 'ZQF');
-        const nested = mainPage(unit).getPage();
-        expect(nested).toBeInstanceOf(UserWaypointCreationPage);
-        expect(nested).not.toBe(outer);
-        expect(pageRows(unit)[0]).toBe(' ZQF   USR at:  ');
-        unit.panel.clr();
-        await unit.ticks(2);
-        expect(mainPage(unit).getPage()).toBe(outer);
+        expect(scratchpad(unit)).toEqual(['NoSuch', ' Wpt  ']);
+        expect(mainPage(unit).getPage()).toBe(creation);
         expect(pageRows(unit)).toEqual([' ZQE            ', ...RD_FORM]);
         expect(pageMask(unit)).toEqual(ON_REF);
         expect(userWaypointCount(props)).toBe(count);
-
-        await enterRef(unit, 'ZQF');
-        await createAtPresentPosition(unit, 'ZQF');
-        expect(mainPage(unit).getPage()).toBe(outer);
-        expect(pageRows(unit)).toEqual([' ZQE            ', ' Ref:    ZQF    ', ...RD_FORM.slice(1)]);
-        expect(pageMask(unit)).toEqual(ON_RAD);
-        expect(userWaypointCount(props)).toBe(count + 1);
-        expect(props.facilityRepository.get(ZQF)).toBeDefined();
-        expect(zqe(props)).toBeNull();
         expect(unit.errors).toEqual([]);
     });
 });

@@ -30,9 +30,12 @@ import {DistanceEditor} from "../controls/editors/DistanceEditor";
 import {measureFromReference} from "../data/ReferenceMeasure";
 import {moveUserWaypoint, storeUserWaypoint} from "../data/UserWaypointCreation";
 import {USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
+import {ScratchpadMessage, showScratchpad} from "../controls/StatusColumn";
 
 /** The glyph of a cell that is not entered: the underscore of the editors */
 const NOT_ENTERED = '_';
+/** The refusal of an ident no waypoint has in Ref of USR 2 (C-2; the KLN 89 trainer, 2026-12-27) */
+const NO_SUCH_WPT: ScratchpadMessage = ['NoSuch', 'Wpt'];
 
 /** A USR page class, which a swap builds over the same state */
 type UsrPageClass = new (props: PageProps, approval?: UserFacility | null, own?: UsrPageState | null) => UsrPage;
@@ -465,7 +468,9 @@ interface ReferenceValues {
  *   reaches all three.
  * - **Ref** is the untyped ident field of INT 2, with the approval and any waypoint type. A new Ref keeps the position
  *   and recomputes Rad and Dis from it; the cursor goes to Rad. While Ref is typed, Rad and Dis keep their numbers
- *   (unlike INT 2, which dashes them).
+ *   (unlike INT 2, which dashes them). An ident no waypoint has is refused with `NoSuch` / `Wpt`, and Ref shows what it
+ *   showed before, the cursor on it, also in the R/D form: an exception to the note on 4-30, by which such an ident starts
+ *   a creation, as INT 2's Ref does (the trainer, 2026-12-27; the maintainer takes the note for an error; #635).
  * - **Rad**: a new radial moves the waypoint along it, at the distance shown, and the cursor goes to Dis. **Dis**: a new
  *   distance moves it along the radial shown, and the cursor stays on Dis. The radial entered is magnetic by the
  *   reference's variation; it is turned true and the waypoint placed on the great circle from the reference.
@@ -514,7 +519,7 @@ export class Usr2Page extends UsrPage {
                 empty: NOT_ENTERED.repeat(5),
                 entered: facility => this.enterReference(facility),
                 approval: true,
-                unknown: 'creation',
+                unknown: () => this.refuseReference(),
                 duplicates: (ident, facilities) => props.pageManager.getMainPage()!.selectDuplicateWaypoint(ident, facilities),
             }),
             radial: new RadialEditor(() => this.shown().radial, radial => this.enterRadial(radial), () => !this.inCreation()),
@@ -592,6 +597,12 @@ export class Usr2Page extends UsrPage {
         this.values.distance = distance;
         this.place();
         return true;
+    }
+
+    /** An ident no waypoint has in Ref: the entry ends with the old value, and no creation starts (#635) */
+    private refuseReference(): void {
+        this.children.get('reference').cancel();
+        showScratchpad(this.props.bus, NO_SUCH_WPT);
     }
 
     /**
