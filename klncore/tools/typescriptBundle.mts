@@ -1,4 +1,5 @@
 // Loaded by the units' rollup configs through Node's type stripping: erasable syntax only, no project imports.
+import {realpathSync} from 'node:fs';
 import path from 'node:path';
 import type {Plugin} from 'rollup';
 import {API, formatDiagnostics} from 'typescript/sync';
@@ -23,9 +24,19 @@ export interface CompiledProject {
     errors: string[];
 }
 
-/** One spelling for the path of a source: rollup's ids have the separators of the system, the compiler's have slashes */
+/**
+ * One spelling for the path of a source: rollup's ids have the separators of the system, the compiler's have slashes.
+ * Symbolic links and junctions are resolved, because rollup names a file by its real path, while the compiler keeps the
+ * path of the tsconfig (#625).
+ */
 export function sourceKey(file: string): string {
-    return path.resolve(file).split(path.sep).join('/');
+    let real = path.resolve(file);
+    try {
+        real = realpathSync.native(real);
+    } catch {
+        // Not a file on the disk, as the virtual module of a plugin: it keeps its name
+    }
+    return real.split(path.sep).join('/');
 }
 
 /**

@@ -1,4 +1,4 @@
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import resolve from '@rollup/plugin-node-resolve';
@@ -79,12 +79,12 @@ describe('compileProject', () => {
 });
 
 describe('the rollup plugin typescriptBundle', () => {
-    async function build(entry: string): Promise<{code: string; warnings: RollupLog[]}> {
+    async function build(entry: string, project = dir): Promise<{code: string; warnings: RollupLog[]}> {
         const warnings: RollupLog[] = [];
         const bundle = await rollup({
             input: entry,
             onwarn: warning => warnings.push(warning),
-            plugins: [resolve({extensions: IMPORT_EXTENSIONS}), typescriptBundle(join(dir, 'tsconfig.json'))],
+            plugins: [resolve({extensions: IMPORT_EXTENSIONS}), typescriptBundle(join(project, 'tsconfig.json'))],
         });
         return {code: (await bundle.generate({format: 'es'})).output[0].code, warnings};
     }
@@ -97,6 +97,22 @@ describe('the rollup plugin typescriptBundle', () => {
         expect(code).toContain('const one = 1;');
         expect(code).toContain('const two = 2;');
         expect(warnings).toEqual([]);
+    });
+
+    it('bundles a project whose path goes through a link (#625)', async () => {
+        write('src/one.ts', 'export const one: number = 1;');
+        write('src/a.ts', "import {one} from './one';\nexport const two: number = one + 1;");
+        const link = `${dir}-link`;
+        // A junction needs no rights on Windows; the other systems ignore the type and make a symbolic link
+        symlinkSync(dir, link, 'junction');
+        try {
+            const {code, warnings} = await build(join(link, 'src/a.ts'), link);
+            expect(code).toContain('const one = 1;');
+            expect(code).toContain('const two = one + 1;');
+            expect(warnings).toEqual([]);
+        } finally {
+            rmSync(link);
+        }
     });
 
     it('warns about a type error and does not stop the build', async () => {
