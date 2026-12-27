@@ -343,6 +343,10 @@ export class KLN90BCore {
         this.planeSettings = planeSettingsParser.parsePlaneSettings(xmlConfig);
         const lvars = this.planeSettings.lvars;
         this.hardware.setLVars(lvars);
+        //#609: before the outputs exist, which claim the GPS SimVars at the boot and at the power-on of an engine-running
+        //start: a unit that is disabled at the load leaves them to the other GPS. From the end of the boot SimVarSync polls it
+        //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
+        this.hardware.isDisabled = !!SimVar.GetSimVarValue(lvars.DISABLE, SimVarValueType.Bool);
         const failures = new Failures(this.bus, KLN90BFailureSettings.getManager(this.bus), this.planeSettings);
         //The battery ages once per session, from the sim date of the last one (#461)
         const battery = new Battery(KLN90BFailureSettings.getManager(this.bus), failures);
@@ -413,6 +417,7 @@ export class KLN90BCore {
         //The display ticks run from the start of the boot, so that the Turn-On page shows and checks the boot while it is
         //still under way (#416). The calculations are added once their services exist
         this.tickManager = new TickController(this.bus, [this.pageManager], [], []);
+        this.tickManager.setEnabled(!this.hardware.isDisabled); //#609: before the power-on below
 
         this.hEventPublisher.startPublish();
         console.log("KLN 90B ready to show welcome page");

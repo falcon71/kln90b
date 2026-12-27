@@ -972,10 +972,11 @@ lists them for aircraft developers.
   start with the engine running alike. A disabled unit keeps its value.
 - **The claim:** `claimGps()` claims `GPS OVERRIDDEN` and writes the null state of the GPS SimVars
   (`writeGpsNullState`): at the construction in the boot (spec of session 9, section 7.4, as the KLN 90B's
-  constructor), at every power change unless the unit is disabled (the KLN 90B's #350), and at the resume from hot
-  swapping. Its early return without `Output.WriteGPSSimVars` mirrors the KLN 90B's `reset()` and is redundant, since
-  every write in it goes through `gps()` anyway: no test can tell it from its absence. What the tests hold is the
-  behavior: a power cycle with the override off writes no GPS SimVar.
+  constructor), at every power change, and at the resume from hot swapping. While the unit is disabled it does nothing,
+  at a power change (the KLN 90B's #350) as at the boot (the KLN 90B's #609). Its early return without
+  `Output.WriteGPSSimVars` mirrors the KLN 90B's `reset()` and is redundant, since every write in it goes through
+  `gps()` anyway: no test can tell it from its absence. What the tests hold is the behavior: a power cycle with the
+  override off writes no GPS SimVar.
 - **In OBS mode** the engine's desired track is the OBS course, so `GPS WP DESIRED TRACK` and `GPS OBS VALUE` carry
   it and the TO/FROM band is taken from it; the course is written at the OBS press and at each click of the mode field,
   not only at the next calculation (`test/flight/ObsMode.test.ts`).
@@ -999,18 +1000,21 @@ lists them for aircraft developers.
 7). `KLN89BCore` builds it after `pageManager.bootDone`, so its poll of `SYNC_TICK` (100 ms, a timer of its own) starts
 when the boot is done, as the KLN 90B builds its own after the awaits of its boot: the Power-On page's timer and the
 boot's continuation do not stop with the ticks, so a disable during the boot would leave a start-up running in a unit
-taken out. Each poll, in order:
+taken out. **A unit that is disabled at the load** is known before the poll: `KLN89BCore.asyncInit` reads
+`L:KLN90B_Disabled` once into `Hardware.isDisabled`, before the outputs exist, and builds the `TickController` disabled
+(the KLN 90B's #609). No start-up can run then: the unit takes no power event, and a start with the engine running has
+none. Each poll, in order:
 
 - **The power:** with `Input.ElectricitySimVar`, a name ending in `:<index>` gets the index of
   `L:KLN90B_ElectricitySimVarIndex`, and the SimVar is read as a bool through the `power` port into
   `PowerSupply.setElectricityAvailable` (Core 1).
-- **The hot swap:** `L:KLN90B_Disabled`, the only read of that LVar, into `setDisabled`. A change sets
+- **The hot swap:** `L:KLN90B_Disabled`, the only read of that LVar after the boot's own, into `setDisabled`. A change sets
   `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
   calls `InputsTick.onTicksStopped`, which stops the receiver's tracking) and ends keyboard mode
   (`PageManager.resetKeyboard`). Disabling releases `GPS OVERRIDDEN` through `gps()`; enabling calls
-  `outputs.claimGps()` and then `sync()` of the planner `kln89` (Core 19), which wrote nothing while the unit was
-  out. While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change
-  does not claim the GPS (Core 14).
+  `outputs.claimGps()` and then `sync()` of the planner `kln89` (Core 19), which wrote nothing while the unit was out.
+  While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change does not claim the GPS
+  (Core 14).
 - **The overrides:** `L:KLN90B_ObsSource` into `settings.input.obsSource`, which `IndicatorInputs` reads at its next
   read; `L:KLN90B_HeadingInput` into `settings.input.headingInput`, but only together with `headingConfigured`
   (Core 5), so that the LVar cannot switch on a heading without the air data computer; `L:KLN90B_WriteGpsSimvars` into

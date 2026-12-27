@@ -402,11 +402,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.alertSelfTestLamp = false;
         this.writeAltitudeAlert();
         this.setRs232Transmitting(false);
-        if (!this.hardware.isDisabled) {
-            //A unit disabled for hot swapping has released the GPS to the unit that replaced it, so a power change does
-            //not claim it (the KLN 90B's #350); SimVarSync.setDisabled claims it again on the resume
-            this.claimGps();
-        }
+        this.claimGps();
         if (!evt.isPowered) {
             this.xtkFilter.reset();
         }
@@ -415,10 +411,12 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     /**
      * Claims the GPS and writes the null state of the GPS SimVars: at the boot, at a power change and at the resume from
      * hot swapping (SimVarSync.setDisabled). Without Output.WriteGPSSimVars nothing of this happens, as the KLN 90B's
-     * reset() returns early
+     * reset() returns early. Nor while the unit is disabled for hot swapping: it has released the GPS to the unit that
+     * replaced it, so neither the boot of a unit that is disabled at the load (the KLN 90B's #609) nor a power change (the
+     * KLN 90B's #350) claims it
      */
     public claimGps(): void {
-        if (!this.interconnect.writesGpsSimVars) {
+        if (!this.interconnect.writesGpsSimVars || this.hardware.isDisabled) {
             return;
         }
         this.setGpsOverriden();

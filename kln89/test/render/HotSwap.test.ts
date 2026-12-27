@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {HOME, mainPage, poweredUnit} from '../harness/pages';
-import {HeadlessUnit} from '../harness/boot';
+import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {directTo} from '../harness/navigation';
@@ -10,6 +10,7 @@ import {showPage} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
 import {approachWorld, setApproach} from '../harness/approaches';
 import {NavMode} from '@klncore/data/NavState';
+import {GPSEvents} from '@klncore/gps/Gps';
 import {DEFAULT_LVARS} from '../../src/LVars';
 
 // Hot swap (spec of session 9, section 7.2): L:KLN90B_Disabled takes the unit out of the aircraft without a power-off.
@@ -167,6 +168,59 @@ describe('hot swap', () => {
         await setDisabled(unit, true);
         await setDisabled(unit, false);
         expect(writeCount('GPS OVERRIDDEN')).toBe(0);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The KLN 90B's #609: the LVar is 1 before the instrument loads, beside a second GPS that is selected at the load. The
+    // whole boot, its power-on with the engine running included, leaves the GPS to that unit
+    const DISABLED_AT_LOAD = {
+        facilities: testDatabase(),
+        beforeInit: () => coreSimEnv().sim.set(DEFAULT_LVARS.DISABLE, 'bool', true),
+    };
+
+    it.each([
+        {start: 'with the engine running', engineRunning: true},
+        {start: 'cold and dark', engineRunning: false},
+    ])('a unit disabled at the load writes no GPS SimVar and no claim, $start (#609)', async ({engineRunning}) => {
+        const unit = await bootUnit({...DISABLED_AT_LOAD, engineRunning});
+        await unit.advance(3000);
+
+        expect(written(DEFAULT_LVARS.POWER)).toBe(engineRunning ? 1 : 0); // Precondition: powered in one of the two
+        expect(gpsWritesFrom(0)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // During the boot: the poll of SimVarSync, which starts at its end, has not read the LVar yet
+    it.each([
+        {state: 'a unit disabled at the load ignores', options: DISABLED_AT_LOAD, power: 0},
+        {state: 'an enabled unit takes', options: {facilities: testDatabase()}, power: 1},
+    ])('$state the power knob during the boot (#609)', async ({options, power}) => {
+        const unit = await bootUnit({...options, waitForBoot: false});
+
+        unit.panel.power();
+        await unit.booted;
+
+        expect(written(DEFAULT_LVARS.POWER)).toBe(power);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a unit disabled at the load claims the GPS when it is put back, with its clock right (#609)', async () => {
+        const {unit, props} = await poweredUnit(DISABLED_AT_LOAD);
+        // The receiver corrects a clock that is minutes off, which would hide one that was not carried over the stop
+        const corrected = vi.fn();
+        unit.core.bus.getSubscriber<GPSEvents>().on('timeUpdatedEvent').handle(corrected);
+        corrected.mockClear(); // The bus hands a new subscriber the last event
+        await unit.advance(15 * 60_000);
+        expect(writeCount('GPS WP DISTANCE')).toBe(0); // Precondition: no tick has run
+
+        await setDisabled(unit, false);
+        expect(gpsWritesFrom(0)[0]).toEqual({name: 'GPS OVERRIDDEN', value: 1});
+        const distances = writeCount('GPS WP DISTANCE');
+        await unit.advance(10_000);
+
+        expect(writeCount('GPS WP DISTANCE') - distances).toBe(10);
+        expect(Math.abs(props.gps.timeZulu.getTimestamp() - Date.now())).toBeLessThan(5000);
+        expect(corrected).not.toHaveBeenCalled();
         expect(unit.errors).toEqual([]);
     });
 

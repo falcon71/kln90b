@@ -213,6 +213,32 @@ describe('TickController.addCalculations (#416)', () => {
         tickController.tickSignals();
         expect(log).toEqual(['a', 'b', 's']);
     });
+
+    // #609: a unit that is disabled at its load is powered on, engine running, before its calculations exist. They missed
+    // the stop, so they are told of it when they are added: the receiver carries its clock over the time from there on
+    it('tells calculations added while the unit is disabled that the ticks stand (#609)', () => {
+        const bus = new EventBus();
+        const tickController = new TickController(bus, [], [], []);
+        tickController.setEnabled(false);
+        bus.getPublisher<PowerEvent>().pub('powerEvent', {isPowered: true, timeSincePowerChange: 0});
+        const stopped: string[] = [];
+        const measuring = {tick: () => undefined, onTicksStopped: () => stopped.push('measuring')};
+
+        tickController.addCalculations([calcTickable('plain', []), measuring], []);
+
+        expect(stopped).toEqual(['measuring']);
+    });
+
+    it('does not tell calculations added while the unit is enabled of a stop (#609)', () => {
+        const bus = new EventBus();
+        const tickController = new TickController(bus, [], [], []);
+        bus.getPublisher<PowerEvent>().pub('powerEvent', {isPowered: true, timeSincePowerChange: 0});
+        const onTicksStopped = vi.fn();
+
+        tickController.addCalculations([{tick: () => undefined, onTicksStopped}], []);
+
+        expect(onTicksStopped).not.toHaveBeenCalled();
+    });
 });
 
 // docs/architecture.md, Core 2: each tickable is wrapped in try/catch, which logs the error and publishes it on the

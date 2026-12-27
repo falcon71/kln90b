@@ -429,6 +429,10 @@ export class KLN89BCore {
         const planeSettingsParser = new KLN89BPlaneSettingsParser();
         const planeSettings = planeSettingsParser.parsePlaneSettings(xmlConfig);
         this.hardware.setLVars(planeSettings.lvars);
+        //#609: before the outputs exist, which claim the GPS SimVars at the boot and at the power-on of an engine-running
+        //start: a unit that is disabled at the load leaves them to the other GPS. From the end of the boot SimVarSync polls it
+        //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
+        this.hardware.isDisabled = !!SimVar.GetSimVarValue(planeSettings.lvars.DISABLE, SimVarValueType.Bool);
 
         this.pageManager.Init(this.bus);
         //The page that shows the problems exists only after Init
@@ -557,6 +561,7 @@ export class KLN89BCore {
             return SimVar.GetSimVarValue("AMBIENT LIGHT SENSOR", SimVarValueType.Number) as number;
         });
         this.tickController = new TickController(this.bus, [this.pageManager, brightness], [], []);
+        this.tickController.setEnabled(!this.hardware.isDisabled); //The KLN 90B's #609: before the power-on below
 
         this.hEventPublisher.startPublish();
 

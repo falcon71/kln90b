@@ -798,9 +798,9 @@ describe('EFB route import while the unit is disabled for hot swapping (public c
         expect(Screen.read().rows('L')).toEqual(rowsBefore);
     });
 
-    // The maintainer's ruling (#138): L:KLN90B_Disabled is read only by the 100 ms poll of SimVarSync, which keeps the
-    // state on Hardware; the EFB gates read the kept state (#353), because reading the LVar is expensive. Ten polls in a
-    // second, whatever the EFB sends
+    // The maintainer's ruling (#138): after the boot L:KLN90B_Disabled is read only by the 100 ms poll of SimVarSync,
+    // which keeps the state on Hardware; the EFB gates read the kept state (#353), because reading the LVar is
+    // expensive. Ten polls in a second, whatever the EFB sends
     it('reads L:KLN90B_Disabled only in the poll, also while the EFB requests and syncs routes (#353)', async () => {
         const unit = await disabledUnit(true);
         const read = vi.spyOn(SimVar, 'GetSimVarValue');

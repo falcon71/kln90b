@@ -21,9 +21,10 @@ export class Hardware {
      * - runs no ticks;
      * - resumes where it left off when it is put back.
      *
-     * Only SimVarSync.setDisabled sets it, from its 100 ms poll of L:KLN90B_Disabled, which is the only read of that LVar.
-     * Every gate reads this flag, never the LVar (the KLN 90B's ruling: reading the LVar is expensive), and lags the LVar
-     * by at most one poll.
+     * The boot sets it once from L:KLN90B_Disabled, before the outputs exist, so that a unit that is disabled at the
+     * load does not claim the GPS (the KLN 90B's #609). From the end of the boot only SimVarSync.setDisabled sets it,
+     * from its 100 ms poll of the LVar. Nothing else reads the LVar: every gate reads this flag (the KLN 90B's ruling:
+     * reading the LVar is expensive), and lags the LVar by at most one poll.
      */
     public isDisabled: boolean = false;
 

@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {FlightPlan, FlightPlanner, FlightPlannerOptions} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {pointBefore} from '@klncore/testing/navdata/geometry';
-import {HeadlessUnit} from '../harness/boot';
+import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {poweredUnit} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {setFlightplan} from '../harness/flightplan';
@@ -68,6 +68,19 @@ describe('LVarPrefix (#578)', () => {
         sim.set('L:GPS_Disabled', 'bool', true);
         await unit.advance(100);
         expect(props.hardware.isDisabled).toBe(true);
+    });
+
+    // The boot reads the LVar on its own, before the poll (the KLN 90B's #609)
+    it.each([
+        {lvar: 'L:GPS_Disabled', claims: false},
+        {lvar: 'L:KLN90B_Disabled', claims: true},
+    ])('$lvar set before the load: the boot claims the GPS: $claims (#609)', async ({lvar, claims}) => {
+        await bootUnit({
+            panelXml: panel('<LVarPrefix>GPS_</LVarPrefix>'),
+            beforeInit: () => coreSimEnv().sim.set(lvar, 'bool', true),
+        });
+
+        expect(coreSimEnv().sim.writes.some(w => w.name === 'GPS OVERRIDDEN' && w.value === 1)).toBe(claims);
     });
 });
 

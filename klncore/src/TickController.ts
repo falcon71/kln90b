@@ -66,10 +66,18 @@ export class TickController {
      * Appends calculations to the lists the running loops iterate; they run from the next tick, after the ones already
      * in the lists. The display loop is built early so that the Turn-On page's self-test runs during the boot, while the
      * services the calculations need are still being built (#416).
+     *
+     * A unit that is disabled for hot swapping since its load may have been powered on before (#609). Its calculations
+     * missed the stop, so they are told of it here, as if the unit had been disabled now.
      */
     public addCalculations(calcTickables: CalcTickable[], signalTickables: CalcTickable[]): void {
         this.calcTickables.push(...calcTickables);
         this.signalTickables.push(...signalTickables);
+        if (!this.isEnabled) {
+            for (const tickable of calcTickables) {
+                tickable.onTicksStopped?.();
+            }
+        }
     }
 
     public static checkRef(...refs: NodeReference<any>[]): boolean {

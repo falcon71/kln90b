@@ -162,17 +162,18 @@ and [font.md](font.md) the display's.
   first reading applies at once and whose later losses ride through; without the key the unit follows only its knob.
   Before the boot is done nothing reads it.
 - **Hot swap and the overrides:** the same poll reads `L:KLN90B_Disabled` into `Hardware.isDisabled`, the one flag
-  every gate reads (the KLN 90B's #138). Disabled, the ticks stop (and with them the receiver's tracking, through
-  `InputsTick.onTicksStopped`), keyboard mode ends, `KLN89BCore.onInteractionEvent` drops every event, the power events
-  included, and `GPS OVERRIDDEN` is released; a power change then writes the null state of the `L:KLN90B_*` outputs but
-  neither claims nor writes the GPS SimVars (#350). Put back, the ticks resume and the outputs claim the GPS again with
-  the null state once (`KLN89BNavOutputs.claimGps`). The poll also reads `L:KLN90B_ObsSource` into
-  `settings.input.obsSource`, `L:KLN90B_HeadingInput` into `settings.input.headingInput` (only where
-  `headingConfigured` holds) and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
+  every gate reads (the KLN 90B's #138); the boot reads it once before the outputs exist, so that a unit that is disabled
+  at the load leaves the GPS alone from the start (the KLN 90B's #609). Disabled, the ticks stop (and with them the
+  receiver's tracking, through `InputsTick.onTicksStopped`), keyboard mode ends, `KLN89BCore.onInteractionEvent` drops
+  every event, the power events included, and `GPS OVERRIDDEN` is released; a power change then writes the null state of
+  the `L:KLN90B_*` outputs but neither claims nor writes the GPS SimVars (#350). Put back, the ticks resume and the
+  outputs claim the GPS again with the null state once (`KLN89BNavOutputs.claimGps`). The poll also reads
+  `L:KLN90B_ObsSource` into `settings.input.obsSource`, `L:KLN90B_HeadingInput` into `settings.input.headingInput` (only
+  where `headingConfigured` holds) and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
   settings object parsed at the boot, which `IndicatorInputs` and `Interconnect.gps()` read at each access; a change of
   the latter claims or releases the GPS (not while disabled) and, to on, writes the null state once and syncs the
-  planner `kln89`, which the put-back syncs too. The parser seeds
-  these LVars from `panel.xml`, and `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
+  planner `kln89`, which the put-back syncs too. The parser seeds these LVars from `panel.xml`, and
+  `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. Its display tickables are the page manager and `BrightnessManager` (below, "The display and its font"), so
   that the brightness follows the photocell whatever page shows. The calculation tick of 1 s runs `InputsTick`, in the
@@ -208,25 +209,23 @@ and [font.md](font.md) the display's.
   its signal and its IM page, or says that it is fictional,** in a `//Real unit:` comment. A GPS SimVar goes through
   `interconnect.gps(port)`, which reads `Output.WriteGPSSimVars` at every call and gives the null port without it; an
   `L:KLN90B_*` output never does, so it is written whatever that key says. The outputs claim the GPS (`GPS OVERRIDDEN`)
-  and write its null state at the boot and at every power change, and write the null state of the LVars at every
-  power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1 valid with neither, by the real unit's band
-  of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last of the engine's calls in a calculation),
-  which a DME arc does not have: there it is the engine's TO/FROM;
+  and write its null state at the boot and at every power change, unless the unit is disabled for hot swapping, and
+  write the null state of the LVars at every power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1
+  valid with neither, by the real unit's band of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last
+  of the engine's calls in a calculation), which a DME arc does not have: there it is the engine's TO/FROM;
   `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
-  writes them, `GPS APPROACH MODE` 1 in ARM, 2 in ACTV and 3 during the self test; `L:KLN90B_FcsLocEng` is true in
-  ACTV only, false during the self test (a call) and at every power change. In OBS mode `GPS OBS VALUE` and `GPS WP
-  DESIRED TRACK` carry the OBS course, written at the press and at
-  each click of the course, and the TO/FROM band is taken from it (`test/flight/ObsMode.test.ts`). Not written: `GPS WP
-  ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and a brightness LVar. The WPT and MSG lamps are written by
-  the status column's display tick (UI, below). **The altitude alert lamp** `L:KLN90B_AltAlert` (#579) has one writer,
-  which lights it while either of two parts holds: the pattern part, which the tone generator's alert sink sets
-  (`setAltitudeAlert`) from a pattern's first tone to the end of its last, or until the bound of 3 s after a tone
-  whose end never comes; and the self-test part, which the status column's display tick sets
-  (`setAltitudeAlertSelfTest`) while the Self Test page shows with alerting installed. A power change clears both.
-  `L:KLN90B_AlertVolume` is the volume of SET 9, which the generator writes at its construction and at each change,
-  because the instrument cannot set the loudness of a sound. `L:KLN90B_Rs232OutputTransmitted` is false at every power
-  change and
-  true from `PageManager.startMainPage`, the end of the boot.
+  writes them, `GPS APPROACH MODE` 1 in ARM, 2 in ACTV and 3 during the self test; `L:KLN90B_FcsLocEng` is true in ACTV
+  only, false during the self test (a call) and at every power change. In OBS mode `GPS OBS VALUE` and `GPS WP DESIRED
+  TRACK` carry the OBS course, written at the press and at each click of the course, and the TO/FROM band is taken from
+  it (`test/flight/ObsMode.test.ts`). Not written: `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and
+  a brightness LVar. The WPT and MSG lamps are written by the status column's display tick (UI, below). **The altitude
+  alert lamp** `L:KLN90B_AltAlert` (#579) has one writer, which lights it while either of two parts holds: the pattern
+  part, which the tone generator's alert sink sets (`setAltitudeAlert`) from a pattern's first tone to the end of its
+  last, or until the bound of 3 s after a tone whose end never comes; and the self-test part, which the status column's
+  display tick sets (`setAltitudeAlertSelfTest`) while the Self Test page shows with alerting installed. A power change
+  clears both. `L:KLN90B_AlertVolume` is the volume of SET 9, which the generator writes at its construction and at each
+  change, because the instrument cannot set the loudness of a sound. `L:KLN90B_Rs232OutputTransmitted` is false at every
+  power change and true from `PageManager.startMainPage`, the end of the boot.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
   antenna attitude and signal random, the option `gpsAltitude`, no take-home mode and `NO_RECEIVER_FAILURES` until the
   failure system comes. The receiver resets itself on the power event, from a subscriber built after it. The

@@ -145,6 +145,8 @@ them.
 - **Hot swap.** Disabled, the unit stops its ticks, leaves keyboard mode, takes no H event, and releases the GPS
   (`GPS OVERRIDDEN` false) so that another unit can write the GPS SimVars. Its power still follows the electricity
   SimVar, and a power change writes the null state of its LVars, but it neither writes nor claims the GPS SimVars.
+  An aircraft that starts with another unit selected sets the LVar before the instrument loads: the unit then leaves
+  the GPS SimVars and `GPS OVERRIDDEN` alone from its boot on.
   Put back, it resumes where it left off, claims the GPS again and writes the null state of the GPS SimVars once, so
   that its next tick writes its own values over the other unit's.
 - **`L:KLN90B_WriteGpsSimvars`.** Switched off, the unit releases the GPS and writes no GPS SimVar from then on.
@@ -188,8 +190,8 @@ unit keeps it over a power cycle and counts it down by the rise of the fuel used
 The unit writes the sim's GPS SimVars with the names, units and rules of the KLN 90B, so that the sim's autopilot in
 GPS mode flies by it. All of them are written only while `Output.WriteGPSSimVars` holds (`L:KLN90B_WriteGpsSimvars` at
 runtime), and the unit claims them with `GPS OVERRIDDEN` at its boot, at every power change and when it is put back
-after a hot swap. At those times it also writes their null state, so that a unit that is off leaves an autopilot no
-frozen course or deviation.
+after a hot swap, but never while it is disabled. At those times it also writes their null state, so that a unit that
+is off leaves an autopilot no frozen course or deviation.
 
 Each stands for an output of the real unit: an analog pin, or an item of its RS-232 output (IM A-8 to A-13), or it is
 fictional, as `src/data/NavOutputs.ts` says at each write.

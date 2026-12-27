@@ -194,7 +194,9 @@ until `propsReady` arrives; `KLN90BCore` then swaps in the full props for the ne
     - `SensorsOut.setMode` writes `GPS APPROACH MODE = 3`, which lights the ARM and ACTV lamps, and the WPT and MSG
       light LVars light theirs. `SensorsOut.setAnnunTest` still writes `L:KLN90B_AnnunTest = true` (deprecated, #451).
 
-**Hot-swap disable**: the 100 ms poll of `SimVarSync` is the only reader of `L:KLN90B_Disabled`. `setDisabled` keeps
+**Hot-swap disable**: `asyncInit` reads `L:KLN90B_Disabled` once into `Hardware.isDisabled`, before `Sensors` exists, so
+that a unit that is disabled at the load neither claims the GPS nor writes a GPS SimVar during the boot, and its ticks do
+not start (#609). From the end of the boot the 100 ms poll of `SimVarSync` is its only reader. `setDisabled` keeps
 the state in `Hardware.isDisabled` (a unit taken out of the aircraft, not one switched off; its doc comment lists what a
 disabled unit does), calls `tickController.setEnabled(false)` and `pageManager.resetKeyboard()`, and if
 `writeGPSSimVars` is set it releases `GPS OVERRIDDEN` on the disable and claims it again on the resume. While
@@ -231,7 +233,8 @@ Turn-On page ticks during the boot (#416).
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
   measures the time between its ticks. `FailureTrigger` and `FailureDetector` use it to drop their reference time, so
-  the time the unit was off never counts (#458).
+  the time the unit was off never counts (#458). `addCalculations` calls it at once while the controller is disabled:
+  the calculations of a unit that is disabled at the load missed the stop (#609).
 - Rationale is given in the class doc: the real unit has a CRT redrawn line by line (maintenance manual p.43) and does
   its calculations at 1 Hz (from a video). The 16 Hz loop emulates the analog D-bar driver through the core's
   `services/SignalOutputFilter`: the PWM deviation, clamped to two full scales, through the RC low-pass of the main

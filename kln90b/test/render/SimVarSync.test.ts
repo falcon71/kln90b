@@ -1,5 +1,5 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, settle} from '../harness/boot';
+import {bootUnit, HeadlessUnit, settle, startUnit} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {standardRoute} from '../harness/fixtures';
 import {panelXml} from '../harness/panelXml';
@@ -7,6 +7,7 @@ import {activeIdent} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {courseDeg} from '@klncore/testing/flight/geo';
 import {PowerEvent} from '@klncore/PowerEvent';
+import {MainPage} from '../../src/pages/MainPage';
 
 const BLANK_ROW = ' '.repeat(23);
 
@@ -586,6 +587,72 @@ describe('GPS OVERRIDDEN while the unit is disabled (public contract)', () => {
     });
 });
 
+// #609: the Hot Swapping wiki page once more, for a unit that is disabled before its instrument loads, beside a second GPS
+// that is selected at the load. The whole boot, its power-on with the engine running included, leaves the GPS to that unit
+describe('a unit that is disabled at the load (public contract, #609)', () => {
+    const DISABLED_AT_LOAD = [
+        {name: 'L:KLN90B_Disabled', unit: 'bool', value: true},
+        {name: 'GPS OVERRIDDEN', unit: 'bool', value: true}, // The claim of the other unit
+        {name: 'GPS WP NEXT ID', unit: 'string', value: 'OTHER'},
+    ];
+
+    /** Every write to a GPS SimVar or a GPS key event since before the boot */
+    const gpsWrites = (unit: HeadlessUnit) => unit.env.sim.writes.filter(w => /^(K:)?GPS[ _]/.test(w.name)).map(w => w.name);
+
+    it('the sibling: an enabled unit claims the GPS and writes its null state during the boot', async () => {
+        const unit = await bootUnit({engineRunning: false, simVars: DISABLED_AT_LOAD.slice(1)});
+
+        expect(gpsWrites(unit)).toContain('GPS OVERRIDDEN');
+        expect(unit.env.sim.get('GPS WP NEXT ID', 'string')).toBe('');
+    });
+
+    it.each([
+        {start: 'with the engine running', engineRunning: true},
+        {start: 'cold and dark', engineRunning: false},
+    ])('writes no GPS SimVar and no claim, $start', async ({engineRunning}) => {
+        const unit = await bootUnit({engineRunning, simVars: DISABLED_AT_LOAD});
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.env.sim.get('L:KLN90B_Power', 'bool')).toBe(engineRunning ? 1 : 0); // Precondition: powered in one of the two
+        expect(gpsWrites(unit)).toEqual([]);
+        expect(unit.env.sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
+        expect(unit.env.sim.get('GPS WP NEXT ID', 'string')).toBe('OTHER');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // During the boot: the poll of SimVarSync, which starts at its end, has not read the LVar yet
+    it.each([
+        {state: 'a disabled unit ignores', simVars: DISABLED_AT_LOAD, power: 0},
+        {state: 'an enabled unit takes', simVars: DISABLED_AT_LOAD.slice(1), power: 1},
+    ])('$state an H event that arrives during the boot', async ({simVars, power}) => {
+        const unit = await startUnit({engineRunning: false, simVars}, 0);
+
+        unit.core.onInteractionEvent(['KLN90B_Power_On']);
+        await vi.advanceTimersByTimeAsync(300);
+
+        expect(unit.env.sim.get('L:KLN90B_Power', 'bool')).toBe(power);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('put back, claims the GPS, comes up on the main page and calculates once per second', async () => {
+        const unit = await bootUnit({simVars: DISABLED_AT_LOAD});
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(unit.env.sim.writeCount('L:KLN90B_HSI_TF_FLAGS')).toBe(0); // Precondition: no tick has run
+
+        unit.env.sim.set('L:KLN90B_Disabled', 'bool', false);
+        unit.env.sim.set('GPS OVERRIDDEN', 'bool', false); // The other unit releases it
+        await vi.advanceTimersByTimeAsync(300);
+        expect(unit.env.sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
+
+        await settle(unit);
+        expect(unit.props.pageManager.getCurrentPage()).toBeInstanceOf(MainPage);
+        const flags = unit.env.sim.writeCount('L:KLN90B_HSI_TF_FLAGS');
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(unit.env.sim.writeCount('L:KLN90B_HSI_TF_FLAGS') - flags).toBe(10);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 
 // The Hot Swapping wiki page: a disabled unit suspends and resumes where it left off, so the input meant for the unit
 // that replaced it must not reach it. The maintainer's ruling (#138): while the unit is disabled every H event is
@@ -680,9 +747,9 @@ describe('H events while the unit is disabled (public contract)', () => {
         expect(unit.display.opacity()).toBe(opacity);
     });
 
-    // The maintainer's ruling: L:KLN90B_Disabled is read only by the 100 ms poll of SimVarSync, which keeps the state on
-    // Hardware; the gates read the kept state, because reading the LVar is expensive. Ten polls in a second, whatever
-    // input arrives
+    // The maintainer's ruling: after the boot L:KLN90B_Disabled is read only by the 100 ms poll of SimVarSync, which
+    // keeps the state on Hardware; the gates read the kept state, because reading the LVar is expensive. Ten polls in a
+    // second, whatever input arrives
     it('reads L:KLN90B_Disabled only in the poll, also while H events arrive (#138)', async () => {
         const unit = await bootOnStandardRoute();
         await disable(unit);

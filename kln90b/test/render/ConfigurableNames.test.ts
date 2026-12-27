@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FlightPlan, FlightPlanner, FlightPlannerOptions} from '@microsoft/msfs-sdk';
-import {HeadlessUnit} from '../harness/boot';
+import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {panelXml} from '../harness/panelXml';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 
@@ -55,6 +55,18 @@ describe('LVarPrefix (#578)', () => {
         const frozenAt = writes();
         await vi.advanceTimersByTimeAsync(5000);
         expect(writes()).toBe(frozenAt);
+    });
+
+    // The boot reads the LVar on its own, before the poll (#609)
+    it.each([
+        {lvar: 'L:GPS_Disabled', claims: false},
+        {lvar: 'L:KLN90B_Disabled', claims: true},
+    ])('$lvar set before the load: the boot claims the GPS: $claims (#609)', async ({lvar, claims}) => {
+        const unit = await bootUnit({
+            engineRunning: false, panelXml: panelXml({LVarPrefix: 'GPS_'}), simVars: [{name: lvar, unit: 'bool', value: true}],
+        });
+
+        expect(unit.env.sim.writes.some(w => w.name === 'GPS OVERRIDDEN' && w.value === 1)).toBe(claims);
     });
 });
 

@@ -64,7 +64,7 @@ export function lvarNames(prefix: string) {
 
         /**
          * Bool, writable: 1 takes the unit out of the aircraft for hot swapping, without a power-off, as on the KLN 90B.
-         * Fictional. Only the poll of SimVarSync reads it, into Hardware.isDisabled
+         * Fictional. The boot reads it once and then only the poll of SimVarSync, into Hardware.isDisabled
          */
         DISABLE: `L:${prefix}Disabled`,
 
