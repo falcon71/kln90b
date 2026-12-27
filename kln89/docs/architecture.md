@@ -2181,8 +2181,8 @@ cells):
   trainer, 2026-12-15, #603): on the start of an arc that begins a STAR it asks `MOVE? ` (#509), on FPL 0 and in NAV 4's
   scan field, and on any other start fix and on every end fix it answers `Invald` / ` Del ` (`isArcFix`). A SID's arc is
   never movable. So CLR on a waypoint never takes an arc apart; `DELETE STAR?` removes it with the procedure. **The last row of a procedure** takes its header with it,
-  since a header stands only in front of a procedure's first leg: the KLN 90B's behavior, which the maintainer chose
-  (2026-12-11) until a pilot's check of a real KLN 89 answers #592; the trainer crashed at that ENT in both runs.
+  since a header stands only in front of a procedure's first leg: the KLN 90B's behavior, and what the trainer's
+  program is written to do (2026-12-27, #592); the unchanged trainer crashes at that ENT.
 - **The column** (4-13, 4-14): the label (`>` in cell 19, the choice in 20 to 22) stands on the top list row and hides
   its value; it is a cursor stop with the data field's look, CLR steps the choice and wraps, and on the ETA the inner
   knob steps the zone of SET 2. The choices are FPL 0's `Dis`, `ETE`, the ETA under the zone's code and `Dtk` (`OBS` in

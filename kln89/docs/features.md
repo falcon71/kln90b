@@ -133,8 +133,8 @@ header of its own, up to three, a SID's and a STAR's ` TRUDO1-STAR`, its rows nu
 bare idents; `CHANGE SID?` / `CHANGE STAR?` opens APT 7 on it, `DELETE SID?` / `DELETE STAR?` deletes it with the
 waypoints inserted into it. A waypoint inserted in front of a SID's or STAR's row becomes a leg of that procedure,
 counting toward the 35 only; one in front of a header or of the row after a procedure's last row is en route. CLR
-deletes a SID's or STAR's waypoint as an en route one, and the last row takes its header with it (the KLN 90B's
-behavior, #592: the real unit is not known); on a DME arc CLR deletes nothing: the start of an arc that begins a STAR
+deletes a SID's or STAR's waypoint as an en route one, and the last row takes its header with it (as on the
+KLN 90B; the trainer's program, 2026-12-27, #592); on a DME arc CLR deletes nothing: the start of an arc that begins a STAR
 asks `MOVE?` as on an approach, every other start fix, a SID's too, and every end fix answers `Invald` / `Del`, and the
 rows of the two fixes have a blank in place of the `.` (#603; the trainer, 2026-12-15). The procedures
 are flown as plan legs, a fly-over fix without turn anticipation, and a power-off of more than 5 minutes drops them

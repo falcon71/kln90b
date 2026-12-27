@@ -3158,3 +3158,22 @@ program read with the disassembler, and a temporary copy of the program with one
   HDG up without a heading; in DTK up without an active waypoint they were north up, and now follow this check (the maintainer,
   2026-12-27, #627: the units are close enough, and the trainer is the only evidence for such details). Readings of the window before
   2026-12-18 that found a page or a click ignored may have the same cause.
+
+**2026-12-27, the last waypoint of a SID or STAR deleted (#592)** (an agent check on the local KLN 89 trainer with hidden instances: the
+program read with the disassembler, then run with one wrong length corrected in memory, because the unchanged program crashes there.) **It
+settles what the check of 2026-12-11 (session 20, F8) left open.** The demo data has no SID: for that case TRUDO1 was marked as one in memory.
+- **The header goes with the last waypoint** (high for what the program is written to do; the unchanged trainer cannot show it): the program removes the
+  waypoint, finds the procedure empty and clears its record. The cursor goes to the row that followed. With KMKE alone left, the
+  screen and the stored plan are those after `DELETE STAR?`. One run each: the STAR's waypoint as the from waypoint, as the active waypoint, as the target
+  of a Direct To, as an inserted one, without the airport behind it, and the SID.
+- **The crash is a defect of the program** (read; the wrong length was seen in every run): it looks up the procedure's first row after the waypoint
+  is gone, finds none, and gets a negative length for a copy. So it comes with every last waypoint of a SID or STAR. Whether a real KLN 89 has
+  the same defect is not known.
+- **The active leg** (one run each): the active waypoint deleted made the leg from the waypoint in front of the STAR to KMKE active; with KMKE alone
+  left nothing was active; a Direct To to the deleted waypoint went on outside the plan.
+- **A Direct To to the only waypoint of FPL 0 is shown as one outside the plan** (medium; no procedure needed for it): no arrow and no value
+  in its row. It was so when a deletion left the target alone in the plan, one waypoint or `DELETE STAR?` (4 runs), and when it was alone from the start
+  (1 run). There a waypoint appended behind it brought the arrow back; after `DELETE STAR?` it did not within the few seconds watched.
+- Outcome: both units already take the header with the last waypoint, and their plans agreed with the trainer's (the KLN 89 in every case,
+  the KLN 90B with a STAR between two en route waypoints). Different is only the Direct To to a plan's only waypoint: the KLN 89 keeps the
+  arrow and the distance (the KLN 90B was not checked for it). Open, for the maintainer.
