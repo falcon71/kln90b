@@ -3189,4 +3189,12 @@ settles what the check of 2026-12-11 (session 20, F8) left open.** The demo data
   the readings above are from runs at 4 to 5 times, or agree with them.
 - Outcome: both units already take the header with the last waypoint, and their plans agreed with the trainer's (the KLN 89 in every case,
   the KLN 90B with a STAR between two en route waypoints); tests hold it now. The Direct To to a plan's only waypoint was filed as #633 for both
-  units and fixed. The start at the header is in the KLN 89's roadmap.
+  units and fixed. The start at the header is #634.
+
+**2026-12-27, an ident no waypoint has in `Ref` of USR 2 (#635)** (an agent check on the local KLN 89 trainer with hidden instances)
+- **It is refused with `NoSuch` / ` Wpt`** (high) in reverse over cells 0 to 5 of the third and fourth row, gone within 5 s, and no
+  creation is offered. The field goes back to what it held, with the cursor on it: blank on the R/D form of a creation (3 runs, 2 with the
+  form's own ident and 1 with another), the reference before (`AUW`) on USR 2 of a stored waypoint (1 run); Rad and Dis stay.
+- So `Ref` of USR 2 differs from `Ref` of INT 2 and from SET 1, which start a creation (2026-12-05), and from the guide's general note on 4-30.
+- Outcome: #635. Our USR 2 offers the creation there; it is to follow the trainer, the guide's note being an error (the maintainer,
+  2026-12-27).

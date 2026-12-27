@@ -549,6 +549,33 @@ describe('the R/D form', () => {
         await enterValue(unit, '0130');
         await expectCreated(unit, props);
     });
+
+    // The trainer, 2026-12-27: Ref of USR 2 refuses an ident no waypoint has, the form's own ident too, and offers no creation
+    describe('an ident no waypoint has in Ref', () => {
+        /** The R/D form for 9C with ZQE, an ident no waypoint has, typed into Ref and entered */
+        async function enterUnknownRef(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const booted = await rdForm();
+            await typeIdent(booted.unit, 'ZQE', 1, 16);
+            expect(pageRows(booted.unit)[1]).toBe(' Ref:    ZQE    ');
+            booted.unit.panel.ent();
+            await booted.unit.ticks();
+            return booted;
+        }
+
+        it('creates nothing by its ENT', async () => {
+            const {unit, props} = await enterUnknownRef();
+            expect(props.facilityRepository.get(ICAO.value('U', USER_WAYPOINT, '', 'ZQE'))).toBeUndefined();
+            expect(nineC(props)).toBeNull();
+            expect(unit.errors).toEqual([]);
+        });
+
+        it.fails('is refused with NoSuch / Wpt, and Ref is blank again with the cursor on it (#635)', async () => {
+            const {unit} = await enterUnknownRef();
+            expect(scratchpad(unit)).toEqual(['NoSuch', ' Wpt  ']);
+            expect(pageRows(unit)).toEqual([' 9C             ', ...RD_FORM]);
+            expect(pageMask(unit)).toEqual(ON_REF);
+        });
+    });
 });
 
 describe('the end of a creation', () => {
