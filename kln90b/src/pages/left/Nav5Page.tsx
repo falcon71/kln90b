@@ -41,7 +41,7 @@ export class Nav5Page extends SixLineHalfPage {
 
         this.children = new UIElementChildren<Nav5PageTypes>({
             canvas: new Canvas(),
-            orientation: MapOrientationSelector.build(this.props.planeSettings, this.orientationSetting, this.props.sensors, this.props.modeController),
+            orientation: MapOrientationSelector.build(this.props.planeSettings, this.orientationSetting, this.props.sensors, this.props.modeController, this.props.memory.navPage),
             range: new SelectField(RANGES, RANGES.indexOf(this.rangeSetting.get().toString().padStart(4, " ")), this.saveRange.bind(this)),
         });
 
@@ -76,8 +76,14 @@ export class Nav5Page extends SixLineHalfPage {
                 ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, this.rangeSetting.get());
                 break;
             case Nav5Orientation.DTK_UP:
-                const dtk = this.props.modeController.getDtkOrObsTrue();
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), dtk ?? 0);
+                //#627: without an active waypoint there is no desired track, in OBS mode too, and no map (the KLN 89
+                //trainer, 2026-12-27), as TK up without a track
+                const dtk = this.props.memory.navPage.activeWaypoint.getActiveWpt() === null ? null : this.props.modeController.getDtkOrObsTrue();
+                if (dtk === null) {
+                    this.children.get("canvas").clear();
+                    return;
+                }
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), dtk);
                 break;
             case Nav5Orientation.TK_UP:
                 const tk = this.props.sensors.in.gps.getTrackTrueRespectingGroundspeed();

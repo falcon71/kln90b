@@ -2268,7 +2268,7 @@ cells):
   waypoint is active, the true track in TK up while `trackTrue` has one (a fix and 2 kt or more, 3-43), and in
   HDG up the input's magnetic heading made true by `props.magvar` (3-43, IM 2-68; design of session 16, section 14).
   **Without a direction it is null, and the map is empty** (`isMapDrawn`, #626; the trainer record, 2026-12-27): DTK up
-  with nothing active, in OBS mode too, TK up without a track, HDG up without a heading. The page is selected and works
+  with nothing active, in the hidden OBS mode too, TK up without a track, HDG up without a heading. The page is selected and works
   as always then, with its status column, the range, the cursor and the menu, and the setting stays; AUTO computes its
   range as north up (a call) and again when the direction returns (`Nav4Page.drawnOrientation`).
   The menu offers `HDG` after `TK` only while `indicator.isHeadingAvailable()`. For a HDG kept while the heading is lost

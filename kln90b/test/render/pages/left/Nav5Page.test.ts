@@ -1,6 +1,6 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {countPaints, mapRows, mapText} from '../../../harness/render/canvas';
@@ -9,7 +9,7 @@ import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../../harness/fixtures';
 import {recordMap} from '../../../harness/render/mapRecorder';
-import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../../harness/panelXml';
+import {APR_ARM_SWITCH, HEADING_INPUT, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {MAP_GRIDS} from '../../../../src/controls/Canvas';
@@ -642,5 +642,78 @@ describe('NAV 5 page map', () => {
         // The scale picked with the knob is the scale the map takes: the saved setting is the number shown
         await vi.advanceTimersByTimeAsync(1000);
         expect(storedSetting(unit, 'nav5MapRange')).toBe(Number(unit.panel.focused('L').text));
+    });
+});
+
+// 3-34, 5-34: in OBS mode the course line that points up is the OBS course. AHEAD lies 8 NM from the aircraft on the bearing
+// 060, so with the course 150 it stands to the left of the aircraft, level with it: 8/10 of the 58.5 pixels, at x = 2.7
+describe('NAV 5 desired track up in OBS mode with an active waypoint (#627)', () => {
+    it('turns the map by the OBS course and shows the course as the value', async () => {
+        const w = standardRoute();
+        const ahead = pointFrom(w.kaaa, 60, 8);
+        const wpt = intersection('AHEAD', ahead.lat, ahead.lon);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [w.kaaa, wpt], position: {lat: w.kaaa.lat, lon: w.kaaa.lon}, panelXml: panelXml(NO_OBS),
+            storage: {...savedFlightplan(0, [w.kaaa, wpt]), nav5MapRange: 10, nav5MapOrientation: 1},
+        });
+        await settle(unit);
+        await unit.panel.obsMode();
+        unit.props.modeController.setObsOnUnit(150);
+        await unit.panel.selectPage('L', 'NAV 5');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Preconditions
+        expect(activeIdent(unit)).toBe('AHEAD');
+
+        const at = (sym: string) => map.pixels.find(p => p[0] === sym)!;
+        expect(Math.abs(at('$')[1] - 49.5)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('$')[2] - 58.5)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('2')[1] - 2.7)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('2')[2] - 58.5)).toBeLessThanOrEqual(1);
+        expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('150\u00b0');
+    });
+});
+
+// The guide (3-34, 3-35) says nothing about desired track up without a desired track. The KLN 89 trainer, 2026-12-27: with
+// nothing active its program draws no map and dashes the orientation value, in Leg mode and in the OBS mode it enters without
+// an active waypoint. The KLN 90B enters that mode only by the external switch (3-7)
+describe('NAV 5 desired track up without an active waypoint (checked in the KLN 89 trainer, 2026-12-27, #627)', () => {
+    const lit = () => mapRows(document.querySelector('canvas')).join('').includes('#');
+    const orientationValue = () => Screen.read().rows('L')[5].slice(0, 4);
+
+    /** NAV 5 north up without a plan, its map drawn, then desired track up chosen */
+    async function dtkUp(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.selectPage('L', 'NAV 5');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull(); // Preconditions
+        expect(lit()).toBe(true);
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'N^');
+        await unit.panel.inner('L', 1);
+        await unit.panel.cursor('L');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(storedSetting(unit, 'nav5MapOrientation')).toBe(1);
+    }
+
+    it('draws no map and dashes the value in LEG mode', async () => {
+        const unit = await bootUnit({});
+        await settle(unit);
+        await dtkUp(unit);
+
+        expect(lit()).toBe(false);
+        expect(orientationValue()).toBe('---\u00b0');
+    });
+
+    it('draws no map and dashes the value in OBS mode, not the OBS course', async () => {
+        const unit = await bootUnit({panelXml: panelXml({...LEG_OBS_SWITCH, ...NO_OBS})});
+        await settle(unit);
+        unit.env.sim.set('GPS OBS ACTIVE', 'bool', true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Precondition
+        unit.props.modeController.setObsOnUnit(70);
+        await dtkUp(unit);
+
+        expect(lit()).toBe(false);
+        expect(orientationValue()).toBe('---\u00b0');
     });
 });

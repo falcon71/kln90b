@@ -2350,6 +2350,9 @@ export class Set3Page extends SixLineHalfPage {
 
 - `Canvas(CanvasSize.HALFPAGE | FULLPAGE)` is a `<canvas>` sized from the character constants (half page 11x6 chars;
   full page 17 chars minus 5px by 7 rows, to the right of the Super NAV 5 left column).
+- **NAV 5 and Super NAV 5 draw no map while the orientation has no direction,** and the orientation value is dashed: TK up
+  without a track (below 2 kt, 3-35), HDG up when the configured heading input fails (#498), and DTK up without an active
+  waypoint, also in the OBS mode the external switch enters then (#627; the KLN 89 trainer, 2026-12-27).
 - `getDrawingContextWithCenterRange` (NAV 5 north up), `...WithOffsetCenterRangeRotation` (DTK/TK/HDG up, aircraft 3/4
   down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
   `MapProjection`. It offers `drawLine`, `drawFlightplanLine`, `drawFlightplanArrow`, `drawArc`, `drawArcWithArrow`,

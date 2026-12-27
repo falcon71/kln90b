@@ -7,17 +7,18 @@ import {roundBearing} from "../../data/Coordinates";
 import {Sensors} from "../../Sensors";
 import {effectiveMapOrientation, Nav5Orientation} from "../../settings/KLN90BUserSettings";
 import {ModeController} from "@klncore/services/ModeController";
+import {NavPageState} from "../../data/VolatileMemory";
 
 
 export class MapOrientationSelector extends SelectField {
 
 
-    private constructor(valueSet: string[], value: number, private readonly options: KLN90PlaneSettings, private readonly orientationSetting: UserSetting<Nav5Orientation>, private readonly sensors: Sensors, private readonly modeController: ModeController, changedCallback: (value: number) => void) {
+    private constructor(valueSet: string[], value: number, private readonly options: KLN90PlaneSettings, private readonly orientationSetting: UserSetting<Nav5Orientation>, private readonly sensors: Sensors, private readonly modeController: ModeController, private readonly navState: NavPageState, changedCallback: (value: number) => void) {
         super(valueSet, value, changedCallback);
     }
 
-    public static build(options: KLN90PlaneSettings, orientationSetting: UserSetting<Nav5Orientation>, sensors: Sensors, modeController: ModeController): MapOrientationSelector {
-        return new MapOrientationSelector(this.getValueset(options.input.headingInput), effectiveMapOrientation(orientationSetting.get(), options.input.headingInput), options, orientationSetting, sensors, modeController, (orientation) => this.saveMapOrientation(orientationSetting, orientation));
+    public static build(options: KLN90PlaneSettings, orientationSetting: UserSetting<Nav5Orientation>, sensors: Sensors, modeController: ModeController, navState: NavPageState): MapOrientationSelector {
+        return new MapOrientationSelector(this.getValueset(options.input.headingInput), effectiveMapOrientation(orientationSetting.get(), options.input.headingInput), options, orientationSetting, sensors, modeController, navState, (orientation) => this.saveMapOrientation(orientationSetting, orientation));
     }
 
     /**
@@ -51,7 +52,8 @@ export class MapOrientationSelector extends SelectField {
                     this.ref.instance.textContent = "N^  ";
                     break;
                 case Nav5Orientation.DTK_UP:
-                    this.ref.instance.textContent = this.formatDegrees(this.modeController.getDtkOrObsMagnetic());
+                    //#627: dashes without an active waypoint, in OBS mode too (the KLN 89 trainer, 2026-12-27)
+                    this.ref.instance.textContent = this.formatDegrees(this.navState.activeWaypoint.getActiveWpt() === null ? null : this.modeController.getDtkOrObsMagnetic());
                     break;
                 case Nav5Orientation.TK_UP:
                     this.ref.instance.textContent = this.formatDegrees(this.modeController.getTrackMag());

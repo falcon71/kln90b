@@ -1,10 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, VorClass} from '@microsoft/msfs-sdk';
-import {bootUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {countPaints, mapRows, mapText} from '../../../harness/render/canvas';
-import {APR_ARM_SWITCH, HEADING_INPUT, NO_OBS, panelXml} from '../../../harness/panelXml';
+import {APR_ARM_SWITCH, HEADING_INPUT, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {showSuperNav5, SuperNav5, superNav5OnArc, superNav5OnLeg} from '../../../harness/render/superNav5';
 import {recordMap} from '../../../harness/render/mapRecorder';
@@ -1131,5 +1131,95 @@ describe('Super NAV 5 map painting (#577, a call of the design)', () => {
         expect(paints(after)).toBe(1);
         expect(mapRows(after).join('')).toBe(mapRows(before).join(''));
         expect(mapRows(after).join('')).toContain('#');
+    });
+});
+
+// 3-34, 5-34: as on NAV 5 (Nav5Page.test.ts). With the course 150, AHEAD on the bearing 060 stands to the left of the
+// aircraft, level with it: 8/10 of the 68.25 pixels, at x = 19.4
+describe('Super NAV 5 desired track up in OBS mode with an active waypoint (#627)', () => {
+    it('turns the map by the OBS course and shows the course as the value', async () => {
+        const w = world();
+        const ahead = pointFrom(w.kaaa, 60, 8);
+        const wpt = intersection('AHEAD', ahead.lat, ahead.lon);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [w.kaaa, wpt], position: {lat: w.kaaa.lat, lon: w.kaaa.lon}, panelXml: panelXml(NO_OBS),
+            storage: {...savedFlightplan(0, [w.kaaa, wpt]), superNav5MapRange: 10, superNav5MapOrientation: 1},
+        });
+        await settle(unit);
+        await unit.panel.obsMode();
+        unit.props.modeController.setObsOnUnit(150);
+        await showSuperNav5(unit);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Preconditions
+        expect(activeIdent(unit)).toBe('AHEAD');
+
+        const at = (sym: string) => map.pixels.find(p => p[0] === sym)!;
+        expect(Math.abs(at('$')[1] - 74)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('$')[2] - 68.25)).toBeLessThanOrEqual(1);
+        const squares = map.pixels.filter(p => p[0] === '@'); // KAAA, then AHEAD
+        expect(squares).toHaveLength(2);
+        expect(Math.abs(squares[1][1] - 19.4)).toBeLessThanOrEqual(1);
+        expect(Math.abs(squares[1][2] - 68.25)).toBeLessThanOrEqual(1);
+
+        await unit.panel.cursor('R');
+        expect(SuperNav5.read().right![3].trim()).toMatch(/^150\u00b0/);
+    });
+});
+
+// 3-37: track up needs a ground speed of 2 kt; standing still, nothing is drawn, as on NAV 5 (Nav5Page.test.ts)
+describe('Super NAV 5 track up while the aircraft stands still (3-37)', () => {
+    it('draws nothing and dashes the value', async () => {
+        const {unit, map} = await superNav5OnRoute({storage: {superNav5MapOrientation: 2, ...ALL_LAYERS}});
+        map.reset();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(map.drawn).toEqual([]);
+        expect(mapRows(document.querySelector<HTMLCanvasElement>('canvas.canvas-fullpage')).join('')).not.toContain('#');
+        await unit.panel.cursor('R');
+        expect(SuperNav5.read().right![3].trim()).toMatch(/^---\u00b0/);
+    });
+});
+
+// The guide (3-36, 3-37) says nothing about desired track up without a desired track; NAV 5 has the same tests
+// (Nav5Page.test.ts), with the reading of the KLN 89 trainer
+describe('Super NAV 5 desired track up without an active waypoint (checked in the KLN 89 trainer, 2026-12-27, #627)', () => {
+    const lit = () => mapRows(document.querySelector<HTMLCanvasElement>('canvas.canvas-fullpage')).join('').includes('#');
+    /** The value and the symbol of the menu's orientation line */
+    const orientationLine = () => SuperNav5.read().right![3].trim();
+
+    /** Super NAV 5 north up without a plan, its map drawn, then desired track up chosen in the menu, which stays open */
+    async function dtkUp(unit: HeadlessUnit): Promise<void> {
+        await showSuperNav5(unit);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull(); // Preconditions
+        expect(lit()).toBe(true);
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 3);
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(storedSetting(unit, 'superNav5MapOrientation')).toBe(1);
+    }
+
+    it('draws no map and dashes the value in LEG mode', async () => {
+        const unit = await bootUnit({});
+        await settle(unit);
+        await dtkUp(unit);
+
+        expect(lit()).toBe(false);
+        expect(orientationLine()).toMatch(/^---\u00b0/);
+    });
+
+    it('draws no map and dashes the value in OBS mode, not the OBS course', async () => {
+        const unit = await bootUnit({panelXml: panelXml({...LEG_OBS_SWITCH, ...NO_OBS})});
+        await settle(unit);
+        unit.env.sim.set('GPS OBS ACTIVE', 'bool', true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Precondition
+        unit.props.modeController.setObsOnUnit(70);
+        await dtkUp(unit);
+
+        expect(lit()).toBe(false);
+        expect(orientationLine()).toMatch(/^---\u00b0/);
     });
 });

@@ -178,8 +178,14 @@ export class SuperNav5Page extends SevenLinePage {
                 ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range);
                 break;
             case Nav5Orientation.DTK_UP:
-                const dtk = this.props.modeController.getDtkOrObsTrue();
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, dtk ?? 0);
+                //#627: without an active waypoint there is no desired track, in OBS mode too, and no map (the KLN 89
+                //trainer, 2026-12-27), as TK up without a track
+                const dtk = this.props.memory.navPage.activeWaypoint.getActiveWpt() === null ? null : this.props.modeController.getDtkOrObsTrue();
+                if (dtk === null) {
+                    this.children.get("canvas").clear();
+                    return;
+                }
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, dtk);
                 break;
             case Nav5Orientation.TK_UP:
                 const tk = this.props.sensors.in.gps.getTrackTrueRespectingGroundspeed();

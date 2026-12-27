@@ -3150,9 +3150,11 @@ program read with the disassembler, and a temporary copy of the program with one
 - **A real KLN 89B, ORS 02, at rest does the same:** the video "KLN-89B Approach programming" goes with the inner knob from NAV 3 to
   NAV 4 at 05:22 and at 10:01, with `0kt`, the range `5` and an empty map, without the aircraft. The orientation is not shown.
 - **The map is empty while the orientation has no direction** (high for DTK and TK): TK up without a track, also with a Direct To or in OBS
-  mode; DTK up with nothing active, in Leg and in OBS mode, while a Direct To or its OBS course gives a map. HDG up without a
+  mode; DTK up with nothing active, in Leg mode and in the hidden OBS mode that OBS switches without an active waypoint, while a
+  Direct To or its OBS course gives a map. The menu's orientation value is `---°` in both. HDG up without a
   heading is empty as well (medium: the trainer has no heading input and does not offer HDG, so the setting was written into its memory).
 - **Back on NAV 4 after a Direct To** (high): ENT on the Direct To made from an empty NAV 4 returns to NAV 4, as in the video at 06:14.
-- Outcome: #626, fixed for the KLN 89. The KLN 90B passes over no page; its maps are empty in TK up without a track and in HDG up
-  without a heading, and north up in DTK up without a desired track, which was left open. Readings of the window before
+- Outcome: #626, fixed for the KLN 89. The KLN 90B passes over no page, and its maps were already empty in TK up without a track and in
+  HDG up without a heading; in DTK up without an active waypoint they were north up, and now follow this check (the maintainer,
+  2026-12-27, #627: the units are close enough, and the trainer is the only evidence for such details). Readings of the window before
   2026-12-18 that found a page or a click ignored may have the same cause.

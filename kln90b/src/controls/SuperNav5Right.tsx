@@ -59,7 +59,8 @@ export class SuperNav5Right implements UiElement {
             case Nav5Orientation.NORTH_UP:
                 return 0;
             case Nav5Orientation.DTK_UP:
-                return this.props.modeController.getDtkOrObsMagnetic();
+                //#627: dashes without an active waypoint, in OBS mode too (the KLN 89 trainer, 2026-12-27)
+                return this.props.memory.navPage.activeWaypoint.getActiveWpt() === null ? null : this.props.modeController.getDtkOrObsMagnetic();
             case Nav5Orientation.TK_UP:
                 return this.props.modeController.getTrackMag();
             case Nav5Orientation.HDG_UP:
