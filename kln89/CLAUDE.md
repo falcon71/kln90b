@@ -147,22 +147,12 @@ These hold beyond the roadmap.
   of a value with a unit takes the unit from SET 8 (3-58, ORS 02) from the day it is written, through
   `props.unitFormat` (`data/UnitFormat.ts`), never from a setting read on its own.
 
-## Bugs while the roadmap is open
+## Bugs
 
-Much of the KLN 89 is new at any time during its development, so its bugs are not handled as the root file says.
-**No GitHub issue is created for a KLN 89 bug while [docs/roadmap.md](docs/roadmap.md) is open:**
-
-- **A bug that is cheap to fix is fixed on the side,** in the session that finds it.
-- **Any other real bug is entered in the roadmap,** in "Left for later" under "Known bugs of the KLN 89".
-- **A minor correction of a document or a nitpick is not a bug.** Fix it on the side, and do not list it.
-
-These rules hold only for the KLN 89, and only until the roadmap is done. From then on its bugs go to GitHub issues,
-as the root file says, and this section is removed. **The rules for the KLN 90B are unchanged:** a bug found in the
-KLN 90B, also one in core code that the KLN 90B runs, goes to a GitHub issue and is not fixed on the side.
-
-**Every GitHub issue names its unit** by the label `KLN 89` or `KLN 90B`, or both for core code both units run (the
-root file, "Bugs go to GitHub issues"). That holds already now for any issue that concerns the KLN 89, whatever its
-kind, so that the issues are in order when the KLN 89's bugs go there.
+**A bug of the KLN 89 gets a GitHub issue, as the root file says** ("Bugs go to GitHub issues"), also while
+[docs/roadmap.md](docs/roadmap.md) is open (the maintainer, 2026-12-27). It is no longer entered in the roadmap, and not
+fixed on the side of unrelated work. A minor correction of a document or a nitpick is not a bug: fix it on the side. What
+a session could not finish and is no bug still goes to the roadmap's "Left for later".
 
 ## The display and its font
 

@@ -183,8 +183,7 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
   suggested fix. If it continues a closed issue, reference that issue instead of reopening it.
 - **Every issue names its unit, by a label and in its text.** The labels are `KLN 90B` and `KLN 89`; an issue that
   concerns both units, as a bug in core code both run does, gets both. This holds for every issue, not only for
-  bugs, and from now on, although the KLN 89's bugs are still handled locally (below): a list of issues can then be
-  read per unit. An issue without a unit label is incomplete.
+  bugs: a list of issues can then be read per unit. An issue without a unit label is incomplete.
 - **The unit label says where a bug was found, not which units have it** (the maintainer, 2026-12-16). Whoever fixes or
   reports a bug always checks the other units of this repository for the same problem: the core code all of them run,
   a copy or a counterpart of the class, and what the unit does with the value. An affected unit is fixed and pinned
@@ -195,10 +194,8 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
   (see [kln90b/test/README.md](kln90b/test/README.md)), so the pin turns red once the bug is fixed.
 - Cite manual pages in issues; never copy manual text into them (see below).
 
-**The KLN 89 is the exception while it is being built.** Until its roadmap is done, a bug of the KLN 89 gets no
-issue: it is fixed on the side when that is cheap, and otherwise entered in the roadmap
-([kln89/CLAUDE.md](kln89/CLAUDE.md), "Bugs while the roadmap is open"). A bug in the KLN 90B, also one in core code
-that the KLN 90B runs, is handled as this section says.
+**These rules hold for the KLN 89 too, also while its roadmap is open** (the maintainer, 2026-12-27; until then its bugs
+were fixed on the side or listed in the roadmap).
 
 ## Reference material (copyrighted — never commit)
 

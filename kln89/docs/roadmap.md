@@ -171,17 +171,14 @@ The chosen order has four deliberate departures from the guide's page order:
 - **Tests** have the three stages of the KLN 90B: unit, render (reads the 23 by 4 screen) and flight. The KLN 90B's
   harness moves to `klncore/testing/` piece by piece. A behavior gets its test at the cheapest stage that can see it.
 - **Tick cost** is measured where a block says so, by the rule of the root CLAUDE.md.
-- **Bugs.** A bug in the **KLN 90B**, also one in core code that the KLN 90B runs, goes to a GitHub issue and is not
-  fixed on the side, as the root CLAUDE.md says. For the **KLN 89** other rules hold while this roadmap is open
-  (CLAUDE.md, "Bugs while the roadmap is open"), and no GitHub issue is created:
-    - A bug that is cheap to fix is fixed on the side, in the session that finds it.
-    - Any other real bug is entered into "Left for later".
-    - A wrong word in a document or a nitpick is not a bug: fix it on the side.
+- **Bugs** of either unit go to GitHub issues and are not fixed on the side of unrelated work, as the root CLAUDE.md
+  says; since 2026-12-27 that holds for the KLN 89 too (the maintainer). A wrong word in a document or a nitpick is not a
+  bug: fix it on the side.
 
 ## How a session runs
 
 1. **Fork** a development branch from `kln89`.
-2. **Read:** the three CLAUDE.md files and the reference files they name for the block's area, this roadmap (the block, and "Left for later" for work and bugs in its area),
+2. **Read:** the three CLAUDE.md files and the reference files they name for the block's area, this roadmap (the block, "Left for later" for work in its area, and the open issues labeled `KLN 89`),
    the guide pages the block names, the entries of [the trainer record](../../docs/kln89-trainer-record.md) for the
    area (it was written for the KLN 90B, but every check in it was made on a KLN 89), and the KLN 90B code the block
    starts from with its section of `kln90b/docs/architecture.md`.
@@ -194,8 +191,8 @@ The chosen order has four deliberate departures from the guide's page order:
    and stop it at any time without asking. The virtual machine is only a backup and needs the maintainer's
    permission (the root CLAUDE.md). Every check adds a dated block to the trainer record.
 5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
-6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left and
-   the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md, its
+6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left, file
+   an issue for each bug that was found and not fixed, correct this roadmap where the session learned better, bring CLAUDE.md, its
    reference files (`docs/features.md`, `docs/decisions.md`, `docs/architecture-brief.md`), `docs/architecture.md`
    and the README up to date. What a later reader must know after this roadmap is retired
    goes into those documents, not only here.
@@ -2933,9 +2930,9 @@ It checks:
 - **The documents:** CLAUDE.md, `docs/architecture.md`, the README and the font document say what the code does.
 
 **Done when:** the review is written as a dated record in `docs/`, every finding and every entry still in "Left
-for later" is a GitHub issue, and the maintainer has decided which of them block the release. **Then the roadmap is
-retired:** it is moved to `docs/superpowers/plans/` under its date and not updated again, and CLAUDE.md loses its
-rules for the open roadmap, so that KLN 89 bugs go to GitHub issues as the KLN 90B's do.
+for later" is a GitHub issue, and the maintainer has decided which of them and of the open issues labeled `KLN 89` block
+the release. **Then the roadmap is retired:** it is moved to `docs/superpowers/plans/` under its date and not updated
+again, and CLAUDE.md loses its mentions of the open roadmap.
 
 ## After the first release
 
@@ -2944,8 +2941,8 @@ rules for the open roadmap, so that KLN 89 bugs go to GitHub issues as the KLN 9
 
 ## Left for later
 
-Two lists. A session removes an entry when it has done it. What is still here at the final review becomes a GitHub
-issue.
+Unfinished work only; bugs are GitHub issues with the label `KLN 89`. A session removes an entry when it has done it.
+What is still here at the final review becomes a GitHub issue.
 
 ### Unfinished work
 
@@ -3692,26 +3689,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
   with it the area searches of #573) and #585 (an answer that comes after the alert was switched off still posts).
   #573 and #574, which stood here, were fixed in session 17.
 
-### Known bugs of the KLN 89
-
-Real bugs that were not cheap to fix in the session that found them ("What holds in every session"). An entry says
-what is wrong, how to see it (input, observed and expected), where in the code, the date, and the session that will
-work in that area next, if one will.
-
-- **FPL 0 with one procedure waypoint alone starts with an empty row** (2026-12-27, the trainer check for #592 and #633). Load a STAR
-  and delete every row but one, the airport too, then turn the cursor off. Observed: the empty row with `>Dis`, ` TRUDO1-STAR`,
-  `  1.TRUDO   ----`, `  2:_____`. Expected (the trainer, 2 runs, with a Direct To and with nothing active): the header on the top
-  row, the empty row only once the cursor goes back to the label. `autoTop` asks for it, but `viewRows` and
-  `FlightplanList.clampTop` show a sequence that fits from its start. No session is planned in that area.
-- **USR 2's R/D creation shows entered values that do not match the stored waypoint** (2026-12-06, the final review
-  of session 6). On the USR type, start the R/D form for an ident (9C), type the same ident into `Ref`, which pushes
-  its creation; choose `Present Pos?` and approve, so Ref holds the new 9C; then enter Rad and Dis. The ENT that fills
-  the last of the three finds 9C stored, and `UsrPage.createWaypoint` returns it without replacing it, but
-  `Usr2Page.createIfComplete` keeps the entered Rad and Dis as the page's values: USR 2 shows `Rad: 164.0`, `Dis:
-  13.0nm` for a waypoint at its reference, until the page changes. Nothing is stored wrong. Expected: the entered values
-  kept only when the waypoint was really added, otherwise the nearest VOR as for any waypoint shown. The next session
-  in the area: none planned; fix it on the side when one touches USR 2.
-
 ## Where each page is built
 
 | Page or function | Session |
@@ -4161,3 +4138,6 @@ work in that area next, if one will.
       keys of computers that were not interfaced, which the unit reports as problems, and only the test said so.
     - A constant that becomes a value read at boot moves the first write of whatever was built before the parse:
       `Hardware` wrote its LVar in its constructor, before `panel.xml` was read.
+- **2026-12-27,** the maintainer's decision: bugs of the KLN 89 go to GitHub issues from now on, although the roadmap is
+  still open and the final review (session 23) still to be done. The two bugs listed here became #634 and #635, and the
+  list "Known bugs of the KLN 89" is gone.
