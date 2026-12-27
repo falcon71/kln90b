@@ -1,9 +1,9 @@
 /**
- * The size of a dot on the panel in pixels. The stylesheet (KLN89B.scss) and the font tool (tools/font/font.mts) have
- * the same two values, and a test holds the three together.
+ * The size of a dot on the panel in pixels: square, as on the real display (#620, docs/font.md). The stylesheet
+ * (KLN89B.scss) and the font tool (tools/font/font.mts) have the same two values, and a test holds the three together.
  */
 export const DOT_WIDTH_PX = 5;
-export const DOT_HEIGHT_PX = 6;
+export const DOT_HEIGHT_PX = 5;
 
 /**
  * The diameter of a lit dot as a part of the dot pitch, and the color of a lit dot: `$dot-diameter` and `$lit` of the
@@ -23,7 +23,7 @@ export const CELL_HEIGHT_PX = 9 * DOT_HEIGHT_PX;
  * (PageContainer)
  */
 export const SCREEN_LEFT_PX = 27;
-export const SCREEN_TOP_PX = 74;
+export const SCREEN_TOP_PX = 94;
 
 /** The cells of a text row. A cell is 7 dot columns wide (3-8 of the Pilot's Guide: the display) */
 export const COLUMNS = 23;

@@ -2279,12 +2279,12 @@ cells):
   shown stays shown). The menu's orientation item shows `N`, `DTK` or `TK` with the glyph `orientation-arrow` under the
   cursor, else the magnetic DTK or track with the degree sign, `---°` without one.
 - **The map** (`controls/map/Nav4Map.tsx`): a grid of 112 by 40 lit pixels of the core's drawing (`klncore/src/map/`,
-  #577), over dot columns 49 to 160 and all 40 dot rows, and a canvas of 560 by 240 panel pixels (`.nav4-map`, in the
+  #577), over dot columns 49 to 160 and all 40 dot rows, and a canvas of 560 by 200 panel pixels (`.nav4-map`, in the
   lit layer through the map layer). `data/Nav4Geometry.ts` has the geometry: the aircraft on map column 56, row 20
   north up and row 29 DTK and TK up (`aircraftPixel`), R NM 20 pixels north up and 29 otherwise (`pixelsPerRange`),
   the same both ways, and `nav4Projection`, which sets the SDK's `MapProjection` so. `redraw(state)` computes the grid
   and changes no DOM; `paint()` paints it in the display tick when it changed or the canvas is new, through
-  `controls/map/DotPainter.ts`, which copies one pre-drawn dot (an ellipse of `DOT_DIAMETER` in `LIT_COLOR`, the
+  `controls/map/DotPainter.ts`, which copies one pre-drawn dot (a circle of `DOT_DIAMETER` in `LIT_COLOR`, the
   font's) onto each lit pixel with `drawImage` (font.md, "The NAV 4 map"). It draws, each later thing cutting the earlier
   with its dark outline: the SUA outlines (`controls/map/SuaOutline.ts`: an area's sectors filled into a mask, its
   border plotted, so that the borders between sectors and the map's edges do not show; at ranges up to 160 NM, 3-43),

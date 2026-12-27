@@ -20,8 +20,13 @@ from the KLN 89 trainer, which shows the same grid.
   distance digits are 6 columns by 8 rows from the top left of the cell.
 - The text rows take dot rows 0 to 35. Dot row 36 stays dark, **the page bar** is on dot rows 37 and 38, and dot row
   39 is dark on every page but the NAV 4 map, which uses all 40 rows.
-- **The dot pitch is not square.** A dot row is about 1.13 times as high as a dot column is wide in the photo, and
-  1.13 to 1.155 times in the trainer. 8:7 lies between them.
+- **The dot pitch is square and the dots are round** (#620, 2026-12-26), within the accuracy of the measurement, about
+  0.03. In the photo a dot row is about 1.13 times as high as a dot column is wide, but the photo is stretched
+  vertically by about 1.10: the front of the unit is 6.312 by 2.00 inches (IM 2-13), a ratio of 3.156, and 2.86 in the
+  photo, where the round photocell is an oval too. Corrected by that, the pitch is 1.02 to 1.03. The photo of the
+  power-on page (below) is distorted the other way, 3.45 for the front and 0.93 for the pitch, and gives 1.02. Until
+  2026-12-27 the unit drew a dot as 5 by 6 pixels, after the photo as it is. **The trainer is no source for the shape
+  of a dot,** only for which dots are lit: it draws a panel of its own that is not to scale (1.13 to 1.155).
 
 ### The page bar
 
@@ -66,7 +71,7 @@ in the tables, because it was not fitted to a lattice.
 | `tools/font/glyphs.mts` | Reads a glyph table and draws text with it as dots |
 | `tools/font/truetype.mts` | Writes a TrueType file |
 | `tools/font/deviation.mts` | Composes the cells of the deviation indicator from the glyphs of the table |
-| `tools/font/font.mts` | Makes the font files: an ellipse for every lit dot |
+| `tools/font/font.mts` | Makes the font files: a circle for every lit dot |
 | `tools/font/sheet.mts` | Draws `docs/font-glyphs.svg`, the picture above |
 | `KLN89B.scss` | The stylesheet: the grid on the panel, the fonts, the glow, the halo and the unlit cells |
 | `src/Screen.ts` | The grid in cells, the page types, the dot column of the page bar and the page id. The components build the display's elements (docs/architecture.md, UI 5) |
@@ -92,13 +97,13 @@ be hidden by `display: none`, for which a browser loads no font.
 ### How a font file is made
 
 A font has 1080 units per em and a cell of nine dot rows is one em high, so **the font size is the height of a text
-row**. A dot row is 120 units, and a dot column is `120 × dot width / dot height` units: 100 for the dot of 5 by 6
-pixels. A lit dot is an ellipse around the center of its place in the lattice with a diameter of 0.8 of the pitch,
+row**. A dot row is 120 units, and a dot column is `120 × dot width / dot height` units: 120 too for the square dot of
+5 by 5 pixels. A lit dot is a circle around the center of its place in the lattice with a diameter of 0.8 of the pitch,
 so the cores of neighboring dots do not touch, as in the photo; the glow fills the gap. The outlines are plain
 TrueType. No glyph has hinting instructions, and a short control program in the font keeps FreeType from hinting
 the glyphs on its own: its auto-hinter moves the dots by parts of a pixel, and they come out uneven.
 
-**Dots must fall on whole pixels.** With a font size of 54 pixels a dot is exactly 5 by 6 pixels and every dot is
+**Dots must fall on whole pixels.** With a font size of 45 pixels a dot is exactly 5 by 5 pixels and every dot is
 rasterized the same way. A size or a position between pixels makes the dots uneven.
 
 ## Characters
@@ -239,10 +244,10 @@ cells, and its labels and symbols are the pictures of `font/map.glyphs`. Session
   shows it (2026-12-08, sections 3 and 4): a line ends one dot short of a square, a later label cuts an earlier one.
   A label stands at the corner of its symbol that faces away from the aircraft, with one dark row and one dark column
   between them, and flips to the other side when its box would cover something drawn before and that side is free.
-- **The canvas** (`.nav4-map`, 560 by 240 panel pixels, 5 by 6 per dot) lies in the lit layer `.glow` over the map's
+- **The canvas** (`.nav4-map`, 560 by 200 panel pixels, 5 by 5 per dot) lies in the lit layer `.glow` over the map's
   dots, under the text, so its dots glow and cast the halo as the font's do. It is painted from the grid **only when
   the grid changed** since the last paint: a clear, then one copy (`drawImage`) of a pre-drawn dot per lit pixel. The
-  dot is the font's: an ellipse of `DOT_DIAMETER` of the pitch, centered in 5 by 6 pixels, in `LIT_COLOR`
+  dot is the font's: a circle of `DOT_DIAMETER` of the pitch, centered in 5 by 5 pixels, in `LIT_COLOR`
   (`src/controls/map/DotPainter.ts`; `test/unit/Screen.test.ts` holds both to the stylesheet and the font tool). A
   pixel that is not lit is not drawn: the canvas emits nothing there.
 - **The map's text** (the range, `Menu?`, the menu and the scan field) is DOM text in the cells, on four text rows
@@ -250,7 +255,7 @@ cells, and its labels and symbols are the pictures of `font/map.glyphs`. Session
   the cells under it. The cursor's underline falls in dot rows 12, 21, 30 and 39.
 
 **The probes of 2026-12-08** in the sim, in the KLN 89's instrument through the debugger (the maintainer, the Black
-Square Duke), chose the technique:
+Square Duke), chose the technique. The dot was 5 by 6 pixels then:
 
 - **The look.** A canvas of 560 by 240 pixels inside `.glow` with dots drawn as ellipses of the font's size and color:
   in the maintainer's screenshot of the popped-out panel the canvas dots glow, cast their halo and look the size and
@@ -263,8 +268,8 @@ Square Duke), chose the technique:
   maximum of 2.4 to 4.0 ms; an unchanged grid 0.3 ms and no paint. Painting the 1180 dots alone cost 0.6 to 1.2 ms.
 - The maintainer saw that busy map with its one-dot outline on the KLN 89's screen.
 
-The unit's own map, its painter and the page around it have not been seen in the sim yet: only these probes were.
-The cost of a redraw in Node is in the roadmap's record of session 12.
+The maintainer saw the unit's own map and the page around it in the sim on 2026-12-27, with the square dot (#620): it
+looks right. The cost of a redraw in Node is in the roadmap's record of session 12.
 
 ## Changing a glyph
 
@@ -282,10 +287,12 @@ A new glyph needs a free code point by the rule above and, when it is special, a
 `KLN89B.scss` holds the look in a few variables: the size of a dot, the color of a lit dot, the layers of the glow,
 the halo and the dark between the unlit cells. The values were tuned against the reference photo and in the sim.
 
-On the borrowed panel of the KLN 90B (860 by 388 pixels) a dot is 5 by 6 pixels and the display 805 by 240 pixels, in
-the middle of the panel. Only this size keeps the dots on whole pixels there; it is a little higher than the measured
-dot. A panel of the unit's own would take 7 by 8 pixels per dot. The dot size is in `KLN89B.scss`, `src/Screen.ts`
-and `tools/font/font.mts`, and a test holds the three together.
+On the borrowed panel of the KLN 90B (860 by 388 pixels) a dot is 5 by 5 pixels and the display 805 by 200 pixels, in
+the middle of the panel. It is the largest square dot on whole pixels that fits: with 6 by 6 the display would be 966
+pixels wide. The glow, the halo and the unlit cells were tuned for a dot of 5 by 6 pixels; the maintainer looked at them
+with the square dot in the sim on 2026-12-27, and they look right unchanged. The size on a panel of the
+unit's own is decided with its identity (#595). The dot size is in `KLN89B.scss`, `src/Screen.ts` and
+`tools/font/font.mts`, and a test holds the three together.
 
 ### The display has no backdrop
 
@@ -322,7 +329,7 @@ test builds: two shadows of 50 and 120 pixels looked the same as one of 80, and 
 
 `.cells` lies over the dot matrix and over the lit layer: a radial gradient per dot of the lattice, clear where the
 font's dot is and 40 % black in the corner between four dots. It emits nothing: it shows where the halo lights it,
-and it darkens the gaps between lit dots. Its ellipse is the font's dot (`$dot-diameter` of the stylesheet and
+and it darkens the gaps between lit dots. Its circle is the font's dot (`$dot-diameter` of the stylesheet and
 `DOT_DIAMETER` of `tools/font/font.mts`, held together by a test), so a lit dot fills one cell.
 
 The unlit backdrop of the reference photo is mostly columns: a ripple of about 2.6 % at the column pitch against
@@ -330,7 +337,7 @@ The unlit backdrop of the reference photo is mostly columns: a ripple of about 2
 and apart both ways, so the camera resolves rows. The maintainer tried columns first, found them odd, and chose round
 cells over a square grid and over columns with faint row lines (the sim, 2026-12-07): a plasma panel has cells, and
 they are close enough to the right part of the photo. Coherent GT draws the gradient the same as a picture of it of
-5 by 6 pixels; the maintainer compared both.
+one dot; the maintainer compared both.
 
 ### What the lit layer costs in the sim
 
@@ -377,4 +384,4 @@ On 2026-12-07 the sim also drew a canvas at its own pixel size, whatever size th
 - By day the unit's window is black. An aircraft of the unit's own should give its glass the dark red reflection of
   the real window.
 - Every font, the frame, the start-up animation and the logo have been seen in the sim (the maintainer, 2026-12-04
-  and 2026-12-05). NAV 4's map has not been seen in the sim, only the probes of its technique ("The NAV 4 map").
+  and 2026-12-05), and NAV 4's map too (2026-12-27).

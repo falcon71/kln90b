@@ -37,8 +37,9 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   receiver adds no WAAS satellite. The unit's stylesheet is built as `KLN90B.css`, the name the bridge page links
   (`tools/packageFiles.mts` has the borrowed folder and file names of the build).
 - **The panel.** The aircraft's panel has the size of the KLN 90B's screen, 860 by 388 pixels. The KLN 89B's display
-  has another shape, so it sits in the middle of the panel at 5 by 6 pixels per dot and is not stretched: a
-  stretched dot is an oval. The panel size and the dot size are variables of `KLN89B.scss`.
+  has another shape, so it sits in the middle of the panel at 5 by 5 pixels per dot and is not stretched: a
+  stretched dot is an oval. The size on a panel of the unit's own is decided with its identity (#595). The
+  panel size and the dot size are variables of `KLN89B.scss`.
 
 **Not borrowed: the identity `KLN89`** (the maintainer, 2026-12-07; spec of session 9, section 8.1), without the B,
 because the unit is usually called the KLN 89 and a true KLN 89 may become an option one day: the instrument name in

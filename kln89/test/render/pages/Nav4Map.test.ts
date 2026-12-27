@@ -732,7 +732,7 @@ describe('NAV 4: the page (the KLN 89 trainer, 2026-12-04 section 6 and 2026-12-
         const canvases = document.querySelectorAll('canvas');
         expect(canvases).toHaveLength(1);
         const canvas = canvases[0];
-        expect([canvas.className, canvas.getAttribute('width'), canvas.getAttribute('height')]).toEqual(['nav4-map', '560', '240']);
+        expect([canvas.className, canvas.getAttribute('width'), canvas.getAttribute('height')]).toEqual(['nav4-map', '560', '200']);
         expect(canvas.closest('.glow > .screen')).not.toBeNull();
         expect(canvas.textContent).toBe('');
     });

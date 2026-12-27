@@ -170,9 +170,9 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
 [docs/architecture-brief.md](docs/architecture-brief.md), "The display and its font", has the summary. What must not
 be broken:
 
-- The display is a dot matrix of 23 cells by 4 text rows, DOM text in `<pre>` rows; a lit dot is an ellipse of its
-  own in the font. **It has no backdrop and draws only what is lit,** because the sim takes every pixel as emitted
-  light. A test holds the list of everything the display's rules paint.
+- The display is a dot matrix of 23 cells by 4 text rows, DOM text in `<pre>` rows; a lit dot is a round dot of its
+  own in the font, on a square pitch. **It has no backdrop and draws only what is lit,** because the sim takes every
+  pixel as emitted light. A test holds the list of everything the display's rules paint.
 - **The brightness dims the lit layer `.glow` only,** never the instrument or the root.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs;** no font file is committed. A
   glyph's picture changes only on evidence, written in its header. After a change run `npm run font:sheet`.

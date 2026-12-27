@@ -103,19 +103,19 @@ function paints(css: string): string[][] {
 /** The filter of the lit layer: the three shadows of the glow and the halo (docs/font.md, "The look") */
 const GLOW = 'drop-shadow(0 0 1px #ff4a00) drop-shadow(0 0 3px #ff2200) drop-shadow(0 0 12px rgba(255, 30, 0, 0.6)) '
     + 'drop-shadow(0 0 60px rgba(255, 30, 0, 0.85))';
-/** The pattern of the unlit cells: clear where a dot of 5 by 6 pixels has its ellipse, dark around it */
-const CELLS = 'radial-gradient(ellipse 2px 2.4px at center, transparent 0, transparent 85%, rgba(0, 0, 0, 0.4) 125%)';
+/** The pattern of the unlit cells: clear where a dot of 5 by 5 pixels has its circle, dark around it */
+const CELLS = 'radial-gradient(ellipse 2px 2px at center, transparent 0, transparent 85%, rgba(0, 0, 0, 0.4) 125%)';
 
 describe('the stylesheet', () => {
     // Git may check the file out with other line ends
     const source = fs.readFileSync('KLN89B.scss', 'utf8').replace(/\r\n/g, '\n');
     const css = sass.compile('KLN89B.scss').css;
 
-    it('has the dot of the font tool and of the screen: 5 by 6 pixels', () => {
+    it('has the dot of the font tool and of the screen: 5 by 5 pixels, square as on the real display (#620)', () => {
         const variable = (name: string): number => Number(new RegExp(`^\\$${name}: (\\d+)px;$`, 'm').exec(source)![1]);
-        expect([variable('dot-width'), variable('dot-height')]).toEqual([5, 6]);
-        expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 6]);
-        expect([FONT_DOT_WIDTH_PX, FONT_DOT_HEIGHT_PX]).toEqual([5, 6]);
+        expect([variable('dot-width'), variable('dot-height')]).toEqual([5, 5]);
+        expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 5]);
+        expect([FONT_DOT_WIDTH_PX, FONT_DOT_HEIGHT_PX]).toEqual([5, 5]);
         // The screen reader of the tests turns the page bar's left edge into a dot column with it
         expect(READER_DOT_WIDTH_PX).toBe(5);
     });
@@ -129,12 +129,12 @@ describe('the stylesheet', () => {
 
     it('makes the display 161 by 40 dots and puts it in the middle of the borrowed panel, on whole pixels', () => {
         expect(rule(css, '.kln89b')).toMatchObject({position: 'absolute', left: '0', top: '0', width: '860px', height: '388px'});
-        // 805 by 240 pixels; 55 and 148 pixels are left over, and the halves are rounded down
-        expect(rule(css, '.screen')).toMatchObject({position: 'absolute', left: '27px', top: '74px', width: '805px', height: '240px'});
+        // 805 by 200 pixels; 55 and 188 pixels are left over, and the halves are rounded down
+        expect(rule(css, '.screen')).toMatchObject({position: 'absolute', left: '27px', top: '94px', width: '805px', height: '200px'});
         // Keyboard mode finds the cell of a click on the panel by the same corner and cell size
         expect(rule(css, '.screen')).toMatchObject({left: `${SCREEN_LEFT_PX}px`, top: `${SCREEN_TOP_PX}px`});
         expect(rule(css, '[data-row], .page-bar')['font-size']).toBe(`${CELL_HEIGHT_PX}px`);
-        expect([SCREEN_LEFT_PX, SCREEN_TOP_PX, CELL_WIDTH_PX, CELL_HEIGHT_PX]).toEqual([27, 74, 35, 54]);
+        expect([SCREEN_LEFT_PX, SCREEN_TOP_PX, CELL_WIDTH_PX, CELL_HEIGHT_PX]).toEqual([27, 94, 35, 45]);
     });
 
     it('lays the hidden input of keyboard mode over the whole panel, invisible', () => {
@@ -147,21 +147,21 @@ describe('the stylesheet', () => {
 
     it('lays the text that loads the fonts in the base font and the size of a text row, invisible', () => {
         expect(rule(css, '.font-preload')).toEqual({
-            'position': 'absolute', 'left': '0', 'top': '0', 'font-family': 'KLN89B, monospace', 'font-size': '54px',
-            'line-height': '54px', 'white-space': 'pre', 'color': 'transparent', 'pointer-events': 'none',
+            'position': 'absolute', 'left': '0', 'top': '0', 'font-family': 'KLN89B, monospace', 'font-size': '45px',
+            'line-height': '45px', 'white-space': 'pre', 'color': 'transparent', 'pointer-events': 'none',
         });
     });
 
     it('makes a text row nine dot rows high, with the font size as the height of the cell', () => {
         expect(rule(css, '[data-row], .page-bar')).toEqual({
-            'position': 'absolute', 'margin': '0', 'padding': '0', 'font-size': '54px', 'line-height': '54px',
+            'position': 'absolute', 'margin': '0', 'padding': '0', 'font-size': '45px', 'line-height': '45px',
             'white-space': 'pre', 'font-family': 'KLN89B, monospace', 'color': '#ffe45e',
         });
     });
 
     it('places an element at the row and the column of its first cell, on whole cells', () => {
         for (let row = 0; row < ROWS; row++) {
-            expect(rule(css, `[data-row="${row}"]`)).toEqual({top: `${row * 54}px`});
+            expect(rule(css, `[data-row="${row}"]`)).toEqual({top: `${row * 45}px`});
         }
         for (let column = 0; column < COLUMNS; column++) {
             expect(rule(css, `[data-column="${column}"]`)).toEqual({left: `${column * 35}px`});
@@ -174,7 +174,7 @@ describe('the stylesheet', () => {
         // NAV 4's text rows start at dot rows 4, 13, 22 and 31 (the trainer's report of 2026-12-08, its conventions;
         // design of session 12, section 7)
         for (let row = 0; row < ROWS; row++) {
-            expect(rule(css, `[data-grid=map][data-row="${row}"]`)).toEqual({top: `${(4 + row * 9) * 6}px`});
+            expect(rule(css, `[data-grid=map][data-row="${row}"]`)).toEqual({top: `${(4 + row * 9) * 5}px`});
         }
         // Two attributes win over the one of a text row by their specificity, whatever the order of the rules
         expect(css).not.toContain('[data-grid=map][data-row="4"]');
@@ -187,7 +187,7 @@ describe('the stylesheet', () => {
     });
 
     it('puts the cell of the page bar on dot row 36, below the four text rows', () => {
-        expect(rule(css, '.page-bar')).toEqual({top: '216px', height: '54px'});
+        expect(rule(css, '.page-bar')).toEqual({top: '180px', height: '45px'});
     });
 
     it('hides a d-none element', () => {
@@ -218,13 +218,13 @@ describe('the stylesheet', () => {
         // holds (test/render/Display.test.ts). The display has no clip: the look was chosen in the sim without one. In
         // Chromium a clip of .screen cuts what is drawn outside the dot matrix and not the halo, which the layer around
         // it casts; nobody has looked at that in the sim
-        const matrix = {position: 'absolute', left: '27px', top: '74px', width: '805px', height: '240px'};
+        const matrix = {position: 'absolute', left: '27px', top: '94px', width: '805px', height: '200px'};
         expect(rule(css, '.kln89b')).toEqual({
             position: 'absolute', left: '0', top: '0', width: '860px', height: '388px', 'background-color': 'black', overflow: 'hidden',
         });
         expect(rule(css, '.glow')).toEqual({position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', filter: GLOW});
         expect(rule(css, '.screen')).toEqual(matrix);
-        expect(rule(css, '.cells')).toEqual({...matrix, 'background-image': CELLS, 'background-size': '5px 6px'});
+        expect(rule(css, '.cells')).toEqual({...matrix, 'background-image': CELLS, 'background-size': '5px 5px'});
     });
 
     it('has no backdrop: outside the error pages nothing paints but these, and none of them emits light', () => {
@@ -233,14 +233,14 @@ describe('the stylesheet', () => {
         expect(paints(css)).toEqual([
             ['.kln89b', 'background-color', 'black'],
             ['.cells', 'background-image', CELLS],
-            ['.cells', 'background-size', '5px 6px'],
+            ['.cells', 'background-size', '5px 5px'],
             ['.keyboard', 'background-color', 'transparent'],
             ['.keyboard', 'border', 'none'],
             ['.keyboard', 'outline', 'none'],
             ['.keyboard::selection', 'background', 'transparent'],
         ]);
         // NAV 4's canvas has no rule that paints: its script paints only the lit dots (DotPainter, test/unit/controls)
-        expect(rule(css, '.nav4-map')).toEqual({position: 'absolute', left: '245px', top: '0', width: '560px', height: '240px'});
+        expect(rule(css, '.nav4-map')).toEqual({position: 'absolute', left: '245px', top: '0', width: '560px', height: '200px'});
     });
 
     it("lays NAV 4's map over dot columns 49 to 160 and all 40 dot rows, as large as its canvas (design of session 12, section 7)", () => {

@@ -3,8 +3,8 @@ import {MapPixelPainter} from "@klncore/map/MapDrawContext";
 import {DOT_DIAMETER, DOT_HEIGHT_PX, DOT_WIDTH_PX, LIT_COLOR} from "../../Screen";
 
 /**
- * Paints NAV 4's map onto its canvas: every lit pixel of the grid is one dot of the display, 5 by 6 panel pixels, drawn
- * as the font draws a lit dot, an ellipse of `DOT_DIAMETER` of the pitch in `LIT_COLOR` (docs/font.md). The dot is drawn
+ * Paints NAV 4's map onto its canvas: every lit pixel of the grid is one dot of the display, 5 by 5 panel pixels, drawn
+ * as the font draws a lit dot, a circle of `DOT_DIAMETER` of the pitch in `LIT_COLOR` (docs/font.md). The dot is drawn
  * once onto a canvas of one dot and copied for each lit pixel: in the sim this looked the same as the font's dots and
  * cost a quarter of drawing each ellipse (the probes of 2026-12-08, design of session 12, section 4). A pixel that is
  * not lit is not drawn at all: the canvas is cleared and stays transparent there, so it emits no light (kln89/CLAUDE.md,
@@ -35,7 +35,7 @@ export class DotPainter implements MapPixelPainter {
         }
     }
 
-    /** The canvas of one dot: the ellipse centered in it. Null where the canvas has no 2D context */
+    /** The canvas of one dot: the circle centered in it. Null where the canvas has no 2D context */
     private getDot(): HTMLCanvasElement | null {
         if (this.dot === null) {
             const dot = this.createCanvas();

@@ -160,11 +160,17 @@ export class FrontPanel {
      * @param button the left or the right button
      */
     public clickCell(row: number, column: number, button: 'left' | 'right' = 'left'): void {
-        this.input().dispatchEvent(new MouseEvent('mousedown', {
-            button: button === 'left' ? 0 : 2,
-            screenX: SCREEN_LEFT_PX + (column + 0.5) * CELL_WIDTH_PX,
-            screenY: SCREEN_TOP_PX + (row + 0.5) * CELL_HEIGHT_PX,
-        }));
+        this.clickAt(SCREEN_LEFT_PX + (column + 0.5) * CELL_WIDTH_PX, SCREEN_TOP_PX + (row + 0.5) * CELL_HEIGHT_PX, button);
+    }
+
+    /**
+     * Clicks a pixel of the panel, on the hidden input of keyboard mode that lies over it
+     * @param x from the left edge of the panel
+     * @param y from its top edge
+     * @param button the left or the right button
+     */
+    public clickAt(x: number, y: number, button: 'left' | 'right' = 'left'): void {
+        this.input().dispatchEvent(new MouseEvent('mousedown', {button: button === 'left' ? 0 : 2, screenX: x, screenY: y}));
     }
 
     /** Takes the focus from the hidden input, as a click elsewhere in the sim does */

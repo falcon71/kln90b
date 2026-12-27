@@ -196,7 +196,7 @@ class Nav4PixelContext extends MapPixelContext {
 /**
  * NAV 4's moving map (KLN 89 3-40 to 3-45; the KLN 89 trainer, 2026-12-08, report-session-12-nav4.md; design of session
  * 12, sections 8.1 to 8.5): a grid of 112 by 40 lit pixels over dot columns 49 to 160 and all 40 dot rows of the
- * display, computed by `redraw` and painted onto a canvas of 560 by 240 panel pixels by `paint` when it changed.
+ * display, computed by `redraw` and painted onto a canvas of 560 by 200 panel pixels by `paint` when it changed.
  *
  * What it draws, in this order, so that what comes later cuts what was drawn before with its dark outline (the
  * trainer, sections 3 and 4, F1):

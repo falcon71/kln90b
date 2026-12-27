@@ -29,19 +29,19 @@ function dotCanvas() {
 }
 
 describe('DotPainter (design of session 12, section 6.3)', () => {
-    it('draws the dot once: the ellipse of the font centered in 5 by 6 pixels, in the lit color (docs/font.md)', () => {
+    it('draws the dot once: the circle of the font centered in 5 by 5 pixels, in the lit color (docs/font.md)', () => {
         const dot = dotCanvas();
         const painter = new DotPainter(() => dot.canvas);
         const grid = new PixelGrid(3, 2);
         grid.plot(1, 1);
         painter.paint(recorder().context, grid);
         painter.paint(recorder().context, grid);
-        expect([dot.canvas.width, dot.canvas.height]).toEqual([5, 6]);
+        expect([dot.canvas.width, dot.canvas.height]).toEqual([5, 5]);
         // The radii are 0.8 of the half pitch: DOT_DIAMETER of the stylesheet and the font tool (Screen.test.ts)
         expect(dot.calls).toEqual([
             ['set', 'fillStyle', '#ffe45e'],
             ['beginPath', '#ffe45e'],
-            ['ellipse', 2.5, 3, 2, expect.closeTo(2.4, 10), 0, 0, 2 * Math.PI, '#ffe45e'],
+            ['ellipse', 2.5, 2.5, 2, 2, 0, 0, 2 * Math.PI, '#ffe45e'],
             ['fill', '#ffe45e'],
         ]);
     });
@@ -56,10 +56,10 @@ describe('DotPainter (design of session 12, section 6.3)', () => {
         const map = recorder();
         painter.paint(map.context, grid);
         expect(map.calls).toEqual([
-            ['clearRect', 0, 0, 20, 18, ''],
+            ['clearRect', 0, 0, 20, 15, ''],
             ['drawImage', dot.canvas, 0, 0, ''],
-            ['drawImage', dot.canvas, 15, 6, ''],
-            ['drawImage', dot.canvas, 10, 12, ''],
+            ['drawImage', dot.canvas, 15, 5, ''],
+            ['drawImage', dot.canvas, 10, 10, ''],
         ]);
     });
 
@@ -69,6 +69,6 @@ describe('DotPainter (design of session 12, section 6.3)', () => {
         grid.plot(1, 1);
         const map = recorder();
         painter.paint(map.context, grid);
-        expect(map.calls).toEqual([['clearRect', 0, 0, 10, 12, '']]);
+        expect(map.calls).toEqual([['clearRect', 0, 0, 10, 10, '']]);
     });
 });

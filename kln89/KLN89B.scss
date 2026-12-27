@@ -3,9 +3,10 @@
 // The KLN 89B's dot matrix gas plasma display. docs/font.md explains the grid and the fonts.
 
 // The size of a dot on the panel. The font files are made for this size (tools/font/font.mts) and the screen places
-// the page bar by it (src/Screen.ts); a test holds the three together. The real dot pitch is about 8:7.
+// the page bar by it (src/Screen.ts); a test holds the three together. The real display has round dots on a square
+// pitch (#620).
 $dot-width: 5px;
-$dot-height: 6px;
+$dot-height: 5px;
 
 // TEMPORARY: the panel of an aircraft built for the KLN 90B, which the unit borrows (kln89/CLAUDE.md)
 $panel-width: 860px;
@@ -64,7 +65,7 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   height: $screen-height;
 }
 
-// A lit dot is an ellipse of its own in these fonts. The four fonts of the cells have the same characters
+// A lit dot is a circle of its own in these fonts. The four fonts of the cells have the same characters
 @font-face {
   font-family: "KLN89B";
   src: url("./Assets/kln89b.ttf") format("truetype");

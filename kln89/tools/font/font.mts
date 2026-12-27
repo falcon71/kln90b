@@ -8,12 +8,12 @@ import {buildTrueType, type Point, type TrueTypeGlyph} from "../../../klncore/to
 
 /**
  * The size of a dot on the panel in pixels. The stylesheet (KLN89B.scss) and the screen (src/Screen.ts) have the same
- * two values, and a test holds the three together. The real dot pitch is not square: a dot row is about 1.13 times as
- * high as a dot column is wide in the reference photo, and 1.155 times in the KLN 89 trainer. On the borrowed panel
- * of the KLN 90B only 5 by 6 pixels fit on whole pixels; a panel of the unit's own would take 7 by 8.
+ * two values, and a test holds the three together. The real dot pitch is square (#620; docs/font.md, "The grid"). On
+ * the borrowed panel of the KLN 90B 5 by 5 pixels is the largest dot on whole pixels that fits; the size on a panel of
+ * the unit's own is decided with its identity (#595).
  */
 export const DOT_WIDTH_PX = 5;
-export const DOT_HEIGHT_PX = 6;
+export const DOT_HEIGHT_PX = 5;
 
 /** A dot row is this many font units high, so that a cell of nine rows is one em and the font size the row height */
 const UNITS_PER_DOT_Y = 120;

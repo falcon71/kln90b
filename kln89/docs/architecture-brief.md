@@ -742,7 +742,8 @@ Read **[docs/font.md](font.md)** before you touch the screen, a glyph or the sty
 
 - The display is a dot matrix: 23 cells by 4 text rows, a cell is 7 dot columns by 9 dot rows, and the page bar lies
   below the text rows. The screen is DOM text in `<pre>` rows, built by the components (`src/Screen.ts` has the
-  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow and cast a halo.
+  grid); **a lit dot is a round dot of its own in the font, on a square pitch**, and `KLN89B.scss` makes the dots
+  glow and cast a halo.
 - **The display has no backdrop: it draws only what is lit.** The sim takes every pixel of the instrument as emitted
   light, so anything drawn where no dot is lit glows at night, also with the unit off. What the unlit display shows,
   it shows in the light of its lit dots: the halo (a wide shadow in the filter of the lit layer `.glow`, which has the

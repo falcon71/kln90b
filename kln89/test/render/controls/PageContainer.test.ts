@@ -98,6 +98,23 @@ describe('keyboard mode, on and off', () => {
         expect(unit.core.pageManager.isKeyboardActive()).toBe(false);
     });
 
+    it('turns on by a left click up to the edges of those cells, and not one pixel beyond them', async () => {
+        // The display starts at pixel 27, 94 of the panel and a cell is 35 by 45 pixels (test/unit/Screen.test.ts), so
+        // cells 0 to 5 of row 3 are the pixels 27 to 236 by 229 to 273
+        for (const [x, y] of [[27, 229], [236, 273]]) {
+            const unit = await vorUnit();
+            unit.panel.clickAt(x, y);
+            await unit.ticks();
+            expect(row3(unit), `${x}, ${y}`).toBe('*KYBD*');
+        }
+        const unit = await vorUnit();
+        for (const [x, y] of [[26, 250], [237, 250], [100, 228], [100, 274]]) {
+            unit.panel.clickAt(x, y);
+            await unit.ticks();
+            expect(row3(unit), `${x}, ${y}`).toBe('VOR 1 ');
+        }
+    });
+
     it('stays on at a left click while on: the sim turns repeated Enter keys into left clicks (the KLN 90B)', async () => {
         const unit = await vorInKeyboardMode();
         unit.panel.clickCell(3, 2);

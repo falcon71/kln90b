@@ -40,7 +40,7 @@ function center(contour: ReadPoint[]): [number, number] {
 }
 
 /** The centers of the seven dots of the bottom dot row of a cell, dot row 8 */
-const UNDERLINE = [[50, 60], [150, 60], [250, 60], [350, 60], [450, 60], [550, 60], [650, 60]];
+const UNDERLINE = [[60, 60], [180, 60], [300, 60], [420, 60], [540, 60], [660, 60], [780, 60]];
 
 const HYPHEN = ['.......', '.......', '.......', '.......', '.#####.', '.......', '.......', '.......', '.......'];
 
@@ -115,18 +115,18 @@ describe('the font files', () => {
         }
     });
 
-    it('are made for a dot of 5 by 6 pixels: 100 by 120 font units', () => {
-        expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 6]);
+    it('are made for a square dot of 5 by 5 pixels: 120 by 120 font units (#620)', () => {
+        expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 5]);
         // The hyphen: five dots on dot row 4, in dot columns 1 to 5
-        expect(contoursOf('kln89b.ttf', '-').map(center)).toEqual([[150, 540], [250, 540], [350, 540], [450, 540], [550, 540]]);
+        expect(contoursOf('kln89b.ttf', '-').map(center)).toEqual([[180, 540], [300, 540], [420, 540], [540, 540], [660, 540]]);
     });
 
     it('draw a glyph the right way up and the right way round: the L has its stem on the left and its foot at the bottom', () => {
         // The stem in dot column 1 on dot rows 1 to 7, counted from the top of the cell, and the foot on dot row 7.
         // The font's y points up from the bottom of the cell
         expect(contoursOf('kln89b.ttf', 'L').map(center)).toEqual([
-            [150, 900], [150, 780], [150, 660], [150, 540], [150, 420], [150, 300],
-            [150, 180], [250, 180], [350, 180], [450, 180], [550, 180],
+            [180, 900], [180, 780], [180, 660], [180, 540], [180, 420], [180, 300],
+            [180, 180], [300, 180], [420, 180], [540, 180], [660, 180],
         ]);
         // The underline of the cursor is the bottom dot row of the cell
         expect(contoursOf('kln89b-underline.ttf', ' ').map(center)).toEqual(UNDERLINE);
@@ -162,20 +162,20 @@ describe('the font files', () => {
         }
     });
 
-    it('draw a lit dot as an ellipse of 0.8 of the dot pitch, clockwise, with a bending point between two on the curve', () => {
+    it('draw a lit dot as a circle of 0.8 of the dot pitch, clockwise, with a bending point between two on the curve', () => {
         const dot = contoursOf('kln89b.ttf', '-')[0];
         expect(dot).toHaveLength(16);
         expect(dot.map(p => p.onCurve)).toEqual([true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false]);
-        // Around (150, 540) with the radii 40 and 48
+        // Around (180, 540) with the radius 48
         expect(dot.filter((_, i) => i % 4 === 0)).toEqual([
-            {x: 190, y: 540, onCurve: true}, {x: 150, y: 492, onCurve: true}, {x: 110, y: 540, onCurve: true}, {x: 150, y: 588, onCurve: true},
+            {x: 228, y: 540, onCurve: true}, {x: 180, y: 492, onCurve: true}, {x: 132, y: 540, onCurve: true}, {x: 180, y: 588, onCurve: true},
         ]);
-        // The diagonal point lies on the ellipse, and its bending neighbors outside of it
-        expect(dot[2]).toEqual({x: 178, y: 506, onCurve: true});
-        expect(dot[1]).toEqual({x: 190, y: 520, onCurve: false});
-        // Clockwise, so the area is negative. The polygon of the sixteen points lies around the ellipse:
-        // 8 * tan(22.5 degrees) * 40 * 48 = 6362 square units, and the rounding to whole units moves it a little
-        expect(Math.abs(signedArea(dot) + 6362)).toBeLessThan(15);
+        // The diagonal point lies on the circle, and its bending neighbors outside of it
+        expect(dot[2]).toEqual({x: 214, y: 506, onCurve: true});
+        expect(dot[1]).toEqual({x: 228, y: 520, onCurve: false});
+        // Clockwise, so the area is negative. The polygon of the sixteen points lies around the circle:
+        // 8 * tan(22.5 degrees) * 48 * 48 = 7635 square units, and the rounding to whole units moves it a little
+        expect(Math.abs(signedArea(dot) + 7635)).toBeLessThan(15);
     });
 
     it('give every cell the same advance: seven dot columns', () => {
@@ -183,7 +183,7 @@ describe('the font files', () => {
             const read = font(fileName);
             expect(read.isFixedPitch, fileName).toBe(true);
             for (let index = 0; index < read.numGlyphs; index++) {
-                expect(read.advanceWidth(index), `${fileName} glyph ${index}`).toBe(700);
+                expect(read.advanceWidth(index), `${fileName} glyph ${index}`).toBe(840);
             }
         }
     });
@@ -229,8 +229,8 @@ describe('the font files', () => {
         // The edge of a glyph's five columns and seven rows
         const frame: [number, number][] = [];
         for (const y of [900, 780, 660, 540, 420, 300, 180]) {
-            for (const x of [150, 250, 350, 450, 550]) {
-                if (y === 900 || y === 180 || x === 150 || x === 550) {
+            for (const x of [180, 300, 420, 540, 660]) {
+                if (y === 900 || y === 180 || x === 180 || x === 660) {
                     frame.push([x, y]);
                 }
             }
