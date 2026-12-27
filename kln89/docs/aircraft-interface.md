@@ -154,7 +154,7 @@ them.
 - **`L:KLN90B_HeadingInput`** takes effect at the next poll: the heading is then read, or not, from the next
   calculation on. It cannot switch on a heading that `panel.xml` did not configure: the KLN 89 takes its heading only
   inside the air data of its RS-232 input (IM 2-68), so without `Input.Airdata.IsInterfaced` and `Input.HeadingInput`
-  the heading stays off. With the heading gone, NAV 4 in HDG up draws north up, CAL 7 asks for the heading again and
+  the heading stays off. With the heading gone, NAV 4 in HDG up draws no map, CAL 7 asks for the heading again and
   the first air data page leaves its wind rows blank, each until the heading returns.
 
 ## SimVars

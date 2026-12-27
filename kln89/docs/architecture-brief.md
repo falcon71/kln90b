@@ -302,8 +302,8 @@ and [font.md](font.md) the display's.
       class by default, so every slot is a class of its own; a page that stands in for a slot names the slot's class
       (USR 0). A new page's `standIn()` may name another page to show at once (USR 1 to 3 give USR 0 while the type's
       ident has no match, the ident `0` of an empty store included), and `innerKnobWalksPages()` false stops the inner
-      knob there (USR 0). A page class's static `isAvailable(props)` takes its slot out of the knobs' walk while it is
-      false (NAV 4 in TK up without a track); a page shown stays. The APT type's slots depend on the approval, APT 8
+      knob there (USR 0). The knobs pass over no slot, NAV 4 with an empty map included (#626). The APT type's slots
+      depend on the approval, APT 8
       only on a unit approved for approaches (`aptSlots`), and the OTH type's on the configuration (`buildPageTree`,
       below); `PAGE_TREE` is the tree of a unit approved for approaches without a fuel or an air data computer. Every
       slot holds a built page: the placeholder pages went with the last one, APT 7's, in session 20.
@@ -469,9 +469,10 @@ and [font.md](font.md) the display's.
       the engine's laid leg extended across the map, and no leg of FPL 0; row 3 skips the DTK, and a row 3 on the DTK
       turns to the groundspeed, the setting with it, when NAV 4 sees OBS mode (the trainer, 2026-12-08). **Heading up**
       (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only while `indicator.isHeadingAvailable()`: the map
-      turns by the input's heading made true and draws the airplane, as in TK up. HDG kept while the heading is lost
-      draws exactly as north up (`drawnOrientation`), the setting kept, the
-      menu showing `---°`; the knob steps from it to N clockwise and to TK counter-clockwise (calls of the session).
+      turns by the input's heading made true and draws the airplane, as in TK up. **The map is empty while the
+      orientation has no direction** (`upTrue` null, #626): DTK up with nothing active, TK up without a track, HDG up
+      without a heading. The setting stays, the menu shows `---°`, and the knob steps from a HDG without a heading to N
+      clockwise and to TK counter-clockwise (calls of the session).
     - **Flight plan pages.** `FplPage.tsx` has `Fpl0Page` and `NumberedFplPage` (one class per slot,
       `NUMBERED_FPL_PAGES`), which share the list control `controls/FlightplanList.tsx` (rows by
       `controls/FlightplanRow.tsx`, the window by the pure `controls/FlightplanView.ts`, the column's texts by

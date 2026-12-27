@@ -79,14 +79,11 @@ async function nav4(options: Nav4Options = {}): Promise<{ unit: HeadlessUnit, pr
     });
     const settings = booted.props.userSettings;
     settings.getSetting('nav4Range').set(options.range ?? 10);
-    // NAV 1 counterclockwise to NAV 4, north up: TK up at rest has no track and takes NAV 4 out of the page cycle
-    // (Nav4Page.isAvailable); a NAV 4 shown stays shown when the orientation changes
-    settings.getSetting('nav4Orientation').set('N');
+    settings.getSetting('nav4Orientation').set(options.orientation ?? 'N');
+    // NAV 1 counterclockwise to NAV 4
     booted.unit.panel.inner(-1);
     await settle(booted.unit);
     expect(mainPage(booted.unit).getPage()).toBeInstanceOf(Nav4Page);
-    settings.getSetting('nav4Orientation').set(options.orientation ?? 'N');
-    await settle(booted.unit);
     return booted;
 }
 
@@ -146,14 +143,49 @@ describe('NAV 4: geometry (the KLN 89 trainer, 2026-12-08, report section 1)', (
 });
 
 describe('NAV 4: DTK up', () => {
-    it('labels face away from the aircraft at row 29, not from the middle of the map (F1; with nothing active north is up: a call of the design, 8.3)', async () => {
+    it('labels face away from the aircraft at row 29, not from the middle of the map (F1)', async () => {
         const {unit, props} = await nav4({orientation: 'DTK'});
-        // NC, 2.5 NM north: 7.25 rows above the aircraft at 29 rows to 10 NM, on row 22, below the middle row 20
-        await plan(unit, props, 'NC');
+        // A Direct To to NC, 2.5 NM north: 7.25 rows above the aircraft at 29 rows to 10 NM, on row 22, below the
+        // middle row 20
+        directTo(props, MAP_HOME, wpt('NC'));
+        await settle(unit);
         const rows = mapRows();
         expect(part(rows, 55, 21, 57, 23)).toEqual(SQUARE);
         expect(litBox(rows, (x, y) => y > 20 || x < 58)).toMatchObject({left: 59, top: 15, bottom: 19});
         expect(part(rows, 54, 27, 58, 31)).toEqual(DIAMOND);
+    });
+
+    it('nothing with nothing active, in Leg and in OBS mode, though FPL 0 has a waypoint (#626: the program of the KLN 89 trainer, 2026-12-27)', async () => {
+        const {unit, props} = await nav4({orientation: 'DTK'});
+        await plan(unit, props, 'NC');
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBe(null);
+        expect(mapRows()).toEqual(Array(40).fill(DARK));
+
+        // The unit has an OBS course, but nothing is active that it belongs to
+        unit.panel.obs();
+        await settle(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(mapRows()).toEqual(Array(40).fill(DARK));
+
+        // A Direct To gives the OBS course its waypoint, and the map is there
+        directTo(props, MAP_HOME, wpt('NC'));
+        await settle(unit);
+        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(DIAMOND);
+    });
+
+    it('turns by the OBS course in OBS mode (3-41: the course line points up; 4-37)', async () => {
+        const {unit, props} = await nav4({orientation: 'DTK'});
+        directTo(props, MAP_HOME, wpt('EB'));
+        await settle(unit);
+        // The unit reads its course from the indicator it drives
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+        coreSimEnv().sim.set('Nav OBS:1', 'degrees', 53);
+        unit.panel.obs();
+        await settle(unit);
+        expect([props.modeController.isObsModeActive(), props.modeController.getObsMag()]).toEqual([true, 53]);
+        // EB, 10 NM east, lies 37 degrees right of the course: 29 pixels away, 17 columns to the right and 23 rows up
+        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(DIAMOND);
+        expect(part(mapRows(), 72, 5, 74, 7)).toEqual(SQUARE);
     });
 });
 
@@ -650,7 +682,7 @@ describe('NAV 4: heading up (3-43; design of session 16, section 14)', () => {
         expect(part(mapRows(), 84, 28, 86, 30)).toEqual(['###', '###', '###']);
     });
 
-    it('a lost heading draws exactly as north up, with the diamond, and the setting stays HDG (a call of design 14)', async () => {
+    it('a lost heading leaves the map empty, and the setting stays HDG (#626: the program of the KLN 89 trainer, 2026-12-27, with HDG written into its memory, since it has no heading input)', async () => {
         const {unit, props} = await nav4({orientation: 'HDG', panelXml: panel});
         const sim = coreSimEnv().sim;
         sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 0);
@@ -661,10 +693,12 @@ describe('NAV 4: heading up (3-43; design of session 16, section 14)', () => {
         await settle(unit);
         expect(props.indicator.isHeadingAvailable()).toBe(false);
         expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('HDG');
-        const heldRows = mapRows();
-        // North up: EB 10 NM east is 20 columns right of the diamond at row 20
-        expect(part(heldRows, 50, 14, 62, 26)).toEqual(part(rowsOf(aircraftOnly()), 50, 14, 62, 26));
-        expect(part(heldRows, 75, 19, 77, 21)).toEqual(['###', '###', '###']);
+        expect(mapRows()).toEqual(Array(40).fill(DARK));
+        // The heading returns, and the map with it
+        sim.set('L:KLN90B_HeadingInput', 'bool', true);
+        await unit.advance(100);
+        await settle(unit);
+        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(AIRPLANE);
     });
 });
 

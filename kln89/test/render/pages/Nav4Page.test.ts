@@ -396,7 +396,7 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
         // North up: N and the arrow, the cursor on SUA
         expect(unit.screen.mapText()[3]).toBe(shifted(`N${UP}  `));
 
-        // DTK up with nothing active: dashes (a call: no DTK, as NAV 1's)
+        // DTK up with nothing active: dashes (the KLN 89 trainer, 2026-12-27)
         settings.getSetting('nav4Orientation').set('DTK');
         await unit.ticks();
         expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
@@ -1564,13 +1564,16 @@ describe("NAV 4's orientation menu with a heading input (design of session 16, s
         expect(setting.get()).toBe('TK');
     });
 
-    it('AUTO is computed again when the heading returns at rest with HDG chosen (a call of design 14)', async () => {
+    it('AUTO is computed again at rest when the heading is lost, as north up, and when it returns (calls)', async () => {
         const {unit, props} = await nav4({range: 0, panelXml: headingPanel(true)});
         const sim = coreSimEnv().sim;
-        // EB 10 NM due east: north up 5; east up it stands 10 NM straight up, so 12
+        // EB 10 NM due east: east up it stands 10 NM straight up, so 12; 5 as north up while the heading is lost
         directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
         sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await unit.ticks(4);
         props.userSettings.getSetting('nav4Orientation').set('HDG');
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
         sim.set('L:KLN90B_HeadingInput', 'bool', false);
         await unit.advance(100);
         await unit.ticks(2 * CALC_TICK);
@@ -1583,7 +1586,7 @@ describe("NAV 4's orientation menu with a heading input (design of session 16, s
         expect(props.memory.nav4.autoRangeNm).toBe(12);
     });
 
-    it('a lost heading with HDG chosen: the setting stays, the item shows dashes, the page stays available (a call of design 14)', async () => {
+    it('a lost heading with HDG chosen: the setting stays, the item shows dashes (a call of design 14)', async () => {
         const {unit, props} = await nav4({panelXml: headingPanel(true)});
         const sim = coreSimEnv().sim;
         sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 87);
@@ -1594,7 +1597,6 @@ describe("NAV 4's orientation menu with a heading input (design of session 16, s
         await unit.ticks(2 * CALC_TICK);
         expect(props.indicator.isHeadingAvailable()).toBe(false);
         expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('HDG');
-        expect(Nav4Page.isAvailable(props)).toBe(true);
         await openMenu(unit);
         expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
         expect(unit.errors).toEqual([]);
@@ -2119,7 +2121,7 @@ describe('NAV 4: ARC and the forced DTK of a DME arc (KLN 89 5-25, 5-26; the tra
     it('shows no radial while the map draws nothing: without a fix, and in TK up without a track; the scan field as before', async () => {
         const {unit, props} = await arcUnit();
         expect(corner(unit)).toBe(`  014${DEGREE}`);
-        // TK up at rest: no track, no map (the trainer, F7); NAV 4 shown stays shown
+        // TK up at rest: no track, no map (the trainer, F7)
         props.userSettings.getSetting('nav4Orientation').set('TK');
         await unit.ticks(2 * CALC_TICK);
         expect(mapRows().every(row => row === '.'.repeat(112))).toBe(true);

@@ -100,39 +100,32 @@ export function trackTrue(props: PageProps): number | null {
 }
 
 /**
- * The orientation the map draws: the setting, except HDG up without a heading, which draws exactly as north up and keeps
- * the setting (a call of design 14)
- */
-export function drawnOrientation(props: PageProps, setting: Nav4Orientation): Nav4Orientation {
-    return setting === 'HDG' && !props.indicator.isHeadingAvailable() ? 'N' : setting;
-}
-
-/**
- * The true direction that points up on the map: 0 north up; DTK up the desired track of the active leg or Direct To,
- * and north with none (a call of the design, 8.3); TK up the true track; HDG up the heading made true, north with none. Null in TK up without a track: then there is no
- * map at all
+ * The true direction that points up on the map: 0 north up; DTK up the desired track of the active leg or Direct To, or
+ * the OBS course; TK up the true track; HDG up the heading made true. Null while the orientation has no direction, and
+ * then there is no map at all: DTK up with nothing active, in OBS mode too, TK up without a track and HDG up without a
+ * heading (#626: the program of the KLN 89 trainer, 2026-12-27; it has no heading input, so HDG was written into its
+ * memory. A real KLN 89B shows the empty map at rest, its orientation not seen: the video "KLN-89B Approach
+ * programming", 05:22)
  */
 export function upTrue(props: PageProps, orientation: Nav4Orientation): number | null {
     switch (orientation) {
         case 'N':
             return 0;
         case 'DTK':
-            return props.modeController.getDtkOrObsTrue() ?? 0;
+            return props.memory.nav.activeWaypoint.getActiveWpt() === null ? null : props.modeController.getDtkOrObsTrue();
         case 'TK':
             return trackTrue(props);
         case 'HDG':
-            //Real unit: the heading input, magnetic (IM 2-68), made true at the present position (a call of design 14);
-            //without one the map draws north up
+            //Real unit: the heading input, magnetic (IM 2-68), made true at the present position (a call of design 14)
             return props.indicator.isHeadingAvailable() && props.indicator.headingGyro !== null
-                ? props.magvar.magToTrue(props.indicator.headingGyro) : 0;
+                ? props.magvar.magToTrue(props.indicator.headingGyro) : null;
     }
 }
 
 /**
- * Whether the map draws anything: not without a fix (a call of the design of session 12, 8.3) and not in TK up without a
- * track (the trainer, 2026-12-08, F7). The page shows the text that belongs to the map's drawing, the radial of `ARC`,
+ * Whether the map draws anything: not without a fix (a call of the design of session 12, 8.3) and not while the
+ * orientation has no direction (upTrue). The page shows the text that belongs to the map's drawing, the radial of `ARC`,
  * by the same condition
- * @param orientation the orientation the map draws (drawnOrientation)
  */
 export function isMapDrawn(props: PageProps, orientation: Nav4Orientation): boolean {
     return props.gps.isValid() && upTrue(props, orientation) !== null;
@@ -216,7 +209,7 @@ class Nav4PixelContext extends MapPixelContext {
  *
  * Every symbol but the aircraft has its ident as a label at the corner that faces away from the aircraft. A symbol is
  * drawn when its center is on the map, else not at all; its lines run to the edge. Nothing at all is drawn without a fix
- * (a call of the design, 8.3) and in TK up without a track (the trainer, F7).
+ * (a call of the design, 8.3) and while the orientation has no direction (upTrue, #626).
  */
 export class Nav4Map {
     private readonly ref: NodeReference<HTMLCanvasElement> = FSComponent.createRef<HTMLCanvasElement>();

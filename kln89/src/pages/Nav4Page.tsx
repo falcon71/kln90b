@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
 import {
-    ClearBox, drawnOrientation, isMapDrawn, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue,
+    ClearBox, isMapDrawn, Nav4Map, Nav4MapState, shiftedCellsBox, upTrue,
 } from "../controls/map/Nav4Map";
 import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
@@ -157,23 +157,14 @@ class MenuPrompt extends Button {
  *   still underlined, and shows the active waypoint once there is one (calls, as on the ACT pages). A blank field steps
  *   into FPL 0 from either end when the plan has waypoints, and does nothing when it has none (a call).
  *
- * **NAV 4 leaves the page cycle** while TK up has no track (`isAvailable`; the trainer, F7; design 8.3): by the map's
- * rule (`trackTrue`), a fix and a groundspeed of 2 kt or more (3-43). A NAV 4 shown stays shown.
+ * **The knobs always select NAV 4,** also while its orientation has no direction and the map is empty (`upTrue`): its
+ * status column, range, cursor and menu work, so that another orientation can be chosen (#626).
  */
 export class Nav4Page extends FourLinePage {
     readonly pageType = 'NAV';
     readonly pageNumber = 4;
     readonly children: UIElementChildren<Nav4Children>;
     readonly cursorController: CursorController;
-
-    /**
-     * Whether the knobs select NAV 4 now (PageTreeController): not in TK up without a track (the trainer, 2026-12-08,
-     * F7: at 1 and 2 kt of its SET 1, read as `0kt` and `TK ---`, the inner knob went NAV 3 to NAV 1 and the outer knob
-     * passed the NAV type; back at 10 kt). The track is the map's (`trackTrue`: a fix and 2 kt or more, 3-43)
-     */
-    public static isAvailable(props: PageProps): boolean {
-        return props.userSettings.getSetting('nav4Orientation').get() !== 'TK' || trackTrue(props) !== null;
-    }
 
     protected readonly map: Nav4Map;
     /** Display ticks until the next redraw; 0 redraws in the next one */
@@ -186,10 +177,10 @@ export class Nav4Page extends FourLinePage {
     private readonly points: [number, number][] = [];
     private readonly pointPool: [number, number][] = [[0, 0], [0, 0]];
     /**
-     * The orientation AUTO was computed in last. Only the menu of this page changes it, so a page built anew starts with
-     * the setting and does not compute AUTO for it
+     * The orientation AUTO was computed in last, null while it had no direction (drawnOrientation). Only the menu of this
+     * page changes the setting, so a page built anew starts with it and does not compute AUTO for it
      */
-    private autoOrientation: Nav4Orientation;
+    private autoOrientation: Nav4Orientation | null;
 
     private readonly row3: Nav4Row3Field;
     private readonly prompt: Button;
@@ -221,7 +212,7 @@ export class Nav4Page extends FourLinePage {
     constructor(props: PageProps) {
         super(props);
         this.map = new Nav4Map(props);
-        this.autoOrientation = drawnOrientation(props, props.userSettings.getSetting('nav4Orientation').get());
+        this.autoOrientation = this.drawnOrientation();
         const changed = () => this.mapChanged();
         this.row3 = new Nav4Row3Field(props);
         this.prompt = new MenuPrompt('Menu?', () => this.openMenu());
@@ -643,7 +634,7 @@ export class Nav4Page extends FourLinePage {
         const settings = this.props.userSettings;
         const memory = this.props.memory.nav4;
         const state = this.state;
-        state.orientation = drawnOrientation(this.props, settings.getSetting('nav4Orientation').get());
+        state.orientation = settings.getSetting('nav4Orientation').get();
         const range = settings.getSetting('nav4Range').get();
         state.range = range === 0 ? this.autoRange() : range;
         state.vor = settings.getSetting('nav4Vor').get();
@@ -651,12 +642,18 @@ export class Nav4Page extends FourLinePage {
         state.sua = memory.sua;
         state.declutter = memory.declutter;
         //`ARC` and its live radial, computed in each redraw (design of session 19b, 7.4); neither while the map draws
-        //nothing, without a fix or in TK up without a track (row 3 stays forced by shownArc alone)
+        //nothing, without a fix or without a direction of the orientation (row 3 stays forced by shownArc alone)
         this.arc = isMapDrawn(this.props, state.orientation) ? shownArc(this.props) : null;
         this.radial = this.arc === null ? null : arcRadialText(this.props, this.arc) + DEGREE;
         state.arcLabel = this.arc !== null && !this.scanShown;
         state.clearBoxes = this.clearBoxes();
         return state;
+    }
+
+    /** The orientation of the map; null while it has no direction, and the map is empty (upTrue) */
+    private drawnOrientation(): Nav4Orientation | null {
+        const orientation = this.props.userSettings.getSetting('nav4Orientation').get();
+        return upTrue(this.props, orientation) === null ? null : orientation;
     }
 
     /** The range AUTO uses, computed again when the active waypoint changed or the aircraft moves */
@@ -667,8 +664,8 @@ export class Nav4Page extends FourLinePage {
         const leg = active.getActiveLeg();
         const gps = this.props.gps;
         const moving = gps.isValid() && gps.groundspeed > 0;
-        //The drawn orientation: HDG up without a heading draws north up, and a heading that returns changes the points
-        const orientation = drawnOrientation(this.props, this.props.userSettings.getSetting('nav4Orientation').get());
+        //A heading that returns at rest in HDG up changes the points
+        const orientation = this.drawnOrientation();
         if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving
             || orientation !== this.autoOrientation) {
             memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm);
@@ -683,7 +680,8 @@ export class Nav4Page extends FourLinePage {
      * The active waypoint and the next waypoint of FPL 0, if there is one, as offsets from the aircraft in NM, right and
      * up in the map's orientation; not the next one while the active waypoint is an approach's missed approach point, so
      * that AUTO goes down to 1 NM near the MAP and stays there past it (the KLN 89 trainer, 2026-12-11, A6; design of
-     * session 19b, 7.3). None without a fix or with nothing active
+     * session 19b, 7.3). None without a fix or with nothing active. While the orientation has no direction, as north up:
+     * the empty map still shows its range (a call)
      */
     private autoPoints(): readonly [number, number][] {
         this.points.length = 0;

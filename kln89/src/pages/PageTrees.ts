@@ -42,7 +42,7 @@ import {Cal8Page} from "./Cal8Page";
 
 /**
  * The slots of a page type in the order the inner knob walks them: the class of each page, which names its type and
- * number, and may tell by a static `isAvailable` whether the knobs select it now (PageSlot)
+ * number
  */
 type Slots = readonly PageSlot[];
 

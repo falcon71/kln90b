@@ -36,6 +36,10 @@ before you change what the unit does in an area it names,** and add a decision h
   line has 16 cells, not the 14 of 3-50 (`REMARK_LINE_LENGTH`); APT 4 lists every runway, not up to five (3-48); a
   remark cleared to blank lines is kept until the list of OTH 5 deletes it. The KLN 90B followed the last two
   (#566, #567); its remark lines stay 11 characters, its screen's.
+- **The trainer's window can show an old picture; its memory is the evidence** (2026-12-27, #626): the Windows part of the
+  trainer does not repaint its window while the right part of the display is empty, so it keeps the page before. A check
+  of 2026-12-08 took that for NAV 4 leaving the page cycle in TK up without a track. The trainer's program selects
+  NAV 4 with an empty map, and so does a real KLN 89B, which the unit follows (the trainer record, 2026-12-27).
 - **What the trainer keeps over a relaunch is the unit's non-volatile memory** (the maintainer, 2026-12-09, session
   15): a value the trainer keeps between launches of the program is a user setting of the unit, one it resets is
   volatile and starts afresh at the power-on. The trainer does not model the time the unit is off, so a rule that

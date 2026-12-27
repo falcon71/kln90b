@@ -3131,7 +3131,7 @@ underline of the delete question on a numbered plan, which the check once saw ov
 where every other reading and the unit have cells 7 to 17.
 
 **No source: the calls of session 12** (design, section 12, the ledger of the build and the build). They stay as
-built until a source says otherwise: no map without a fix; DTK up with nothing active north up; AUTO with nothing
+built until a source says otherwise: no map without a fix; AUTO with nothing
 active keeping its range, and 10 NM as its first range after a power-on; with nothing active the plan's waypoints with
 their squares and labels and no legs; AUTO's vertical limits (0.9 R to choose, 1 R to keep) and its kept range (2.6 R
 horizontally, from one reading); AUTO computed again when the menu changes the orientation; the map computed once per
@@ -3146,8 +3146,7 @@ same distances from a box of one pixel; a character the map table lacks blank an
 middle of APT 3's map as the reference of its labels (KLN 90B); TK up with a fix and a track also with nothing active;
 the cross-track of row 3 clamped at 99.9, in the unit of SET 8, `--.-` without a value and its arrow cell blank; the
 groundspeed of row 3 ` --kt` without a fix and clamped at 999; the DTK of row 3 dashed with nothing active, and a
-stored choice outside the four showing the groundspeed; the menu's orientation item `---°` in DTK up with nothing
-active; the range off the cursor darkening only the cells of its text; a range off the list (a setting of another
+stored choice outside the four showing the groundspeed; the range off the cursor darkening only the cells of its text; a range off the list (a setting of another
 version) stepping from the nearest range below it and labeled in km by conversion; the declutter ended by a NAV 4
 built anew, and kept over a page pushed over NAV 4 and closed again; a NAV 4 built anew with its menu closed; keyboard
 mode on NAV 4 only by `EVT_KEYBOARD`, a click on the cells of `*CRSR*` doing nothing while row 3 is a field; the scan
@@ -3157,9 +3156,8 @@ same steps backwards, and wrapping without an off-plan target; a scanned waypoin
 index falling back to the active waypoint at once, also for D->; the scan field kept while the cursor is turned on and
 the menu opened with the knob pulled; a pull or a push under a full-screen page taken up in NAV 4's next display tick,
 and the page told nothing under one; a pulled knob that closes the Direct To page with its cursor off stepping from the
-active waypoint; NAV 4 told it shows again only after a pop of the page on top, not after the message page closes; NAV
-1 counterclockwise to NAV 3 past an unavailable NAV 4, and the knobs doing nothing when no other page or type is
-available.
+active waypoint; NAV 4 told it shows again only after a pop of the page on top, not after the message
+page closes.
 
 **No source: open trainer questions of session 12.** Worth a look when the trainer is at hand: the label of `KENW` at
 +8, -11 dots from the aircraft went down-left with down-right seemingly free (the trainer record, 2026-12-08; report
@@ -3286,8 +3284,8 @@ engines summed; OTH 7's destination arrow not flashing during the waypoint alert
 the Fuel on Board page's unit label from cell 13, and no such page at a start with the engine running, whose fuel on
 board is the aircraft's fuel; the full fuel's default the aircraft's capacity; the air data page's head- or tailwind as
 the groundspeed less the TAS (as CAL 7), its layout following the heading from tick to tick, a value too wide dashed;
-NAV 4's HDG up drawing as north up while the heading is lost, the setting kept, the item `---°`, the knob going to N
-clockwise and TK counter-clockwise, and NAV 4 staying available then; and the KLN 89 reporting the fuel keys and
+NAV 4's HDG up keeping its setting while the heading is lost, the item `---°`, the knob going to N
+clockwise and TK counter-clockwise; and the KLN 89 reporting the fuel keys and
 `BaroSource` without their computer, where the KLN 90B ignores them.
 
 **No source: the calls of session 17** (design, sections 5 to 9 and 14, the ledger of the build and the build). They

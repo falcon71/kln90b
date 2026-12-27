@@ -1341,8 +1341,8 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
   status column (UI 4), null by default: the page lists it among its children, so that the cursor stops on it and the
   page ticks it, and the column renders it; `scanPulled()` and `scanPushed()`, told when the inner knob is pulled out or
   pushed in (`EVT_SCAN`, after the core has set `props.hardware.isScanPulled`), with the cursor off or on, only to the
-  page on top and not under a full-screen page; `shownAgain()`, told when a pop leaves the page on top again (below);
-  and a static `isAvailable(props)` of the page class, which the tree asks (UI 2).
+  page on top and not under a full-screen page; and `shownAgain()`, told when a pop leaves the page on top again
+  (below).
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
   The start-up pages are the full-screen pages so far (UI 7), the Duplicate Waypoint page of the start-up (UI 10) and
   the message page (UI 13).
@@ -1393,12 +1393,8 @@ groups, the page types in the order of the bezel (`PAGE_TYPES` in `src/Screen.ts
 `movePage` steps the outer knob through the groups and wraps between OTH and APT (3-12); `moveSubpage` steps the inner
 knob through the pages of a group, and through the screens of a page of several screens, and wraps inside the group;
 in a group of one slot (ACT) it wraps the screens of that page instead.
-Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. **A page
-that is not available** is passed over: a slot is a `PageSlot`, a page class that may declare a static
-`isAvailable(props)`, which the controller asks with the props. The inner knob goes to the next available slot of the
-group, wrapping, and stays when there is none; the outer knob passes a group whose remembered page is not available,
-and stays when no other group is. A page already shown is never removed. NAV 4 is not available in TK up without a
-track (UI 9; the trainer, 2026-12-08, F7). A slot is
+Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. **The knobs
+pass over no page,** also not over NAV 4 while its map is empty (UI 9, #626). A slot (`PageSlot`, a page class) is
 found by the page's `slotClass()`, its own class unless it says otherwise: the slot that is that class or a class it
 extends. So every slot is a class of its own, and a page outside the tree that stands in for a slot names the slot's
 class (`Usr0Page` names the USR page it replaced, so the type keeps that page number). The tree shows a new page's
@@ -2268,15 +2264,16 @@ cells):
   the aircraft moves, and when the menu changes the orientation (ruling 10 of the session), not on an edit of FPL 0 at
   rest (the trainer).
 - **The orientation** (setting `nav4Orientation`, `N`, `DTK`, `TK` or `HDG`), stepped in the menu: `upTrue` of
-  `controls/map/Nav4Map.tsx` gives the true direction up, the desired track of `getDtkOrObsTrue()` in DTK up (north
-  with nothing active, a call), the true track in TK up while `trackTrue` has one (a fix and 2 kt or more, 3-43), and in
+  `controls/map/Nav4Map.tsx` gives the true direction up, the desired track of `getDtkOrObsTrue()` in DTK up while a
+  waypoint is active, the true track in TK up while `trackTrue` has one (a fix and 2 kt or more, 3-43), and in
   HDG up the input's magnetic heading made true by `props.magvar` (3-43, IM 2-68; design of session 16, section 14).
-  The menu offers `HDG` after `TK` only while `indicator.isHeadingAvailable()`. HDG kept while the heading is lost
-  draws exactly as north up (`drawnOrientation`: rotation 0, the diamond), the setting kept; the item shows `---°`, and
-  the knob, which steps only through the choices offered, goes from it to N clockwise and to TK counter-clockwise
-  (calls of the build). The aircraft is the airplane in TK and HDG up (3-43).
-  TK up without a track draws no map, and **NAV 4 leaves the page cycle** then (`Nav4Page.isAvailable`, UI 2; a NAV 4
-  shown stays shown). The menu's orientation item shows `N`, `DTK` or `TK` with the glyph `orientation-arrow` under the
+  **Without a direction it is null, and the map is empty** (`isMapDrawn`, #626; the trainer record, 2026-12-27): DTK up
+  with nothing active, in OBS mode too, TK up without a track, HDG up without a heading. The page is selected and works
+  as always then, with its status column, the range, the cursor and the menu, and the setting stays; AUTO computes its
+  range as north up (a call) and again when the direction returns (`Nav4Page.drawnOrientation`).
+  The menu offers `HDG` after `TK` only while `indicator.isHeadingAvailable()`. For a HDG kept while the heading is lost
+  the item shows `---°`, and the knob, which steps only through the choices offered, goes from it to N clockwise and to
+  TK counter-clockwise (calls of the build). The aircraft is the airplane in TK and HDG up (3-43). The menu's orientation item shows `N`, `DTK` or `TK` with the glyph `orientation-arrow` under the
   cursor, else the magnetic DTK or track with the degree sign, `---°` without one.
 - **The map** (`controls/map/Nav4Map.tsx`): a grid of 112 by 40 lit pixels of the core's drawing (`klncore/src/map/`,
   #577), over dot columns 49 to 160 and all 40 dot rows, and a canvas of 560 by 200 panel pixels (`.nav4-map`, in the
@@ -3154,7 +3151,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`pages/FplPage.test.ts`), the make-room question (`pages/FplMakeRoomPage.test.ts`), the waypoint type page
   (`pages/WaypointTypePage.test.ts`), the ACT pages (`pages/ActPage.test.ts`) and SET 4 (`Set4Page.test.ts`); NAV 4's
   map dot by dot (`pages/Nav4Map.test.ts`) and its page, the range, the menu, the declutter, status row 3, the cursor,
-  the scan and what is kept (`pages/Nav4Page.test.ts`), and a page that is not available (`PageSelection.test.ts`);
+  the scan and what is kept (`pages/Nav4Page.test.ts`), and its selection with an empty map (`PageSelection.test.ts`);
   the mode field (`ModeField.test.ts`), the OBS button with its cursor on the pages (`ObsMode.test.ts`), the reach of a
   manual variation (`Magvar.test.ts`), the messages of the modes and the variation (`ModeMessages.test.ts`), and SET 2's
   `Mag Var` (`Set2Page.test.ts`); the ALT button and the ALT pages cell by cell in each state and unit
@@ -3494,8 +3491,7 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   showed only as dashes, from the guide's figures in the widths of the trainer's dashes; the fuel pages' groundspeed
   threshold, the engine's 2 kt of an ETE; the curve of the brightness, the maintainer's tuning in the sim, not the
   guide's; a bus voltage of 0 V as no reading; the engine-running fuel on board from the aircraft's fuel; the end of
-  SET 3 at `Data Loader Not Ready`, whose place on the screen is a call; NAV 4's HDG up drawing north up while the
-  heading is lost. The calls of session 16 are listed in the roadmap.
+  SET 3 at `Data Loader Not Ready`, whose place on the screen is a call. The calls of session 16 are listed in the roadmap.
 - Session 18 (its design and the ledger of its build): APT 8's order, the approaches to a runway first and then the
   circling ones, each part alphabetical (ruling R6); the circling DME names `VOR/D-` and `NDB/D-`; the from mark of
   FPL 0's leg on the header's row; the room question asked again with a new count (R7); the suffix of an ident of five

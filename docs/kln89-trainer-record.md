@@ -3135,3 +3135,24 @@ passes of October 2026; report:
 - **The cross track of a turn of no size stays the distance to the waypoint until the turn ends,** also after the waypoint changed (#624; high). It
   corrects the reading of 2026-10-20 in #406 and agrees with 2026-11-30.
 - Outcome: the design `docs/superpowers/specs/2026-12-26-614-on-course-design.md`.
+
+**2026-12-27, NAV 4 without a direction, and the window that is not repainted (#626)** (an agent check on the local KLN 89
+trainer with hidden instances: the page variables and the text buffer in the program's memory beside the picture of the window, the
+program read with the disassembler, and a temporary copy of the program with one condition of its painter disabled.) **It corrects
+"NAV 4 drops out of the page cycle" of 2026-12-08 (session 12, F7) and the "trainer defect" of NAV 4 in DTK up of 2026-12-09.**
+- **NAV 4 is selected in TK up without a track** (high): with both knobs, both ways, the program is on NAV 4 with the distance, the
+  ident, the mode, `>  0kt` and the range in its text buffer, and an empty map. The code that steps the pages has rules for pages of
+  APT and OTH that can be missing, and none for NAV 4 (read).
+- **Only the window keeps the page before** (high): the painter of the trainer's Windows part returns without painting while the
+  text columns 11 to 22 of the display's upper 32 dot rows are empty. The page that seemed to be skipped took a click of the knob each
+  time. With this condition disabled the window shows NAV 4 with its empty map. CRSR shows the page in the unchanged trainer too,
+  because `Menu?` reaches column 11.
+- **A real KLN 89B, ORS 02, at rest does the same:** the video "KLN-89B Approach programming" goes with the inner knob from NAV 3 to
+  NAV 4 at 05:22 and at 10:01, with `0kt`, the range `5` and an empty map, without the aircraft. The orientation is not shown.
+- **The map is empty while the orientation has no direction** (high for DTK and TK): TK up without a track, also with a Direct To or in OBS
+  mode; DTK up with nothing active, in Leg and in OBS mode, while a Direct To or its OBS course gives a map. HDG up without a
+  heading is empty as well (medium: the trainer has no heading input and does not offer HDG, so the setting was written into its memory).
+- **Back on NAV 4 after a Direct To** (high): ENT on the Direct To made from an empty NAV 4 returns to NAV 4, as in the video at 06:14.
+- Outcome: #626, fixed for the KLN 89. The KLN 90B passes over no page; its maps are empty in TK up without a track and in HDG up
+  without a heading, and north up in DTK up without a desired track, which was left open. Readings of the window before
+  2026-12-18 that found a page or a click ignored may have the same cause.
