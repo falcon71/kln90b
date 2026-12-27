@@ -3425,8 +3425,8 @@ the step beneath, whose cursor is on, takes the knob.
 
 **No source: open trainer questions of session 20.** The trainer cannot answer them: its data base has no SID and one
 STAR, TRUDO1 at KMKE, without transitions, so `APT+7`, a SID's screens, a transition list and an approach to another
-airport standing for the STAR's were never seen; and it crashes at the ENT that deletes a STAR's last remaining row,
-so what the header does then is the question of #592, for a pilot with a real unit.
+airport standing for the STAR's were never seen. What the header does when a STAR's last remaining row is deleted, where
+the trainer crashes, is settled from its program (2026-12-27, #592).
 
 **No source: the calls of session 21** (design, sections 5 to 9, the ledger of the build and the build). They stay as
 built until a source says otherwise: during a Direct To to a waypoint of FPL 0 plan 0 keeps the Leg window around the

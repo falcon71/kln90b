@@ -192,7 +192,7 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   trainer, 2026-12-15, #603): on the start of an arc that begins a STAR it asks `MOVE? ` (#509), and any other start fix
  *   and every end fix refuse with `Invald` / `Del`, so that CLR on a waypoint never takes an arc apart. The last row of a
  *   procedure takes its header with it, since a header stands only in front of a procedure's first leg (#592; the
- *   maintainer's ruling, 2026-12-11: the real unit is not known).
+ *   trainer's program, 2026-12-27).
  */
 export class FlightplanList implements MultiStopField {
     /** The rows are the list's own and ticked by it, so that no walk order matters */

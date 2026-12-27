@@ -689,7 +689,7 @@ describe('deleting a waypoint of a STAR (design of session 20, section 8.4; the 
         expect(unit.errors).toEqual([]);
     });
 
-    it('deleting every row of the STAR leaves no header; the cursor on KMKE after the last (#592, the maintainer\'s ruling: a call, the trainer crashed, F8)', async () => {
+    it('deleting every row of the STAR leaves no header; the cursor on KMKE after the last (#592; the trainer, 2026-12-27)', async () => {
         const {unit, props} = await starUnit();
         await press(unit, 'crsr');
         await walkTo(unit, '3');
@@ -702,6 +702,177 @@ describe('deleting a waypoint of a STAR (design of session 20, section 8.4; the 
         expect(pageRows(unit)).not.toContain(TRUDO1_HEADER);
         expect(pageRows(unit).some(row => row.substring(1, 8) === ' 3:KMKE')).toBe(true);
         expect(await allStops(unit)).toEqual(['1', 'label', '2', '3', '4']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The trainer, 2026-12-27: its program clears the procedure with its last waypoint, so the header goes and the cursor is on
+// the row that followed. The unchanged trainer crashes at that ENT; the readings come from a copy with the one wrong length
+// corrected (docs/kln89-trainer-record.md)
+describe('deleting the last remaining waypoint of a SID or STAR (#592; the trainer, 2026-12-27)', () => {
+    /** FPL 0 shown with the cursor on: the waypoints of `front`, TRUDO1 on runway 01L, the waypoints of `behind` */
+    async function trudo1Unit(front: (w: World) => Facility[], behind: (w: World) => Facility[], position?: (w: World) => Position) {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world, position === undefined ? {} : {position: position(world)});
+        setFlightplan(props, 0, [...front(world), ...behind(world)]);
+        insertLegs(props, front(world).length, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        return {unit, props, world};
+    }
+
+    /** Deletes the first row of FPL 0 that holds the ident: CLR, ENT */
+    async function remove(unit: HeadlessUnit, props: PageProps, ident: string): Promise<void> {
+        const row = String(props.memory.flightplans[0].getLegs().findIndex(leg => leg.wpt.icaoStruct.ident === ident) + 1);
+        await walkTo(unit, 'mode', -1);
+        await walkTo(unit, row);
+        await press(unit, 'clr');
+        expect(pageRows(unit).some(r => r.startsWith(`Del ${ident.padEnd(5)} ?`))).toBe(true);
+        await press(unit, 'ent');
+        await unit.ticks(CALCULATION);
+    }
+
+    /** Deletes the rows of TRUDO1 but TRUDO, whose header is still there then */
+    async function leaveTrudo(unit: HeadlessUnit, props: PageProps): Promise<void> {
+        for (const ident of ['CAPPY', 'BUKKI', 'MATRU', 'VEENA']) {
+            await remove(unit, props, ident);
+        }
+        expect(plan(props).filter(leg => leg.startsWith('T'))).toEqual(['TTRUDO']);
+        expect(pageRows(unit).some(row => row.includes('TRUDO1-STAR'))).toBe(true);
+    }
+
+    function active(props: PageProps) {
+        const aw = props.memory.nav.activeWaypoint;
+        return {
+            from: aw.getFromWpt()?.icaoStruct.ident ?? null, to: aw.getActiveWpt()?.icaoStruct.ident ?? null,
+            idx: aw.getActiveFplIdx(), directTo: aw.isDctNavigation(),
+        };
+    }
+
+    const NOTHING_ACTIVE = {from: null, to: null, idx: -1, directTo: false};
+    const EMPTY = ' '.repeat(16);
+
+    it('the from waypoint of the only leg: nothing is active, and the screen is the one after DELETE STAR?', async () => {
+        const {unit, props} = await trudo1Unit(() => [], w => [w.kmke]);
+        await leaveTrudo(unit, props);
+        expect(active(props)).toMatchObject({from: 'TRUDO', to: 'KMKE'});
+        await remove(unit, props, 'TRUDO');
+        expect(plan(props)).toEqual([':KMKE']);
+        expect(active(props)).toEqual(NOTHING_ACTIVE);
+        expect(cursorAt(unit)).toBe('1');
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KMKE'), blankEndRow(2), EMPTY, EMPTY]);
+
+        const whole = await trudo1Unit(() => [], w => [w.kmke]);
+        await walkTo(whole.unit, 'mode', -1);
+        await walkTo(whole.unit, 'CHANGE STAR?');
+        await press(whole.unit, 'clr');
+        await press(whole.unit, 'ent');
+        await whole.unit.ticks(CALCULATION);
+        await press(whole.unit, 'crsr');
+        expect(plan(whole.props)).toEqual([':KMKE']);
+        expect(pageRows(whole.unit)).toEqual(pageRows(unit));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the active waypoint: the leg from the waypoint in front of the STAR to the one behind it becomes active', async () => {
+        const {unit, props} = await trudo1Unit(w => [w.bae], w => [w.kmke], w => pointBefore(at(w.bae), at(w.trudo), 10));
+        await leaveTrudo(unit, props);
+        expect(active(props)).toEqual({from: 'BAE', to: 'TRUDO', idx: 1, directTo: false});
+        await remove(unit, props, 'TRUDO');
+        expect(plan(props)).toEqual([':BAE', ':KMKE']);
+        expect(active(props)).toEqual({from: 'BAE', to: 'KMKE', idx: 1, directTo: false});
+        expect(cursorAt(unit)).toBe('2');
+        await press(unit, 'crsr');
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(labelRow(LEG_FROM, 1, 'BAE'));
+        expect(rows[1].substring(0, 8)).toBe(`${LEG_TO} 2:KMKE`);
+        expect(rows.slice(2)).toEqual([blankEndRow(3), EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('during a Direct To to the airport behind the STAR: the Direct To stays on it, one number lower', async () => {
+        const {unit, props, world} = await trudo1Unit(w => [w.bae], w => [w.kmke]);
+        directTo(props, HOME, world.kmke);
+        await leaveTrudo(unit, props);
+        expect(active(props)).toMatchObject({to: 'KMKE', idx: 2, directTo: true});
+        await remove(unit, props, 'TRUDO');
+        expect(plan(props)).toEqual([':BAE', ':KMKE']);
+        expect(active(props)).toMatchObject({to: 'KMKE', idx: 1, directTo: true});
+        await press(unit, 'crsr');
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(labelRow(' ', 1, 'BAE'));
+        expect(rows[1].substring(0, 8)).toBe('\u25B6 2:KMKE');
+        expect(rows.slice(2)).toEqual([blankEndRow(3), EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('during a Direct To to that waypoint: the Direct To goes on outside the plan', async () => {
+        const {unit, props, world} = await trudo1Unit(w => [w.bae], w => [w.kmke]);
+        directTo(props, HOME, world.trudo);
+        await leaveTrudo(unit, props);
+        expect(active(props)).toMatchObject({to: 'TRUDO', idx: 1, directTo: true});
+        await remove(unit, props, 'TRUDO');
+        expect(plan(props)).toEqual([':BAE', ':KMKE']);
+        expect(active(props)).toMatchObject({to: 'TRUDO', idx: -1, directTo: true});
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'BAE'), fplRow(' ', 2, 'KMKE', '----'), blankEndRow(3), EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with nothing else in the plan: FPL 0 is empty, the cursor on its blank first row', async () => {
+        const {unit, props} = await trudo1Unit(() => [], () => []);
+        await leaveTrudo(unit, props);
+        await remove(unit, props, 'TRUDO');
+        expect(plan(props)).toEqual([]);
+        expect(active(props)).toEqual(NOTHING_ACTIVE);
+        expect(cursorAt(unit)).toBe('1');
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual(['  1:_____   >Dis', EMPTY, EMPTY, EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a waypoint the pilot inserted into the STAR holds the header until it is deleted as the last one', async () => {
+        const {unit, props} = await trudo1Unit(() => [], w => [w.kmke]);
+        const first = props.memory.flightplans[0].getLegs()[0];
+        insertLegs(props, 0, [{...first, wpt: testFacility('ADAME')}]);
+        await unit.ticks(CALCULATION);
+        await leaveTrudoAndInserted(unit, props);
+        await remove(unit, props, 'ADAME');
+        expect(plan(props)).toEqual([':KMKE']);
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KMKE'), blankEndRow(2), EMPTY, EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** Deletes every published waypoint of TRUDO1, so that only the inserted ADAME is left under the header */
+    async function leaveTrudoAndInserted(unit: HeadlessUnit, props: PageProps): Promise<void> {
+        for (const ident of ['CAPPY', 'BUKKI', 'MATRU', 'VEENA', 'TRUDO']) {
+            await remove(unit, props, ident);
+        }
+        expect(plan(props)).toEqual(['TADAME', ':KMKE']);
+        expect(pageRows(unit).some(row => row.includes('TRUDO1-STAR'))).toBe(true);
+    }
+
+    it('the last waypoint of a SID takes the header of the SID with it', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kugn, world.bae]);
+        insertLegs(props, 1, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        for (const ident of ['LEESR', 'KENOS', 'DAREN']) {
+            await remove(unit, props, ident);
+        }
+        expect(plan(props)).toEqual([':KUGN', 'SRW05', ':BAE']);
+        expect(pageRows(unit)).toContain(KENOS3_HEADER);
+        await remove(unit, props, 'RW05');
+        expect(plan(props)).toEqual([':KUGN', ':BAE']);
+        expect(cursorAt(unit)).toBe('2');
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KUGN'), fplRow(' ', 2, 'BAE', '----'), blankEndRow(3), EMPTY]);
         expect(unit.errors).toEqual([]);
     });
 });

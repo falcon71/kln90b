@@ -1078,3 +1078,55 @@ describe('FlightplanList, the SID and STAR headers (characterization)', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+// The KLN 89 trainer, 2026-12-27: its program clears the procedure with its last waypoint, so the header goes and the cursor is
+// on the row that followed (docs/kln89-trainer-record.md). The KLN 90B's guide does not say (6-23, 6-24)
+describe('FlightplanList, the last remaining waypoint of a SID or STAR deleted (#592)', () => {
+    it.each([
+        {name: 'STAR', page: 2, enters: 2, header: 'ARR1-\u00C6', legs: ['TRNAA', 'SIDAB'], followed: 'KPRC'},
+        {name: 'SID', page: 1, enters: 4, header: 'DEP1-SID', legs: ['SIDAA', 'SIDAB', 'TRNAA'], followed: 'KOTH'},
+    ])('takes the header of the $name with it, the cursor on the row that followed', async ({page, enters, header, legs, followed}) => {
+        const w = sidStarWorld({sids: ['DEP1'], stars: true});
+        const koth = airport('KOTH', w.position.lat + 0.5, w.position.lon); //behind KPRC, so that a row follows the SID too
+        const unit = await bootUnit({...w, facilities: [...w.facilities, koth], storage: savedFlightplan(0, [w.facilities[1], w.facilities[0], koth])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', page);
+        await unit.panel.cursor('R');
+        for (let i = 0; i < enters; i++) {
+            await unit.panel.ent();
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+        const procedure = () => unit.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.procedure !== undefined).map(leg => leg.wpt.icaoStruct.ident);
+        const loaded = procedure();
+        expect([...loaded].sort()).toEqual([...legs].sort()); // Precondition
+        const others = fplIdents(unit).filter(ident => !loaded.includes(ident));
+        expect(others).toEqual(['ENRAA', 'KPRC', 'KOTH']); // Precondition
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+
+        for (const ident of loaded.slice(1).reverse()) {
+            await unit.panel.cursorTo('L', ident);
+            await unit.panel.clr();
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(500);
+        }
+        expect(procedure()).toEqual([loaded[0]]);
+        expect(left().some(row => row.includes(header))).toBe(true);
+        expect(fplIdents(unit)[fplIdents(unit).indexOf(loaded[0]) + 1]).toBe(followed); // Precondition
+
+        await unit.panel.cursorTo('L', loaded[0]);
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit)).toEqual(others);
+        expect(left().some(row => row.includes(header))).toBe(false);
+        expect(unit.panel.focused('L').text.trim()).toBe(followed);
+        expect(unit.errors).toEqual([]);
+    });
+});
