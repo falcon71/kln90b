@@ -411,6 +411,19 @@ describe('FlightplanList, a deletion made with the page scrolled down (#319)', (
         expect(unit.errors).toEqual([]);
     });
 
+    // The KLN 89 trainer, 2026-12-28 (the report, D.1); the KLN 89 kept the scrolled view here
+    it('shows a scrolled numbered plan from its start under DELETE FPL?, and also after it (#648)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await unit.panel.cursor('L'); // the cursor off
+        const rows = ['  1:FX1AA  ', '  2:FX2AA  ', '  3:FX3AA  ', '  4:FX4AA  ', '  8:FX8AA  '];
+
+        await unit.panel.clr();
+        expect(left()).toEqual(['DELETE FPL?', ...rows]);
+        await unit.panel.clr();
+        expect(left()).toEqual(['USE? INVRT?', ...rows]);
+        expect(unit.errors).toEqual([]);
+    });
+
     // The KLN 89 trainer, 2026-12-28 (the report, A.5), read for a STAR; the deletion of an approach was not read
     it('keeps the top row when DELETE APR? removes the approach (#647)', async () => {
         const w = approachWorld();

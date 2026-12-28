@@ -491,7 +491,8 @@ describe('the list rows under Delete FPL? on FPL 0 (the trainer, Q8)', () => {
         ]);
     });
 
-    it('FPL 0 with leg 19 to 20 in three rows shows 18 to 20, clamped at the end', async () => {
+    //The report of 2026-12-28, D: the rows under the question start at waypoint 1, whatever leg is active (#648)
+    it('FPL 0 with leg 19 to 20 shows waypoint 1 under the question, and 17 to 20 after it', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         for (let i = 0; i < 18; i++) {
             props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
@@ -501,11 +502,14 @@ describe('the list rows under Delete FPL? on FPL 0 (the trainer, Q8)', () => {
         await clr(unit);
         expect(pageRows(unit)).toEqual([
             'Delete FPL?     ',
-            labelRow(' ', 18, 'TRA'),
-            fplRow(LEG_FROM, 19, 'ZUE', ''),
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', ''),
             fplRow(LEG_TO, 20, 'ADAME', whole(toGo(TWENTY, 19, 19))),
         ]);
-        expect(list.topRowIdx()).toBe(17);
+        expect(list.topRowIdx()).toBe(0);
+
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
     });
 });
 
@@ -2880,7 +2884,8 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         expect(unit.errors).toEqual([]);
     });
 
-    it.fails('`Delete FPL?` gives up the scrolled view (#648)', async () => {
+    //The report of 2026-12-28, D
+    it('`Delete FPL?` gives up the scrolled view (#648)', async () => {
         const unit = await scrolledUnit();
         unit.panel.crsr();
         await unit.ticks();
@@ -2888,5 +2893,94 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         expect(numbers(unit)).toEqual(['', '1', '2', '5']);
         await clr(unit);
         expect(numbers(unit)).toEqual(['1', '2', '3', '5']);
+    });
+
+    /** Twenty waypoints in FPL 0 with leg 11 to 12 active, the page shown with the cursor off */
+    async function middleLeg(): Promise<HeadlessUnit> {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 10; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['11', '12', '13', '20']);
+        return unit;
+    }
+
+    /** The cursor scrolls the page from there to the plan's start and goes off */
+    async function scrollToStart(unit: HeadlessUnit): Promise<void> {
+        await cursorOnLabel(unit);
+        await walk(unit, -11);
+        expect(cursorAt(unit)).toBe('1');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    }
+
+    //The report of 2026-12-28, D.1: leg 11 to 12 of 20
+    it('`Delete FPL?` shows the plan from its start, and dropped in any way the view is the automatic one (#648)', async () => {
+        const unit = await middleLeg();
+        const drops: [string, () => void][] = [
+            ['CLR', () => unit.panel.clr()],
+            ['CRSR', () => unit.panel.crsr()],
+            ['outer right', () => unit.panel.outer(1)],
+            ['outer left', () => unit.panel.outer(-1)],
+            ['inner right', () => unit.panel.inner(1)],
+            ['inner left', () => unit.panel.inner(-1)],
+        ];
+        for (const [name, drop] of drops) {
+            await scrollToStart(unit);
+            await clr(unit);
+            expect(pageRows(unit)[0], name).toBe('Delete FPL?     ');
+            expect(numbers(unit), name).toEqual(['', '1', '2', '20']);
+            drop();
+            await unit.ticks();
+            expect(numbers(unit), name).toEqual(['11', '12', '13', '20']);
+        }
+        //Without a scroll the question shows the same rows
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['11', '12', '13', '20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('`Delete FPL?` asked and dropped within one display tick gives up the scrolled view all the same (#648)', async () => {
+        const unit = await middleLeg();
+        await scrollToStart(unit);
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['11', '12', '13', '20']);
+    });
+
+    //The report of 2026-12-28, "Delete FPL? during a Direct To to waypoint 1": the question's rows start at waypoint 1,
+    //without the empty row, which is back after it
+    it('`Delete FPL?` during a Direct To to waypoint 1 shows no empty row above it (#648)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 5));
+        directTo(props, HOME, wpt('ZCD12'));
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['', '1', '2', '5']);
+        expect(pageRows(unit)[0]).toContain('>Dis');
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '5']);
+        expect(pageRows(unit)[1]).toContain('>Dis');
+        expect(pageRows(unit)[1]).toContain('1:ZCD12');
+    });
+
+    //The report of 2026-12-28, D.1: a numbered plan
+    it('`Delete FPL?` on a scrolled numbered plan shows its start, and so does the header after it (#648)', async () => {
+        const {unit} = await numberedScrolled();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['', '4', '5', '6']);
+        await clr(unit);
+        expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
+        expect(numbers(unit)).toEqual(['', '1', '2', '5']);
+        await clr(unit);
+        expect(pageRows(unit)[0]).toBe('Use? Inverted?  ');
+        expect(numbers(unit)).toEqual(['', '1', '2', '5']);
     });
 });

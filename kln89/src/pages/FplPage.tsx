@@ -412,6 +412,8 @@ export abstract class FplPage extends FourLinePage {
         }
         const header = this.children.get('header');
         header.ask();
+        //Also here and not only in the tick: the question may be dropped again before the next display tick
+        this.children.get('list').setDeleteQuestion(true);
         this.cursorController.setCursorActive(true);
         //Onto the question also in OBS mode, where the cursor turned on starts on the course (design of session 13, 8.2).
         //Not when it is there already: the cursor leaving the header drops the question
@@ -440,10 +442,16 @@ export abstract class FplPage extends FourLinePage {
         );
     }
 
-    /** The list's rows follow the question before the header and the list tick, so that both show it in the same tick */
+    /**
+     * The list's rows and its view follow the question before the header and the list tick, so that both show it in the
+     * same tick
+     */
     override tick(blink: boolean): void {
         super.tick(blink);
-        this.children.get('list').setRows(this.children.get('header').question ? 3 : this.rows);
+        const question = this.children.get('header').question;
+        const list = this.children.get('list');
+        list.setRows(question ? 3 : this.rows);
+        list.setDeleteQuestion(question);
     }
 }
 

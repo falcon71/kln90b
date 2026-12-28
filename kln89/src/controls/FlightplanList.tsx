@@ -151,6 +151,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   the list keeps the active leg's instance and whether it was a Direct To from the moment the cursor scrolled, and a
  *   difference in a display tick with the cursor off returns it to the view that follows the active leg (D7.2; a ruling
  *   of the plan). While the cursor is on, the view stays where it is.
+ * - **`Delete FPL?`** (the trainer, 2026-12-28; #648): under the page's question the rows start at the plan's first item,
+ *   also with a leg active or a Direct To to waypoint 1, and a scrolled view is given up: once the question is gone, the
+ *   view is the one of a page newly shown.
  * - **Entering a waypoint** (4-2, 4-5; design 7.4): the inner knob, or a key in keyboard mode, on the blank end position
  *   or a waypoint row opens an entry row there, the rows after it one number on and dashed while it is open; its ident
  *   field is one WaypointEditor of the list, with the fill-in, the approval, the Duplicate Waypoint page and the creation
@@ -223,6 +226,8 @@ export class FlightplanList implements MultiStopField {
      * deletion, which kept the scrolled view)
      */
     private marked = false;
+    /** Whether the page asks `Delete FPL?`, under which the view starts at the plan's first item (setDeleteQuestion) */
+    private deleteQuestion = false;
     /** The cursor's stop: LABEL, or a position of the sequence */
     private stop: number = 0;
     /** The column's values; flightplanColumn reuses its objects */
@@ -276,6 +281,18 @@ export class FlightplanList implements MultiStopField {
      */
     public setRows(rows: 3 | 4): void {
         this.rows = rows;
+    }
+
+    /**
+     * While the page asks `Delete FPL?`, the view starts at the plan's first item. Asking gives up a scrolled view at
+     * once, so that it is gone also when the question is dropped again before the next display tick (the trainer,
+     * 2026-12-28; #648)
+     */
+    public setDeleteQuestion(asked: boolean): void {
+        this.deleteQuestion = asked;
+        if (asked) {
+            this.held = null;
+        }
     }
 
     /** The list rows: 3 under a header, 4 without one */
@@ -684,6 +701,12 @@ export class FlightplanList implements MultiStopField {
                 return;
             }
             this.held = null;
+        }
+        if (this.deleteQuestion) {
+            //No empty row of a Direct To to waypoint 1; a header that starts the plan is on the top row
+            this.top = hasLeadingEmpty(this.items(), false) ? 1 : 0;
+            this.leadingEmpty = false;
+            return;
         }
         if (this.options.autoView === 'firstWaypoints') {
             this.top = 0;

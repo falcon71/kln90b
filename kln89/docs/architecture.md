@@ -2112,7 +2112,8 @@ cells):
   in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off (`FplPage.obsToLeg`, the trainer).
   **CLR with the cursor off** asks `Delete FPL?`
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
-  ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off.
+  ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the
+  plan's first item, and a scrolled view is given up (the list's `setDeleteQuestion`; the trainer, 2026-12-28; #648).
 - **The header** (`FplHeader`, a `MultiStopField`): on a numbered plan `Copy FPL 0?` while it is empty (ENT copies
   FPL 0's en route waypoints, `Flightplan.load`), else the two stops `Use?` and `Use? Inverted?` (ENT copies the plan
   into FPL 0, `load` or `loadInverted`, calls `ModeController.onFpl0Replaced()` and shows FPL 0 with the cursor off);
