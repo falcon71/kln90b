@@ -510,3 +510,38 @@ Runs Z1 at rest; Z3, Z3b, Z3c and Z4 flown, 150 kt toward 2:OSH, no turn anticip
 5. Whether the active waypoint is reached by a leg or by a Direct To was not tested as a thing of its own, since a Direct To cannot be made without leaving the page.
 
 **It would be contradicted by:** rows that move while the cursor is on the course, on `Leg` or on a row without a click; a cursor off that sets the view anew although waypoint, alert and mode are those of the last cursor off (with a page that runs, see Z3c.p3); a cursor off after a mode change, or after the start of an alert that still lasts, that keeps the scrolled rows; an OBS key with the cursor off and the course readable (O2) or back to Leg (5) that keeps them.
+
+### OBS OBS, and `Delete FPL?` under the Direct To page
+
+Runs AA1 (OBS OBS, course not readable), AA3 (the same from the state OBS OBS leaves), AA4, AA5 (course readable, by the memory flag), AA2 (`Delete FPL?`). Words as in the section before: scrolled = `5:STE / 6:AUW / 7:GRB / 8:_____`, anew = `1:BAE / 2:OSH / 3:C29 / 7:GRB`.
+
+**What OBS OBS leaves behind** (all runs): in cell 7 of FPL 0 the arrow (20 86 20 20) as for a Direct To, no FROM; but on NAV 1 `> OSH` with the arrow alone (cells 14, 15: 20 86), where a real Direct To has its symbol before the arrow (85 86) and a leg shows `BAE > OSH`. So it is a third state, neither the leg nor the Direct To, called "to OSH only" here.
+
+| course | active before | cursor when OBS OBS is pressed | cursor after the second OBS | rows then | after CRSR off | runs |
+|---|---|---|---|---|---|---|
+| not readable | plan leg 1-2 | on row 8 | OFF (by the key) | **anew** | - | 2, high |
+| not readable | plan leg 1-2 | off | off (the first OBS had put it on the course) | **anew** | - | 2, high |
+| not readable | Direct To 2 | on row 8; off | off | **anew** | - | 2 each, high |
+| not readable | "to OSH only", so that NOTHING differs afterwards | on row 8; off | off | **anew** | - | 6 and 5, high |
+| readable | "to OSH only", nothing differs afterwards | on row 8 | on row 8 | scrolled | **scrolled** | 6, high |
+| readable | the same, OBS pressed once (mode OBS at the cursor off) | on row 8 | on row 8 | scrolled | **anew** | 6, high |
+| readable | the same, OBS not pressed | on row 8 | on row 8 | scrolled | scrolled | 6, high |
+| readable | **plan leg 1-2, "to OSH only" afterwards** | on row 8 | on row 8 | scrolled | **anew** | 6, high |
+| readable | **Direct To 2, "to OSH only" afterwards** | on row 8 | on row 8 | scrolled | **anew** | 6, high |
+
+- **The kind of guidance counts by itself:** with the same waypoint, the same number, the same mode and no alert, leg against "to OSH only" and Direct To against "to OSH only" set the view anew. A leg against a real Direct To was not read directly; both differ from the third state.
+- **The mode counts by itself** ("to OSH only", OBS pressed once). The cases 5b and 6 of the table before do not show that alone, because the kind changes there too.
+- **The OBS key that ends OBS mode and turns the cursor off sets the view anew in any case,** also when nothing differs (11 of 11). That contradicts what I had named as a contradiction of the rule, so the rule needs an exception. A possible reason: the page is drawn once with the cursor off while the mode is still OBS, and then again in Leg mode, which are two changes. Not proven.
+
+**`Delete FPL?`, then the Direct To page** (AA2, 2 runs each; high). Active waypoint 4:FAH, once as leg 3-4 and once as a Direct To; FPL 0 scrolled to `5 / 6 / 7 / 8:_____`, cursor off; CLR: `[Delete FPL?] / 1:BAE / 2:OSH / 7:GRB`; D-> (it offers `FAH`).
+
+| back by | rows | cursor |
+|---|---|---|
+| CLR CLR; NRST NRST; MSG MSG; CRSR and one click right | **`3:C29 / 4:FAH / 5:STE / 7:GRB`**, the view on the active waypoint, the question gone | **off** |
+| without D->: NRST NRST; MSG MSG | the same | **off** |
+
+- So the question goes under every cover, and its cursor with it, unlike `DELETE STAR?` (stays) and `Del XXXXX ?` (the question goes, the cursor stays on the row).
+- One click right on the Direct To page with its cursor off showed FPL 0 and did not turn the page to CAL 1 (4 of 4), unlike with FPL 0's cursor off and no question (CAL 1): the click was used up by dropping the question.
+
+**The rule, corrected (interpretation):** the page remembers from its last drawing with the cursor off (1) the active waypoint's number, (2) the kind of guidance: leg, Direct To, or to the waypoint only, (3) alert or none, (4) the mode. It compares all four while the cursor is off and when CRSR turns it off; any difference sets the view anew.
+Independently of the comparison the view is set anew by: showing or uncovering the page with the cursor off, dropping `Delete FPL?` by any key or cover, and the OBS key where it turns the cursor off.

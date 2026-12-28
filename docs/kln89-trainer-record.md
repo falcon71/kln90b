@@ -3280,8 +3280,8 @@ included. The rows and the run counts are in [the report](kln89-trainer-data/202
   CRSR lands on the label beside it.
 - **The cursor going off leaves the view, or the view goes to the active leg** (high on the readings): the row in front of the active waypoint
   on top, but no further down than what puts the last waypoint in the bottom row. It left the view where nothing had changed and went to the
-  leg after the plan was built under the cursor. What decides between the two, the active waypoint, the alert and the mode, is in the block on
-  cell 7 below.
+  leg after the plan was built under the cursor. What decides between the two, the active waypoint, the kind of guidance, the alert and the
+  mode, is in the block on cell 7 below.
 - **A later reading of that view** (high; the report's "Cursor off, addition"): the limit holds with a procedure's header in front of the active
   waypoint too, by a leg and by a Direct To. The row in front of the active waypoint can be the fence `*NO WPT SEQ`, which then takes the top
   row. A header between the from and the to waypoint has the middle piece of the leg symbol in cell 7. No approach of the trainer's data ends
@@ -3313,17 +3313,23 @@ cell 7 read as character codes of the text buffer and the flashing from its attr
   empty row stays while the cursor is on (4 runs) and is gone with the cursor off (2 runs).
 - **The mode, Leg or OBS, sets it too** (high; the report's "OBS mode and the kept view", as for the next three bullets). Into OBS mode the key puts
   the cursor on the course, from off or from a row, and a scrolled view stays as long as the cursor is there; with the cursor off it is set
-  anew. Back to Leg it is set anew at once. The same with a Direct To to a waypoint of the plan active, where only the mode changes (2 runs each way).
+  anew. Back to Leg it is set anew at once. The same with a Direct To to a waypoint of the plan active (2 runs each way). That the mode counts by itself was
+  read in the state that OBS mode leaves behind (6 runs; the report's "OBS OBS, and `Delete FPL?` under the Direct To page", as for the next two bullets).
+- **The kind of guidance counts by itself** (high): OBS mode leaves behind a third kind, to the waypoint only, with the Direct To's arrow on FPL 0 and an
+  own picture on NAV 1. A plan leg against it (6 runs) and a Direct To against it (6 runs) set the view anew, with the same waypoint and mode and no
+  alert. A plan leg against a Direct To was not read directly.
+- **The OBS key back to Leg that turns the cursor off sets the view anew in any case** (high, 11 of 11 runs), also when nothing differs afterwards. With a
+  readable course, where the cursor stays on its row, the view is only compared when the cursor goes off (6 runs).
 - **In OBS mode a scrolled view stays with the cursor off** when nothing has changed since the page last showed with it off (high, 4 runs).
 - **With the cursor on the course or on `Leg` no row moves** (high, 2 runs each): not at the start of an alert, and not at a sequencing, where only the
   leg symbols go on. The view is set anew when the cursor goes off.
 - In OBS mode an alert that starts and ends with the cursor on the course leaves the scrolled rows (medium-high, 4 of 5 runs; in the fifth the page
   still flashed the arrow). With the cursor off its start and its end set the view (high, 4 and 3 runs).
-- Interpretation of the readings above: the page compares the active waypoint with its number, the alert, and the mode with what they were when it
-  last showed with the cursor off, and sets the view anew only where they differ, at once with the cursor off, else when it goes off. While the cursor
-  is on, wherever it is on the page, it compares nothing.
-- Not read: going from the alert into the turn, a leg that changes and changes back while the cursor is on, an open entry during an alert, and a
-  change between a leg and a Direct To to the same waypoint by itself.
+- Interpretation of the readings above: the page compares the active waypoint with its number, the kind of guidance, the alert, and the mode with
+  what they were when it last showed with the cursor off, and sets the view anew only where they differ, at once with the cursor off, else when it
+  goes off. While the cursor is on, wherever it is on the page, it compares nothing. Without a comparison the view is set anew when the page shows or is uncovered with the cursor
+  off, when `Delete FPL?` goes, and by the OBS key that turns the cursor off, for a reason that is not known.
+- Not read: going from the alert into the turn, a leg that changes and changes back while the cursor is on, and an open entry during an alert.
   The leg from the missed approach point to the holding point could not be made active.
 - Caveat: some runs showed no reaction to the alert at all, no flashing either, while the guidance state went on. The report takes these for
   the trainer no longer updating its page, not for the unit's behavior (medium).
@@ -3346,6 +3352,9 @@ pages".)
   works. Taken for a trainer defect.
 - **MSG and NRST leave the cursor on its field, on every page tried** (high), not only on the flight plan pages. On FPL 0 an open entry and
   `Del XXXXX ?` are closed, the cursor on their row, under D-> too; `DELETE STAR?` stays and is live.
+- **`Delete FPL?` goes under D->, NRST and MSG, and the cursor goes off with it** (high, 2 runs each): FPL 0 comes back on the active waypoint, without a
+  cursor. The Direct To page offers the active waypoint. By-catch: one click right on that page with its cursor off showed FPL 0 and did not turn on
+  to CAL 1 (4 of 4), as if the click had dropped the question.
 - **CRSR on the message page closes it and turns the cursor beneath off or on, and FPL 0 goes by the state after the key** (high, 3 runs): off, it is
   drawn anew; on, the scrolled rows stay with the cursor on the label. The outer and the inner knob close the message page and act on
   the plan's cursor with the same click; CLR and ENT do nothing there (high).
