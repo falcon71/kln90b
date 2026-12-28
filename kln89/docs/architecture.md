@@ -411,6 +411,10 @@ value, which then gets its default.
   starts the core's live flag `input.headingInput` from it; `SimVarSync` sets that flag to `headingConfigured` and the
   override (Core 15). So `IndicatorInputs.isHeadingAvailable()` alone answers for NAV 4, CAL 7 and the wind, and no
   page asks for the air data computer.
+- **A fuel computer that sends neither the fuel on board nor the fuel used** (`FOBTransmitted` and
+  `FuelUsedTransmitted` both false) is a problem line, as on the KLN 90B: only format D leaves out the fuel on board,
+  and it always carries the fuel used (IM A-1 to A-7). Both values stay as configured, and the entered fuel on board is
+  not counted down (#619).
 - `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, the seeding of the overrides, and that the keys
   of an instrument named `KLN90B` are not read and those of `KLN89` are.
 - The problem lines go to the `PanelXmlErrorPage` (UI 6) as the `panelXmlErrors` event of

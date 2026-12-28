@@ -154,6 +154,9 @@ describe('KLN89BPlaneSettingsParser', () => {
     });
 });
 
+/** The problem of a fuel computer that sends neither the fuel on board nor the fuel used (#619) */
+const NO_FUEL_USED_PROBLEM = 'Input.FuelComputer.FuelUsedTransmitted: a fuel computer that sends no fuel on board (FOBTransmitted false) sends format D, which always carries the fuel used. The entered fuel on board is not counted down.';
+
 describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
     // Characterization of the parser's rules, design 13: the defaults are the IM's (2-62 to 2-64), the rest are calls
     const parse = (keys: string) => {
@@ -171,7 +174,7 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
             + '<FOBTransmitted>false</FOBTransmitted><FuelUsedTransmitted>false</FuelUsedTransmitted><FullFuel>120</FullFuel></FuelComputer>'
             + '<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata><HeadingInput>true</HeadingInput>'
             + '<BusVoltageSimVar>\n  ELECTRICAL AVIONICS BUS VOLTAGE:2 </BusVoltageSimVar><BusVoltageAlert>24.5</BusVoltageAlert><BusVoltageAlertDelay>5</BusVoltageAlertDelay>');
-        expect(problems).toEqual([]);
+        expect(problems).toEqual([NO_FUEL_USED_PROBLEM]);
         expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'KG', type: 'JetA1', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: 120});
         expect(settings.input.airdata).toEqual({isInterfaced: true, baroSource: 1});
         expect(settings.input.headingInput).toBe(true);
@@ -208,6 +211,30 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
         expect(problems).toEqual([
             'Input.FuelComputer.Unit: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
             'Input.FuelComputer.FullFuel: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
+        ]);
+    });
+
+    // #619, IM A-1 to A-7: only format D leaves out the fuel on board, and it always carries the fuel used. The
+    // combination is reported, but both values are kept as configured
+    const fuelSent = (fob: boolean, fuelUsed: boolean, interfaced: boolean) => parse(`<FuelComputer><IsInterfaced>${interfaced}</IsInterfaced>`
+        + `<FOBTransmitted>${fob}</FOBTransmitted><FuelUsedTransmitted>${fuelUsed}</FuelUsedTransmitted></FuelComputer>`);
+
+    it('a fuel computer that sends neither fuel on board nor fuel used is a problem, and both values stay (#619)', () => {
+        const {settings, problems} = fuelSent(false, false, true);
+        expect(problems).toEqual([NO_FUEL_USED_PROBLEM]);
+        expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'GAL', type: 'Avgas', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: null});
+    });
+
+    it('a fuel computer that sends the fuel on board or the fuel used is no problem (#619)', () => {
+        expect(fuelSent(false, true, true).problems).toEqual([]);
+        expect(fuelSent(true, false, true).problems).toEqual([]);
+        expect(fuelSent(true, true, true).problems).toEqual([]);
+    });
+
+    it('without a fuel computer only the two keys themselves are reported, not their combination (#619)', () => {
+        expect(fuelSent(false, false, false).problems).toEqual([
+            'Input.FuelComputer.FOBTransmitted: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
+            'Input.FuelComputer.FuelUsedTransmitted: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
         ]);
     });
 
@@ -374,7 +401,7 @@ describe('saveKey', () => {
             text = change(text, '<FuelUsedTransmitted>true</FuelUsedTransmitted>', '<FuelUsedTransmitted>false</FuelUsedTransmitted>');
             const {parser, settings} = parseSample(text);
 
-            expect(parser.problems).toEqual([]);
+            expect(parser.problems).toEqual([NO_FUEL_USED_PROBLEM]);
             expect(settings.input.airdata).toEqual({isInterfaced: true, baroSource: 2});
             expect(settings.input.headingInput).toBe(true);
             expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'LB', type: 'JetA1', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: 100});

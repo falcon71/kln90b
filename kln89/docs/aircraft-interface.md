@@ -348,7 +348,7 @@ page at the start.
 | `Input.FuelComputer.Unit` | `GAL`, `IMP`, `L`, `KG`, `LB` | `GAL` | The unit of measure of the fuel computer's data (IM A-1, A-2) |
 | `Input.FuelComputer.Type` | `Avgas`, `JetA1`, `JetB` | `Avgas` | Fictional: converts the sim's pounds to volume |
 | `Input.FuelComputer.FOBTransmitted` | `true`, `false` | `true` | Whether the fuel computer has its own indicator for the fuel on board (IM 2-62); false, and the pilot enters it |
-| `Input.FuelComputer.FuelUsedTransmitted` | `true`, `false` | `true` | false = format A, which has no fuel used (IM A-1 to A-7) |
+| `Input.FuelComputer.FuelUsedTransmitted` | `true`, `false` | `true` | false = format A, which has no fuel used (IM A-1 to A-7). Together with `FOBTransmitted` false it is reported as a problem, because the entered fuel on board is then not counted down |
 | `Input.FuelComputer.FullFuel` | a whole number 0 to 9999 | none | MNT 1, the full fuel quantity in the unit of `Unit` (IM 2-62). Without it the aircraft's capacity is taken at the boot |
 | `Input.Airdata.IsInterfaced` | `true`, `false` | `false` | MNT 1, air data computer (IM 2-63) |
 | `Input.Airdata.BaroSource` | 0, 1, 2 | 0 | Whether the air data computer sends the barometer setting (RS-232 format D, IM A-1 to A-7): 1 or 2 the setting of altimeter 1 or 2, 0 = the pilot enters it. Without an air data computer it is reported as a problem and ignored |

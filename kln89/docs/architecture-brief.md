@@ -732,7 +732,8 @@ and [font.md](font.md) the display's.
   parser keeps the configured heading as `input.headingConfigured` and seeds `L:KLN90B_HeadingInput`, the runtime
   override, from it; `SimVarSync` sets the live `input.headingInput` that the core's `IndicatorInputs` reads to both
   together, so that `isHeadingAvailable()` alone answers for NAV 4, CAL 7 and the wind, and no page asks for the air
-  data computer. `docs/aircraft-interface.md` has every key. The engine's `obsTarget` is 0 and its LEG/OBS
+  data computer. `FOBTransmitted` and `FuelUsedTransmitted` both false are a problem too, as on the KLN 90B: nothing
+  then counts the entered fuel on board down (#619). `docs/aircraft-interface.md` has every key. The engine's `obsTarget` is 0 and its LEG/OBS
   switch absent for good, without a key: the KLN 89's connector has no course output and no LEG/OBS input (IM 2-7,
   2-8), and OBS is its button (design of session 13, section 2).
 

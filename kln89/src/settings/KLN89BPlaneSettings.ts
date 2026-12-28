@@ -193,6 +193,14 @@ export class KLN89BPlaneSettingsParser {
             },
         };
 
+        //IM A-1 to A-7: only format D leaves out the fuel on board (asterisks), and it carries the fuel used of format B, so no
+        //fuel computer sends neither. Reported, not corrected, as on the KLN 90B: without the fuel used, the entered fuel on
+        //board is not counted down (#619)
+        const fuelComputer = settings.input.fuelComputer;
+        if (fuelComputer.isInterfaced && !fuelComputer.fobTransmitted && !fuelComputer.fuelUsedTransmitted) {
+            reader.problems.push("Input.FuelComputer.FuelUsedTransmitted: a fuel computer that sends no fuel on board (FOBTransmitted false) sends format D, which always carries the fuel used. The entered fuel on board is not counted down.");
+        }
+
         //Real unit: fictional. The runtime overrides start from the panel.xml values, as KLN90BPlaneSettingsParser seeds
         //its own; SimVarSync reads them back. A real installation's wiring does not change in flight. The seeding writes
         //over what an earlier unit of the same flight left, as the KLN 90B's does (spec of session 9, section 7.3)
