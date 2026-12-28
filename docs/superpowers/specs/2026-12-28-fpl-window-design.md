@@ -85,6 +85,13 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
 - **#661:** a course under the cursor that becomes readable from the indicator keeps the cursor, on every page. It shows the indicator's value, the inner knob does nothing, and nothing on the page moves. The outer knob
   clockwise leaves it as from any mode field; after that it is no stop until the course is no longer readable. CRSR with a readable course starts as in Leg mode. The same for `Leg` under the cursor (not read; the same rule).
 
+### 3.9 The KLN 90B follows (#674, #675; the maintainer, 2026-12-28)
+- **#674:** an FPL page that shows again with its left cursor off, after the message page or a page pushed on the left side covered it, starts at its first row; FPL 0 with an active waypoint in the plan then
+  follows the leg as now. The state of the cursor after the key that closed the cover counts, as in 3.8. With the cursor on, nothing changes.
+- **#675:** a cursor on the OBS course (NAV 3, Super NAV 5, MOD 2) stays there when the course becomes readable from the indicator. It shows the indicator's value; the inner knob is taken and does nothing. The outer
+  knob goes to the field next to it as if the course were still a field; it does not come back while the course is readable. The cursor turned on does not start there. A course that is hidden (#500) and the other
+  fields that turn read-only (#217) move the cursor as now.
+
 ## 4. The shared core
 
 `klncore/src/data/flightplan/PlanWindow.ts`, pure functions over positions, without a leg, a row's text or a unit's name:
@@ -136,6 +143,8 @@ One per issue, each with its tests, docs and `it.fails` pins turned into tests. 
 16. #665, KLN 89.
 17. #667, KLN 89.
 18. #661, KLN 89.
+19. #674, KLN 90B.
+20. #675, KLN 90B.
 
 ## 7. Tests
 
