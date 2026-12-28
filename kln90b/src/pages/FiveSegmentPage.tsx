@@ -71,6 +71,13 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
         return this.getCursorController().hasEnteredField();
     }
 
+    /**
+     * MainPage calls this on a left page that shows after the last key while it did not before: the message page or a page
+     * pushed over it is gone, or the page is new. The cursor has its state after the key (#674)
+     */
+    public shownAgain(): void {
+    }
+
     public setCurrentPage(page: number): void {
         this.currentPage = Utils.Clamp(page, 0, this.numPages - 1);
         this.requiresRedraw = true;

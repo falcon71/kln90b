@@ -181,38 +181,305 @@ describe('FlightplanList, the view on the active leg with the cursor off (4-8)',
     });
 });
 
-describe('FlightplanList, the MSG page over a scrolled page and closed again (#665)', () => {
-    /** MSG until the page beneath shows again */
-    async function throughMessages(unit: HeadlessUnit): Promise<void> {
-        const page = left();
-        for (let i = 0; i < 6; i++) {
-            await unit.panel.msg();
-            if ((unit.props.pageManager.getCurrentPage() as MainPage).getOverlayPage() === null) {
-                return;
-            }
-            expect(left()).not.toEqual(page); // Precondition: the MSG page covers it
-        }
-        throw new Error('The MSG page did not close');
-    }
+const leftCursorOn = (): boolean => Screen.read().status().left === 'CRSR';
 
-    // The KLN 89 trainer, 2026-12-28. This unit's MSG page never turned the cursor beneath off
-    it.each([
-        {plan: 'FPL 0', clicks: 12, top: ' 8:FB07   ', open: async () => {
-            const unit = await fpl0OnLine12();
+/** MSG until the page beneath shows again */
+async function throughMessages(unit: HeadlessUnit): Promise<void> {
+    const page = left();
+    for (let i = 0; i < 6; i++) {
+        await unit.panel.msg();
+        if ((unit.props.pageManager.getCurrentPage() as MainPage).getOverlayPage() === null) {
+            return;
+        }
+        expect(left()).not.toEqual(page); // Precondition: the MSG page covers it
+    }
+    throw new Error('The MSG page did not close');
+}
+
+/** CLR blanks the Direct To page and then closes it (3-29) */
+async function closeDirectTo(unit: HeadlessUnit): Promise<void> {
+    expect(left()[0]).toBe('DIRECT TO: '); // Precondition
+    for (let i = 0; i < 3 && left()[0] === 'DIRECT TO: '; i++) {
+        await unit.panel.clr();
+    }
+}
+
+async function throughDirectTo(unit: HeadlessUnit): Promise<void> {
+    await unit.panel.dct();
+    await closeDirectTo(unit);
+}
+
+async function throughAlt(unit: HeadlessUnit): Promise<void> {
+    await unit.panel.alt();
+    expect(Screen.read().leftName()).not.toMatch(/^FPL/); // Precondition: the ALT page
+    await unit.panel.alt();
+}
+
+const COVERS = [
+    {cover: 'the MSG page', through: throughMessages},
+    {cover: 'the Direct To page', through: throughDirectTo},
+    {cover: 'the ALT page', through: throughAlt},
+];
+
+/** FPL 0 with the twelve fixes, a Direct To to a waypoint outside the plan: no waypoint of the plan is active */
+async function fpl0WithNothingActive(): Promise<HeadlessUnit> {
+    const fixes = line12();
+    const unit = await bootUnit({
+        facilities: [...fixes, intersection('OUTSD', 47.2, 9)], position: pointFrom(START, 0, 7), storage: savedFlightplan(0, fixes),
+    });
+    await settle(unit);
+    await unit.panel.selectPage('L', 'FPL 0');
+    await unit.panel.directTo('OUTSD', {waitMs: 0});
+    expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1); // Precondition
+    await unit.panel.cursor('L');
+    return unit;
+}
+
+const FPL4_START = ['USE? INVRT?', '  1:FX1AA  ', '  2:FX2AA  ', '  3:FX3AA  ', '  4:FX4AA  ', '  8:FX8AA  '];
+const FPL4_END = ['  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:FX8AA  ', '  9:       '];
+const FPL0_START = ['           ', '  1:FB00   ', '  2:FB01   ', '  3:FB02   ', '  4:FB03   ', ' 12:FB11   '];
+const FPL0_END = ['  8:FB07   ', '  9:FB08   ', ' 10:FB09   ', ' 11:FB10   ', ' 12:FB11   ', ' 13:       '];
+
+/** The plans scrolled to the blank position at their end, the cursor on it, and their rows there and at the start */
+const SCROLLED_PLANS = [
+    {plan: 'a numbered plan', open: () => fpl4(eight()), clicks: 10, start: FPL4_START, end: FPL4_END},
+    {plan: 'FPL 0 with no waypoint active', open: fpl0WithNothingActive, clicks: 13, start: FPL0_START, end: FPL0_END},
+];
+
+async function scrolledToEnd(p: typeof SCROLLED_PLANS[number]): Promise<HeadlessUnit> {
+    const unit = await p.open();
+    await unit.panel.outer('L', p.clicks);
+    expect(left()).toEqual(p.end); // Precondition: scrolled
+    return unit;
+}
+
+// The KLN 89 trainer, 2026-12-28; the maintainer, 2026-12-28: this unit follows it. A cover drawn over the page is
+// closed with one key, and the rows are read one display tick after it
+describe('FlightplanList, the page after another page covered it (#665, #674)', () => {
+    describe.each(COVERS)('$cover', ({through}) => {
+        it.each(SCROLLED_PLANS)('leaves $plan at its start with the cursor off (#674)', async p => {
+            const unit = await scrolledToEnd(p);
             await unit.panel.cursor('L');
-            return unit;
-        }},
-        {plan: 'a numbered plan', clicks: 10, top: ' 4:FX4AA  ', open: () => fpl4(eight())},
-    ])('leaves the rows and the cursor of $plan as they were with the cursor on', async ({open, clicks, top}) => {
-        const unit = await open();
-        await unit.panel.outer('L', clicks); // The blank position at the end
-        const [rows, focused] = [left(), unit.panel.focused('L')];
-        expect(rows[0].slice(1)).toBe(top); // Precondition: scrolled
+            expect(left()).toEqual(p.end); // Precondition: the cursor going off scrolls nothing
+
+            await through(unit);
+
+            expect(left()).toEqual(p.start);
+            expect(leftCursorOn()).toBe(false);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it.each(SCROLLED_PLANS)('leaves the rows and the cursor of $plan as they were with the cursor on (#665)', async p => {
+            const unit = await scrolledToEnd(p);
+            await unit.panel.outer('L', -1); // On the last waypoint, which a page scrolled anew shows in the bottom row
+            expect(left()).toEqual(p.end); // Precondition
+            const focused = unit.panel.focused('L');
+
+            await through(unit);
+
+            expect(left()).toEqual(p.end);
+            expect(unit.panel.focused('L')).toEqual(focused);
+            await unit.panel.cursor('L');
+            expect(left()).toEqual(p.end); // Neither once the cursor is off
+        });
+
+        it('leaves FPL 0 on the active leg, with the cursor off (4-8)', async () => {
+            const unit = await fpl0OnLine12();
+            const view = left();
+            expect(view[0]).toBe('Á 2:FB01   '); // Precondition: the page follows the leg
+
+            await through(unit);
+
+            expect(left()).toEqual(view);
+        });
+    });
+
+    // In flight FPL 0 has an active leg, which is nothing to a numbered plan: that one shows from its start all the same
+    it('leaves a numbered plan at its start while a leg of FPL 0 is active (#674)', async () => {
+        const fixes = line12();
+        const unit = await bootUnit({
+            facilities: [...fixes, ...eight()], position: pointFrom(START, 0, 7),
+            storage: {...savedFlightplan(0, fixes), ...savedFlightplan(4, eight())},
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'FPL 4');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 10);
+        await unit.panel.cursor('L');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2); // Preconditions: FB01 to FB02
+        expect(left()).toEqual(FPL4_END);
 
         await throughMessages(unit);
 
-        expect(left()).toEqual(rows);
-        expect(unit.panel.focused('L')).toEqual(focused);
+        expect(left()).toEqual(FPL4_START);
+    });
+
+    // The rows are built anew once, in the display tick after the cover is gone, and not in every tick from then on
+    it('draws the rows once after the cover is gone (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+        await throughMessages(unit);
+        expect(left()).toEqual(FPL4_START); // Precondition
+        const rows = document.querySelector('.left-page pre > div > div')!;
+        expect(rows.textContent).toContain('FX1AA'); // Precondition: the element the list builds its rows in
+
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(document.querySelector('.left-page pre > div > div')).toBe(rows);
+    });
+
+    // The state of the cursor after the key that closes the message page counts
+    it.each(SCROLLED_PLANS)('shows $plan from its start when CRSR on the MSG page turns the cursor off (#674)', async p => {
+        const unit = await scrolledToEnd(p);
+        await unit.panel.msg();
+
+        await unit.panel.cursor('L');
+
+        expect(left()).toEqual(p.start);
+        expect(leftCursorOn()).toBe(false);
+    });
+
+    it.each(SCROLLED_PLANS)('keeps the rows of $plan when CRSR on the MSG page turns the cursor on, over the top row (#355, #674)', async p => {
+        const unit = await scrolledToEnd(p);
+        await unit.panel.cursor('L');
+        await unit.panel.msg();
+
+        await unit.panel.cursor('L');
+
+        expect(left()).toEqual(p.end);
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 4, text: p.end[0].slice(4, 9)});
+    });
+
+    // Two keys before the next display tick: the page starts anew with the first, so the cursor comes on at USE? (4-3)
+    it('shows a numbered plan from its start for a CRSR right after the MSG that closed the MSG page (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+        await throughMessages(unit); // Reads the messages, so that a single page is left
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 10);
+        await unit.panel.cursor('L');
+        expect(left()).toEqual(FPL4_END); // Precondition
+        await unit.panel.msg();
+
+        unit.send('KLN90B_MSG_Push');
+        unit.send('KLN90B_LeftCursor_Toggle');
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(left()).toEqual(FPL4_START);
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 0, text: 'USE?'});
+    });
+
+    // The same on the active leg, which the page follows without a start of its own: the cursor comes on at its top row
+    it('keeps FPL 0 on the active leg for a CRSR right after the MSG that closed the MSG page (4-8, #355)', async () => {
+        const unit = await fpl0OnLine12();
+        await throughMessages(unit);
+        const view = left();
+        await unit.panel.msg();
+
+        unit.send('KLN90B_MSG_Push');
+        unit.send('KLN90B_LeftCursor_Toggle');
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 4, text: 'FB01 '});
+        expect(left().map(r => r.slice(1))).toEqual(view.map(r => r.slice(1)));
+    });
+
+    // The keyboard event of the right side closes the MSG page without a CRSR when the right cursor is on (#83)
+    it('shows a numbered plan from its start when the right keyboard event closes the MSG page (#83, #674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+        await unit.panel.cursor('R');
+        expect(Screen.read().status().right).toBe('CRSR'); // Precondition
+        await unit.panel.msg();
+
+        await unit.panel.press('KLN90B_RightKeyboard_Toggle');
+
+        expect(left()).toEqual(FPL4_START);
+    });
+
+    // The keyboard event closes the MSG page as CRSR does and turns the cursor on (#83)
+    it('keeps the rows when the keyboard event on the MSG page turns the cursor on (#83, #674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+        await unit.panel.msg();
+
+        await unit.panel.press('KLN90B_LeftKeyboard_Toggle');
+
+        expect(left()).toEqual(FPL4_END);
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 4, text: 'FX4AA'});
+    });
+
+    it('brings FPL 0 back on the active leg when CRSR on the MSG page turns the cursor off (4-8)', async () => {
+        const unit = await fpl0OnLine12();
+        const view = left();
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 12);
+        await unit.panel.msg();
+
+        await unit.panel.cursor('L');
+
+        expect(left()).toEqual(view);
+    });
+
+    // The right CRSR and the right knobs close the MSG page too; the left cursor alone decides
+    it('looks at the left cursor only when a right key closes the MSG page (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.msg();
+        await unit.panel.cursor('R');
+        expect(left()).toEqual(FPL4_END);
+        await unit.panel.cursor('R');
+
+        await unit.panel.cursor('L');
+        await unit.panel.msg();
+        await unit.panel.cursor('R');
+        expect(left()).toEqual(FPL4_START);
+    });
+
+    it('leaves the rows alone when a page on the right comes and goes (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+
+        expect(left()).toEqual(FPL4_END);
+    });
+
+    // MSG over the Direct To page: only the key that uncovers the flight plan page counts
+    it('shows a numbered plan from its start after the MSG page over the Direct To page over it (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+        await unit.panel.cursor('L');
+        await unit.panel.dct();
+        await throughMessages(unit);
+
+        await closeDirectTo(unit);
+
+        expect(left()).toEqual(FPL4_START);
+    });
+
+    // A Direct To turns the cursor of the page beneath off (4-11, figure 4-42), whatever it was
+    it('shows a numbered plan from its start after a Direct To, whose ENT turns its cursor off (#674)', async () => {
+        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
+
+        await unit.panel.directTo('FX2AA', {waitMs: 0});
+
+        expect(leftCursorOn()).toBe(false); // Precondition
+        expect(left()).toEqual(FPL4_START);
+    });
+
+    // The D/T pages read the rows of the list beside them, in the same display tick
+    it('gives the D/T page beside it the new rows at once (#674)', async () => {
+        const unit = await fpl4(eight());
+        await unit.panel.selectPage('R', 'D/T 1');
+        const right = (): string[] => Screen.read().rows('R');
+        const atStart = right();
+        await unit.panel.outer('L', 10);
+        await unit.panel.cursor('L');
+        expect(right()).not.toEqual(atStart); // Precondition: the scrolled rows
+
+        await throughMessages(unit);
+
+        expect(right()).toEqual(atStart);
     });
 });
 

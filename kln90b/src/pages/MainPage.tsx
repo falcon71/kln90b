@@ -196,6 +196,8 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     private readonly statusLine = new StatusLine({...this.props, "screen": this});
     private leftTreeController: PageTreeController;
     private rightTreeController: PageTreeController;
+    /** The left page that showed after the last key or at the last display tick, null under a full screen page (#674) */
+    private shownLeftPage: SixLineHalfPage | null = null;
 
     constructor(props: FivePageProps) {
         super(props);
@@ -426,6 +428,27 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     }
 
     onInteractionEvent(evt: string): boolean {
+        const handled = this.dispatchEvent(evt);
+        this.tellShownLeftPage();
+        return handled;
+    }
+
+    /**
+     * Tells the left page when it shows again, after the key that uncovered it has acted, so that the state it leaves the
+     * cursor in counts: CRSR closes the MSG page and turns the cursor beneath on or off (the KLN 89 trainer, 2026-12-28;
+     * the maintainer, 2026-12-28; #674). Called after every key, and in the display tick for the rest: an ENT that
+     * closes its page only later, a page change without a key, and the keyboard event, which closes the MSG page before its
+     * CRSR (#83)
+     */
+    private tellShownLeftPage(): void {
+        const shown = this.overlayPageStack.isShown() ? null : this.getLeftPage();
+        if (shown !== this.shownLeftPage) {
+            this.shownLeftPage = shown;
+            shown?.shownAgain();
+        }
+    }
+
+    private dispatchEvent(evt: string): boolean {
         let leftPage: SixLineHalfPage;
         let rightPage: SixLineHalfPage;
 
@@ -766,6 +789,8 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     }
 
     tick(blink: boolean): void {
+        this.tellShownLeftPage();
+
         if (this.rerenderOverlayPage) {
             this.overlayRef.instance.innerHTML = "";
             if (this.overlayPageStack.isShown()) {

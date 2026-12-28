@@ -776,6 +776,8 @@ class EditableFlightplan {
 
 export class FlightplanList extends List {
 
+    /** The top row changed outside of a display tick, the next one draws the rows */
+    private isRedrawPending = false;
 
     private constructor(private editPlan: EditableFlightplan, private cursorController: CursorController, private activeWaypoint: ActiveWaypoint) {
         super(editPlan.buildList(), 6);
@@ -833,9 +835,30 @@ export class FlightplanList extends List {
         };
     }
 
+    /**
+     * Scrolls back to the first row (FplPage.shownAgain, #674). Not while the page follows the active leg, where the next
+     * display tick sets the view
+     */
+    public showFromStart(): void {
+        if (this.scrollIdx !== 0 && this.followedLegIdx() === -1) {
+            this.scrollIdx = 0;
+            this.isRedrawPending = true;
+        }
+    }
+
+    /** 4-8: the active waypoint of FPL 0, which the page keeps in view while its cursor is off; -1 when there is none */
+    private followedLegIdx(): number {
+        return this.editPlan.flightplan.idx === 0 && !this.cursorController.cursorActive ? this.activeWaypoint.getActiveFplIdx() : -1;
+    }
+
     public override tick(blink: boolean): void {
-        const actIdx = this.activeWaypoint.getActiveFplIdx();
-        if (this.editPlan.flightplan.idx === 0 && !this.cursorController.cursorActive && actIdx !== -1) {
+        if (this.isRedrawPending) {
+            this.isRedrawPending = false;
+            this.redraw();
+        }
+
+        const actIdx = this.followedLegIdx();
+        if (actIdx !== -1) {
             //4-8 the active waypoint will always be visible
 
             const childList = this.children.getall();

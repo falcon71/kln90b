@@ -2017,6 +2017,10 @@ read as V2 whatever `userDataFormat` says.
     - While a super page is shown, the knobs (cursor off) still move the underlying tree controllers.
 - Rerender: setting a page only flags `rerenderLeftPage/RightPage/OverlayPage`. The actual `innerHTML=""` +
   `FSComponent.render(page.render())` happens in `MainPage.tick`.
+- `tellShownLeftPage()` calls `SixLineHalfPage.shownAgain()` on a left page that shows after a key while it did not
+  before: the MSG page or a page pushed over it is gone, or the page is new. It runs after the key has acted, so the
+  state the key leaves the cursor in counts (CRSR closes the MSG page and then toggles the cursor beneath), and in the
+  display tick for what changes the pages without a key. Only the FPL pages use it (#674, see the lists below).
 
 ### PageTreeController (`pages/PageTreeController.ts`, `pages/PageTrees.ts`, `pages/WaypointPageTree.ts`)
 
@@ -2497,6 +2501,10 @@ export class Set3Page extends SixLineHalfPage {
   row may stand in the bottom row or above it, and the rows behind it are empty (`getVisibleLegsIndices()` gives -1
   there). A plan without waypoints shows from its start. Only the view on the active leg (`tick`) goes no further down
   than what puts the last waypoint in the last row (`automaticTop`).
+- An FPL page that shows again after the MSG page or a page pushed on the left covered it starts at its first row if its
+  cursor is off (`FplPage.shownAgain`, `FlightplanList.showFromStart`); FPL 0 with an active waypoint in the plan follows
+  the leg as always. With the cursor on, the rows and the cursor stay (the KLN 89 trainer, 2026-12-28; the maintainer,
+  2026-12-28; #674).
 - The row pinned to the bottom is that of the plan's last waypoint (4-8). The `*NO WPT SEQ` fence behind a MAP that ends
   the plan and the blank row are no waypoints (#652). An open entry right in front of the last waypoint takes its place
   there, so that opening an entry scrolls nothing (#646). The reference waypoint of the REF page is left out of that

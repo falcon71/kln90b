@@ -93,6 +93,16 @@ export abstract class FplPage extends SixLineHalfPage {
         return this.children.get("wptList").askRefRoom(idx, retry);
     }
 
+    /**
+     * With the cursor off the page starts at its first row again after another page covered it, FPL 0 on the active leg;
+     * with the cursor on nothing changes (the KLN 89 trainer, 2026-12-28; the maintainer, 2026-12-28; #674)
+     */
+    public override shownAgain(): void {
+        if (!this.cursorController.cursorActive) {
+            this.children.get("wptList").showFromStart();
+        }
+    }
+
     public refreshFpl() {
         this.children.get("wptList").refreshFpl();
     }

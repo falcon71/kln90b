@@ -76,7 +76,8 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
   which read through the core's input ports; `Interconnect` implements the core's `AircraftInputPorts`.
 - **UI:**
     - `MainPage.tsx` keeps a page stack for each side plus an overlay stack for full-screen pages
-      (MSG, Super NAV 1/5, SET 0).
+      (MSG, Super NAV 1/5, SET 0). It tells a left page when it shows again after another page covered it
+      (`shownAgain`): an FPL page with its cursor off starts at its first row then (#674).
     - `PageTrees.ts` defines `LEFT_PAGE_TREE`/`RIGHT_PAGE_TREE`, which `PageTreeController.ts` walks. The outer knob
       selects the page group and the inner knob the page.
     - **Pages are recreated on every knob step**, so state that must survive a page change goes in `props.memory`
