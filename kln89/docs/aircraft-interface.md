@@ -132,7 +132,7 @@ flight. The unit polls them every 100 ms once its boot is done; before that it f
 | LVar | Unit | Meaning |
 |---|---|---|
 | `L:KLN90B_Disabled` | bool | 1 takes the unit out of the aircraft for hot swapping, without a power-off; 0 puts it back |
-| `L:KLN90B_ElectricitySimVarIndex` | number | The index of the SimVar of `Input.ElectricitySimVar`, for a name that ends in `:<index>` |
+| `L:KLN90B_ElectricitySimVarIndex` | number | The index of the SimVar of `Input.ElectricitySimVar`, for a name that ends in `:<index>`. A value that is not a whole number of 0 or more is ignored: the last valid index stays |
 | `L:KLN90B_ObsSource` | enum | Overrides `Input.ObsSource`: 0 none, 1 or 2 the indicator of NAV 1 or NAV 2 |
 | `L:KLN90B_WriteGpsSimvars` | bool | Overrides `Output.WriteGPSSimVars` |
 | `L:KLN90B_HeadingInput` | bool | Overrides `Input.HeadingInput`. Takes effect only where `panel.xml` configured the heading with `Input.Airdata.IsInterfaced` true: without both, the heading stays off whatever the LVar says |

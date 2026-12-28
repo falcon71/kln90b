@@ -207,6 +207,30 @@ describe('the aircraft\'s power', () => {
         expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
     });
 
+    // 1e21 is a whole number, but its text is "1e+21", which is no index either
+    it.each([-1, 1.5, 1e21])('ignores the index %d and goes on reading the override (#629)', async (badIndex) => {
+        const unit = await bootUnit({panelXml: electricityXml('L:TEST_BUS:1')});
+        setSim('L:TEST_BUS:0', 0);
+        setSim('L:TEST_BUS:1', 1);
+        setSim('L:TEST_BUS:2', 1);
+        unit.panel.power();
+        await unit.advance(START_UP_MS);
+        coreSimEnv().sim.set(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number', 2);
+        await unit.advance(100);
+
+        // The last valid index stays, not the one of panel.xml
+        setSim('L:TEST_BUS:1', 0);
+        coreSimEnv().sim.set(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number', badIndex);
+        await unit.advance(3000);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+
+        // 0 is the lowest index the unit takes
+        coreSimEnv().sim.set(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number', 0);
+        await unit.advance(1600);
+        expectOff(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
     // Spec 7.1: the poll starts when the boot is done. A boot held by the restore of the last active waypoint: a power
     // lost for longer than the ride-through while it waits changes nothing, and the first poll after it takes the unit
     // out, at once, since a first reading has no ride-through (PowerSupply.setElectricityAvailable)

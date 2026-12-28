@@ -35,7 +35,10 @@ export class SimVarSync {
             if (ELECTRICITY_INDEX.test(this.settings.input.electricitySimVar)) {
                 //Real unit: fictional, a runtime override of the index of Input.ElectricitySimVar
                 const index = SimVar.GetSimVarValue(this.settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number);
-                this.settings.input.electricitySimVar = this.settings.input.electricitySimVar.replace(ELECTRICITY_INDEX, `:${index}`);
+                //Any other value would leave a name that ELECTRICITY_INDEX no longer matches, and the LVar would never be read again (#629)
+                if (Number.isSafeInteger(index) && index >= 0) {
+                    this.settings.input.electricitySimVar = this.settings.input.electricitySimVar.replace(ELECTRICITY_INDEX, `:${index}`);
+                }
             }
 
             //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). A loss is

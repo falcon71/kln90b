@@ -1812,7 +1812,8 @@ read as V2 whatever `userDataFormat` says.
 - The sample `cfg/panel.xml` sets `AltitudeAlertEnabled=false`, the default. An aircraft that wants the altitude alerter
   sets it to true and declares the `kln_short_beep` and `kln_long_beep` sounds.
 - After parsing it writes the runtime-override LVars (Core 4). An `ElectricitySimVar` like `CIRCUIT ON:1` has its
-  index replaced every 100 ms by `L:KLN90B_ElectricitySimVarIndex`.
+  index replaced every 100 ms by `L:KLN90B_ElectricitySimVarIndex`. A value that is not a whole number of 0 or more is
+  ignored, and the last valid index stays (#629).
 - `KLN90PlaneSettings` is **mutable at runtime** through `SimVarSync`; code reads `planeSettings.input/output.*` live.
   Without a heading input a stored HDG up map orientation is drawn north up (`effectiveMapOrientation`, #368). The
   stored setting is never changed. A runtime change of the input applies to the orientation fields and to the CAL 3 and

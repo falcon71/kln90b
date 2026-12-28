@@ -172,6 +172,30 @@ describe('ElectricitySimVar and L:KLN90B_ElectricitySimVarIndex (public contract
         await vi.advanceTimersByTimeAsync(300);
         expect(unit.props.planeSettings.input.electricitySimVar).toBe('CIRCUIT ON:3');
     });
+
+    // 1e21 is a whole number, but its text is "1e+21", which is no index either
+    it.each([-1, 1.5, 1e21])('ignores the index %d and goes on reading the LVar (#629)', async (badIndex) => {
+        const unit = await bootUnit({panelXml: panelXml({'Input.ElectricitySimVar': 'CIRCUIT ON:1'})});
+        unit.env.sim.set('CIRCUIT ON:1', 'bool', true);
+        unit.env.sim.set('CIRCUIT ON:2', 'bool', true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(Screen.read().row(0)).not.toBe(BLANK_ROW);
+        unit.env.sim.set('L:KLN90B_ElectricitySimVarIndex', 'number', 2);
+        await vi.advanceTimersByTimeAsync(300);
+
+        // The last valid index stays, not the one of panel.xml
+        unit.env.sim.set('CIRCUIT ON:1', 'bool', false);
+        unit.env.sim.set('L:KLN90B_ElectricitySimVarIndex', 'number', badIndex);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(unit.props.planeSettings.input.electricitySimVar).toBe('CIRCUIT ON:2');
+        expect(Screen.read().row(0)).not.toBe(BLANK_ROW);
+
+        // 0 is the lowest index the unit takes
+        unit.env.sim.set('L:KLN90B_ElectricitySimVarIndex', 'number', 0);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(unit.props.planeSettings.input.electricitySimVar).toBe('CIRCUIT ON:0');
+        expect(Screen.read().row(0)).toBe(BLANK_ROW);
+    });
 });
 
 // Maintenance manual, PDF 53 and 54 (the battery module) and 79 (its switch-over circuit): a dropout of the aircraft

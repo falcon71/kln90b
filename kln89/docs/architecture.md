@@ -1011,7 +1011,8 @@ taken out. **A unit that is disabled at the load** is known before the poll: `KL
 none. Each poll, in order:
 
 - **The power:** with `Input.ElectricitySimVar`, a name ending in `:<index>` gets the index of
-  `L:KLN90B_ElectricitySimVarIndex`, and the SimVar is read as a bool through the `power` port into
+  `L:KLN90B_ElectricitySimVarIndex` (a value that is not a whole number of 0 or more is ignored, and the last valid
+  index stays, #629), and the SimVar is read as a bool through the `power` port into
   `PowerSupply.setElectricityAvailable` (Core 1).
 - **The hot swap:** `L:KLN90B_Disabled`, the only read of that LVar after the boot's own, into `setDisabled`. A change sets
   `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
