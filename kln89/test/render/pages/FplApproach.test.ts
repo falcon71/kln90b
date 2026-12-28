@@ -428,7 +428,8 @@ describe('FPL 0 with en route waypoints around the approach (report sections 2 a
         await press(unit, 'ent');
         expect(shapes(props)).toEqual(['BAE', 'C29', 'UGi', 'UGf', 'RW23m', 'UGh']);
         expect(cursorAt(unit)).toBe('7');
-        expect(pageRows(unit)[3]).toBe(blankEndRow(7));
+        //The top row stays (the trainer, 2026-12-28, report-fpl-window.md, A.3; #647)
+        expect(pageRows(unit).slice(1)).toEqual([appRow(' ', 6, 'UGh', '----'), blankEndRow(7), ' '.repeat(16)]);
         expect(unit.errors).toEqual([]);
     });
 });

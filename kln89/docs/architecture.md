@@ -2125,7 +2125,9 @@ cells):
   (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while it lies further down. The scrolling is the
   core's, shared with the KLN 90B (`@klncore/data/flightplan/PlanWindow`): the cursor goes down to the row above the
   bottom one, the last waypoint and what follows it take the bottom row, so that the cursor goes onto the last waypoint
-  there without a scroll (the trainer, 2026-12-28; #645), and an entry and an edit scroll by the same rule. With the cursor off
+  there without a scroll (the trainer, 2026-12-28; #645), and an entry and an edit scroll by the same rule. A deletion
+  keeps the top row while a row of the plan is left on the page (`keptTop`; the list's `editRows`), so that the rows
+  behind the blank end may be empty (the trainer, 2026-12-28; #647). With the cursor off
   FPL 0 follows the active leg (`autoTop`, its from waypoint on top, but no further down than what puts the last waypoint
   in the bottom row and never above a header that starts the plan; the trainer, 2026-12-28; #650), computed in every
   display tick; a view the cursor scrolled stays until the active leg's instance or the Direct To flag changes (a
@@ -2144,7 +2146,7 @@ cells):
   waypoint pinned, and a last waypoint the rows above show already is not pinned twice (an approach that ends with
   its MAP). A plan that starts with the header has an empty row above it, so that the label has a row
   (`hasLeadingEmpty`; the trainer's `or1`). With the cursor off the header is on the top row and the empty row above the
-  window, also where the plan is one procedure waypoint alone and would fit with it (`clampTop`); the cursor coming to the
+  window, also where the plan is one procedure waypoint alone and would fit with it; the cursor coming to the
   label brings the empty row, which then stays while the cursor goes down to the blank end and when it goes
   off (the trainer, 2026-12-28, #634). The rows (`FlightplanRowContent.kind`: `leg`, `header`, `fence`) number on
   across the approach, with `:` in cell 10 for an en route waypoint and a blank for an approach waypoint, whose

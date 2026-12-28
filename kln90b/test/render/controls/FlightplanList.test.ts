@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {FlightplanEvents} from '@klncore/data/flightplan/Flightplan';
+import {FlightplanEvents, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
@@ -11,6 +11,8 @@ import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {approachWorld, arcStarWorld, arcWorld, sidStarWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';
+import type {MainPage} from '../../../src/pages/MainPage';
+import type {FplPage} from '../../../src/pages/left/FplPage';
 
 // FlightplanList (src/controls/FlightplanList.tsx) is the list of the FPL 0 to FPL 25 pages: a six-row List whose
 // bottom row keeps the last waypoint, a first line with USE? INVRT?, LOAD FPL 0? or DELETE FPL?, and a blank position
@@ -323,9 +325,7 @@ describe('FlightplanList, after a deletion (characterization)', () => {
 });
 
 describe('FlightplanList, a deletion made with the page scrolled down (#319)', () => {
-    // 4-8: FPL 0 keeps its last waypoint in the bottom row. The rebuilt list keeps its scroll offset (#319), but the
-    // list is one row shorter after the deletion, so the offset must be clamped: otherwise the blank position behind
-    // the last waypoint would take the bottom row. FX7AA is deleted with the cursor on it, the page scrolled down to it
+    // FX7AA is deleted with the cursor on it, the page of FPL 0 scrolled down to it
     async function deleteFx7InScrolledFpl0(): Promise<HeadlessUnit> {
         const unit = await bootUnit({facilities: eight(), position: {lat: 46.9, lon: 8}, storage: savedFlightplan(0, eight())});
         await settle(unit);
@@ -342,20 +342,164 @@ describe('FlightplanList, a deletion made with the page scrolled down (#319)', (
         return unit;
     }
 
-    it('keeps the last waypoint in the bottom row after a deletion in a scrolled FPL 0 (4-8, #319)', async () => {
-        await deleteFx7InScrolledFpl0();
+    // The page keeps its top row, so the blank position behind the last waypoint may take the bottom row: ruling of the
+    // maintainer, 2026-12-28, after the KLN 89 trainer (the report of 2026-12-28, A.1). 4-8, which has the last waypoint
+    // at the bottom, shows another case: a plan that goes on below the page
+    it('keeps the top row after a deletion in a scrolled FPL 0, the blank position in the bottom row (#319, #647)', async () => {
+        const unit = await deleteFx7InScrolledFpl0();
 
-        // Seven waypoints: the bottom row is the last one, the 7th. No row is the blank position 8
-        expect(left()[5].slice(1)).toBe(' 7:FX8AA  ');
-        expect(left().some(r => r.slice(1, 3) === ' 8')).toBe(false);
+        expect(left().map(r => r.slice(1))).toEqual([' 3:FX3AA  ', ' 4:FX4AA  ', ' 5:FX5AA  ', ' 6:FX6AA  ', ' 7:FX8AA  ', ' 8:       ']);
+        expect(unit.panel.focused('L')).toEqual({row: 4, col: 4, text: 'FX8AA'});
     });
 
-    // 4-8 says nothing about the rows above the last waypoint. The page keeps its offset as far as the shorter list
-    // allows: it shows the waypoints 2 to 6 above the last one
-    it('shows the waypoints 2 to 6 above the last one after the deletion (characterization, #319)', async () => {
-        await deleteFx7InScrolledFpl0();
+    const EMPTY = ' '.repeat(11);
 
-        expect(left().map(r => r.slice(1))).toEqual([' 2:FX2AA  ', ' 3:FX3AA  ', ' 4:FX4AA  ', ' 5:FX5AA  ', ' 6:FX6AA  ', ' 7:FX8AA  ']);
+    /** FPL 4 with the eight waypoints, the cursor on the blank position 9 at the end of the page */
+    async function fpl4AtItsEnd(): Promise<HeadlessUnit> {
+        const unit = await fpl4(eight());
+        await unit.panel.outer('L', 10);
+        expect(left()[0]).toBe('  4:FX4AA  '); // Precondition: scrolled to the end
+        expect(left()[5]).toBe('  9:       ');
+        return unit;
+    }
+
+    async function deleteUnderCursor(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.clr();
+        await unit.panel.ent();
+    }
+
+    // The KLN 89 trainer, 2026-12-28 (the report, A.3 and A.6): the row behind the blank position is empty
+    it('keeps the top row when the last waypoint of a numbered plan is deleted (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await unit.panel.outer('L', -1);
+
+        await deleteUnderCursor(unit);
+
+        expect(left()).toEqual(['  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:       ', EMPTY]);
+        expect(unit.panel.focused('L')).toEqual({row: 4, col: 4, text: '     '});
+        expect(unit.errors).toEqual([]);
+    });
+
+    // An emptied plan shows from its start (a call of the design, section 3.2), so that LOAD FPL 0? is on the page
+    it('shows LOAD FPL 0? once the last waypoint of a scrolled plan is deleted (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        const tops: string[] = [];
+        for (let i = 0; i < 8; i++) {
+            await unit.panel.outer('L', -1);
+            await deleteUnderCursor(unit);
+            tops.push(left()[0].slice(0, 4).trim());
+        }
+
+        // The cursor goes one row up to the next waypoint, which scrolls the page only from the top row on
+        expect(tops).toEqual(['4:', '4:', '4:', '4:', '4:', '3:', '2:', 'LOAD']);
+        expect(fplIdents(unit, 4)).toEqual([]);
+        expect(left()).toEqual(['LOAD FPL 0?', '  1:       ', EMPTY, EMPTY, EMPTY, EMPTY]);
+        expect(unit.panel.focused('L')).toEqual({row: 1, col: 4, text: '     '});
+        expect(unit.errors).toEqual([]);
+    });
+
+    // DELETE FPL? takes the cursor to the top line, and the next display tick scrolls the page there. ENT may come first
+    it('shows LOAD FPL 0? after DELETE FPL? is answered before the page has scrolled to it (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await unit.panel.cursor('L');
+
+        unit.send('KLN90B_CLR_Push');
+        await unit.panel.ent();
+
+        expect(fplIdents(unit, 4)).toEqual([]);
+        expect(left()).toEqual(['LOAD FPL 0?', '  1:       ', EMPTY, EMPTY, EMPTY, EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The KLN 89 trainer, 2026-12-28 (the report, A.5), read for a STAR; the deletion of an approach was not read
+    it('keeps the top row when DELETE APR? removes the approach (#647)', async () => {
+        const w = approachWorld();
+        const unit = await bootUnit({
+            facilities: [...w.facilities, ...eight()], position: w.north(40), panelXml: panelXml(APR_ARM_SWITCH),
+            storage: savedFlightplan(0, [...eight().slice(0, 5), w.kprc]),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorToTop('L'); // the cursor comes on in the view of the active leg
+        await unit.panel.cursorTo('L', 'CHANGE APR?');
+        await unit.panel.outer('L', 1); // scrolls one row on
+        await unit.panel.outer('L', -1);
+        expect(left().map(r => r.slice(1, 9))).toEqual([' 3:FX3AA', ' 4:FX4AA', ' 5:FX5AA', 'HANGE AP', ' 6 IAFAA', '11:KPRC ']); // Precondition
+
+        await deleteUnderCursor(unit);
+
+        expect(fplIdents(unit, 0)).toEqual(['FX1AA', 'FX2AA', 'FX3AA', 'FX4AA', 'FX5AA', 'KPRC']);
+        expect(left().map(r => r.slice(1))).toEqual([' 3:FX3AA  ', ' 4:FX4AA  ', ' 5:FX5AA  ', ' 6:KPRC   ', ' 7:       ', EMPTY.slice(1)]);
+        expect(unit.panel.focused('L')).toEqual({row: 3, col: 4, text: 'KPRC '});
+        expect(unit.errors).toEqual([]);
+    });
+
+    /**
+     * An entry given up leaves the plan as it was, so the page stays too (the design, section 3.3). The rows are read before
+     * the next display tick as well, which would scroll to a cursor that is on
+     */
+    async function giveUpEntry(unit: HeadlessUnit, evt: string, statusLeft: string): Promise<void> {
+        const rows = ['  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:FX8AA  ', '  9:       '];
+        const numbers = () => left().map(r => r.slice(0, 4));
+
+        unit.send(evt);
+        expect(numbers()).toEqual(rows.map(r => r.slice(0, 4)));
+        await settle(unit);
+
+        expect(left()).toEqual(rows);
+        expect(Screen.read().status().left).toBe(statusLeft);
+        expect(unit.errors).toEqual([]);
+    }
+
+    it.each([['CRSR', 'KLN90B_LeftCursor_Toggle', 'FPL 4'], ['CLR', 'KLN90B_CLR_Push', 'CRSR']])(
+        'keeps the top row when an entry at the end of the page is given up with %s (#647)', async (_key, evt, statusLeft) => {
+            const unit = await fpl4AtItsEnd();
+            await unit.panel.inner('L', 1);
+            expect(left()[5]).toMatch(/^ {2}9:\S/); // Precondition: a character is entered
+
+            await giveUpEntry(unit, evt, statusLeft);
+        });
+
+    // CLR above empties the field in place; on the creation page of an unknown ident it ends the entry with a rebuild (#262)
+    it('keeps the top row when CLR on the creation page ends an entry at the end of the page (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await unit.panel.enterIdent('L', 'QQQAA');
+        await unit.panel.ent();
+        expect(Screen.read().text()).toContain('USER POS?'); // Precondition: the creation page
+
+        await giveUpEntry(unit, 'KLN90B_CLR_Push', 'CRSR');
+    });
+
+    /** FPL 4 replaced by a plan of FX1AA and FX2AA under its page */
+    async function replaceByTwo(unit: HeadlessUnit): Promise<void> {
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        unit.props.memory.fplPage.flightplans[4].loadLegs(eight().slice(0, 2).map(wpt => ({wpt, type: KLNLegType.USER})));
+        (mainPage.getLeftPage() as FplPage).refreshFpl();
+        await settle(unit);
+    }
+
+    // No reading of the trainer: more waypoints gone at once than a procedure has. The page may not be empty
+    it('shows a row of the plan after a much shorter one replaced it under the scrolled page (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await replaceByTwo(unit);
+
+        expect(left()).toEqual(['  3:       ', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 4, text: '     '});
+        await unit.panel.outer('L', -1);
+        expect(left().slice(0, 2)).toEqual(['  2:FX2AA  ', '  3:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Without the cursor no scroll to it brings a row back
+    it('shows a row of the plan after a much shorter one replaced it with the cursor off (#647)', async () => {
+        const unit = await fpl4AtItsEnd();
+        await unit.panel.cursor('L');
+        await replaceByTwo(unit);
+
+        expect(left()).toEqual(['  3:       ', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]);
+        expect(unit.errors).toEqual([]);
     });
 });
 

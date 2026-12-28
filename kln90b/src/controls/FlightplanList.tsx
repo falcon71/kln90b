@@ -21,7 +21,7 @@ import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
-import {automaticTop, PlanWindow, positionInRow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
+import {automaticTop, keptTop, PlanWindow, positionInRow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 
 export const enum FplWptEnterMode {
     ROTATE_LEFT, //Rotate inner cursor
@@ -750,11 +750,17 @@ export class FlightplanList extends List {
         this.editPlan.load(fpl);
     }
 
+    /**
+     * A rebuild keeps the top row where it was: after an insertion (4-4, #319), after an entry given up with CRSR or with
+     * CLR on the creation page, and after a deletion, which may leave empty rows behind the blank row (the KLN 89 trainer
+     * and the maintainer, 2026-12-28; #647). An emptied plan shows from its start, with LOAD FPL 0? on the page (a call)
+     */
     public override refresh(children: UIElementChildren<any>): void {
-        const scrollIdx = this.scrollIdx; //#319 a rebuild keeps the page where it was (4-4, 4-8)
+        const scrollIdx = this.scrollIdx;
         super.refresh(children);
-        if (this.children === children && scrollIdx > 0) {
-            this.scrollIdx = automaticTop(scrollIdx, this.planWindow());
+        const window = this.planWindow();
+        if (this.children === children && scrollIdx > 0 && window.last !== -1) {
+            this.scrollIdx = keptTop(scrollIdx, window);
             this.redraw();
         }
     }

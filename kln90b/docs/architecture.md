@@ -2492,8 +2492,11 @@ export class Set3Page extends SixLineHalfPage {
 - FPL 0 keeps the active leg in view (4-8), with the from waypoint on the page also when a procedure header lies between
   it and the active waypoint (figure 6-43; a Direct To has no from waypoint, #239). `getVisibleLegsIndices()` feeds the
   D/T pages.
-- `List.refresh` resets the scroll offset to the top. `FlightplanList.refresh` keeps it over a rebuild, clamped so that
-  the last waypoint stays in the last row, so an insertion leaves the page where it was (#319).
+- `List.refresh` resets the scroll offset to the top. `FlightplanList.refresh` keeps it over a rebuild (the core's
+  `keptTop`), so that an insertion (#319) and a deletion (#647) leave the page where it was. After a deletion the blank
+  row may stand in the bottom row or above it, and the rows behind it are empty (`getVisibleLegsIndices()` gives -1
+  there). A plan without waypoints shows from its start. Only the view on the active leg (`tick`) goes no further down
+  than what puts the last waypoint in the last row (`automaticTop`).
 - The row pinned to the bottom is that of the plan's last waypoint (4-8). The `*NO WPT SEQ` fence behind a MAP that ends
   the plan and the blank row are no waypoints (#652).
 

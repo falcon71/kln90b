@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {
-    autoTop, BLANK_END as B, clampTop, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType,
+    autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType,
     isHeader, planWindow, viewRows,
 } from '../../../src/controls/FlightplanView';
 import {scrollToCursor} from '@klncore/data/flightplan/PlanWindow';
@@ -9,9 +9,9 @@ import {scrollToCursor} from '@klncore/data/flightplan/PlanWindow';
 /** The items of a plan of n waypoints without an approach: their plan indices */
 const legs = (n: number): number[] => Array.from({length: n}, (_, i) => i);
 
-/** The top row after the cursor moved to the position `target` of S, as the list takes it: the core's rule, held inside S */
+/** The top row after the cursor moved to the position `target` of S, as the list takes it: the core's rule */
 const toStop = (top: number, target: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number =>
-    clampTop(scrollToCursor(top, target, planWindow(items, rows, room, leadingEmpty)), rows, items, room, leadingEmpty);
+    scrollToCursor(top, target, planWindow(items, rows, room, leadingEmpty));
 
 describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
     it.each([
@@ -26,7 +26,12 @@ describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
         [20, 4, 0, false, false, [0, 1, 2, 19]],
         [20, 4, 16, false, false, [16, 17, 18, 19]],
         [20, 4, 2, false, false, [2, 3, 4, 19]],
-        [20, 4, 18, false, false, [16, 17, 18, 19]],
+        //The top row stays while it is a row of the plan, the rows behind the end empty (the report of 2026-12-28, A.3; #647)
+        [20, 4, 18, false, false, [18, 19, E, E]],
+        [4, 4, 2, true, false, [2, 3, B, E]],
+        [3, 4, 2, true, false, [2, B, E, E]],
+        [2, 4, 2, true, false, [B, E, E, E]],
+        [4, 3, 3, true, false, [3, B, E]],
         [5, 3, 3, true, false, [3, 4, B]],
         [20, 4, 15, false, false, [15, 16, 17, 19]],
         [20, 4, 16, false, false, [16, 17, 18, 19]],
@@ -34,7 +39,9 @@ describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
         [20, 4, 0, false, true, [E, 0, 1, 19]],
         [20, 4, 17, false, true, [16, 17, 18, 19]],
         [20, 4, 16, true, true, [15, 16, 17, 19]],
-        [20, 4, 25, true, true, [17, 18, 19, B]],
+        //Past the plan's end one row is left (Review Focus 1 of the plan of 2026-12-28)
+        [20, 4, 25, true, true, [B, E, E, E]],
+        [20, 4, 25, false, false, [19, E, E, E]],
     ])('n=%i rows=%i top=%i room=%s leadingEmpty=%s', (n, rows, top, room, leading, expected) => {
         expect(viewRows(legs(n), rows, top, room, leading)).toEqual(expected);
     });
@@ -120,13 +127,18 @@ describe('scrollToCursor over planWindow', () => {
         expect(toStop(1, 5, 4, legs(5), true, false)).toBe(2);
     });
 
-    it('never scrolls past the end of the sequence', () => {
+    it('the blank end goes into the bottom row', () => {
         expect(toStop(16, 20, 4, legs(20), true, false)).toBe(17);
     });
 
-    it('does not scroll a sequence that fits, whatever the top was', () => {
+    it('does not scroll a sequence that fits', () => {
         expect(toStop(0, 2, 4, legs(2), true, false)).toBe(0);
-        expect(toStop(3, 1, 4, legs(2), true, false)).toBe(0);
+    });
+
+    //The report of 2026-12-28, A.3: from the blank row alone every click scrolls one row
+    it('up from the blank row alone every click scrolls one row (#647)', () => {
+        expect(toStop(2, 1, 4, legs(2), true, false)).toBe(1);
+        expect(toStop(1, 0, 4, legs(2), true, false)).toBe(0);
     });
 
     it('keeps the top on a move inside the window', () => {
@@ -134,8 +146,8 @@ describe('scrollToCursor over planWindow', () => {
     });
 
     it('counts the leading empty row in the sequence', () => {
-        //S has 20 positions for n = 19, 21 for n = 20: the largest tops are 16 and 17
-        expect(toStop(10, 25, 4, legs(19), false, true)).toBe(16);
+        //S has 20 positions for n = 19, 21 for n = 20: the last ones in the bottom row give the tops 16 and 17
+        expect(toStop(10, 19, 4, legs(19), false, true)).toBe(16);
         expect(toStop(0, 3, 4, legs(20), false, true)).toBe(1);
         expect(toStop(0, 20, 4, legs(20), false, true)).toBe(17);
     });
@@ -166,7 +178,8 @@ describe('the items of an approach (design of session 18, section 8.1; the train
         expect(viewRows(MAP_LAST, 4, 3, true, false)).toEqual([H, 3, 4, 5]);
         expect(viewRows(MAP_LAST, 4, 4, true, false)).toEqual([3, 4, 5, F]);
         expect(viewRows(MAP_LAST, 4, 5, true, false)).toEqual([4, 5, F, B]);
-        expect(viewRows(MAP_LAST, 4, 9, false, false)).toEqual([3, 4, 5, F]);
+        //Past the end the last row of S is left, the fence (#647)
+        expect(viewRows(MAP_LAST, 4, 9, false, false)).toEqual([F, E, E, E]);
     });
 
     it('autoTop: the from waypoint on top, the header when the active waypoint is the approach\'s first (#239)', () => {
@@ -253,9 +266,12 @@ describe('a procedure waypoint alone, which fits with the empty row and without 
             expect(viewRows(items, 4, 1, true, false)).toEqual([header, 0, B, E]);
         });
 
-        it('shows the empty row from top 0, and goes no further down than the header', () => {
+        //Below the header the rows stay as well: the rule of the report of 2026-12-28, A.3, which read it on en route rows;
+        //with a header alone it was not read (#647)
+        it('shows the empty row from top 0, and the waypoint and the blank end alone from below the header', () => {
             expect(viewRows(items, 4, 0, true, false)).toEqual([E, header, 0, B]);
-            expect(viewRows(items, 4, 2, true, false)).toEqual([header, 0, B, E]);
+            expect(viewRows(items, 4, 2, true, false)).toEqual([0, B, E, E]);
+            expect(viewRows(items, 4, 3, true, false)).toEqual([B, E, E, E]);
         });
 
         it('no click down the plan scrolls, since every row shows', () => {
@@ -269,7 +285,10 @@ describe('a procedure waypoint alone, which fits with the empty row and without 
         });
     });
 
-    it('the empty row of a Direct To to waypoint 1 is not scrolled away where everything fits', () => {
-        expect(viewRows(legs(2), 4, 1, true, true)).toEqual([E, 0, 1, B]);
+    //A top row kept over a deletion scrolls the empty row of a Direct To to waypoint 1 away too: the rule of the report of
+    //2026-12-28, A.3, not read with that empty row (#647). The cursor alone does not, as every row shows
+    it('the empty row of a Direct To to waypoint 1 stays with the cursor where everything fits', () => {
+        expect([1, 2, 3].map(target => toStop(0, target, 4, legs(2), true, true))).toEqual([0, 0, 0]);
+        expect(viewRows(legs(2), 4, 1, true, true)).toEqual([0, 1, B, E]);
     });
 });

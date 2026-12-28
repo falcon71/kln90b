@@ -5,6 +5,8 @@ import {dtWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnDtWorld} from '../../../harness/worldBoot';
 import {Screen} from '../../../harness/render/screen';
+import type {MainPage} from '../../../../src/pages/MainPage';
+import type {FplPage} from '../../../../src/pages/left/FplPage';
 
 // The world of the D/T tests is dtWorld(): KAAA, the VOR ABC, the intersection DEF and KBBB along 10 E, half a degree of
 // latitude apart. On the unit's sphere (radius 6378100 m) a degree of latitude is 60.108 NM. The aircraft stands 0.1
@@ -64,6 +66,33 @@ describe('D/T 1 page', () => {
             ' 60        ',
             '           ',
         ]);
+    });
+
+    // The rows behind the plan's end are empty after a deletion on the scrolled page (the KLN 89 trainer, 2026-12-28,
+    // #647): KBBB, DEF, ABC, the blank position and two empty rows. D/T 1 to D/T 3 have nothing beside those rows
+    it.each([
+        ['D/T 1', ['DIS     ETE', '120        ', '150        ']],
+        ['D/T 2', ['DIS     UTC', '120        ', '150        ']],
+        ['D/T 3', ['DIS     DTK', '120    180°', '150    180°']],
+    ])('%s has nothing beside the empty rows at the end of a numbered plan (#647)', async (name, top) => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnDtWorld({legs: [kaaa, abc, def, kbbb, def, abc, kaaa, abc]});
+        await unit.panel.selectPage('L', 'FPL 3');
+        await unit.panel.selectPage('R', name);
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 10); // USE? INVRT?, waypoints 1 to 8, the blank position 9
+        for (let i = 0; i < 2; i++) {
+            await unit.panel.outer('L', -1);
+            await unit.panel.clr();
+            await unit.panel.ent();
+        }
+        await unit.panel.cursor('L');
+        const EMPTY = ' '.repeat(11);
+        expect(Screen.read().rows('L')).toEqual(['  4:KBBB   ', '  5:DEF    ', '  6:ABC    ', '  7:       ', EMPTY, EMPTY]); // precondition
+
+        expect(((unit.props.pageManager.getCurrentPage() as MainPage).getLeftPage() as FplPage).getVisibleLegsIndices()).toEqual([3, 4, 5, -1, -1, -1]);
+        expect(Screen.read().rows('R')).toEqual([...top, EMPTY, EMPTY, EMPTY]);
+        expect(unit.errors).toEqual([]);
     });
 
     // 4-12, figure 4-46 and a photo of a real unit (reference-photos-index.md, image3-2-scaled.jpeg): beside any other

@@ -2513,24 +2513,48 @@ describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)'
 
 // The trainer, 2026-12-28 (docs/kln89-trainer-record.md): a plan of five waypoints with nothing active
 describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)', () => {
-    /** FPL 0 with the first five waypoints of TWENTY and a Direct To off the plan, the cursor on the label */
-    async function fiveUnit(): Promise<HeadlessUnit> {
-        const {unit, props} = await planUnit(0, TWENTY.slice(0, 5));
-        directTo(props, HOME, wpt('KLO'));
+    /** FPL 0 with the first `count` waypoints of TWENTY and a Direct To off the plan, the cursor on the label */
+    async function offPlanUnit(count: number, target: string): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, count));
+        directTo(props, HOME, wpt(target));
         await unit.ticks(CALCULATION);
         await showFpl(unit, 0);
         await cursorOnLabel(unit);
-        return unit;
+        return {unit, props};
     }
 
-    /** The page scrolled to its end, the cursor on the blank end */
-    async function scrolledUnit(): Promise<HeadlessUnit> {
-        const unit = await fiveUnit();
+    const fiveUnit = async (): Promise<HeadlessUnit> => (await offPlanUnit(5, 'KLO')).unit;
+
+    /** FPL 0 with five waypoints, the page scrolled to its end, the cursor on the blank end */
+    async function scrolledProps(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await offPlanUnit(5, 'KLO');
         await walk(unit, 5);
         if (cursorAt(unit) !== '6' || numbers(unit).join() !== '3,4,5,6') {
             throw new Error('Precondition: the cursor on the blank end of the scrolled page');
         }
-        return unit;
+        return {unit, props};
+    }
+
+    const scrolledUnit = async (): Promise<HeadlessUnit> => (await scrolledProps()).unit;
+
+    /** FPL 1 with five waypoints, scrolled to its end under the header, the cursor on the blank end */
+    async function numberedScrolled(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await planUnit(1, TWENTY.slice(0, 5));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await walk(unit, 8);
+        if (cursorAt(unit) !== '6' || numbers(unit).join() !== ',4,5,6') {
+            throw new Error('Precondition: the cursor on the blank end of the scrolled page');
+        }
+        return {unit, props};
+    }
+
+    /** Deletes the waypoint under the cursor; the cursor and the rows after it */
+    async function deleteHere(unit: HeadlessUnit): Promise<[string | null, string]> {
+        await clr(unit);
+        await ent(unit);
+        return [cursorAt(unit), numbers(unit).join()];
     }
 
     //The record's block "2026-12-28, the window of FPL 0 at the end of a plan"; the report of 2026-12-28, C.3
@@ -2616,13 +2640,159 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         expect(heads(unit).slice(2)).toEqual(['  3:ADAME', '  4:_____']);
     });
 
-    it.fails('a deletion at the end keeps the top row (#647)', async () => {
+    //The report of 2026-12-28, A.3
+    it('a deletion at the end keeps the top row, down to the blank row alone (#647)', async () => {
         const unit = await scrolledUnit();
         await walk(unit, -1);
-        await clr(unit);
+        expect(await deleteHere(unit)).toEqual(['5', '3,4,5,']);
+        expect(heads(unit).slice(2)).toEqual(['  5:_____', ' '.repeat(9)]);
+
+        await walk(unit, -1);
+        expect(await deleteHere(unit)).toEqual(['4', '3,4,,']);
+        await walk(unit, -2); //The label is the stop between row 4 and the top row
+        expect(await deleteHere(unit)).toEqual(['3', '3,,,']);
+
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(await walk(unit, -1)).toEqual(['3']);
+        expect(numbers(unit)).toEqual(['3', '', '', '']);
+        expect(await walk(unit, -1)).toEqual(['2']);
+        expect(numbers(unit)).toEqual(['2', '3', '', '']);
+        expect(await walk(unit, -1)).toEqual(['1']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, A.1
+    it('a deletion with the cursor inside the window keeps the top row (#647)', async () => {
+        const unit = await scrolledUnit();
+        await walk(unit, -5);
+        await walk(unit, 3);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['4', '2,3,4,5']);
+        expect(await deleteHere(unit)).toEqual(['4', '2,3,4,5']);
+        expect(heads(unit)[3]).toBe('  5:_____');
+    });
+
+    //The report of 2026-12-28, A.2: the top row and the gap stay
+    it('a deletion in the middle of a long plan keeps the top row and the last waypoint (#647)', async () => {
+        const {unit} = await offPlanUnit(9, 'ADAME');
+        await walk(unit, 4);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['5', '3,4,5,9']);
+        expect(await deleteHere(unit)).toEqual(['5', '3,4,5,8']);
+        expect(heads(unit).slice(2)).toEqual(['  5:ZZSH ', '  8:TRA  ']);
+    });
+
+    it('a deletion on the top row keeps the top row and the last waypoint (#647)', async () => {
+        const {unit} = await offPlanUnit(9, 'ADAME');
+        await walk(unit, 4);
+        await walk(unit, -3);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['3', '3,4,5,9']);
+        expect(await deleteHere(unit)).toEqual(['3', '3,4,5,8']);
+        expect(heads(unit)[0]).toBe('  3:ZZAA ');
+    });
+
+    //The report of 2026-12-28, A.6
+    it('a deletion on a numbered plan keeps the top row under the header, also with the cursor off (#647)', async () => {
+        const {unit} = await numberedScrolled();
+        await walk(unit, -1);
+        expect(await deleteHere(unit)).toEqual(['5', ',4,5,']);
+        expect(heads(unit)[2]).toBe('  5:_____');
+
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['', '4', '5', '']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        expect(numbers(unit)).toEqual(['', '4', '5', '']);
+
+        expect(await walk(unit, 2)).toEqual(['Use? Inverted?', '1']);
+        expect(numbers(unit)).toEqual(['', '1', '2', '4']);
+    });
+
+    //The report of 2026-12-28, A.6: the blank row alone
+    it('a deletion of the last row but the blank one leaves that on the top row of a numbered plan (#647)', async () => {
+        const {unit} = await numberedScrolled();
+        await walk(unit, -1);
+        await deleteHere(unit);
+        expect(await walk(unit, -2)).toEqual(['label', '4']);
+        expect(await deleteHere(unit)).toEqual(['4', ',4,,']);
+        const read: [string | null, string][] = [];
+        for (let i = 0; i < 3; i++) {
+            const [at] = await walk(unit, -1);
+            read.push([at, numbers(unit).join()]);
+        }
+        expect(read).toEqual([['3', ',3,4,'], ['2', ',2,3,4'], ['1', ',1,2,3']]);
+    });
+
+    //The report of 2026-12-28, A.4
+    it('an append after a deletion fills the short view, the top row staying (#647)', async () => {
+        const unit = await scrolledUnit();
+        await walk(unit, -1);
+        await deleteHere(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(numbers(unit).slice(0, 3)).toEqual(['3', '4', '5']);
         await ent(unit);
-        expect(cursorAt(unit)).toBe('5');
+        await ent(unit);
+        expect(cursorAt(unit)).toBe('6');
+        expect(heads(unit)).toEqual(['  3:ZNEAR', '  4:ZZAA ', '  5:ADAME', '  6:_____']);
+    });
+
+    //The report of 2026-12-28, A.3
+    it('the short view stays with the cursor off, and off and on again, with nothing active (#647)', async () => {
+        const unit = await scrolledUnit();
+        await walk(unit, -1);
+        await deleteHere(unit);
+        unit.panel.crsr();
+        await unit.ticks(2 * CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
         expect(numbers(unit)).toEqual(['3', '4', '5', '']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        expect(numbers(unit)).toEqual(['3', '4', '5', '']);
+    });
+
+    //No reading of the trainer: more waypoints gone at once than a procedure has. The page may not be empty
+    describe('a plan replaced by a much shorter one under the scrolled page (#647)', () => {
+        it('FPL 0 shows the blank end under the cursor, and the outer knob brings the waypoints', async () => {
+            const {unit, props} = await scrolledProps();
+            setFlightplan(props, 0, [wpt('ZCD12'), wpt('ZNAMD')]);
+            await unit.ticks(CALCULATION);
+            expect(numbers(unit)).toEqual(['3', '', '', '']);
+            expect(cursorAt(unit)).toBe('3');
+            expect(await walk(unit, -1)).toEqual(['2']);
+            expect(heads(unit).slice(0, 2)).toEqual(['  2:ZNAMD', '  3:_____']);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('a numbered plan does the same', async () => {
+            const {unit, props} = await numberedScrolled();
+            setFlightplan(props, 1, [wpt('ZCD12'), wpt('ZNAMD')]);
+            await unit.ticks(CALCULATION);
+            expect(numbers(unit)).toEqual(['', '3', '', '']);
+            expect(cursorAt(unit)).toBe('3');
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    //A call of the design (section 3.2): an emptied plan shows from its start, and so does what fills it next
+    it('a plan emptied by `Delete FPL?` shows from its start, also once `Copy FPL 0?` fills it (#647)', async () => {
+        const {unit, props} = await numberedScrolled();
+        setFlightplan(props, 0, EIGHT.map(wpt));
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.clr();
+        await ent(unit);
+        expect(numbers(unit)).toEqual(['', '1', '', '']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, -1)).toEqual(['Copy FPL 0?']);
+        await ent(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '8']);
+        expect(unit.errors).toEqual([]);
     });
 
     it.fails('`Delete FPL?` gives up the scrolled view (#648)', async () => {

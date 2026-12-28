@@ -1,5 +1,5 @@
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {automaticTop, PlanWindow, positionInRow} from "@klncore/data/flightplan/PlanWindow";
+import {automaticTop, keptTop, PlanWindow, positionInRow} from "@klncore/data/flightplan/PlanWindow";
 
 /** A position of the sequence the rows window over: the blank end position, where the next waypoint is entered (`n:_____`) */
 export const BLANK_END = -1;
@@ -94,30 +94,21 @@ function lastLegPosition(items: readonly number[], leadingEmpty: boolean): numbe
     return -1;
 }
 
-/**
- * The top, held inside S: the last window ends with S. A plan that starts with a header may always have the header on the
- * top row, also where S fits on the page with its empty row, which is a procedure's only waypoint alone in FPL 0 (#634; the
- * trainer, 2026-12-27 and 2026-12-28). The empty row of a Direct To to waypoint 1 is never scrolled away there
- */
-export function clampTop(top: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
-    const highest = Math.max(hasLeadingEmpty(items, false) ? 1 : 0, sequenceLength(items, room, leadingEmpty) - rows);
-    return Math.max(0, Math.min(top, highest));
-}
-
-/** S as the core's scroll rule sees it (scrollToCursor, positionInRow): its positions, the bottom row for the last waypoint */
+/** S as the core's scroll rule sees it (scrollToCursor, keptTop, positionInRow): its positions, the bottom row for the last waypoint */
 export function planWindow(items: readonly number[], rows: number, room: boolean, leadingEmpty: boolean): PlanWindow {
     return {rows, length: sequenceLength(items, room, leadingEmpty), last: lastLegPosition(items, leadingEmpty)};
 }
 
 /**
  * The rows a flight plan page shows (KLN 89 4-4, 4-9, 4-13; the trainer, 2026-12-07, Q3 and Q4, and 2026-12-28): a
- * window of `rows` rows over S, from `top` (clampTop). The bottom row is the last waypoint while that lies further down;
- * a last waypoint the rows above show already is not shown twice (an approach that ends with its MAP, whose fence follows
- * it; Review Focus 1 of the plan of session 18). Rows behind the end of S are empty
+ * window of `rows` rows over S, from `top`, held inside S (the core's `keptTop`). The bottom row is the last waypoint while
+ * that lies further down; a last waypoint the rows above show already is not shown twice (an approach that ends with its
+ * MAP, whose fence follows it; Review Focus 1 of the plan of session 18). Rows behind the end of S are empty, so that a
+ * deletion at the end leaves a short page (#647)
  */
 export function viewRows(items: readonly number[], rows: number, top: number, room: boolean, leadingEmpty: boolean): number[] {
     const window = planWindow(items, rows, room, leadingEmpty);
-    const start = clampTop(top, rows, items, room, leadingEmpty);
+    const start = keptTop(top, window);
     const result: number[] = [];
     for (let row = 0; row < rows; row++) {
         const position = positionInRow(row, start, window);

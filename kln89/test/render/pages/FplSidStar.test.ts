@@ -376,6 +376,77 @@ describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s
         expect(unit.errors).toEqual([]);
     });
 
+    //The trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, A.5): the row behind the STAR takes
+    //the header's place, and the page goes back to the plan's start only when it is shown again
+    it('ENT on DELETE STAR? with the header on the top row keeps the top row: KMKE, the blank end, two empty rows (#647)', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '6');
+        await walkTo(unit, 'CHANGE STAR?', -1);
+        expect(pageRows(unit)[0]).toBe(CHANGE_STAR);
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', ':KMKE']);
+        const short = [labelRow(' ', 3, 'KMKE'), blankEndRow(4), ' '.repeat(16), ' '.repeat(16)];
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)).toEqual(short);
+
+        await press(unit, 'crsr');
+        await unit.ticks(CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
+        expect(pageRows(unit)).toEqual(short);
+
+        await showPage(unit, 'NAV', 1);
+        await showFpl0(unit);
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ADAME'), fplRow(' ', 2, 'BAE', '----'), fplRow(' ', 3, 'KMKE', '----'), blankEndRow(4)]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //These rows follow from the rule of the same report (its rule 2: an edit leaves the top row's index), in which the empty
+    //row above a header that starts the plan comes with the label only; they were not read
+    it('deleting the waypoints in front of the STAR puts its header on the top row, not the empty row above it (#647)', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '1', -1);
+        for (const left of [':BAE', 'TTRUDO']) {
+            await press(unit, 'clr');
+            await press(unit, 'ent');
+            expect(plan(props)[0]).toBe(left);
+        }
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)).toEqual([
+            CHANGE_STAR, sidStarRow(' ', 1, 'TRUDO', '----'), sidStarRow(' ', 2, 'VEENA', '----'), fplRow(' ', 6, 'KMKE', '----'),
+        ]);
+
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(cursorAt(unit)).toBe('1');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KMKE'), blankEndRow(2), ' '.repeat(16), ' '.repeat(16)]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The header goes with the last row of the STAR (#592), here from above the page. The row behind it, which gets the cursor,
+    //takes the deleted row's place; no reading of the trainer
+    it('deleting the STAR\'s only waypoint on the top row, its header above the page, puts the row behind it there (#647)', async () => {
+        const {unit, props, world} = await starUnit();
+        const fpl = props.memory.flightplans[0];
+        for (let i = 0; i < 4; i++) {
+            fpl.deleteLeg(3);
+        }
+        insertLegs(props, 4, [{wpt: world.bae, type: KLNLegType.USER}, {wpt: world.c29, type: KLNLegType.USER}]);
+        await unit.ticks(CALCULATION);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', ':KMKE', ':BAE', ':C29']);
+        await press(unit, 'crsr');
+        await walkTo(unit, '7');
+        await walkTo(unit, '3', -1);
+        expect(pageRows(unit)[0].substring(0, 9)).toBe('  3.TRUDO');
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 3, 'KMKE'), fplRow(' ', 4, 'BAE', '----'), fplRow(' ', 5, 'C29', '----'), blankEndRow(6)]);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('ENT on DELETE STAR? puts the cursor on the approach\'s header that followed it; DELETE SID? on BAE (design 8.2)', async () => {
         const {unit, props} = await threeUnit();
         await press(unit, 'crsr');
@@ -1005,6 +1076,24 @@ describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12
         expect(unit.errors).toEqual([]);
     });
 
+    //The approval in front of the header leaves no empty row to scroll away, and the entry's row stays the top one: the
+    //rule of the report of 2026-12-28, B.4 (no scroll unless the entry is in the bottom rows), which was not read for an
+    //entry in front of a header that starts the plan
+    it('an approved entry in front of the header stays on the top row, the cursor on the header (#647)', async () => {
+        const {unit, props} = await headerOnTopWithCursor();
+        await walk(unit, -2);
+        unit.panel.inner(1);
+        await unit.ticks();
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        await unit.ticks(CALCULATION);
+        expect(plan(props)).toEqual([':ADAME', 'TTRUDO']);
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit).slice(1)).toEqual([PROMPT, sidStarRow(' ', 2, 'TRUDO', '----'), blankEndRow(3)]);
+        expect(pageRows(unit)[0]).toBe(labelRow(' ', 1, 'ADAME'));
+        expect(unit.errors).toEqual([]);
+    });
+
     it('an entry keeps the empty row above the header where the page shows it', async () => {
         const {unit} = await starOnlyUnit(1);
         await press(unit, 'crsr');
@@ -1334,6 +1423,23 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         await press(unit, 'ent');
         expect(props35(props)).toEqual({all: 26, enRoute: 20});
         expect(plan(props).slice(18, 22)).toEqual([':TRA', 'TADAME', 'TTRUDO', 'TVEENA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The top row keeps its index in the plan, as over a deletion by the pilot: this follows from rule 2 of the report of
+    //2026-12-28 and was not read. The empty row above the header, now the plan's first row, comes in above the page
+    it('at 20 en route the room question\'s ENT keeps the top row where it makes the STAR\'s header the first row (#647)', async () => {
+        const {unit, props} = await roomUnit(TWENTY.map(ident => testFacility(ident)), 1, legs => legs);
+        await press(unit, 'crsr');
+        await walkTo(unit, '9');
+        const heads = () => pageRows(unit).map(row => row.substring(0, 9));
+        expect(heads()).toEqual(['  7:ZNAMD', '  8:ZNEAR', '  9:ZZAA ', ' 25:ADAME']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'ent');
+        expect(plan(props).slice(0, 2)).toEqual(['TTRUDO', 'TVEENA']);
+        expect(heads()).toEqual(['  7:ZNEAR', '  8:ADAME', '  9:ZZAA ', ' 25:ADAME']);
         expect(unit.errors).toEqual([]);
     });
 

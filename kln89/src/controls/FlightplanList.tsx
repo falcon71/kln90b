@@ -6,8 +6,8 @@ import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomS
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, clampTop, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
-import {scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
+import {autoTop, BLANK_END, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
+import {keptTop, PlanWindow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
 import {ZONES} from "../data/Timezones";
@@ -167,6 +167,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  * - **Deleting a waypoint** (4-6; design 7.5): CLR on a waypoint row asks `Del XXXXX ?`; ENT deletes, the cursor on the
  *   waypoint that moved up (#242); CLR drops the question, the outer knob drops it and moves on (#317), the inner knob
  *   drops it and opens an entry in front of the waypoint (#317 b).
+ * - **A deletion keeps the top row** (the trainer, 2026-12-28; #647; the core's `keptTop`), a waypoint's as a procedure's:
+ *   the rows behind the blank end are empty, down to the blank end alone on the top row. An emptied plan shows from its
+ *   start (a call).
  * - **An approach in FPL 0** (5-7 to 5-9; the trainer, 2026-12-10; design of session 18, section 8): the window's items
  *   (FlightplanView) are the waypoints with **the header** in front of the approach's first waypoint and **the fence**
  *   `*NO WPT SEQ` after its MAP; the window's rules hold for them, the last waypoint pinned. The numbers run on across
@@ -289,14 +292,15 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The position in the sequence of FlightplanView of the top visible row: the view of the last display tick, which
-     * the screen shows, clamped to the plan of now
+     * the screen shows, held inside the plan of now (the core's `keptTop`)
      */
     public topRowIdx(): number {
-        return this.clampTop(this.top);
+        return keptTop(this.top, this.window());
     }
 
-    private clampTop(top: number): number {
-        return clampTop(top, this.rows, this.items(), this.blankEndShown(), this.leadingEmpty);
+    /** The sequence as the core's scroll rule sees it */
+    private window(): PlanWindow {
+        return planWindow(this.items(), this.rows, this.blankEndShown(), this.leadingEmpty);
     }
 
     /** The plan index under the cursor, an approach waypoint's too; null while the cursor is not on a waypoint row */
@@ -459,8 +463,9 @@ export class FlightplanList implements MultiStopField {
     public stepStop(direction: 1 | -1): boolean {
         const stops = this.stops();
         if (stops.indexOf(this.stop) === -1) {
-            //The plan got shorter under the cursor: its stop is the last one left
-            this.stop = stops[stops.length - 1];
+            //The plan got shorter under the cursor: its stop is the last row left, never the label, which is the last stop
+            //where the top row is the plan's last (#647)
+            this.stop = this.stopAtOrBefore(Number.MAX_VALUE);
         }
         const next = stops.indexOf(this.stop) + direction;
         if (next < 0 || next >= stops.length) {
@@ -484,10 +489,9 @@ export class FlightplanList implements MultiStopField {
         this.scrollTo(this.topShowing(this.stop));
     }
 
-    /** The top row after the cursor moved to the position: the core's scroll rule, held inside the plan */
+    /** The top row after the cursor moved to the position: the core's scroll rule */
     private topShowing(position: number): number {
-        const window = planWindow(this.items(), this.rows, this.blankEndShown(), this.leadingEmpty);
-        return this.clampTop(scrollToCursor(this.topRowIdx(), position, window));
+        return scrollToCursor(this.topRowIdx(), position, this.window());
     }
 
     /** Puts the window's top row at the position, as the cursor scrolls it: a view that changed is held (computeView) */
@@ -514,7 +518,7 @@ export class FlightplanList implements MultiStopField {
     /**
      * Scrolls the window to the position after an entry opened or an edit, by the rule of the outer knob (topShowing),
      * without holding the view. A position the window shows stays where it is (#319), unless it is in the bottom row in
-     * front of the last waypoint, which that row holds
+     * front of the last waypoint, which that row holds. After a deletion that is never so: the top row stays (#647)
      */
     private reveal(position: number): void {
         this.top = this.topShowing(position);
@@ -546,6 +550,7 @@ export class FlightplanList implements MultiStopField {
     /** Works out what each row shows and has the row draw it, in this one display tick */
     public tick(blink: boolean): void {
         this.computeView();
+        this.top = this.topRowIdx(); //A plan that got shorter and longer again does not scroll back down (#647)
         const fpl = this.options.fpl;
         const legs = fpl.getLegs();
         if (this.moveLeg !== null && legs.indexOf(this.moveLeg) === -1) {
@@ -840,7 +845,7 @@ export class FlightplanList implements MultiStopField {
                 showScratchpad(this.props.bus, FPL_FULL);
                 return;
             }
-            deleteFrontLegs(this.options.fpl, count);
+            this.keepTopRow(() => deleteFrontLegs(this.options.fpl, count));
             this.openEntry(Math.max(0, at - count), template, first);
         }, () => undefined));
         return true;
@@ -896,9 +901,10 @@ export class FlightplanList implements MultiStopField {
         if (fpl.editCount !== edits) {
             return; //The plan changed while the pilot was asked: the index of the entry may name another place now
         }
-        insertLegIntoFpl(fpl, this.props.memory.nav.activeWaypoint, entry.at, leg);
-        this.stop = this.stopAtOrBefore(this.positionOfValue(entry.at) + 1);
-        this.reveal(this.stop);
+        this.editRows(
+            () => insertLegIntoFpl(fpl, this.props.memory.nav.activeWaypoint, entry.at, leg),
+            () => this.stopAtOrBefore(this.positionOfValue(entry.at) + 1),
+        );
     }
 
     /**
@@ -967,9 +973,7 @@ export class FlightplanList implements MultiStopField {
             if (next >= 0) {
                 next--;
             }
-            this.options.fpl.deleteLeg(idx);
-            this.stop = this.stopOfValue(next);
-            this.reveal(this.stop);
+            this.editRows(() => this.options.fpl.deleteLeg(idx), () => this.stopOfValue(next));
         }
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
@@ -1023,9 +1027,26 @@ export class FlightplanList implements MultiStopField {
             const removed = legs.slice(0, next).filter(leg => leg.type === type).length;
             next -= removed;
         }
-        fpl.removeProcedure(type);
-        this.stop = this.stopOfValue(next);
+        this.editRows(() => fpl.removeProcedure(type), () => this.stopOfValue(next));
+    }
+
+    /** Edits the plan, the top row kept, and puts the cursor on the stop `stopAfter` gives for the edited plan */
+    private editRows(edit: () => void, stopAfter: () => number): void {
+        this.keepTopRow(edit);
+        this.stop = stopAfter();
         this.reveal(this.stop);
+    }
+
+    /**
+     * Edits the plan. The top row keeps its index in the plan (#319, #647; the trainer, 2026-12-28). The empty row above a
+     * header that starts the plan is no row of the plan, so the top moves with it when the edit makes it come or go; that
+     * follows from the trainer's rule and was not read
+     */
+    private keepTopRow(edit: () => void): void {
+        const top = this.topRowIdx();
+        const before = this.hasLeadingEmpty(this.items()) ? 1 : 0;
+        edit();
+        this.top = top - before + (this.hasLeadingEmpty(this.items()) ? 1 : 0);
     }
 
     /**
