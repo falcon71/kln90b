@@ -4253,6 +4253,17 @@ describe('a flight plan page shown again after a page that covered it (#665)', (
         expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['1', '2', '3', '7']]);
     });
 
+    //"OBS OBS, and Delete FPL? under the Direct To page": 4 of 4 runs, the click used up by the question. Ours shows CAL 1
+    it.fails('D-> over `Delete FPL?`, CRSR and a click of the outer knob clockwise show FPL 0 without a cursor (#673)', async () => {
+        const {unit} = await scrolled(0, 7);
+        await crsr(unit);
+        await pressKeys('clr', 'directTo', 'crsr')(unit);
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect([mainPage(unit).getPage().pageNumber, cursorAt(unit), numbers(unit)]).toEqual([0, null, ['1', '2', '3', '7']]);
+    });
+
     //By the same rule; not read in the trainer
     it('ALT ALT ALT drops `Delete FPL?` with the cursor off and shows the active leg (#648)', async () => {
         const {unit} = await scrolled(0, 7);
