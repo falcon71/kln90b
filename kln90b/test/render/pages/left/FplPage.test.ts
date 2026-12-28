@@ -184,8 +184,11 @@ describe('FPL 0 page, the active leg', () => {
     });
 });
 
-/** RNAV 27 of KPRC with IAF, IF, FAF, MAP and a missed approach holding point; an enroute fix ENRAA north-west */
-function rnavWorld() {
+/**
+ * RNAV 27 of KPRC with IAF, IF, FAF, MAP and a missed approach holding point; an enroute fix ENRAA north-west
+ * @param missedApproach false leaves the approach without one, so that it ends with the MAP
+ */
+function rnavWorld(missedApproach = true) {
     const iafaa = intersection('IAFAA', 47.3, 7.7);
     const ifaaa = intersection('IFAAA', 47.2, 7.8);
     const fafaa = intersection('FAFAA', 47.1, 7.9);
@@ -197,22 +200,24 @@ function rnavWorld() {
             type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
             transitions: [{name: 'IAFAA', legs: [Leg.IF(iafaa, FixTypeFlags.IAF), Leg.TF(ifaaa, FixTypeFlags.IF)]}],
             final: [Leg.IF(ifaaa, FixTypeFlags.IF), Leg.TF(fafaa, FixTypeFlags.FAF), Leg.TF(mapaa, FixTypeFlags.MAP)],
-            missed: [Leg.CA(270), Leg.DF(mahaa), Leg.HM(mahaa, 90, LegTurnDirection.Right, FixTypeFlags.MAHP)],
+            missed: missedApproach
+                ? [Leg.CA(270), Leg.DF(mahaa), Leg.HM(mahaa, 90, LegTurnDirection.Right, FixTypeFlags.MAHP)] : [],
         })],
     });
     return {kprc, enraa, facilities: [kprc, iafaa, ifaaa, fafaa, mapaa, mahaa, enraa]};
 }
 
 /** FPL 0 is ENRAA, KPRC with RNAV 27 loaded; the aircraft is beyond ENRAA, on the leg ENRAA to IAFAA */
-async function bootWithApproach() {
-    const w = rnavWorld();
+async function bootWithApproach(missedApproach = true) {
+    const w = rnavWorld(missedApproach);
     const unit = await bootUnit({
         facilities: w.facilities, position: {lat: 47.7, lon: 7.3}, storage: savedFlightplan(0, [w.enraa, w.kprc]),
         panelXml: panelXml(APR_ARM_SWITCH),
     });
     await settle(unit);
     await unit.panel.loadProcedure('APT 8');
-    expect(fplIdents(unit, 0)).toEqual(['ENRAA', 'IAFAA', 'IFAAA', 'FAFAA', 'MAPAA', 'MAHAA', 'KPRC']); // Precondition
+    const missed = missedApproach ? ['MAHAA'] : [];
+    expect(fplIdents(unit, 0)).toEqual(['ENRAA', 'IAFAA', 'IFAAA', 'FAFAA', 'MAPAA', ...missed, 'KPRC']); // Precondition
     return unit;
 }
 
@@ -254,6 +259,51 @@ describe('FPL 0 page with an approach', () => {
         expect(unit.panel.focused('L').text).toBe('MAHAAâ');
         // 6-7: the fence after the MAP: no automatic sequencing past it
         expect(left().slice(1, 5)).toEqual(['  4 FAFAAá ', '  5 MAPAAã ', '*NO WPT SEQ', '  6 MAHAAâ ']);
+    });
+
+    // 4-8: the bottom row holds the last waypoint while that lies further down. Behind a MAP that ends the plan stands
+    // only the fence, which is no waypoint (6-7, #652)
+    it('keeps the MAP in the bottom row, not the fence behind it (4-8, #652)', async () => {
+        const unit = await bootWithApproach(false);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KPRC', 40);
+        await unit.panel.clr();
+        await unit.panel.ent();
+        expect(fplIdents(unit, 0)).toEqual(['ENRAA', 'IAFAA', 'IFAAA', 'FAFAA', 'MAPAA']); // Precondition
+
+        await unit.panel.cursorToTop('L');
+        const top = [' 1:ENRAA  ', 'R27-KPRC  ', ' 2 IAFAAà ', ' 3 IFAAA  ', ' 4 FAFAAá ', ' 5 MAPAAã '];
+        expect(left().map(r => r.slice(1))).toEqual(top);
+
+        await unit.panel.outer('L', 5); // header, IAFAA, IFAAA, FAFAA, MAPAA
+        expect(unit.panel.focused('L').text).toBe('MAPAAã');
+        expect(left().map(r => r.slice(1))).toEqual(top); // the last waypoint takes the bottom row without a scroll
+
+        await unit.panel.outer('L', 1); // the blank row
+        expect(left().map(r => r.slice(1))).toEqual([' 2 IAFAAà ', ' 3 IFAAA  ', ' 4 FAFAAá ', ' 5 MAPAAã ', 'NO WPT SEQ', ' 6:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 4-8: with the cursor off the page follows the active leg. On the last leg of a plan that ends with the MAP it shows
+    // the plan's last waypoint in the bottom row, not the fence behind it (#652)
+    it('keeps the MAP in the bottom row while the leg to it is active and the cursor is off (4-8, #652)', async () => {
+        const unit = await bootWithApproach(false);
+        // The edit below activates the leg at this position, FAFAA to MAPAA
+        await moveAircraft(unit, {lat: 47.05, lon: 7.95}, {groundspeedKt: 100, trackTrue: 135});
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KPRC', 40);
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        expect(Screen.read().status().left).toBe('FPL 0'); // Precondition: the cursor is off
+
+        expect(activeIdent(unit)).toBe('MAPAA'); // Precondition
+
+        expect(left().map(r => r.slice(1))).toEqual([' 1:ENRAA  ', 'R27-KPRC  ', ' 2 IAFAAà ', ' 3 IFAAA  ', ' 4 FAFAAá ', ' 5 MAPAAã ']);
+        expect(unit.errors).toEqual([]);
     });
 
     // C-1: INVALID ADD when a waypoint is to be added inside the approach, INVALID DEL when an approach waypoint is to

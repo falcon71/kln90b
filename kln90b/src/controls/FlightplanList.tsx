@@ -836,19 +836,28 @@ export class FlightplanList extends List {
     }
 
     protected override getRowChild(row: number): UiElement | null {
-        const position = positionInRow(row, this.scrollIdx, this.planWindow());
-        return position === null ? null : this.children.getall()[position];
+        const positions = this.children.getall();
+        const position = positionInRow(row, this.scrollIdx, this.planWindow(positions));
+        return position === null ? null : positions[position];
     }
 
     /** The list as the core's scroll rule sees it: one position per child */
-    private planWindow(): PlanWindow {
-        const length = this.children.getall().length;
-        return {rows: this.height, length: length, last: this.lastWaypointChildIdx(length)};
+    private planWindow(positions: UiElement[] = this.children.getall()): PlanWindow {
+        return {rows: this.height, length: positions.length, last: this.lastWaypointChildIdx(positions)};
     }
 
-    /** The index of the child shown in the last row while the end of the list is out of view: the last waypoint (4-8) */
-    private lastWaypointChildIdx(numChildren: number): number {
-        return this.editPlan.hasTrailingBlank ? numChildren - 2 : numChildren - 1;
+    /**
+     * The index of the child of the plan's last waypoint, -1 without one. The bottom row holds it (4-8). The fence behind
+     * a MAP that ends the plan is no waypoint (#652), nor is the blank row
+     */
+    private lastWaypointChildIdx(positions: UiElement[]): number {
+        for (let i = positions.length - 1; i >= 0; i--) {
+            const child = positions[i];
+            if (child instanceof FlightplanListItem && child.origWptIdx !== -1) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     protected override calculateRequiredScrollIdx(focusedIdx: number) {

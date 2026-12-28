@@ -2494,6 +2494,8 @@ export class Set3Page extends SixLineHalfPage {
   D/T pages.
 - `List.refresh` resets the scroll offset to the top. `FlightplanList.refresh` keeps it over a rebuild, clamped so that
   the last waypoint stays in the last row, so an insertion leaves the page where it was (#319).
+- The row pinned to the bottom is that of the plan's last waypoint (4-8). The `*NO WPT SEQ` fence behind a MAP that ends
+  the plan and the blank row are no waypoints (#652).
 
 ### Recipe: add a new page (as the existing code does it)
 
