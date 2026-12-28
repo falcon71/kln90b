@@ -309,10 +309,11 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
         const fuel = (v: string) => parse(`<FuelComputer><IsInterfaced>true</IsInterfaced><FullFuel>${v}</FullFuel></FuelComputer>`);
         expect(fuel('9999').settings.input.fuelComputer.fullFuel).toBe(9999);
         expect(fuel('0').settings.input.fuelComputer.fullFuel).toBe(0);
-        for (const bad of ['10000', '12.5', '-1', 'x']) {
+        for (const bad of ['10000', '12.5', '-1', 'x', '']) {
             const result = fuel(bad);
             expect(result.settings.input.fuelComputer.fullFuel).toBeNull();
-            expect(result.problems).toHaveLength(1);
+            // #631: null stands for the aircraft's capacity, which the line names
+            expect(result.problems).toEqual([`Input.FuelComputer.FullFuel: "${bad}" is not a whole number from 0 to 9999. The aircraft's fuel capacity is used.`]);
         }
     });
 });

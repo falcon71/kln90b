@@ -270,7 +270,7 @@ export class KLN89BPlaneSettingsParser {
         }
         const value = /^\d+$/.test(text) ? Number(text) : NaN;
         if (!(value <= MAX_FULL_FUEL)) {
-            return this.reader.reject(key, text, `a whole number from 0 to ${MAX_FULL_FUEL}`, null);
+            return this.reader.reject(key, text, `a whole number from 0 to ${MAX_FULL_FUEL}`, null, "The aircraft's fuel capacity");
         }
         return value;
     }

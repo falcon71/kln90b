@@ -88,9 +88,10 @@ export class PanelXmlReader {
 
     /**
      * Records a problem line and returns the default
+     * @param used what the line says is used, for a default that says nothing to the aircraft developer, like null (#631)
      */
-    public reject<T>(key: string, text: string, expected: string, defaultValue: T): T {
-        this.problems.push(`${key}: "${text}" is not ${expected}. The default ${defaultValue} is used.`);
+    public reject<T>(key: string, text: string, expected: string, defaultValue: T, used: string = `The default ${defaultValue}`): T {
+        this.problems.push(`${key}: "${text}" is not ${expected}. ${used} is used.`);
         return defaultValue;
     }
 

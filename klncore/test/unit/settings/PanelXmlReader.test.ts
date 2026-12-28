@@ -143,6 +143,13 @@ describe('PanelXmlReader', () => {
         });
     });
 
+    // #631: a default like null says nothing to the aircraft developer
+    it('reject names what is used instead of the default, when it is given', () => {
+        const reader = new PanelXmlReader(null, 'X');
+        expect(reader.reject('A', 'x', 'a number', null, "The aircraft's value")).toBeNull();
+        expect(reader.problems).toEqual(['A: "x" is not a number. The aircraft\'s value is used.']);
+    });
+
     it('records two rejections as two lines in order', () => {
         const reader = new PanelXmlReader(config(instrument('X', '<A>yes</A><N>9</N>')), 'X');
         reader.getBoolean('A', false);
