@@ -167,9 +167,8 @@ export class KLN89BPlaneSettingsParser {
                     fullFuel: this.getFullFuel("Input.FuelComputer.FullFuel"),
                 },
                 //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20, which the power monitor pin
-                //measures (IM 1-1, 1-2, 2-7). Fictional: the SimVar that stands for the voltage. Trimmed: a pretty-printed
-                //element ends in whitespace
-                busVoltageSimVar: reader.getString("Input.BusVoltageSimVar", DEFAULT_BUS_VOLTAGE_SIMVAR).trim(),
+                //measures (IM 1-1, 1-2, 2-7). Fictional: the SimVar that stands for the voltage
+                busVoltageSimVar: reader.getNonEmptyString("Input.BusVoltageSimVar", "a SimVar", DEFAULT_BUS_VOLTAGE_SIMVAR),
                 //Real unit: MNT 4, the bus monitor's alert voltage, 0 to 33 V, factory 10.0 (IM 2-64)
                 busVoltageAlert: this.getNumber("Input.BusVoltageAlert", 0, MAX_BUS_ALERT_VOLTAGE, 10),
                 //Real unit: MNT 4, the bus monitor's alert delay, whole seconds 0 to 99, factory 15 (IM 2-64)

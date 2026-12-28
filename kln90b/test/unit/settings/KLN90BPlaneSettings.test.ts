@@ -264,6 +264,8 @@ describe('panel.xml parser', () => {
             ['<Input><ObsSource> 2 </ObsSource></Input>', 'input.obsSource', 2],
             ['<Input><FuelComputer><Unit>\tKG\n</Unit></FuelComputer></Input>', 'input.fuelComputer.unit', 'KG'],
             ['<Output><DataInterface> RS232 </DataInterface></Output>', 'output.dataInterface', 'RS232'],
+            ['<BasePath>\n    html_ui/Foo/KLN\n</BasePath>', 'basePath', 'html_ui/Foo/KLN'],
+            ['<Input><ElectricitySimVar> \n </ElectricitySimVar></Input>', 'input.electricitySimVar', ''], //Empty: no SimVar
         ])('accepts the value of %j with the whitespace around it', (inner, path, value) => {
             const {settings, problems} = parseWithProblems(kln(inner));
 
@@ -272,6 +274,9 @@ describe('panel.xml parser', () => {
         });
 
         it.each([
+            //#630: the unit would look for its files in coui:///Assets and show the error page instead of booting
+            ['<BasePath></BasePath>', 'BasePath: "" is not a path. The default html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B is used.'],
+            ['<BasePath> \n </BasePath>', 'BasePath: "" is not a path. The default html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B is used.'],
             ['<VFROnly>True</VFROnly>', 'VFROnly: "True" is not true or false. The default false is used.'],
             ['<Input><HeadingInput>1</HeadingInput></Input>', 'Input.HeadingInput: "1" is not true, false or a SimVar. The default false is used.'],
             ['<Input><HeadingInput>True</HeadingInput></Input>', 'Input.HeadingInput: "True" is not true, false or a SimVar. The default false is used.'],

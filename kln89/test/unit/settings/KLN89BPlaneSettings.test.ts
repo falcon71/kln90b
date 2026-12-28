@@ -262,6 +262,19 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
         expect(isBaroTransmitted(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>0</BaroSource></Airdata>').settings)).toBe(false);
     });
 
+    it.each(['', ' \n '])('rejects the empty BusVoltageSimVar %j to its default (#630)', text => {
+        const {settings, problems} = parse(`<BusVoltageSimVar>${text}</BusVoltageSimVar>`);
+        expect(settings.input.busVoltageSimVar).toBe('ELECTRICAL MAIN BUS VOLTAGE');
+        expect(problems).toEqual(['Input.BusVoltageSimVar: "" is not a SimVar. The default ELECTRICAL MAIN BUS VOLTAGE is used.']);
+    });
+
+    // Empty means that no SimVar is configured, so it is no problem there
+    it.each(['', ' \n '])('takes the empty ElectricitySimVar %j without a problem (#630)', text => {
+        const {settings, problems} = parse(`<ElectricitySimVar>${text}</ElectricitySimVar>`);
+        expect(settings.input.electricitySimVar).toBe('');
+        expect(problems).toEqual([]);
+    });
+
     it('BusVoltageAlert 40 and Delay 120 are rejected to their defaults', () => {
         const {settings, problems} = parse('<BusVoltageAlert>40</BusVoltageAlert><BusVoltageAlertDelay>120</BusVoltageAlertDelay>');
         expect(settings.input.busVoltageAlert).toBe(10);

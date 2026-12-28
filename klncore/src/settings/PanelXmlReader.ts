@@ -34,8 +34,23 @@ export class PanelXmlReader {
         return null;
     }
 
+    /**
+     * The text as it is. An empty element gives the empty text and no problem, so this is for a key that may be empty
+     */
     public getString(key: string, defaultValue: string): string {
         return this.getText(key) ?? defaultValue;
+    }
+
+    /**
+     * The trimmed text of a key that needs one. An empty element, or one of only whitespace, is rejected (#630)
+     * @param expected what the text is, for the problem line: "a SimVar"
+     */
+    public getNonEmptyString(key: string, expected: string, defaultValue: string): string {
+        const text = this.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        return text === "" ? this.reject(key, text, expected, defaultValue) : text;
     }
 
     /**

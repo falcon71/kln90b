@@ -128,7 +128,7 @@ export class KLN90BPlaneSettingsParser {
             //the entered position; always open in an aircraft (Installation manual 1-6, 2-4)
             takeHomeMode: reader.getBoolean("TakeHomeMode", false),
             //Real unit: fictional, where the gauge's files are in the sim package
-            basePath: reader.getString("BasePath", 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B'),
+            basePath: reader.getNonEmptyString("BasePath", "a path", 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B'),
             //Real unit: P901 pin 30 APPROACH ARM SELECT strapped to pin 16 APPROACH ACTIVE, sampled at power-up. Interconnect
             //drawing, figure 2-17 sheet 8 (Installation manual 2-57), "VFR ONLY"
             vfrOnly: reader.getBoolean("VFROnly", false),

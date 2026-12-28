@@ -123,6 +123,26 @@ describe('PanelXmlReader', () => {
         });
     });
 
+    // #630: a key whose default is not empty
+    describe('getNonEmptyString', () => {
+        const read = (body: string) => {
+            const reader = new PanelXmlReader(config(instrument('X', body)), 'X');
+            return {value: reader.getNonEmptyString('A.B', 'a name', 'def'), problems: reader.problems};
+        };
+
+        it('returns the trimmed text', () => {
+            expect(read('<A><B>\n  L:MY BUS:2 </B></A>')).toEqual({value: 'L:MY BUS:2', problems: []});
+        });
+
+        it('gives the default for a missing element and records no problem', () => {
+            expect(read('<A></A>')).toEqual({value: 'def', problems: []});
+        });
+
+        it.each(['<A><B></B></A>', '<A><B/></A>', '<A><B> \n\t </B></A>'])('rejects %j', body => {
+            expect(read(body)).toEqual({value: 'def', problems: ['A.B: "" is not a name. The default def is used.']});
+        });
+    });
+
     it('records two rejections as two lines in order', () => {
         const reader = new PanelXmlReader(config(instrument('X', '<A>yes</A><N>9</N>')), 'X');
         reader.getBoolean('A', false);

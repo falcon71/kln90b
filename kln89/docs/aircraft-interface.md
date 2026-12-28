@@ -353,7 +353,7 @@ page at the start.
 | `Input.Airdata.IsInterfaced` | `true`, `false` | `false` | MNT 1, air data computer (IM 2-63) |
 | `Input.Airdata.BaroSource` | 0, 1, 2 | 0 | Whether the air data computer sends the barometer setting (RS-232 format D, IM A-1 to A-7): 1 or 2 the setting of altimeter 1 or 2, 0 = the pilot enters it. Without an air data computer it is reported as a problem and ignored |
 | `Input.HeadingInput` | `true`, `false`, or a SimVar name | `false` | The heading (RS-232 format C or D, IM 2-68, A-1 to A-7), `true` reading `PLANE HEADING DEGREES GYRO`. **On only with `Input.Airdata.IsInterfaced` true:** without it a problem is reported and the heading stays off. `L:KLN90B_HeadingInput` overrides it. The KLN 89 has no ARINC 429, so the KLN 90B's `Input.HeadingInterface` and `Input.Airdata.Interface` do not exist |
-| `Input.BusVoltageSimVar` | a SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The SimVar of the bus voltage in volts (P892-19, IM 1-1, 2-7); a trailing `:<index>` is the SimVar's index |
+| `Input.BusVoltageSimVar` | a SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The SimVar of the bus voltage in volts (P892-19, IM 1-1, 2-7); a trailing `:<index>` is the SimVar's index. An empty element is reported as a problem, and the default is used |
 | `Input.BusVoltageAlert` | a number 0 to 33 | 10 | The alert voltage of the bus monitor (MNT 4, IM 2-64) |
 | `Input.BusVoltageAlertDelay` | a number 0 to 99 | 15 | The alert delay in seconds (MNT 4, IM 2-64) |
 

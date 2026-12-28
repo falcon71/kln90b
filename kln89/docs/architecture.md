@@ -389,7 +389,7 @@ value, which then gets its default.
   | `Input.FuelComputer.FullFuel` | 0 to 9999 | none | The installer's full fuel quantity (MNT 1, IM 2-62), `fullFuel`; none (null) takes the aircraft's capacity at the boot (Core 18) |
   | `Input.Airdata.IsInterfaced`, `Input.Airdata.BaroSource` | boolean; 0, 1, 2 | false, 0 | The air data computer (MNT 1, IM 2-63) and whether it sends the barometer setting of altimeter 1 or 2 (RS-232 format D) |
   | `Input.HeadingInput` | boolean or a SimVar's name | false | The heading in RS-232 format C or D (IM 2-68), `true` for `PLANE HEADING DEGREES GYRO` (`getHeadingSimVar`, the KLN 90B's #405); only with the air data computer (below) |
-  | `Input.BusVoltageSimVar` | SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The bus voltage in volts for SET 10 (P892-19; IM 1-1, 2-7), trimmed; a trailing `:<index>` is the SimVar's index (Core 18) |
+  | `Input.BusVoltageSimVar` | SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The bus voltage in volts for SET 10 (P892-19; IM 1-1, 2-7), trimmed; a trailing `:<index>` is the SimVar's index (Core 18). An empty element is rejected (#630) |
   | `Input.BusVoltageAlert`, `Input.BusVoltageAlertDelay` | 0 to 33 V; 0 to 99 s | 10, 15 | The bus monitor's alert voltage and delay (MNT 4, IM 2-64; `getNumber`) |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values

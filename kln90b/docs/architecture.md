@@ -1771,11 +1771,13 @@ read as V2 whatever `userDataFormat` says.
 `settings/KLN90BPlaneSettings.ts`, `KLN90BPlaneSettingsParser.parsePlaneSettings(xmlConfig)`:
 
 - It reads through the core's `PanelXmlReader` (`klncore/src/settings/PanelXmlReader.ts`), which finds the
-  `<Instrument>` whose `<Name>` is `KLN90B`, reads dotted paths with `getBoolean`, `getChoice` or
-  `getString("Input.ElectricitySimVar", default)`, and collects the problem lines. The parser keeps the keys, the heading
+  `<Instrument>` whose `<Name>` is `KLN90B`, reads dotted paths with `getBoolean`, `getChoice`,
+  `getNonEmptyString` or `getString`, and collects the problem lines. The parser keeps the keys, the heading
   reader, the strap rules and the LVar writes. A boolean must be exactly `true` or `false`, and a choice key
   (`ObsSource`, `ObsTarget`, `BaroSource`, `Unit`, `Type`, the `*Interface` keys) one of its documented values, both
-  after trimming the whitespace around them. `BasePath` and `ElectricitySimVar` are free text. `Input.HeadingInput` (`getHeadingSimVar`)
+  after trimming the whitespace around them. `BasePath` and `ElectricitySimVar` are free
+  text, trimmed too. An empty `ElectricitySimVar` means none, while an empty `BasePath` is an invalid value (#630): the unit
+  would look for its files in `coui:///Assets` and show the error page instead of booting. `Input.HeadingInput` (`getHeadingSimVar`)
   is `true`, `false` or a SimVar name (#405): a name starts with a letter, has a space or a colon and does not end in a
   colon, so a misspelled boolean is still rejected.
 - An invalid value is never used (#145): the key gets its default, and the parser records one line in `problems`. So
