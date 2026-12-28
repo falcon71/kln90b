@@ -62,7 +62,9 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
       active waypoint another number, OBS to Leg and back.
     - What changes and changes back while the cursor is on leaves no trace.
     - An edit behind the active waypoint and a scroll of the cursor change nothing.
-    - Not read: the change between a leg and a Direct To to the same waypoint by itself, and between waypoints with the same number. They count (a call).
+    - The OBS key back to Leg that turns the cursor off sets the view anew in any case, also when nothing differs (read; its reason is not known).
+    - Not read: a change between waypoints with the same number. It counts (a call).
+- **`Delete FPL?` and D->** (part of #648): D-> over the question drops it and turns the page's cursor off, as MSG and NRST do; back on the page the automatic view shows, without a cursor.
 
 ### 3.6 The last waypoint behind which only `*NO WPT SEQ` stands (#652, KLN 90B only)
 - The last waypoint is pinned in the bottom row, not the fence.
