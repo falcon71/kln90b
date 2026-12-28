@@ -219,6 +219,17 @@ describe('FPL 0 with the cursor off (Q4, Q5)', () => {
         ]);
     });
 
+    //The report of 2026-12-28, "Cursor off and the active leg": leg 5-6 of 6 shows 3 to 6, without the blank row
+    it('FPL 0 with leg 5 to 6 of six keeps the last waypoint in the bottom row (#650)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 6));
+        for (let i = 0; i < 4; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(5);
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['3', '4', '5', '6']);
+    });
+
     it('FPL 0 scrolls with the sequencing', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         await showFpl(unit, 0);

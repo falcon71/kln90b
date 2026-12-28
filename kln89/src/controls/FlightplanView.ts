@@ -1,5 +1,5 @@
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {PlanWindow, positionInRow} from "@klncore/data/flightplan/PlanWindow";
+import {automaticTop, PlanWindow, positionInRow} from "@klncore/data/flightplan/PlanWindow";
 
 /** A position of the sequence the rows window over: the blank end position, where the next waypoint is entered (`n:_____`) */
 export const BLANK_END = -1;
@@ -131,27 +131,37 @@ export function viewRows(items: readonly number[], rows: number, top: number, ro
  * leg at the top; a Direct To to the first waypoint shows an empty row above it; nothing active or a Direct To off the
  * plan starts at the first item. When the active waypoint is a procedure's first, its header takes the top row and the
  * from waypoint is scrolled away (the trainer, 2026-10-15, #239; 2026-12-10, q5-fpl0-rnav05 for the approach's header on
- * top; a SID's or a STAR's the same, design of session 20, section 8.1)
+ * top; a SID's or a STAR's the same, design of session 20, section 8.1). The view goes no further down than what puts the
+ * last waypoint in the bottom row (the core's `automaticTop`; the trainer, 2026-12-28; #650), but never above the first
+ * item: a header that starts the plan stays on the top row (#634)
  * @param items the plan's items, without an entry row
  * @param activeIdx the plan index of the active waypoint, -1 for none
+ * @param rows the rows of the list
  * @returns the top, and whether S starts with the empty row of a Direct To to the first waypoint
  */
-export function autoTop(items: readonly number[], activeIdx: number, isDirectTo: boolean): { top: number, leadingEmpty: boolean } {
+export function autoTop(items: readonly number[], activeIdx: number, isDirectTo: boolean, rows: number): { top: number, leadingEmpty: boolean } {
     if (isDirectTo && activeIdx === 0) {
         return {top: 0, leadingEmpty: true};
     }
-    const offset = hasLeadingEmpty(items, false) ? 1 : 0;
+    const first = hasLeadingEmpty(items, false) ? 1 : 0;
+    //The blank end does not move the last waypoint, so automaticTop needs no `room`
+    const window = planWindow(items, rows, false, false);
+    return {top: Math.max(first, automaticTop(first + anchorItem(items, activeIdx), window)), leadingEmpty: false};
+}
+
+/** The index of the item the view on the active leg wants on the top row: the first one with nothing active */
+function anchorItem(items: readonly number[], activeIdx: number): number {
     if (activeIdx < 0) {
-        return {top: offset, leadingEmpty: false};
+        return 0;
     }
     const at = items.indexOf(activeIdx);
     if (at > 0 && isHeader(items[at - 1])) {
-        return {top: offset + at - 1, leadingEmpty: false};
+        return at - 1;
     }
     let n = 0;
     for (const item of items) {
         n += item >= 0 ? 1 : 0;
     }
     const from = Math.max(0, Math.min(activeIdx - 1, n - 1));
-    return {top: offset + Math.max(0, items.indexOf(from)), leadingEmpty: false};
+    return Math.max(0, items.indexOf(from));
 }

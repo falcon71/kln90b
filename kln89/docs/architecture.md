@@ -2126,9 +2126,11 @@ cells):
   core's, shared with the KLN 90B (`@klncore/data/flightplan/PlanWindow`): the cursor goes down to the row above the
   bottom one, the last waypoint and what follows it take the bottom row, so that the cursor goes onto the last waypoint
   there without a scroll (the trainer, 2026-12-28; #645), and an entry and an edit scroll by the same rule. With the cursor off
-  FPL 0 follows the active leg (`autoTop`, its from waypoint on top), computed in every display tick; a view the
-  cursor scrolled stays until the active leg's instance or the Direct To flag changes (a ruling of the plan) or the
-  page begins or ends to mark an active row, as when the target of a Direct To is deleted (the trainer, 2026-12-27; #633). Cell 7
+  FPL 0 follows the active leg (`autoTop`, its from waypoint on top, but no further down than what puts the last waypoint
+  in the bottom row and never above a header that starts the plan; the trainer, 2026-12-28; #650), computed in every
+  display tick; a view the cursor scrolled stays until the active leg's instance or the Direct To flag changes (a
+  ruling of the plan) or the page begins or ends to mark an active row, as when the target of a Direct To is deleted (the
+  trainer, 2026-12-27; #633). Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the
   waypoint alert (`symbolFlashes`); the leg symbols stay lit. The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,

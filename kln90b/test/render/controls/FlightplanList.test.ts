@@ -165,6 +165,20 @@ describe('FlightplanList, scrolling with the cursor (4-3, 4-8)', () => {
     });
 });
 
+describe('FlightplanList, the view on the active leg with the cursor off (4-8)', () => {
+    // 4-8: the view on the active leg goes no further down than what puts the last waypoint in the bottom row, so
+    // that the from waypoint of a late leg is not the top row
+    it('keeps the last waypoint in the bottom row with the last leg of FPL 0 active (#650)', async () => {
+        const storage = savedFlightplan(0, eight());
+        const unit = await bootUnit({facilities: eight(), position: {lat: 47.65, lon: 8}, storage});
+        await settle(unit);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(7); // Precondition: FX7AA to FX8AA
+        await unit.panel.selectPage('L', 'FPL 0');
+
+        expect(left().map(r => r.slice(1, 4).trim().replace(':', ''))).toEqual(['3', '4', '5', '6', '7', '8']);
+    });
+});
+
 describe('FlightplanList, the cursor row while the page scrolls (characterization)', () => {
     // Going down the plan the cursor moves down the page to the row above the last waypoint (row 4, counted from 0) and
     // stays there while the page scrolls under it

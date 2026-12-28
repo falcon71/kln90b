@@ -133,8 +133,8 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   numbered plan's, and FPL 0's `Delete FPL?`, the trainer, Q8). `setRows` switches at run time; the page shows its
  *   header in the line the list leaves, so that no two elements share it.
  * - **The view with the cursor off** is computed anew in every display tick: FPL 0 follows the active leg (`autoTop`),
- *   so that the sequencing scrolls it; a numbered plan shows its first waypoints. The last waypoint stays in the bottom
- *   row while the window does not reach the end.
+ *   so that the sequencing scrolls it, but no further down than what puts the last waypoint in the bottom row (#650); a
+ *   numbered plan shows its first waypoints. The last waypoint stays in the bottom row while it lies further down.
  * - **The column** is computed once per display tick by the core's `flightplanColumn`, up to the largest index shown.
  *   The column's label (`>` and the choice) stands on the top row and hides its value.
  * - **The symbols in cell 7** (FPL 0 only): `leg-from` and `leg-to` on the rows of the active leg while the navigation
@@ -679,7 +679,7 @@ export class FlightplanList implements MultiStopField {
             this.leadingEmpty = false;
             return;
         }
-        const view = autoTop(this.items(), active.getFplPageActiveIdx(), active.isDctNavigation());
+        const view = autoTop(this.items(), active.getFplPageActiveIdx(), active.isDctNavigation(), this.rows);
         this.top = view.top;
         this.leadingEmpty = view.leadingEmpty;
     }

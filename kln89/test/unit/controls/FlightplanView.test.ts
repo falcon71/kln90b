@@ -46,25 +46,52 @@ describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
 
 describe('autoTop', () => {
     it('puts the from waypoint of the active leg at the top', () => {
-        expect(autoTop(legs(20), 1, false)).toEqual({top: 0, leadingEmpty: false});
-        expect(autoTop(legs(20), 19, false)).toEqual({top: 18, leadingEmpty: false});
+        expect(autoTop(legs(20), 1, false, 4)).toEqual({top: 0, leadingEmpty: false});
+        //The report of 2026-12-28, "Cursor off and the active leg": the last waypoint in the bottom row (#650)
+        expect(autoTop(legs(20), 19, false, 4)).toEqual({top: 16, leadingEmpty: false});
     });
 
     it('puts the from waypoint of a Direct To to a later waypoint at the top, as a leg does', () => {
-        expect(autoTop(legs(20), 5, true)).toEqual({top: 4, leadingEmpty: false});
+        expect(autoTop(legs(20), 5, true, 4)).toEqual({top: 4, leadingEmpty: false});
     });
 
     it('shows an empty row above a Direct To to the first waypoint', () => {
-        expect(autoTop(legs(3), 0, true)).toEqual({top: 0, leadingEmpty: true});
+        expect(autoTop(legs(3), 0, true, 4)).toEqual({top: 0, leadingEmpty: true});
     });
 
     it('starts at 0 for a Direct To off the plan and with nothing active', () => {
-        expect(autoTop(legs(3), -1, true)).toEqual({top: 0, leadingEmpty: false});
-        expect(autoTop(legs(3), -1, false)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), -1, true, 4)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), -1, false, 4)).toEqual({top: 0, leadingEmpty: false});
     });
 
     it('starts at 0 for the first leg active', () => {
-        expect(autoTop(legs(3), 0, false)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), 0, false, 4)).toEqual({top: 0, leadingEmpty: false});
+    });
+
+    //The report of 2026-12-28, "Cursor off and the active leg": legs 2-3 of 4, 5-6 of 6, 7-8 of 8 and 11-12 of 20
+    it('goes no further down than what puts the last waypoint in the bottom row (#650)', () => {
+        expect(autoTop(legs(4), 2, false, 4).top).toBe(0);
+        expect(autoTop(legs(6), 5, false, 4).top).toBe(2);
+        expect(autoTop(legs(8), 7, false, 4).top).toBe(4);
+        expect(autoTop(legs(20), 11, false, 4).top).toBe(10);
+    });
+
+    //Under `Delete FPL?` the list has three rows
+    it('takes the bottom row from the rows of the list (#650)', () => {
+        expect(autoTop(legs(6), 5, false, 3).top).toBe(3);
+    });
+
+    it('never goes above the header that starts a plan (#634, #650)', () => {
+        expect(autoTop([HT, 0], -1, false, 4).top).toBe(1);
+        expect(autoTop([HT, 0, 1, 2], 2, false, 4).top).toBe(1);
+        expect(autoTop([HT, 0, 1, 2, 3], 3, false, 4).top).toBe(2);
+    });
+
+    //The active waypoint is a procedure's first, so its header is wanted on top: the limit holds there too (the report
+    //of 2026-12-28, "Cursor off, addition", 1)
+    it('limits the view on a procedure\'s header too (#239, #650)', () => {
+        expect(autoTop([0, 1, 2, HT, 3], 3, false, 4).top).toBe(1);
+        expect(autoTop([0, 1, 2, HT, 3, 4], 3, false, 4).top).toBe(2);
     });
 });
 
@@ -143,16 +170,18 @@ describe('the items of an approach (design of session 18, section 8.1; the train
     });
 
     it('autoTop: the from waypoint on top, the header when the active waypoint is the approach\'s first (#239)', () => {
-        expect(autoTop(NDB_23, 1, true)).toEqual({top: 2, leadingEmpty: false});
-        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, false)).toEqual({top: 2, leadingEmpty: false});
-        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, true)).toEqual({top: 2, leadingEmpty: false});
-        expect(autoTop(EN_ROUTE_AND_NDB_23, 3, false)).toEqual({top: 3, leadingEmpty: false});
-        expect(autoTop(EN_ROUTE_AND_NDB_23, 6, false)).toEqual({top: 7, leadingEmpty: false});
+        expect(autoTop(NDB_23, 1, true, 4)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, false, 4)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, true, 4)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 3, false, 4)).toEqual({top: 3, leadingEmpty: false});
+        //The from waypoint would be on top (7): the last waypoint stays in the bottom row (the report of 2026-12-28,
+        //"Cursor off and the active leg"; #650)
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 6, false, 4)).toEqual({top: 5, leadingEmpty: false});
     });
 
     it('autoTop: nothing active shows the first item, the header of a plan that starts with it (q5-fpl0-rnav05)', () => {
-        expect(autoTop(NDB_23, -1, false)).toEqual({top: 1, leadingEmpty: false});
-        expect(autoTop(NDB_23, 0, true)).toEqual({top: 0, leadingEmpty: true});
+        expect(autoTop(NDB_23, -1, false, 4)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop(NDB_23, 0, true, 4)).toEqual({top: 0, leadingEmpty: true});
     });
 
     it('a click past the fence onto the pinned last waypoint scrolls one row (q5-fpl0-or6)', () => {
@@ -207,10 +236,10 @@ describe('the header items of a SID, a STAR and an approach (design of session 2
     });
 
     it('autoTop: the header on top when the active waypoint is the first of a SID or a STAR (#239)', () => {
-        expect(autoTop(THREE, 6, false)).toEqual({top: 7, leadingEmpty: false});
-        expect(autoTop(THREE, 1, false)).toEqual({top: 1, leadingEmpty: false});
-        expect(autoTop(THREE, 7, false)).toEqual({top: 8, leadingEmpty: false});
-        expect(autoTop(STAR_FIRST, 0, false)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop(THREE, 6, false, 4)).toEqual({top: 7, leadingEmpty: false});
+        expect(autoTop(THREE, 1, false, 4)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop(THREE, 7, false, 4)).toEqual({top: 8, leadingEmpty: false});
+        expect(autoTop(STAR_FIRST, 0, false, 4)).toEqual({top: 1, leadingEmpty: false});
     });
 });
 
@@ -220,7 +249,7 @@ describe('a procedure waypoint alone, which fits with the empty row and without 
         const items = [header, 0];
 
         it('opens with the header on the top row', () => {
-            expect(autoTop(items, -1, false)).toEqual({top: 1, leadingEmpty: false});
+            expect(autoTop(items, -1, false, 4)).toEqual({top: 1, leadingEmpty: false});
             expect(viewRows(items, 4, 1, true, false)).toEqual([header, 0, B, E]);
         });
 
