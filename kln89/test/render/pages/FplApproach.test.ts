@@ -5,12 +5,15 @@ import {pointBefore} from '@klncore/testing/navdata/geometry';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, press, scratchpad} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
-import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
-import {blankEndRow, fplRow, setFlightplan} from '../../harness/flightplan';
-import {directTo, temporary} from '../../harness/navigation';
-import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {pageMask, pageRows, testFacility} from '../../harness/waypointPages';
+import {
+    flightplanCursor, blankEndRow, fplRow, setFlightplan, appRow, appLabelRow, labelRow, whole, directToOffPlan,
+    showFpl0,
+} from '../../harness/flightplan';
+import {temporary} from '../../harness/navigation';
+import {destination, fromTo, Position, SIM_EARTH_NM, simNm as nm, positionOf as at} from '../../harness/geo';
 import {moveAircraft} from '../../harness/nearest';
 import {approachLegs, approachWorld, setApproach} from '../../harness/approaches';
 import {PageProps} from '../../../src/pages/Page';
@@ -49,32 +52,6 @@ const DELETE = ' DELETE APPR?   ';
 const PROMPT_LIT = '.' + 'U'.repeat(15);
 const PROMPT_DARK = '.' + 'B'.repeat(15);
 
-/**
- * A row of an approach waypoint (cells 7 to 22): cell 7, the number right-aligned in 8 and 9, the blank separator in 10,
- * the ident with its suffix from cell 11, the value right-aligned in 18 to 22 (report section 2)
- */
-function appRow(cell7: string, number: number, identAndSuffix: string, value: string): string {
-    return `${cell7}${String(number).padStart(2)} ${identAndSuffix.padEnd(6)} ${value.padStart(5)}`;
-}
-
-/** An approach row with the column's label over its value */
-function appLabelRow(cell7: string, number: number, identAndSuffix: string): string {
-    return appRow(cell7, number, identAndSuffix, '').substring(0, 12) + '>Dis';
-}
-
-/** An en route row with the column's label over its value */
-function labelRow(cell7: string, number: number, ident: string): string {
-    return fplRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
-}
-
-/** The great circle distance in NM on the sim's earth, independent of the unit's code */
-function nm(from: Position, to: Position): number {
-    return fromTo(from, to, SIM_EARTH_NM).nm;
-}
-
-const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
-const whole = (value: number): string => String(Math.round(value));
-
 /** The idents with the suffixes of the plan's waypoints, computed from the legs here, not by the unit */
 function shapes(props: PageProps): string[] {
     const suffix: Record<number, string> = {[KLNFixType.IAF]: 'i', [KLNFixType.FAF]: 'f', [KLNFixType.MAP]: 'm', [KLNFixType.MAHP]: 'h'};
@@ -99,68 +76,8 @@ async function approachUnit(enRoute: Facility[], airport: (w: ReturnType<typeof 
     return {unit, props, world};
 }
 
-/** A Direct To off the plan, so that no leg of FPL 0 is active and every value is dashed (4-8) */
-async function directToOffPlan(unit: HeadlessUnit, props: PageProps): Promise<void> {
-    directTo(props, HOME, testFacility('KLO', 'V'));
-    await unit.ticks(CALCULATION);
-}
-
-async function showFpl0(unit: HeadlessUnit): Promise<void> {
-    await showPage(unit, 'FPL', 0);
-    await unit.ticks(CALCULATION);
-}
-
-/**
- * Where the cursor is: 'label', 'header', the number of a waypoint row or the blank end, 'mode' on the frame's mode
- * field, null with the cursor off
- */
-function cursorAt(unit: HeadlessUnit): string | null {
-    const rows = pageRows(unit);
-    const mask = pageMask(unit);
-    for (let r = 0; r < 4; r++) {
-        if (mask[r] === '.............UUU') {
-            return 'label';
-        }
-        if (mask[r] === '....UUUUU.......') {
-            return rows[r].substring(1, 3).trim();
-        }
-        if (/^\.[UB]{15}$/.test(mask[r])) {
-            return 'header';
-        }
-    }
-    expect(mask.join('')).not.toMatch(/[UuB]/);
-    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6)) ? 'mode' : null;
-}
-
-/** Turns the outer knob, a click at a time, and reads where the cursor is after each click */
-async function walk(unit: HeadlessUnit, clicks: number): Promise<(string | null)[]> {
-    const where: (string | null)[] = [];
-    for (let i = 0; i < Math.abs(clicks); i++) {
-        unit.panel.outer(Math.sign(clicks));
-        await unit.ticks();
-        where.push(cursorAt(unit));
-    }
-    return where;
-}
-
-/** Turns the outer knob until the cursor is where wanted */
-async function walkTo(unit: HeadlessUnit, wanted: string): Promise<void> {
-    for (let i = 0; i < 40 && cursorAt(unit) !== wanted; i++) {
-        unit.panel.outer(1);
-        await unit.ticks();
-    }
-    expect(cursorAt(unit)).toBe(wanted);
-}
-
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
-}
-
-/** Status rows 2 and 3, cells 0 to 5: the scratchpad */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
-}
+/** A procedure's header under the cursor reads `header` */
+const {cursorAt, walk, walkTo} = flightplanCursor((_row, mask) => /^\.[UB]{15}$/.test(mask) ? 'header' : null);
 
 describe('the approach world (test/harness/approaches.ts)', () => {
     it.each([

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {FacilityType, ICAO, UserFacility} from '@microsoft/msfs-sdk';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
-import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, pageId, scratchpad} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -94,19 +94,9 @@ const INT2: FieldCase = {
 
 const FIELDS = [SET1, INT2];
 
-/** The page id in cells 0 to 5 of row 4 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
 /** The page area's mask of the lit tick of the flash: a prompt under the cursor goes dark as a whole on the dark tick */
 async function litMask(unit: HeadlessUnit): Promise<string[]> {
     return (await flashLooks(unit)).lit.map(row => row.substring(7));
-}
-
-/** Cells 0 to 5 of rows 3 and 4 of the status column: the scratchpad */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 /** The cells the cursor underlines on the lit tick: `r<row> <first>-<last>` */

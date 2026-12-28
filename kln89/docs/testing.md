@@ -25,8 +25,14 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   lists of the Duplicate Waypoint page) and add to it rather than build facilities of their own; `GatedFacilityClient`
   holds a facility call back until the test releases it, for the late answers. `userWaypoints.ts` (`addUserWaypoint`)
   stores a user waypoint as a creation does, `flightplan.ts` stores a plan (`savedFlightplan`) or sets one in the
-  memory (`setFlightplan`), and `geo.ts` computes the expected radials, distances and positions of
-  INT 2 and USR 2 independently of the unit's code. `nearest.ts` shows a waypoint of any rank of a type's nearest list
+  memory (`setFlightplan`), reads a plan's idents (`idents`) and inserts legs into FPL 0 (`insertLegs`). For the
+  tests of the flight plan pages it also builds the expected rows (`fplRow`, `blankEndRow`, `labelRow`, `appRow`,
+  `appLabelRow`, `whole`), shows a plan (`showFpl`, `showFpl0`), takes the active leg away (`directToOffPlan`), reads
+  cells of the rows (`cell7`, `rowHeads`) and reads and moves the cursor (`flightplanCursor`, which takes the test's way
+  to read a procedure's header and gives `cursorAt`, `walk` and `walkTo`). `pages.ts` presses CLR, ENT or CRSR
+  (`press`) and reads the scratchpad and the page's name (`scratchpad`, `pageId`); `navigation.ts` reads the active
+  waypoint's ident (`activeIdent`). `geo.ts` computes the expected radials, distances and positions of INT 2 and USR 2
+  and of the flight plan pages (`positionOf`, `simNm`) independently of the unit's code. `nearest.ts` shows a waypoint of any rank of a type's nearest list
   (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests. `approaches.ts` has the approach
   world on the trainer's Chicago geography (`approachWorld()`, apart from `testDatabase()`), the converted legs of an
   approach (`approachLegs`), an approach set into FPL 0 (`setApproach`), APT 8 of an airport (`showApt8`) and a load

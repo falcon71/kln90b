@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {flashLooks, mainPage, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnitWithoutFix, START_UP_MS, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -55,10 +55,6 @@ async function enterIdent(unit: HeadlessUnit, ident: string): Promise<void> {
     await typeIdent(unit, ident, ROW, FIELD);
     unit.panel.ent();
     await unit.ticks();
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 /** The cells the cursor underlines on the lit tick: `r<row> <first>-<last>` */

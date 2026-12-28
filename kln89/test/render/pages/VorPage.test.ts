@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {ICAO, VorFacility} from '@microsoft/msfs-sdk';
-import {flashLooks, powerCycleToFrame, poweredUnit, showTestPage} from '../../harness/pages';
+import {flashLooks, powerCycleToFrame, poweredUnit, showTestPage, pageId} from '../../harness/pages';
 import {Vor1Page} from '../../../src/pages/VorPage';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
@@ -25,11 +25,6 @@ async function vorUnit(last: string | null = null, number: 1 | 2 = 1, options: B
 /** The ident in cells 8 to 10 */
 function ident(unit: HeadlessUnit): string {
     return pageRows(unit)[0].substring(1, 4);
-}
-
-/** The page id in the status column */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 /**

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {flashLooks, HOME, mainPage, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnitWithoutFix, START_UP_MS, pageId} from '../../harness/pages';
 import {clearMessages, directTo} from '../../harness/navigation';
 import {CALC_TICK} from '../../harness/nearest';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
@@ -75,10 +75,6 @@ async function outerSteps(unit: HeadlessUnit, direction: -1 | 1, count: number):
         steps.push([...rowNumbers(unit), ...(await cursorCells(unit))]);
     }
     return steps;
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 describe('the Duplicate Waypoint page', () => {

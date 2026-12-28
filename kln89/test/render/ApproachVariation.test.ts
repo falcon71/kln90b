@@ -9,7 +9,7 @@ import {testDatabase} from '../harness/navdata';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
 import {clearMessages, temporary} from '../harness/navigation';
-import {fromTo, Position} from '../harness/geo';
+import {fromTo, Position, positionOf as at} from '../harness/geo';
 import {CALC_TICK} from '../harness/nearest';
 import {approachWorld, deleteApproachByPanel, setApproach} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
@@ -49,7 +49,6 @@ const INVALID = ['Magnetic Var Invalid', 'Nav Data Referenced', 'To True North']
 
 type World = ReturnType<typeof approachWorld>;
 
-const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
 const variationAt = (p: Position): number => VARIATION(p.lat, p.lon);
 
 /** A magnetic course in whole degrees, three cells blank padded, from a true course and a variation; computed here */

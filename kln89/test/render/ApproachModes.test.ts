@@ -3,7 +3,7 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {NavMode} from '@klncore/data/NavState';
 import {NavEvents} from '@klncore/data/navdata/NavEvents';
 import {HeadlessUnit} from '../harness/boot';
-import {mainPage, poweredUnit, START_UP_MS, startedUnit} from '../harness/pages';
+import {mainPage, poweredUnit, START_UP_MS, startedUnit, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {setFlightplan} from '../harness/flightplan';
 import {destination, Position} from '../harness/geo';
@@ -31,11 +31,6 @@ const SECOND = CALC_TICK;
 /** The last value the unit wrote to a SimVar, undefined if it never wrote it; a bool as 1 or 0 */
 function written(name: string): number | string | undefined {
     return coreSimEnv().sim.lastWrite(name)?.value;
-}
-
-/** Status rows 2 and 3, the scratchpad's cells */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 const panelXml = (inner: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name>${inner}</Instrument></PlaneHTMLConfig>`;

@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {Facility, VorFacility} from '@microsoft/msfs-sdk';
-import {flashLooks, mainPage, poweredUnit, START_UP_MS} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnit, START_UP_MS, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -33,10 +33,6 @@ async function intUnit(last: string | null = null, number: 1 | 2 = 1, options: B
     await showPage(unit, 'INT', number);
     await unit.ticks();
     return unit;
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 describe('INT 1', () => {

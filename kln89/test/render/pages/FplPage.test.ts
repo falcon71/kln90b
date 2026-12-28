@@ -6,10 +6,13 @@ import {HeadlessUnit} from '../../harness/boot';
 import {flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
-import {blankEndRow, fplRow, savedFlightplan, setFlightplan} from '../../harness/flightplan';
+import {
+    flightplanCursor, blankEndRow, fplRow, savedFlightplan, setFlightplan, whole, labelRow, showFpl, idents,
+    rowHeads as heads, cell7,
+} from '../../harness/flightplan';
 import {typeIdent} from '../../harness/identEntry';
-import {clearMessages, directTo} from '../../harness/navigation';
-import {fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {clearMessages, directTo, activeIdent} from '../../harness/navigation';
+import {fromTo, positionOf as position, simNm as nm} from '../../harness/geo';
 import {PageProps} from '../../../src/pages/Page';
 import {FplPage} from '../../../src/pages/FplPage';
 import {FplMakeRoomPage} from '../../../src/pages/FplMakeRoomPage';
@@ -37,15 +40,6 @@ const BLANK = ' '.repeat(16);
 const CALCULATION = 4;
 
 const wpt = (ident: string): Facility => testFacility(ident);
-const position = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
-
-/** The great circle distance in NM on the sim's earth, independent of the unit's code */
-function nm(from: Position, to: Position): number {
-    return fromTo(from, to, SIM_EARTH_NM).nm;
-}
-
-/** The whole units the column shows for a distance */
-const whole = (value: number): string => String(Math.round(value));
 
 /**
  * Twenty waypoints of the test database, north of HOME: the aircraft at HOME lies just south of the first, so the engine
@@ -66,11 +60,6 @@ function along(idents: string[], from: number, to: number): number {
 /** The distance from HOME to the active waypoint `active`, then along the plan to waypoint `to` */
 function toGo(idents: string[], active: number, to: number): number {
     return nm(HOME, position(wpt(idents[active]))) + along(idents, active, to);
-}
-
-/** A row with the column's label over its value */
-function labelRow(cell7: string, number: number, ident: string): string {
-    return fplRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
 }
 
 /** A unit on the test database whose plan `idx` holds the waypoints, after one calculation tick, so that #551 ran */
@@ -103,12 +92,6 @@ async function obsCursorOnLabel(unit: HeadlessUnit): Promise<void> {
         await unit.ticks();
     }
     expect(cursorAt(unit)).toBe('label');
-}
-
-/** Shows FPL `idx` and waits a calculation tick, so that the values beside the waypoints are the engine's of now */
-async function showFpl(unit: HeadlessUnit, idx: number): Promise<void> {
-    await showPage(unit, 'FPL', idx);
-    await unit.ticks(CALCULATION);
 }
 
 describe('a numbered plan with the cursor off (Q4)', () => {
@@ -568,28 +551,12 @@ async function cursorOnLabel(unit: HeadlessUnit): Promise<void> {
 }
 
 /**
- * Where the screen shows the cursor: `label`, `Use?`, `Use? Inverted?`, `Copy FPL 0?`, the number of the row whose ident
- * cells are underlined (`20`, the blank end's too), `mode` for the mode field of the status column (`Leg` or the OBS
- * course; design of session 13, section 8), or null without a cursor
+ * A header on the top row under the cursor, as the cells it underlines read: `Use?`, `Use? Inverted?`, `Copy FPL 0?`
  */
-function cursorAt(unit: HeadlessUnit): string | null {
-    const rows = pageRows(unit);
-    const mask = pageMask(unit);
-    for (let r = 0; r < 4; r++) {
-        if (mask[r] === '.............UUU') {
-            return 'label';
-        }
-        if (mask[r] === '....UUUUU.......') {
-            return rows[r].substring(1, 3).trim();
-        }
-        const header = /^[UB]+/.exec(mask[r]);
-        if (r === 0 && header !== null && !/[UB]/.test(mask[r].substring(header[0].length))) {
-            return rows[0].substring(0, header[0].length);
-        }
-    }
-    expect(mask.join('')).not.toMatch(/[UuB]/);
-    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6)) ? 'mode' : null;
-}
+const {cursorAt, walk} = flightplanCursor((row, mask, line) => {
+    const header = /^[UB]+/.exec(mask);
+    return line === 0 && header !== null && !/[UB]/.test(mask.substring(header[0].length)) ? row.substring(0, header[0].length) : null;
+});
 
 /** CLR, and a display tick */
 async function clr(unit: HeadlessUnit, times = 1): Promise<void> {
@@ -913,17 +880,6 @@ describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q
 /** The numbers of the page area's rows that show a waypoint or the blank end, top first; '' for another row */
 function numbers(unit: HeadlessUnit): string[] {
     return pageRows(unit).map(row => /^.[ \d]\d:/.test(row) ? row.substring(1, 3).trim() : '');
-}
-
-/** Turns the outer knob, a click at a time, and reads where the cursor is after each click */
-async function walk(unit: HeadlessUnit, clicks: number): Promise<(string | null)[]> {
-    const at: (string | null)[] = [];
-    for (let i = 0; i < Math.abs(clicks); i++) {
-        unit.panel.outer(Math.sign(clicks));
-        await unit.ticks();
-        at.push(cursorAt(unit));
-    }
-    return at;
 }
 
 /** The numbers 'from' to 'to', as cursorAt names the rows */
@@ -1308,16 +1264,6 @@ const ENTRY_DARK = '....Buuuu.......';
 const QUESTION_LIT = 'U'.repeat(11) + '.....';
 const QUESTION_DARK = 'B'.repeat(11) + '.....';
 
-/** The idents of the plan, in order */
-function idents(props: PageProps, idx: number): string[] {
-    return props.memory.flightplans[idx].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-}
-
-/** Cells 7 to 15 of the page area's rows: cell 7, the number and the ident */
-function heads(unit: HeadlessUnit): string[] {
-    return pageRows(unit).map(row => row.substring(0, 9));
-}
-
 /** The value cells, 18 to 22, of the page area's rows */
 function values(unit: HeadlessUnit): string[] {
     return pageRows(unit).map(row => row.substring(11));
@@ -1594,9 +1540,6 @@ describe.each([
     {active: 'the leg 1 to 2', direct: false, symbols: [LEG_FROM, LEG_TO, ' ', ' ']},
     {active: 'a Direct To to waypoint 2', direct: true, symbols: [' ', ARROW, ' ', ' ']},
 ])('the symbols of FPL 0 while an entry is open, $active (#657)', ({direct, symbols}) => {
-    /** Cell 7 of the page area's rows */
-    const cell7 = (unit: HeadlessUnit): string[] => pageRows(unit).map(row => row.charAt(0));
-
     /** FPL 0 with three waypoints and waypoint 2 active, the cursor on row `number` */
     async function unitOnRow(number: number): Promise<HeadlessUnit> {
         const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
@@ -2007,12 +1950,6 @@ describe('a full plan (design 7.7; the trainer, 2026-12-07, Q1, and 2026-10-23, 
 /** The status column's distance, cells 0 to 5 of row 0 */
 function statusDistance(unit: HeadlessUnit): string {
     return unit.screen.text()[0].substring(0, 6);
-}
-
-/** The ident of the active waypoint, or null with nothing active */
-function activeIdent(props: PageProps): string | null {
-    const active = props.memory.nav.activeWaypoint.getActiveWpt();
-    return active === null ? null : active.icaoStruct.ident;
 }
 
 /** The header line's mask, cells 7 to 22, lit and dark, over one flash cycle */

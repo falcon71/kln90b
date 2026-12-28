@@ -4,7 +4,7 @@ import {HeadlessUnit} from './boot';
 import {flashLooks, poweredUnit} from './pages';
 import {testDatabase} from './navdata';
 import {addUserWaypoint} from './userWaypoints';
-import {destination, fromTo, Position, SIM_EARTH_NM} from './geo';
+import {destination, Position} from './geo';
 import {showPage} from './waypointPages';
 import {typeIdent} from './identEntry';
 
@@ -21,11 +21,6 @@ export const OBK_AT: Position = {lat: 42 + 13.43 / 60, lon: -(87 + 57.10 / 60)};
  * the trainer's (140 NM, `6:41` at 21 kt, Fuel Req `6672` at FF 999)
  */
 export const GRB_AT: Position = destination(OBK_AT, 355.7, 140.259);
-
-/** The sim's great circle distance in NM, written in the harness (geo.ts) */
-export function simNm(a: Position, b: Position): number {
-    return fromTo(a, b, SIM_EARTH_NM).nm;
-}
 
 /** The variation east the trip tests set by hand on SET 2's value: the trainer's area is about 5 W */
 export const TRIP_VARIATION_EAST = -5;

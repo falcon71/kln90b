@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {mainPage, poweredUnit, startedUnit} from '../harness/pages';
+import {mainPage, poweredUnit, startedUnit, pageId} from '../harness/pages';
 import {HeadlessUnit} from '../harness/boot';
 import {fixSnrs, keepSatellites, RELEASE_MS, removeSatellite, restoreSatellite} from '../harness/satellites';
 import {PageProps} from '../../src/pages/Page';
@@ -32,11 +32,6 @@ afterEach(() => {
 /** The page area's rows: 16 cells each, right of the status column and the divider */
 function page(unit: HeadlessUnit): string[] {
     return unit.screen.text().map(row => row.substring(7));
-}
-
-/** The page id or *CRSR* in the status column's bottom row */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 /**

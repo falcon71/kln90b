@@ -6,7 +6,7 @@ import {answerTimezone} from '@klncore/testing/sim/timezone';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {TimeStamp} from '@klncore/data/Time';
-import {HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix} from '../../harness/pages';
+import {HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {testDatabase} from '../../harness/navdata';
@@ -37,11 +37,6 @@ async function aptUnit(last: string | null = null, number: number = 1, options: 
 /** The ident in cells 8 to 11 */
 function ident(unit: HeadlessUnit): string {
     return pageRows(unit)[0].substring(1, 5);
-}
-
-/** The page id in the status column */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 /** Turns the inner knob by single clicks with two display ticks between: slower than the scan's speed-up */

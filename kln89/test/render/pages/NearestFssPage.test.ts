@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
-import {flashLooks, HOME, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, poweredUnit, pageId} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {CALC_TICK, moveAircraft, NM} from '../../harness/nearest';
@@ -37,10 +37,6 @@ async function openFss(unit: HeadlessUnit): Promise<void> {
     unit.panel.outer(6);
     unit.panel.ent();
     await unit.ticks();
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 describe('the FSS page', () => {

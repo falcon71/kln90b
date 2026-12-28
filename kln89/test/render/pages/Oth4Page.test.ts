@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
-import {flashLooks, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnit, scratchpad} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask as areaMask, pageRows, showPage} from '../../harness/waypointPages';
@@ -462,8 +462,6 @@ describe('OTH 4', () => {
 });
 
 describe('OTH 4 and the active waypoint (the trainer, 2026-12-06; design of session 8b, section 10)', () => {
-    /** The cells 0 to 5 of status rows 2 and 3 */
-    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(r => r.substring(0, 6));
     /** A row with the arrow in cell 19 of the screen, the 13th of the area's 16 cells */
     const arrowRow = (ident: string, arrow: string) => `      ${ident.padEnd(5, ' ')} ${arrow}   `;
 
@@ -534,7 +532,6 @@ describe('OTH 4 and the active waypoint (the trainer, 2026-12-06; design of sess
 });
 
 describe('OTH 4 and the flight plans (3-65, C-1; the trainer, #253)', () => {
-    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(r => r.substring(0, 6));
     /** A row with the text in cells 18 to 20 of the screen, after the ident */
     const numberRow = (ident: string, number: string) => `      ${ident.padEnd(5, ' ')} ${number}   `;
 

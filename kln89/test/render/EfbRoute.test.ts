@@ -6,10 +6,10 @@ import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
 import {OneTimeMessage} from '@klncore/data/MessageHandler';
 import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
-import {HOME, mainPage, poweredUnit, START_UP_MS, startedUnit} from '../harness/pages';
+import {HOME, mainPage, poweredUnit, START_UP_MS, startedUnit, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {pageRows, showPage} from '../harness/waypointPages';
-import {setFlightplan} from '../harness/flightplan';
+import {setFlightplan, idents} from '../harness/flightplan';
 import {clearMessages} from '../harness/navigation';
 import {addUserWaypoint} from '../harness/userWaypoints';
 import {sidStarWorld} from '../harness/sidStars';
@@ -85,21 +85,12 @@ function fullRoute(world: World, enroute: EfbRouteSpec['enroute'] = [world.ryder
     });
 }
 
-function idents(props: PageProps): string[] {
-    return props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-}
-
 function types(props: PageProps): KLNLegType[] {
     return props.memory.flightplans[0].getLegs().map(leg => leg.type);
 }
 
 function texts(props: PageProps): string[] {
     return props.messageHandler.getMessages().map(m => m.message.join('/'));
-}
-
-/** The scratchpad: cells 0 to 5 of status rows 2 and 3 */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 /** The waypoints of the repository in the region given: USER_WAYPOINT or TEMPORARY_WAYPOINT */
@@ -139,7 +130,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         const {unit, props, world, manager} = await efbUnit();
         await sync(unit, manager, fullRoute(world));
 
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         expect(types(props)).toEqual([
             KLNLegType.USER, ...UGN7_DUBOK.map(() => KLNLegType.SID), KLNLegType.USER, ...TRUDO1_01L.map(() => KLNLegType.STAR),
             ...NDB01L.map(() => KLNLegType.APP), KLNLegType.USER,
@@ -158,7 +149,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         const {unit, props, world, manager} = await efbUnit({panelXml: NO_GPS_SIMVARS});
         await sync(unit, manager, fullRoute(world));
 
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(unit.errors).toEqual([]);
     });
@@ -168,7 +159,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         await sync(unit, manager, fullRoute(world));
 
         // APT 7 is on every approval: the SID and the STAR load
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, 'KMKE']);
         expect(texts(props)).toEqual(['WPT    MK Deleted', 'WPT    MK Deleted', 'WPT RW01L Deleted', 'WPT   BAE Deleted']);
         unit.panel.msg();
         await unit.ticks();
@@ -186,7 +177,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         expect(fixes.length).toBe(22);
         await sync(unit, manager, efbRoute({enroute: fixes, destination: world.kmke}));
 
-        expect(idents(props)).toEqual([...fixes.slice(0, 19).map(f => f.icaoStruct.ident), 'KMKE']);
+        expect(idents(props, 0)).toEqual([...fixes.slice(0, 19).map(f => f.icaoStruct.ident), 'KMKE']);
         expect(texts(props)).toEqual(['WPT VOLON Deleted', 'WPT DUBOK Deleted', 'WPT LEESR Deleted']);
         expect(unit.errors).toEqual([]);
     });
@@ -201,7 +192,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
         expect(unit.screen.text()[3].substring(0, 6)).toBe('FPL 0 ');
-                expect(idents(props)[0]).toBe('KUGN');
+                expect(idents(props, 0)[0]).toBe('KUGN');
         expect(unit.errors).toEqual([]);
     });
 
@@ -232,7 +223,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         const screen = unit.screen.text();
 
         await sync(unit, manager, fullRoute(world));
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         expect(main.getOverlayPage()).toBe(selfTest);
         expect(unit.screen.text()).toEqual(screen);
 
@@ -257,7 +248,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         expect(unit.core.pageManager.getMainPage()).toBeNull();
 
         await sync(unit, manager, fullRoute(world));
-        expect(idents(unit.props())).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(unit.props(), 0)).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         expect(unit.core.pageManager.getMainPage()).toBeNull();
 
         //The decided behavior of the KLN 90B's EFB design (kln90b/docs/superpowers/specs/2026-10-24-efb-route-import-design.md,
@@ -267,7 +258,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         unit.panel.power();
         await unit.advance(START_UP_MS);
         expect(unit.core.pageManager.getMainPage()).not.toBeNull();
-        expect(idents(unit.props())).toEqual(['KUGN', 'RYDER', 'KMKE']);
+        expect(idents(unit.props(), 0)).toEqual(['KUGN', 'RYDER', 'KMKE']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -277,12 +268,12 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         await setDisabled(unit, true);
 
         await sync(unit, manager, fullRoute(world, [world.trudo]));
-        expect(idents(props)).toEqual(['KUGN', 'RYDER', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RYDER', 'KMKE']);
 
         // Not loaded later: the route is dropped, not kept for the resume
         await setDisabled(unit, false);
         await unit.ticks(CALCULATION);
-        expect(idents(props)).toEqual(['KUGN', 'RYDER', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RYDER', 'KMKE']);
         expect(texts(props)).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
@@ -295,7 +286,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         await sync(unit, manager, efbRoute({enroute: [world.ryder, {lat: 42.7, lon: -88.3}], destination: world.kmke}));
 
         expect(scratchpad(unit)).toEqual(['USR DB', ' Full ']);
-        expect(idents(props)).toEqual(['RYDER', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['RYDER', 'KMKE']);
         expect(repositoryIdents(props, TEMPORARY_WAYPOINT)).toEqual([]);
         expect(texts(props)).toEqual(['WPT  CUST Deleted']);
         expect(unit.errors).toEqual([]);
@@ -341,7 +332,7 @@ describe('the answer to the EFB\'s route request (design of session 21, section 
         await sync(unit, manager, synced);
         const temporaries = repositoryIdents(props, TEMPORARY_WAYPOINT);
         expect(temporaries).toEqual(['CUST']);
-        const loaded = idents(props);
+        const loaded = idents(props, 0);
         expect(loaded).toEqual(['KUGN', ...UGN7_DUBOK, 'RYDER', 'CUST', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
 
         manager.request();
@@ -365,7 +356,7 @@ describe('the answer to the EFB\'s route request (design of session 21, section 
 
         // The EFB syncs the reply back: the same plan, over the same temporary waypoint, no second temporary waypoint (CUSTA)
         await sync(unit, manager, reply);
-        expect(idents(props)).toEqual(loaded);
+        expect(idents(props, 0)).toEqual(loaded);
         expect(repositoryIdents(props, TEMPORARY_WAYPOINT)).toEqual(['CUST']);
         expect(unit.errors).toEqual([]);
     });

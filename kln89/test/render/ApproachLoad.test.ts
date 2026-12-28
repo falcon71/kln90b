@@ -7,9 +7,9 @@ import {HeadlessUnit} from '../harness/boot';
 import {flashLooks, HOME, mainPage, poweredUnit, showTestPage} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {pageRows, showPage, testFacility} from '../harness/waypointPages';
-import {setFlightplan} from '../harness/flightplan';
+import {setFlightplan, idents} from '../harness/flightplan';
 import {clearMessages, directTo, temporary} from '../harness/navigation';
-import {fromTo, Position} from '../harness/geo';
+import {fromTo, Position, positionOf as at} from '../harness/geo';
 import {approachLegs, approachWorld, setApproach} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
 import {ApproachLoadPlan, loadApproach, planApproachLoad} from '../../src/data/ApproachLoad';
@@ -77,7 +77,6 @@ async function messagePage(unit: HeadlessUnit): Promise<string[]> {
 }
 
 const row = (text: string) => text.padEnd(23, ' ');
-const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
 
 /** FPL 0 shown with the cursor off, its rows' cells 7 to 17: the mark, the number, the ident and its suffix, no value */
 async function fpl0Rows(unit: HeadlessUnit): Promise<string[]> {
@@ -350,10 +349,6 @@ function overflowPlan(props: PageProps, world: World, rows: number): void {
     props.memory.flightplans[0].loadLegs(legs);
 }
 
-function idents(props: PageProps): string[] {
-    return props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-}
-
 describe('room for the approach (design 7.3; report 2)', () => {
     async function overflowUnit(rows: number, dtoTo: (w: World) => Facility) {
         const world = approachWorld();
@@ -382,14 +377,14 @@ describe('room for the approach (design 7.3; report 2)', () => {
 
     it('a Direct To to waypoint 2 with two to go: Fpl Is Full (run 2), and nothing changed', async () => {
         const {props, world} = await overflowUnit(33, w => w.bae);
-        const before = idents(props);
+        const before = idents(props, 0);
         expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan).toBeNull();
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
     });
 
     it('the room question\'s ENT deletes ADAME and BAE and loads to exactly 35; Redundant judged before the deletion (run 3)', async () => {
         const {unit, props, world} = await overflowUnit(33, w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         const planned = await plan(props, world.kmke, 'NDB 01L', 'MK');
         let canceled = false;
         await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.deleteFront,
@@ -398,7 +393,7 @@ describe('room for the approach (design 7.3; report 2)', () => {
         await unit.ticks(CALCULATION);
         expect(mainPage(unit).getPage()).not.toBeInstanceOf(ApproachMakeRoomPage);
         expect(canceled).toBe(false);
-        expect(idents(props)).toEqual([...before.slice(2, 32), 'MK', 'MK', 'RW01L', 'BAE', 'KMKE']);
+        expect(idents(props, 0)).toEqual([...before.slice(2, 32), 'MK', 'MK', 'RW01L', 'BAE', 'KMKE']);
         expect(props.memory.flightplans[0].getLegs().length).toBe(35);
         expect(texts(props)).toContain(REDUNDANT);
         expect(texts(props).filter(t => t.includes('Deleted'))).toEqual([]);
@@ -407,7 +402,7 @@ describe('room for the approach (design 7.3; report 2)', () => {
 
     it('the room question\'s CLR loads nothing', async () => {
         const {unit, props, world} = await overflowUnit(33, w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         const planned = await plan(props, world.kmke, 'NDB 01L', 'MK');
         let canceled = false;
         await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.deleteFront,
@@ -416,7 +411,7 @@ describe('room for the approach (design 7.3; report 2)', () => {
         await unit.ticks(CALCULATION);
         expect(mainPage(unit).getPage()).not.toBeInstanceOf(ApproachMakeRoomPage);
         expect(canceled).toBe(true);
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(texts(props)).toEqual([]);
     });
 });

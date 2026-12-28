@@ -1,13 +1,13 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit, scratchpad} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
-import {clearMessages, directTo, temporary, waypointAt} from '../../harness/navigation';
+import {clearMessages, directTo, temporary, waypointAt, activeIdent} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
 import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
 import {CALC_TICK, moveAircraft, showNearest} from '../../harness/nearest';
@@ -83,10 +83,6 @@ async function dto(unit: HeadlessUnit): Promise<void> {
 
 function statusRow3(unit: HeadlessUnit): string {
     return unit.screen.text()[3].substring(0, 6);
-}
-
-function activeIdent(props: PageProps): string | null {
-    return props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident ?? null;
 }
 
 /** The Direct To page shows the ident as its default: reverse video, dark as a whole on the dark tick, the Ent prompt */
@@ -865,11 +861,6 @@ describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-0
     /** Cells 3 to 5 of status row 2: the mode field */
     function modeText(unit: HeadlessUnit): string {
         return unit.screen.text()[2].substring(3, 6);
-    }
-
-    /** Status rows 2 and 3, cells 0 to 5: the scratchpad's place */
-    function scratchpad(unit: HeadlessUnit): string[] {
-        return unit.screen.text().slice(2).map(row => row.substring(0, 6));
     }
 
     /**

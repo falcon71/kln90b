@@ -3,11 +3,11 @@ import {LegTurnDirection, VorFacility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {HeadlessUnit} from '../../harness/boot';
-import {loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {loseFix, mainPage, powerCycleToFrame, poweredUnit, scratchpad} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
-import {setFlightplan} from '../../harness/flightplan';
-import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {setFlightplan, idents} from '../../harness/flightplan';
+import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at} from '../../harness/geo';
 import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {MAP_HOME, mapPixelPoint, mapWaypoints, testDatabase} from '../../harness/navdata';
 import {mapRows, part, VOR_BOX} from '../../harness/render/map';
@@ -1608,13 +1608,10 @@ describe('NAV 4: MOVE? on the arc entry in the scan field (KLN 89 5-24, 5-25; th
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
 
-    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
     /** 30 NM out on the 20 radial of AUW, where the load makes the entry D020Ui, and the 340 radial it moves from */
     const radial20 = () => destination(at(approachWorld().auw), 20, 45);
     const radial340 = () => destination(at(approachWorld().auw), 340, 45);
     const LOADED = 'D020Ui';
-    /** The scratchpad of status rows 2 and 3 */
-    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(row => row.substring(0, 6));
 
     /**
      * KAUW VOR/D 12 via D104U in FPL 0, the Direct To KLO off the plan, the aircraft 0.5 NM on at 120 knots from the 340
@@ -1851,10 +1848,7 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
 
-    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
     const field = (unit: HeadlessUnit) => unit.screen.mapText()[3].substring(17);
-    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(row => row.substring(0, 6));
-    const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
 
     /**
      * FPL 0 of the arc of 20 NM from the 090 (RBELL) to the 150 radial (D150K) of BAE, RYDER and KMKE, loaded 30 NM out on
@@ -1928,7 +1922,7 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
 
     it('answers No / Intcpt at once at 30 kt, and neither asks nor declutters', async () => {
         const {unit, props} = await scanUnit(30, 0);
-        const before = idents(props);
+        const before = idents(props, 0);
         unit.panel.clr();
         await unit.ticks();
         expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
@@ -1936,12 +1930,12 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
         expect(props.memory.nav4.declutter).toBe(false);
         unit.panel.ent();
         await unit.ticks();
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
     });
 
     it('withdraws  MOVE? on a second CLR when the aircraft has slowed down to 20 kt, without a message and without the declutter', async () => {
         const {unit, props} = await scanUnit(120, 0);
-        const before = idents(props);
+        const before = idents(props, 0);
         unit.panel.clr();
         await unit.ticks();
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 20);
@@ -1954,7 +1948,7 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
         expect(props.memory.nav4.declutter).toBe(false);
         unit.panel.ent();
         await unit.ticks();
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 
@@ -1964,7 +1958,7 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
         ['the end fix of the STAR\'s arc', {}, 1, ['D118T', 'D150K', 'RYDER', 'KMKE']],
     ] as const)('declutters on CLR on %s as on any waypoint, and asks nothing', async (_name, options, idx, plan) => {
         const {unit, props} = await scanUnit(120, idx, options);
-        expect(idents(props)).toEqual(plan);
+        expect(idents(props, 0)).toEqual(plan);
         unit.panel.clr();
         await unit.ticks();
         expect(props.memory.nav4.declutter).toBe(true);
@@ -1972,7 +1966,7 @@ describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME
         expect(scratchpad(unit)).not.toContainEqual('Intcpt');
         unit.panel.ent();
         await unit.ticks();
-        expect(idents(props)).toEqual(plan);
+        expect(idents(props, 0)).toEqual(plan);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -1984,7 +1978,6 @@ describe('NAV 4: ARC and the forced DTK of a DME arc (KLN 89 5-25, 5-26; the tra
 
     /** AUW's published variation in this test: 6 degrees east, which the sim stores west positive */
     const EAST = 6;
-    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
     const fromAuw = (radialTrue: number, nm: number): Position => destination(at(approachWorld().auw), radialTrue, nm);
     /** `A` of the map's labels, as the trainer showed it (render/map.ts) */
     const LABEL_A = ['.#.', '#.#', '#.#', '###', '#.#'];

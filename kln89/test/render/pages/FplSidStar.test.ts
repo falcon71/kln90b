@@ -6,12 +6,15 @@ import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, loseFix, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, loseFix, mainPage, poweredUnit, press, pageId, scratchpad} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
-import {blankEndRow, fplRow, setFlightplan} from '../../harness/flightplan';
+import {
+    flightplanCursor, rowHeads, blankEndRow, fplRow, setFlightplan, labelRow, appRow, appLabelRow, whole, insertLegs,
+    showFpl0, directToOffPlan, cell7,
+} from '../../harness/flightplan';
 import {clearMessages, directTo, temporary} from '../../harness/navigation';
-import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at, simNm as nm} from '../../harness/geo';
 import {moveAircraft} from '../../harness/nearest';
 import {approachLegs} from '../../harness/approaches';
 import {sidStarLegs, sidStarWorld} from '../../harness/sidStars';
@@ -69,35 +72,10 @@ function sidStarLabelRow(cell7: string, number: number, ident: string): string {
     return sidStarRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
 }
 
-function labelRow(cell7: string, number: number, ident: string): string {
-    return fplRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
-}
-
-/** A row of an approach waypoint: the blank separator, the ident with its suffix (session 18) */
-function appRow(cell7: string, number: number, identAndSuffix: string, value: string): string {
-    return `${cell7}${String(number).padStart(2)} ${identAndSuffix.padEnd(6)} ${value.padStart(5)}`;
-}
-
-function appLabelRow(cell7: string, number: number, identAndSuffix: string): string {
-    return appRow(cell7, number, identAndSuffix, '').substring(0, 12) + '>Dis';
-}
-
-const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
-const nm = (from: Position, to: Position): number => fromTo(from, to, SIM_EARTH_NM).nm;
-const whole = (value: number): string => String(Math.round(value));
-
 /** The idents of FPL 0 with the type of each leg, read from the legs here */
 function plan(props: PageProps): string[] {
     const types = {[KLNLegType.USER]: ':', [KLNLegType.SID]: 'S', [KLNLegType.STAR]: 'T', [KLNLegType.APP]: 'A'};
     return props.memory.flightplans[0].getLegs().map(leg => types[leg.type] + leg.wpt.icaoStruct.ident);
-}
-
-/** Inserts the legs into FPL 0 at the index by the core's insertLeg, in one batch, as setApproach does */
-function insertLegs(props: PageProps, index: number, legs: KLNFlightplanLeg[]): void {
-    const fpl = props.memory.flightplans[0];
-    fpl.startBatchInsert();
-    legs.forEach((leg, i) => fpl.insertLeg(index + i, leg));
-    fpl.finishBatchInsert();
 }
 
 /** A unit on the test database and the SID/STAR world, the world's airports replaced by those of `airports` */
@@ -105,17 +83,6 @@ async function worldUnit(world: World, options: BootOptions = {}, airports: Airp
     const replaced = (f: Facility) => airports.some(a => a.icaoStruct.ident === f.icaoStruct.ident);
     const facilities = [...testDatabase(), ...world.facilities.filter(f => !replaced(f)), ...airports];
     return poweredUnit({...options, facilities});
-}
-
-async function showFpl0(unit: HeadlessUnit): Promise<void> {
-    await showPage(unit, 'FPL', 0);
-    await unit.ticks(CALCULATION);
-}
-
-/** A Direct To off the plan, so that no leg of FPL 0 is active and every value is dashed (4-8) */
-async function directToOffPlan(unit: HeadlessUnit, props: PageProps): Promise<void> {
-    directTo(props, HOME, testFacility('KLO', 'V'));
-    await unit.ticks(CALCULATION);
 }
 
 /**
@@ -156,59 +123,8 @@ async function starUnit(world: World = sidStarWorld(), kmke: AirportFacility = w
     return {unit, props, world};
 }
 
-/**
- * Where the cursor is: 'label', a header's text without cell 7 (`CHANGE STAR?`), the number of a waypoint row or the
- * blank end, 'mode' on the frame's mode field, null with the cursor off
- */
-function cursorAt(unit: HeadlessUnit): string | null {
-    const rows = pageRows(unit);
-    const mask = pageMask(unit);
-    for (let r = 0; r < 4; r++) {
-        if (mask[r] === '.............UUU') {
-            return 'label';
-        }
-        if (mask[r] === '....UUUUU.......') {
-            return rows[r].substring(1, 3).trim();
-        }
-        if (/^\.[UB]{15}$/.test(mask[r])) {
-            return rows[r].substring(1).trim();
-        }
-    }
-    expect(mask.join('')).not.toMatch(/[UuB]/);
-    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6)) ? 'mode' : null;
-}
-
-async function walk(unit: HeadlessUnit, clicks: number): Promise<(string | null)[]> {
-    const where: (string | null)[] = [];
-    for (let i = 0; i < Math.abs(clicks); i++) {
-        unit.panel.outer(Math.sign(clicks));
-        await unit.ticks();
-        where.push(cursorAt(unit));
-    }
-    return where;
-}
-
-/** Turns the outer knob, clockwise by default, until the cursor is where wanted */
-async function walkTo(unit: HeadlessUnit, wanted: string, direction: 1 | -1 = 1): Promise<void> {
-    for (let i = 0; i < 40 && cursorAt(unit) !== wanted; i++) {
-        unit.panel.outer(direction);
-        await unit.ticks();
-    }
-    expect(cursorAt(unit)).toBe(wanted);
-}
-
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
-}
+/** A procedure's header under the cursor reads as its text without cell 7 (`CHANGE STAR?`) */
+const {cursorAt, walk, walkTo} = flightplanCursor((row, mask) => /^\.[UB]{15}$/.test(mask) ? row.substring(1).trim() : null);
 
 function messages(props: PageProps): string[] {
     return props.messageHandler.getMessages().map(m => m.message.join('/'));
@@ -552,9 +468,6 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
     afterEach(() => {
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
-
-    /** Cell 7 of the page area's rows */
-    const cell7 = (unit: HeadlessUnit): string[] => pageRows(unit).map(row => row.charAt(0));
 
     /** `KUGN BAE [TRUDO1 01L] KMKE`, `milesBefore` NM before TRUDO on the active leg from BAE to it, FPL 0 shown */
     async function legIntoStarUnit(milesBefore = 10) {
@@ -1791,7 +1704,7 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         const {unit, props} = await roomUnit(TWENTY.map(ident => testFacility(ident)), 1, legs => legs);
         await press(unit, 'crsr');
         await walkTo(unit, '9');
-        const heads = () => pageRows(unit).map(row => row.substring(0, 9));
+        const heads = () => rowHeads(unit);
         expect(heads()).toEqual(['  7:ZNAMD', '  8:ZNEAR', '  9:ZZAA ', ' 25:ADAME']);
         unit.panel.inner(1);
         await unit.ticks();
@@ -1813,7 +1726,7 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         await walkTo(u.unit, String(count + 5), -1);
         await press(u.unit, 'clr');
         await press(u.unit, 'ent');
-        const heads = () => pageRows(u.unit).map(row => row.substring(0, 9));
+        const heads = () => rowHeads(u.unit);
         const number = (n: number) => String(n).padStart(3);
         expect(heads()).toEqual([`${number(count + 4)}.BUKKI`, `${number(count + 5)}:KMKE `, `${number(count + 6)}:_____`, ' '.repeat(9)]);
         return {...u, heads};
@@ -1877,7 +1790,7 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         await press(unit, 'clr');
         await press(unit, 'ent');
         expect(props35(props)).toEqual({all: 34, enRoute: 2});
-        const heads = () => pageRows(unit).map(row => row.substring(0, 9));
+        const heads = () => rowHeads(unit);
         const short = [' 33.LEESR', ' 34:KMKE ', ' 35:_____', ' '.repeat(9)];
         expect(heads()).toEqual(short);
 

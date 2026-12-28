@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {mainPage} from '../../harness/pages';
 import {testFacility} from '../../harness/waypointPages';
 import {setFlightplan} from '../../harness/flightplan';
-import {cursorCells, enterIdent, GRB_AT, KEY, OBK_AT, page, simNm, tripUnit, whole4} from '../../harness/trip';
+import {cursorCells, enterIdent, GRB_AT, KEY, OBK_AT, page, tripUnit, whole4} from '../../harness/trip';
+import {simNm} from '../../harness/geo';
 import {Cal1Page, Cal2Page} from '../../../src/pages/CalTripPage';
 import {HeadlessUnit} from '../../harness/boot';
 

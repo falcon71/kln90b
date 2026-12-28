@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {HOME, mainPage, poweredUnit, pageId} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -24,11 +24,6 @@ function actRow(cell7: string, number: number | null, ident: string, value: stri
 
 /** `A`, `I` or `U` in cell 18 of the ACT row */
 const letter = (type: string): string => `  ${type}    `;
-
-/** The page id in the status column */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
 
 /** Whether Leg, the mode field in cells 3 to 5 of status row 2, has the cursor (design of session 13, section 8) */
 function onLeg(unit: HeadlessUnit): boolean {

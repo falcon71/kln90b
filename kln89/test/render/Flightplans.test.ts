@@ -7,7 +7,7 @@ import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {GatedFacilityClient} from '../harness/GatedFacilityClient';
 import {testDatabase} from '../harness/navdata';
 import {HOME, mainPage, poweredUnit, powerCycleToFrame} from '../harness/pages';
-import {savedFlightplan, setFlightplan} from '../harness/flightplan';
+import {savedFlightplan, setFlightplan, idents} from '../harness/flightplan';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
@@ -37,11 +37,6 @@ function wpt(ident: string): Facility {
 /** A VOR the database does not have (any more) */
 function missing(ident: string): Facility {
     return vor(ident, 10, 10, {region: 'LS'});
-}
-
-/** The idents of a plan's waypoints, in order */
-function idents(props: PageProps, idx: number): string[] {
-    return props.memory.flightplans[idx].getLegs().map(leg => leg.wpt.icaoStruct.ident);
 }
 
 function messages(props: PageProps): string[][] {

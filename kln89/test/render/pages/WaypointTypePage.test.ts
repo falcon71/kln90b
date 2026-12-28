@@ -8,7 +8,7 @@ import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {flashLooks, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
-import {blankEndRow, setFlightplan} from '../../harness/flightplan';
+import {blankEndRow, setFlightplan, idents} from '../../harness/flightplan';
 import {typeIdent} from '../../harness/identEntry';
 import {GatedFacilityClient} from '../../harness/GatedFacilityClient';
 import {PageProps} from '../../../src/pages/Page';
@@ -83,10 +83,6 @@ function looks(unit: HeadlessUnit): string[] {
     return pageMask(unit).map(row => row.replace(/B/g, 'U'));
 }
 
-function idents(props: PageProps): string[] {
-    return props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-}
-
 /** FPL 0's slot in the storage, as the unit wrote it */
 function stored(unit: HeadlessUnit): unknown {
     return unit.storage()['KLN89.TEST.profile_1.fpl0'];
@@ -100,7 +96,7 @@ function storedAs(props: PageProps, list: string[], trailer: string = ''): strin
 /** Back on FPL 0 after the entry dropped: KLO and TRA, the blank end with the cursor on it */
 function expectEntryDropped(unit: HeadlessUnit, props: PageProps): void {
     expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-    expect(idents(props)).toEqual(TWO);
+    expect(idents(props, 0)).toEqual(TWO);
     expect(stored(unit)).toBe(storedAs(props, TWO));
     expect(pageRows(unit)[2]).toBe(blankEndRow(3));
     expect(unit.errors).toEqual([]);
@@ -118,7 +114,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
         expect(unit.screen.pageBarColumn()).toBeNull();
         //Nothing is in the plan while the question shows
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
     });
 
     it('SID/STAR? stores the leg as a fly-over, kept in the slot\'s trailer', async () => {
@@ -134,7 +130,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
         const legs = props.memory.flightplans[0].getLegs();
-        expect(idents(props)).toEqual([...TWO, 'ZNAMD']);
+        expect(idents(props, 0)).toEqual([...TWO, 'ZNAMD']);
         expect(legs[2].flyOver).toBe(true);
         expect(stored(unit)).toBe(storedAs(props, [...TWO, 'ZNAMD'], encodeFlyOverTrailer([false, false, true])));
         //The cursor on the new blank end, as after any append (4-2)
@@ -153,7 +149,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        expect(idents(props)).toEqual([...TWO, 'ZNAMD']);
+        expect(idents(props, 0)).toEqual([...TWO, 'ZNAMD']);
         expect(props.memory.flightplans[0].getLegs()[2].flyOver).toBeFalsy();
         expect(stored(unit)).toBe(storedAs(props, [...TWO, 'ZNAMD']));
         expect(pageRows(unit)[3]).toBe(blankEndRow(4));
@@ -168,7 +164,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         //The next ENT adds nothing
         unit.panel.ent();
         await unit.ticks();
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
     });
 
     it('a fix no procedure flies over is not asked about', async () => {
@@ -176,7 +172,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         const {unit, props} = await onBlankEnd();
         await enterTwice(unit, 'ZTRM');
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        expect(idents(props)).toEqual([...TWO, 'ZTRM']);
+        expect(idents(props, 0)).toEqual([...TWO, 'ZTRM']);
         expect(props.memory.flightplans[0].getLegs()[2].flyOver).toBeFalsy();
         expect(stored(unit)).toBe(TWO.map(ident => ICAO.valueToStringV2(facility(props, ident).icaoStruct)).join('')
             + ICAO.valueToStringV2(ZTRM.icaoStruct));
@@ -239,7 +235,7 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointTypePage);
         unit.panel.key('Enter');
         await unit.ticks();
-        expect(idents(props)).toEqual([...TWO, 'ZNAMD']);
+        expect(idents(props, 0)).toEqual([...TWO, 'ZNAMD']);
         expect(props.memory.flightplans[0].getLegs()[2].flyOver).toBeFalsy();
     });
 });
@@ -267,12 +263,12 @@ describe('the question ended otherwise inserts nothing', () => {
         unit.panel.directTo();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
         //ENT on the default, the active waypoint, flies it: every pushed page closes
         unit.panel.ent();
         await unit.ticks();
         expect(mainPage(unit).getPage()).not.toBeInstanceOf(WaypointTypePage);
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
         expect(stored(unit)).toBe(storedAs(props, TWO));
         expect(unit.errors).toEqual([]);
     });
@@ -280,7 +276,7 @@ describe('the question ended otherwise inserts nothing', () => {
     it('a power-off while it shows inserts nothing', async () => {
         const {unit, props} = await asked();
         await powerCycleToFrame(unit);
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
         expect(stored(unit)).toBe(storedAs(props, TWO));
         expect(unit.errors).toEqual([]);
     });
@@ -293,7 +289,7 @@ describe('the question ended otherwise inserts nothing', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        expect(idents(props)).toEqual(['KLO']);
+        expect(idents(props, 0)).toEqual(['KLO']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -322,7 +318,7 @@ describe('the question ended otherwise inserts nothing', () => {
         gate.open();
         await unit.ticks(2);
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        expect(idents(props)).toEqual(TWO);
+        expect(idents(props, 0)).toEqual(TWO);
         //The new entry is still open, with its fill-in
         expect(pageRows(unit)[2]).toBe('  3:ADAME   ----');
         expect(unit.errors).toEqual([]);

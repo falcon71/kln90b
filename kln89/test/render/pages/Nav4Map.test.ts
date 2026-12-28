@@ -8,7 +8,7 @@ import {HeadlessUnit} from '../../harness/boot';
 import {mainPage, poweredUnit, poweredUnitWithoutFix, showTestPage} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
-import {setFlightplan} from '../../harness/flightplan';
+import {setFlightplan, idents} from '../../harness/flightplan';
 import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {
     MAP_HOME, MAP_NEAREST_PIXELS, MAP_TENTH_PIXEL, mapPixelPoint, mapWaypoints, testDatabase,
@@ -18,7 +18,7 @@ import {
 } from '../../harness/render/map';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {Nav4Page} from '../../../src/pages/Nav4Page';
-import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at} from '../../harness/geo';
 import {approachWorld, setApproach} from '../../harness/approaches';
 import {showPage} from '../../harness/waypointPages';
 import {ClearBox, Nav4Map} from '../../../src/controls/map/Nav4Map';
@@ -829,7 +829,6 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
     const RANGE = 10;
     /** A gap of two dark pixels or more along the circle; a line's neighbors are at most a diagonal, 1.41, apart */
     const GAP = 1.9;
-    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
     const fromAuw = (radial: number, nm: number): Position => destination(at(approachWorld().auw), radial, nm);
     /** The aircraft's position, as the receiver gives it to the map */
     const here = (props: PageProps): Position => ({lat: props.gps.coords.lat, lon: props.gps.coords.lon});
@@ -945,7 +944,6 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
         throw new Error(`squareAt: no square at ${x}, ${y}`);
     }
 
-    const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
     const nmFromAuw = (point: Position) => fromTo(at(approachWorld().auw), at(point), SIM_EARTH_NM).nm;
     /** On the arc's 350 radial, between the entry and CF12: the entry on the map at the right */
     const ON_SOLID = () => fromAuw(350, ARC_NM);
@@ -958,7 +956,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
 
     it('draws the arc solid from the entry to CF12, a curve and not its chord (A2, high)', async () => {
         const {unit, props} = await approachMap(fromAuw(20, 45));
-        expect(idents(props)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW']);
+        expect(idents(props, 0)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW']);
         await moveTo(unit, ON_SOLID());
         const rows = mapRows();
         const aircraft = here(props);
@@ -1041,7 +1039,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
     it('draws no dashed part when the entry is the published start (Review Focus 4: the aircraft outside the radials, 5-23)', async () => {
         // South of AUW, outside the arc's radials: the load puts the entry on D104U itself
         const {unit, props} = await approachMap(fromAuw(180, 3));
-        expect(idents(props)[0]).toBe('D104U');
+        expect(idents(props, 0)[0]).toBe('D104U');
         await moveTo(unit, ON_DASHED());
         let rows = mapRows();
         // Where the dashes were, the solid arc
@@ -1059,7 +1057,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
 
     it('draws no dashed part and no error with a published start 0.2 NM off the arc\'s circle (#603)', async () => {
         const {unit, props} = await approachMap(fromAuw(180, 3), RANGE, ARC_NM + 0.2);
-        expect(idents(props)[0]).toBe('D104U');
+        expect(idents(props, 0)[0]).toBe('D104U');
         expect(nmFromAuw(props.memory.flightplans[0].getLegs()[0].wpt)).toBeCloseTo(21.2, 2);
         await moveTo(unit, ON_DASHED());
         const rows = mapRows();
@@ -1077,7 +1075,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
         await moveTo(unit, fromAuw(20, 44.5));
         const {flightplans, nav} = props.memory;
         expect(moveArcEntry(flightplans[0], 0, nav.activeWaypoint, props.gps)).toBe('moved');
-        expect(idents(props)[0]).toBe('D020U');
+        expect(idents(props, 0)[0]).toBe('D020U');
         await moveTo(unit, ON_DASHED());
         const sectors = [[28, 54], [66, 85]];
         const rows = mapRows();
@@ -1117,7 +1115,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
         const fpl = props.memory.flightplans[0];
         fpl.insertLeg(fpl.getLegs().length, {wpt: waypointAt('AFTER', after), type: KLNLegType.USER});
         await settle(unit);
-        expect(idents(props)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW', 'AFTER']);
+        expect(idents(props, 0)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW', 'AFTER']);
         await toMap(unit, props);
         await moveTo(unit, destination(at(world.ma12), finalCourse(), -1.5));
         const rows = mapRows();

@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {HOME, mainPage, powerCycleToFrame, poweredUnit, START_UP_MS} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {showPage, testFacility} from '../harness/waypointPages';
-import {directTo} from '../harness/navigation';
+import {directTo, activeIdent} from '../harness/navigation';
 import {icaoV2} from '../harness/GatedFacilityClient';
 import {PageProps} from '../../src/pages/Page';
 import {HeadlessUnit} from '../harness/boot';
@@ -13,8 +13,8 @@ import {Apt5Page} from '../../src/pages/AptPage';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {approachLegs, approachWorld, setApproach} from '../harness/approaches';
 import {sidStarLegs, sidStarWorld} from '../harness/sidStars';
-import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {setFlightplan} from '../harness/flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {setFlightplan, insertLegs} from '../harness/flightplan';
 import {destination, fromTo} from '../harness/geo';
 
 afterEach(() => {
@@ -33,10 +33,6 @@ async function unitWithDirectTo(ident: string, type: 'V' | 'A'): Promise<{ unit:
     directTo(booted.props, HOME, testFacility(ident, type));
     await booted.unit.ticks(2);
     return booted;
-}
-
-function activeIdent(props: PageProps): string | null {
-    return props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident ?? null;
 }
 
 function firstPage(unit: HeadlessUnit): string {
@@ -190,14 +186,6 @@ describe('the approach over a power cycle (5-7; the KLN 90B 6-5, #94, #423; desi
 });
 
 describe('a SID, a STAR and an approach over a power cycle (5-32; design of session 20, section 8.5)', () => {
-    /** Inserts the legs into FPL 0 at the index by the core's insertLeg, in one batch, as setApproach does */
-    function insertLegs(props: PageProps, index: number, legs: KLNFlightplanLeg[]): void {
-        const fpl = props.memory.flightplans[0];
-        fpl.startBatchInsert();
-        legs.forEach((leg, i) => fpl.insertLeg(index + i, leg));
-        fpl.finishBatchInsert();
-    }
-
     /** The idents of FPL 0 with the type of each leg (`:` en route, `S` SID, `T` STAR, `A` approach), read from the legs here */
     function plan(props: PageProps): string[] {
         const types = {[KLNLegType.USER]: ':', [KLNLegType.SID]: 'S', [KLNLegType.STAR]: 'T', [KLNLegType.APP]: 'A'};

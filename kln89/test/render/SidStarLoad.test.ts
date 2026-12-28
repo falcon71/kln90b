@@ -4,10 +4,10 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../harness/boot';
-import {flashLooks, HOME, mainPage, poweredUnit} from '../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, press, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {pageMask, pageRows, testFacility} from '../harness/waypointPages';
-import {setFlightplan} from '../harness/flightplan';
+import {setFlightplan, idents} from '../harness/flightplan';
 import {clearMessages, directTo} from '../harness/navigation';
 import {fromTo} from '../harness/geo';
 import {loadApproachByPanel, setApproach} from '../harness/approaches';
@@ -15,7 +15,9 @@ import {loadSidStarByPanel, showApt7, sidStarLegs, sidStarWorld} from '../harnes
 import {PageProps} from '../../src/pages/Page';
 import {Fpl0Page} from '../../src/pages/FplPage';
 import {SidStarPreviewPage} from '../../src/pages/SidStarSteps';
-import {addSidStar, SidStarAirportPage, SidStarMakeRoomPage, SidStarReplacePage} from '../../src/pages/SidStarQuestions';
+import {
+    addSidStar, SidStarAirportPage, SidStarMakeRoomPage, SidStarReplacePage,
+} from '../../src/pages/SidStarQuestions';
 import {loadSidStar, planSidStarLoad} from '../../src/data/ProcedureLoad';
 import {isPilotDirectTo} from '../../src/data/PilotDirectTo';
 
@@ -53,26 +55,12 @@ async function worldUnit(enRoute: (w: World) => Facility[] = () => []) {
     return {unit, props, world};
 }
 
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
-}
-
-function idents(props: PageProps): string[] {
-    return props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-}
-
 function types(props: PageProps): KLNLegType[] {
     return props.memory.flightplans[0].getLegs().map(leg => leg.type);
 }
 
 function texts(props: PageProps): string[] {
     return props.messageHandler.getMessages().map(m => m.message.join('/'));
-}
-
-/** The scratchpad: cells 0 to 5 of status rows 2 and 3 */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 /** The page area's mask with the dark tick's cells read as underlined */
@@ -134,7 +122,7 @@ describe('the airport question (the trainer, section 4, F2; design 6.5)', () => 
         expect(looks.lit.map(r => r.substring(7))).toEqual([DOTS, DOTS, DOTS, underlined(11, 18)]);
         expect(looks.dark[3].substring(7)).toBe('....BBBBBBBB....');
         expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
-        expect(idents(props)).toEqual(['ADAME', 'BAE']);
+        expect(idents(props, 0)).toEqual(['ADAME', 'BAE']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -144,7 +132,7 @@ describe('the airport question (the trainer, section 4, F2; design 6.5)', () => 
         await press(unit, 'clr');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarPreviewPage);
         expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
-        expect(idents(props)).toEqual(['ADAME', 'BAE']);
+        expect(idents(props, 0)).toEqual(['ADAME', 'BAE']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -152,7 +140,7 @@ describe('the airport question (the trainer, section 4, F2; design 6.5)', () => 
         const {unit, props, world} = await worldUnit(w => [testFacility('ADAME'), w.bae]);
         await addTrudo1(unit, world);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, 'KMKE']);
         expect(types(props)).toEqual([KLNLegType.USER, KLNLegType.USER, ...TRUDO1_01L.map(() => KLNLegType.STAR), KLNLegType.USER]);
         expectFpl0(unit);
         await unit.ticks(CALCULATION);
@@ -164,7 +152,7 @@ describe('the airport question (the trainer, section 4, F2; design 6.5)', () => 
         const {unit, props, world} = await worldUnit();
         expect(await addTrudo1(unit, world)).toBeInstanceOf(SidStarAirportPage);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual([...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual([...TRUDO1_01L, 'KMKE']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -179,7 +167,7 @@ describe('the duplicates of a STAR\'s load (the trainer, F3)', () => {
     ])('%s', async (_, before, after, messages) => {
         const {unit, props, world} = await worldUnit(w => before.map(ident => ({BAE: w.bae, TRUDO: w.trudo, CAPPY: w.cappy, KMKE: w.kmke})[ident]!));
         await loadSidStarByPanel(unit, world.kmke, KLNLegType.STAR, TRUDO1, RW01L);
-        expect(idents(props)).toEqual(after);
+        expect(idents(props, 0)).toEqual(after);
         expectFpl0(unit);
         await unit.ticks(CALCULATION);
         expect(texts(props)).toEqual(messages);
@@ -202,7 +190,7 @@ describe('a STAR and an approach (the trainer, F4, G1 to G3)', () => {
         clearMessages(props);
         await addTrudo1(unit, world);
         expectFpl0(unit);
-        expect(idents(props)).toEqual(['BAE', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         await unit.ticks(CALCULATION);
         expect(texts(props)).toEqual([]);
         expect(unit.errors).toEqual([]);
@@ -211,9 +199,9 @@ describe('a STAR and an approach (the trainer, F4, G1 to G3)', () => {
     it('TRUDO1 first, then NDB 01L: the approach after the STAR, in front of KMKE (F4)', async () => {
         const {unit, props, world} = await worldUnit(w => [w.bae, w.kmke]);
         await addTrudo1(unit, world);
-        expect(idents(props)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
         await loadApproachByPanel(unit, world.kmke, 1);
-        expect(idents(props)).toEqual(['BAE', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', ...TRUDO1_01L, ...NDB01L, 'KMKE']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -223,7 +211,7 @@ describe('a STAR and an approach (the trainer, F4, G1 to G3)', () => {
         await unit.ticks(CALCULATION);
         clearMessages(props);
         expect(await addTrudo1(unit, world)).toBeInstanceOf(Fpl0Page);
-        expect(idents(props)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, ...NDB01L]);
+        expect(idents(props, 0)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, ...NDB01L]);
         await unit.ticks(CALCULATION);
         expect(texts(props)).toEqual([]);
         expect(unit.errors).toEqual([]);
@@ -235,7 +223,7 @@ describe('a STAR and an approach (the trainer, F4, G1 to G3)', () => {
         await unit.ticks(CALCULATION);
         clearMessages(props);
         expect(await addTrudo1(unit, world)).toBeInstanceOf(Fpl0Page);
-        expect(idents(props)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, ...NDB01L]);
+        expect(idents(props, 0)).toEqual(['ADAME', 'BAE', ...TRUDO1_01L, ...NDB01L]);
         await unit.ticks(CALCULATION);
         expect(texts(props)).toEqual([DELETED_TRUDO]);
         expect(unit.errors).toEqual([]);
@@ -249,7 +237,7 @@ describe('the replace question (the trainer, F5; design 6.5)', () => {
         await addTrudo1(u.unit, u.world);
         u.props.memory.flightplans[0].insertLeg(3, {wpt: u.world.c29, type: KLNLegType.STAR, parentFacility: u.world.kmke});
         await u.unit.ticks(CALCULATION);
-        expect(idents(u.props)).toEqual(['BAE', 'TRUDO', 'VEENA', 'C29', 'MATRU', 'BUKKI', 'CAPPY', 'KMKE']);
+        expect(idents(u.props, 0)).toEqual(['BAE', 'TRUDO', 'VEENA', 'C29', 'MATRU', 'BUKKI', 'CAPPY', 'KMKE']);
         return u;
     }
 
@@ -273,7 +261,7 @@ describe('the replace question (the trainer, F5; design 6.5)', () => {
         await unit.ticks(CALCULATION);
         expect(await addTrudo1(unit, world)).toBeInstanceOf(SidStarReplacePage);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['BAE', 'KUGN', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', 'KUGN', ...TRUDO1_01L, 'KMKE']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -289,7 +277,7 @@ describe('the replace question (the trainer, F5; design 6.5)', () => {
         await press(unit, 'clr');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarPreviewPage);
         expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
-        expect(idents(props)).toEqual(['BAE', 'TRUDO', 'VEENA', 'C29', 'MATRU', 'BUKKI', 'CAPPY', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', 'TRUDO', 'VEENA', 'C29', 'MATRU', 'BUKKI', 'CAPPY', 'KMKE']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -297,7 +285,7 @@ describe('the replace question (the trainer, F5; design 6.5)', () => {
         const {unit, props, world} = await starUnit();
         await addTrudo1(unit, world, RW07R);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['BAE', 'TRUDO', 'VEENA', 'BONOT', 'TEELS', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', 'TRUDO', 'VEENA', 'BONOT', 'TEELS', 'KMKE']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -312,11 +300,11 @@ describe('the replace question (the trainer, F5; design 6.5)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarAirportPage);
         await press(unit, 'clr');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarPreviewPage);
-        expect(idents(props)).toEqual(['BAE', 'TRUDO', 'VEENA']);
+        expect(idents(props, 0)).toEqual(['BAE', 'TRUDO', 'VEENA']);
         await press(unit, 'ent');
         await press(unit, 'ent');
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -328,7 +316,7 @@ describe('a SID (design 7.1; calls of the design)', () => {
     it('right after the first occurrence of its airport, no question', async () => {
         const {unit, props, world} = await worldUnit(w => [w.kugn, w.bae, w.kugn]);
         expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(Fpl0Page);
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE', 'KUGN']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE', 'KUGN']);
         expect(types(props).slice(1, 5)).toEqual(UGN7_LEGS.map(() => KLNLegType.SID));
         expect(unit.errors).toEqual([]);
     });
@@ -338,7 +326,7 @@ describe('a SID (design 7.1; calls of the design)', () => {
         expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(SidStarAirportPage);
         expect(pageRows(unit)).toEqual(['  UGN7-SID  KUGN', '   Add SID  And ', 'Airport to Fpl 0', '    APPROVE?    ']);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE', 'C29']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE', 'C29']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -349,7 +337,7 @@ describe('a SID (design 7.1; calls of the design)', () => {
         expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(SidStarReplacePage);
         expect(pageRows(unit)).toEqual(['  UGN7-SID  KUGN', 'Replace Existing', '      SID       ', '    APPROVE?    ']);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE']);
+        expect(idents(props, 0)).toEqual(['KUGN', ...UGN7_LEGS, 'BAE']);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -370,27 +358,27 @@ describe('room (design 6.5, 7.4)', () => {
         directTo(u.props, HOME, last(u.world));
         await u.unit.ticks(CALCULATION);
         clearMessages(u.props);
-        expect(idents(u.props).length).toBe(35);
+        expect(idents(u.props, 0).length).toBe(35);
         return u;
     }
 
     it('TRUDO1 onto 35: Delete 5 Wpts; ENT deletes them from the start and loads to 35', async () => {
         const {unit, props, world} = await fullUnit(() => testFacility('ADAME'), w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         expect(await addTrudo1(unit, world)).toBeInstanceOf(SidStarMakeRoomPage);
         expect(pageRows(unit)).toEqual([' Delete 5 Wpts  ', ' to Make Room   ', 'in Flight Plan  ', '   CONTINUE?    ']);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual([...before.slice(5, 19), ...TRUDO1_01L, ...before.slice(19)]);
+        expect(idents(props, 0)).toEqual([...before.slice(5, 19), ...TRUDO1_01L, ...before.slice(19)]);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
 
     it('CLR on the room question shows FPL 0 with nothing loaded', async () => {
         const {unit, props, world} = await fullUnit(() => testFacility('ADAME'), w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         await addTrudo1(unit, world);
         await press(unit, 'clr');
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -411,7 +399,7 @@ describe('room (design 6.5, 7.4)', () => {
         expect(await addTrudo1(unit, world)).toBeInstanceOf(SidStarPreviewPage);
         expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
         expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 
@@ -421,9 +409,9 @@ describe('room (design 6.5, 7.4)', () => {
         await press(unit, 'ent');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarMakeRoomPage);
         expect(pageRows(unit)).toEqual([' Delete 1 Wpt   ', ' to Make Room   ', 'in Flight Plan  ', '   CONTINUE?    ']);
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual([...before.slice(1), ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual([...before.slice(1), ...TRUDO1_01L, 'KMKE']);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -434,9 +422,9 @@ describe('room (design 6.5, 7.4)', () => {
         await press(unit, 'ent');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarMakeRoomPage);
         expect(pageRows(unit)).toEqual([' Delete 1 Wpt   ', ' to Make Room   ', 'in Flight Plan  ', '   CONTINUE?    ']);
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         await press(unit, 'ent');
-        expect(idents(props)).toEqual(['KUGN', 'RW05', 'VOLON', 'KENOS', 'DUBOK', ...before.slice(1)]);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RW05', 'VOLON', 'KENOS', 'DUBOK', ...before.slice(1)]);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
@@ -447,18 +435,18 @@ describe('room (design 6.5, 7.4)', () => {
         await press(unit, 'ent');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarMakeRoomPage);
         await press(unit, 'clr');
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
 
     it('a SID whose airport is waypoint 1 of a full FPL 0: Fpl Is Full, the preview stays, nothing changed', async () => {
         const {unit, props, world} = await fullUnit(w => w.kugn, w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(SidStarPreviewPage);
         expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
         expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -481,7 +469,7 @@ describe('a load whose adjacent duplicate is the target of a pilot\'s Direct To 
         const {unit, props, world} = await dtoUnit();
         await loadSidStarByPanel(unit, world.kmke, KLNLegType.STAR, TRUDO1, RW01L);
         const active = props.memory.nav.activeWaypoint;
-        expect(idents(props)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
+        expect(idents(props, 0)).toEqual(['BAE', ...TRUDO1_01L, 'KMKE']);
         expect(active.isDctNavigation()).toBe(true);
         expect(active.getActiveFplIdx()).toBe(1);
         expect(active.getActiveLeg()).toBe(props.memory.flightplans[0].getLegs()[1]);
@@ -516,7 +504,7 @@ describe('a procedure without legs (ruling R2 of session 20)', () => {
         addSidStar(props, mainPage(unit), {airport: world.kmke, proc, type: KLNLegType.STAR, pageType: 'APT'}, []);
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBe(page);
-        expect(idents(props)).toEqual(['BAE']);
+        expect(idents(props, 0)).toEqual(['BAE']);
         expect(unit.errors).toEqual([]);
     });
 });

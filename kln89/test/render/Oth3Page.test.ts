@@ -1,14 +1,14 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {Facility, GPSPredictionContext} from '@microsoft/msfs-sdk';
+import {GPSPredictionContext} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {stubSatellites} from '@klncore/testing/gps/predictionStub';
 import {HeadlessUnit} from '../harness/boot';
-import {flashLooks, mainPage, poweredUnit} from '../harness/pages';
+import {flashLooks, mainPage, poweredUnit, pageId, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
 import {clearMessages, directTo, waypointAt} from '../harness/navigation';
-import {destination, fromTo, Position, SIM_EARTH_NM} from '../harness/geo';
+import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at} from '../harness/geo';
 import {CALC_TICK} from '../harness/nearest';
 import {approachWorld, setApproach} from '../harness/approaches';
 import {typeIdent} from '../harness/identEntry';
@@ -57,8 +57,6 @@ function now(props: PageProps): number {
     return props.clock.now().getTimestamp();
 }
 
-const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
-
 function here(props: PageProps): Position {
     return {lat: props.gps.coords.lat, lon: props.gps.coords.lon};
 }
@@ -66,16 +64,6 @@ function here(props: PageProps): Position {
 /** The ETA of NAV 3, the time now plus the engine's ETE to the destination, its minute truncated */
 function navEta(props: PageProps): number {
     return Math.floor((now(props) + props.memory.nav.eteToDest! * 1000) / MINUTE_MS) * MINUTE_MS;
-}
-
-/** The status column's page id or `*CRSR*`, row 3 cells 0 to 5 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
-/** The scratchpad, rows 2 and 3 of the status column */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 /** Where the cursor is: 'dest', 'eta', 'zone', 'mode' on the frame's mode field, null with the cursor off */

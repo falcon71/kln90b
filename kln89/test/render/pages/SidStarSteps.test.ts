@@ -2,16 +2,15 @@ import {describe, expect, it} from 'vitest';
 import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {HOME, mainPage, poweredUnit, pageId, press} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
-import {setFlightplan} from '../../harness/flightplan';
+import {setFlightplan, idents} from '../../harness/flightplan';
 import {clearMessages, temporary} from '../../harness/navigation';
 import {loadSidStarByPanel, showApt7, sidStarWorld} from '../../harness/sidStars';
 import {Leg, sid} from '@klncore/testing/navdata/procedures';
 import {GatedFacilityClient} from '../../harness/GatedFacilityClient';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {PageProps} from '../../../src/pages/Page';
 import {Apt7Page} from '../../../src/pages/Apt7Page';
 import {DirectToPage} from '../../../src/pages/DirectToPage';
 import {SidStarPreviewPage, SidStarRunwayPage, SidStarTransitionPage} from '../../../src/pages/SidStarSteps';
@@ -55,11 +54,6 @@ async function trudoUnit() {
     return {...u, kmke};
 }
 
-/** The page id in status row 3 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
 /** The page area's mask with the dark tick's cells read as underlined, so that the cursor's place reads alike at every tick */
 function cursorMask(unit: HeadlessUnit): string[] {
     return pageMask(unit).map(row => row.replace(/B/g, 'U'));
@@ -76,16 +70,6 @@ async function turn(unit: HeadlessUnit, knob: 'outer' | 'inner', clicks: number)
         unit.panel[knob](Math.sign(clicks));
         await unit.ticks();
     }
-}
-
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
-}
-
-/** The idents of FPL 0's waypoints */
-function idents(props: PageProps): string[] {
-    return props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
 }
 
 describe('TRUDO1, a STAR of four runways and no transition (the trainer, section 11)', () => {
@@ -158,7 +142,7 @@ describe('TRUDO1, a STAR of four runways and no transition (the trainer, section
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarRunwayPage);
         expect(pageRows(unit)[1]).toBe(' Runway 1 RW01L ');
         expect(cursorMask(unit)).toEqual([DOTS, underlined(17, 21), DOTS, DOTS]);
-        expect(idents(props)).toEqual([]);
+        expect(idents(props, 0)).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -193,7 +177,7 @@ describe('the preview\'s waypoints and its prompt (a call of the design of sessi
         await press(unit, 'ent');
         await press(unit, 'ent');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarAirportPage);
-        expect(idents(props)).toEqual([]);
+        expect(idents(props, 0)).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -530,13 +514,13 @@ describe('loadSidStarByPanel (the harness)', () => {
         //KENOS3 RW23 WAUKE onto an empty FPL 0: the airport question, KUGN added at the start
         await loadSidStarByPanel(unit, world.kugn, KLNLegType.SID, 1, 2, 2);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
-        expect(idents(props)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE']);
         //RYDER4 KEEPR: the airport question, KMKE added at the end
         await loadSidStarByPanel(unit, world.kmke, KLNLegType.STAR, 1, undefined, 2);
-        expect(idents(props)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE', 'KEEPR', 'RYDER', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE', 'KEEPR', 'RYDER', 'KMKE']);
         //TRUDO1 RW07R: the replace question
         await loadSidStarByPanel(unit, world.kmke, KLNLegType.STAR, 2, 2);
-        expect(idents(props)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE', 'TRUDO', 'VEENA', 'BONOT', 'TEELS', 'KMKE']);
+        expect(idents(props, 0)).toEqual(['KUGN', 'RW23', 'MORDE', 'KENOS', 'WAUKE', 'TRUDO', 'VEENA', 'BONOT', 'TEELS', 'KMKE']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(unit.errors).toEqual([]);
     });

@@ -2,10 +2,12 @@ import {describe, expect, it} from 'vitest';
 import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {
+    flashLooks, HOME, mainPage, powerCycleToFrame, poweredUnit, pageId, scratchpad, press,
+} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
-import {setFlightplan} from '../../harness/flightplan';
+import {setFlightplan, idents} from '../../harness/flightplan';
 import {clearMessages, directTo, temporary} from '../../harness/navigation';
 import {approachWorld, loadApproachByPanel, setApproach, showApt8} from '../../harness/approaches';
 import {BootOptions} from '../../harness/boot';
@@ -45,16 +47,6 @@ async function worldUnit(enRoute: (w: World) => Facility[] = () => [], options: 
     return {unit, props, world};
 }
 
-/** The page id in status row 3 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
-/** The scratchpad: cells 0 to 5 of status rows 2 and 3 */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
-}
-
 /** Whether the mode field `Leg` in cells 3 to 5 of status row 2 has the cursor */
 function onLeg(unit: HeadlessUnit): boolean {
     return unit.screen.text()[2].substring(3, 6) === 'Leg' && /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6));
@@ -85,11 +77,6 @@ async function turn(unit: HeadlessUnit, knob: 'outer' | 'inner', clicks: number)
         unit.panel[knob](Math.sign(clicks));
         await unit.ticks();
     }
-}
-
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
 }
 
 /** KAUW with a fourth approach, KUGN's RNAV 05, in front of its own, so that the list is longer than the rows */
@@ -468,16 +455,14 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
         return {unit, props, world};
     }
 
-    const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
-
     it('the room question after ADD TO FPL 0?; ENT deletes from the start, loads and shows FPL 0 with the cursor off (run 1)', async () => {
         const {unit, props, world} = await overflowUnit(32, w => w.kmke);
         await loadApproachByPanel(unit, world.kmke, 1);
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachMakeRoomPage);
         expect(pageRows(unit)[0]).toBe(' Delete 1 Wpt   ');
         await press(unit, 'ent');
-        expect(idents(props).length).toBe(35);
-        expect(idents(props)[0]).toBe('BAE');
+        expect(idents(props, 0).length).toBe(35);
+        expect(idents(props, 0)[0]).toBe('BAE');
         expect(shapes(props).slice(30)).toEqual(['MKi', 'MKf', 'RW01Lm', 'BAEh', 'KMKE']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
@@ -486,11 +471,11 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
 
     it('CLR on the room question shows FPL 0 with nothing loaded (run 3)', async () => {
         const {unit, props, world} = await overflowUnit(33, w => w.kmke);
-        const before = idents(props);
+        const before = idents(props, 0);
         await loadApproachByPanel(unit, world.kmke, 1);
         expect(pageRows(unit)[0]).toBe(' Delete 2 Wpts  ');
         await press(unit, 'clr');
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
         expect(unit.errors).toEqual([]);
@@ -498,12 +483,12 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
 
     it('Fpl Is Full when the deletion would reach the active waypoint: the preview stays, FPL 0 unchanged (run 2)', async () => {
         const {unit, props, world} = await overflowUnit(34, w => w.bae);
-        const before = idents(props);
+        const before = idents(props, 0);
         await loadApproachByPanel(unit, world.kmke, 1);
         expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachPreviewPage);
         expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 
@@ -517,7 +502,7 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
         await setApproach(props, world.kenw, 'RNAV 25', 'ENWIA');
         directTo(props, HOME, dtoTo(world));
         await unit.ticks(CALCULATION);
-        expect(idents(props).length).toBe(35);
+        expect(idents(props, 0).length).toBe(35);
         await showApt8(unit, world.kmke);
         await press(unit, 'crsr');
         await press(unit, 'ent');
@@ -533,9 +518,9 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachMakeRoomPage);
         expect(pageRows(unit)[0]).toBe(' Delete 1 Wpt   ');
         await press(unit, 'ent');
-        expect(idents(props).length).toBe(35);
-        expect(idents(props)[0]).toBe('BAE');
-        expect(idents(props)).not.toContain('ENWIA');
+        expect(idents(props, 0).length).toBe(35);
+        expect(idents(props, 0)[0]).toBe('BAE');
+        expect(idents(props, 0)).not.toContain('ENWIA');
         expect(shapes(props).slice(30)).toEqual(['MKi', 'MKf', 'RW01Lm', 'BAEh', 'KMKE']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(unit.errors).toEqual([]);
@@ -560,15 +545,15 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
         expect(pageRows(unit)[0]).toBe(' Delete 1 Wpt   ');
         props.memory.flightplans[0].insertLeg(19, {wpt: world.gm, type: KLNLegType.STAR, parentFacility: world.kmke});
         await unit.ticks(CALCULATION);
-        const grown = idents(props);
+        const grown = idents(props, 0);
         expect(grown.length).toBe(33);
         await press(unit, 'ent');
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachMakeRoomPage);
         expect(pageRows(unit)[0]).toBe(' Delete 2 Wpts  ');
-        expect(idents(props)).toEqual(grown);
+        expect(idents(props, 0)).toEqual(grown);
         await press(unit, 'ent');
-        expect(idents(props).length).toBe(35);
-        expect(idents(props)[0]).toBe('C29');
+        expect(idents(props, 0).length).toBe(35);
+        expect(idents(props, 0)[0]).toBe('C29');
         expect(mainPage(unit).getPage()).toBeInstanceOf(Fpl0Page);
         expect(unit.errors).toEqual([]);
     });
@@ -579,10 +564,10 @@ describe('room for the approach (design 6.5, 7.3; report 2)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachMakeRoomPage);
         directTo(props, HOME, world.bae);
         await unit.ticks(CALCULATION);
-        const before = idents(props);
+        const before = idents(props, 0);
         await press(unit, 'ent');
         expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
-        expect(idents(props)).toEqual(before);
+        expect(idents(props, 0)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 });

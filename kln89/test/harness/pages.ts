@@ -142,6 +142,22 @@ export async function powerCycleToFrame(unit: HeadlessUnit, offMs: number = 0): 
     }
 }
 
+/** A push of the button, and a display tick */
+export async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
+    unit.panel[key]();
+    await unit.ticks();
+}
+
+/** Status rows 2 and 3, cells 0 to 5: the scratchpad */
+export function scratchpad(unit: HeadlessUnit): string[] {
+    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
+}
+
+/** Status row 3, cells 0 to 5: the page's name, or what stands in its place */
+export function pageId(unit: HeadlessUnit): string {
+    return unit.screen.text()[3].substring(0, 6);
+}
+
 /** The main page of a powered unit */
 export function mainPage(unit: HeadlessUnit): MainPage {
     const main = unit.core.pageManager.getMainPage();

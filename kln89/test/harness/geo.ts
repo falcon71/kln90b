@@ -20,6 +20,11 @@ export interface Reference extends Position {
 /** The sim's earth, 6378100 m, in NM: the radius of the SDK's great circle radians (UnitType.GA_RADIAN) */
 export const SIM_EARTH_NM = 6378100 / 1852;
 
+/** The position of a facility, or of anything else with a latitude and a longitude */
+export function positionOf(facility: { lat: number, lon: number }): Position {
+    return {lat: facility.lat, lon: facility.lon};
+}
+
 /**
  * Great circle bearing and distance, by the haversine and the forward azimuth formulas. The earth is the sphere of
  * 3440.065 NM radius unless one is given
@@ -33,6 +38,11 @@ export function fromTo(from: Position, to: Position, radiusNm = 3440.065): { bea
     const y = Math.sin(dl) * Math.cos(p2);
     const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
     return {bearing: (Math.atan2(y, x) / RAD + 360) % 360, nm};
+}
+
+/** The great circle distance in NM on the sim's earth */
+export function simNm(a: Position, b: Position): number {
+    return fromTo(a, b, SIM_EARTH_NM).nm;
 }
 
 /**

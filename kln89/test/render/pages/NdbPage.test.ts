@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {flashLooks, poweredUnit} from '../../harness/pages';
+import {flashLooks, poweredUnit, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -15,10 +15,6 @@ async function ndbUnit(last: string | null = null, number: 1 | 2 = 1, options: B
     await showPage(unit, 'NDB', number);
     await unit.ticks();
     return unit;
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 describe('NDB 1', () => {

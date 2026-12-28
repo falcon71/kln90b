@@ -1,9 +1,11 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {flashLooks, loseFix, poweredUnit, poweredUnitWithoutFix, powerCycleToFrame, START_UP_MS, startedUnit} from '../harness/pages';
+import {
+    flashLooks, loseFix, poweredUnit, poweredUnitWithoutFix, powerCycleToFrame, START_UP_MS, startedUnit,
+} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {SET5_KEY, typeIdent} from '../harness/identEntry';
-import {clearMessages, directTo, waypointAt} from '../harness/navigation';
+import {clearMessages, directTo, waypointAt, activeIdent} from '../harness/navigation';
 import {setFlightplan} from '../harness/flightplan';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {destination, fromTo, Position} from '../harness/geo';
@@ -60,10 +62,6 @@ function nav1Dtk(unit: HeadlessUnit): string {
 
 function texts(props: PageProps): string[] {
     return props.messageHandler.getMessages().map(m => m.message.join('/'));
-}
-
-function activeIdent(props: PageProps): string | null {
-    return props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident ?? null;
 }
 
 /** MSG twice: the message page, then back; the messages shown are read */

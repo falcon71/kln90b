@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {mainPage, powerCycleToFrame, poweredUnit, scratchpad} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -42,11 +42,6 @@ async function toLine(unit: HeadlessUnit, line: number): Promise<void> {
     unit.panel.crsr();
     unit.panel.outer(3 + line);
     await unit.ticks();
-}
-
-/** Cells 0 to 5 of rows 2 and 3 of the status column: the scratchpad */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 describe('APT 6', () => {

@@ -3,7 +3,9 @@ import {Facility, VorFacility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {HeadlessUnit} from '../../harness/boot';
-import {loseFix, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
+import {
+    loseFix, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, START_UP_MS, pageId,
+} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {duplicateWaypoints, testDatabase} from '../../harness/navdata';
@@ -75,10 +77,6 @@ function coordinate(value: number, negative: string, positive: string): string {
 /** Rows 2 and 3 of the lat/lon format, the hemisphere letter in cell 10 */
 function latLonRows(at: Position): string[] {
     return [`   ${coordinate(at.lat, 'S', 'N')}  `, `   ${coordinate(at.lon, 'W', 'E')}  `];
-}
-
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
 }
 
 async function nav2Unit(storage: Record<string, string> = {}, facilities: Facility[] = testDatabase()): Promise<{ unit: HeadlessUnit, props: PageProps }> {

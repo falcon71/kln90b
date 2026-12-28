@@ -26,3 +26,8 @@ export function clearMessages(props: PageProps): void {
         props.messageHandler.removeMessage(message);
     }
 }
+
+/** The ident of the active waypoint, null without one */
+export function activeIdent(props: PageProps): string | null {
+    return props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident ?? null;
+}

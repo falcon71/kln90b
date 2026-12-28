@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, pageId, scratchpad, press} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
 import {setFlightplan} from '../../harness/flightplan';
@@ -54,16 +54,6 @@ function kmkeWithStars(world: World, names: string[]): AirportFacility {
     return {...world.kmke, departures: [], arrivals: names.map(name => ({...trudo1, name}))} as AirportFacility;
 }
 
-/** The page id in status row 3 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
-/** The scratchpad: cells 0 to 5 of status rows 2 and 3 */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
-}
-
 /** Whether the mode field `Leg` in cells 3 to 5 of status row 2 has the cursor */
 function onLeg(unit: HeadlessUnit): boolean {
     return unit.screen.text()[2].substring(3, 6) === 'Leg' && /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6));
@@ -85,11 +75,6 @@ async function turn(unit: HeadlessUnit, knob: 'outer' | 'inner', clicks: number)
         unit.panel[knob](Math.sign(clicks));
         await unit.ticks();
     }
-}
-
-async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
-    unit.panel[key]();
-    await unit.ticks();
 }
 
 /** A unit with the destination KMKE (the trainer's, TRUDO1 only) the active waypoint of FPL 0, number 2, on ACT 7 */

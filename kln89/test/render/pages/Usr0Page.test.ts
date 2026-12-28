@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {FacilityType, ICAO, UserFacility} from '@microsoft/msfs-sdk';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
-import {enterDigits, flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {
+    enterDigits, flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit, pageId, scratchpad,
+} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
@@ -95,20 +97,10 @@ async function onChoice(unit: HeadlessUnit, choice: 0 | 1 | 2): Promise<void> {
     await unit.ticks();
 }
 
-/** The page id in cells 0 to 5 of row 4 */
-function pageId(unit: HeadlessUnit): string {
-    return unit.screen.text()[3].substring(0, 6);
-}
-
 /** The page area's mask of the lit ticks of one flash cycle, and the status column's row 3 text */
 async function litLooks(unit: HeadlessUnit): Promise<{ mask: string[], statusRow3: string }> {
     const looks = await flashLooks(unit);
     return {mask: looks.lit.map(row => row.substring(7)), statusRow3: looks.text[2].substring(0, 6)};
-}
-
-/** Cells 0 to 5 of rows 3 and 4 of the status column: the scratchpad */
-function scratchpad(unit: HeadlessUnit): string[] {
-    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
 }
 
 /** The latitude, which has the cursor, opened and entered as N 44 with ENT: the minutes take the zero fill */
