@@ -54,12 +54,15 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
   page shows the automatic view.
 - **#650:** the automatic view of FPL 0 scrolls no further down than what puts the last waypoint in the bottom row. A header that starts the plan stays on the
   top row (#634).
-- **#651 and #659** (corrected on 2026-12-28 by the trainer's last readings, "Kept view, two more cases"): the page remembers what the view on the active leg rests on, as it was when the page
-  last showed with the cursor off the list: the active leg, the number of the active waypoint on the page (none while it marks no row, #633), whether it is a Direct To, and whether the waypoint alert is on.
-    - The cursor coming onto the list keeps the view. It is compared while the cursor is off and at the moment it goes off, never while it is on. Any difference shows the automatic view: the alert's end
-      as its start, and an edit that gives the active waypoint another number.
-    - What changes and changes back while the cursor is on leaves no trace: an alert that starts and ends under the cursor.
+- **#651 and #659** (corrected twice on 2026-12-28 by the trainer's later readings, "Kept view, two more cases" and "OBS mode and the kept view"): the page remembers what the view on the active leg
+  rests on, as it was when the page last showed with its cursor off: the active leg, the number of the active waypoint on the page (none while it marks no row, #633), whether it is a Direct To, whether the
+  waypoint alert is on, and whether the unit is in Leg or OBS mode.
+    - While the page's cursor is on, wherever it is, on the list, on a header, on the course or on `Leg`, nothing is compared and no row moves but by the cursor and by `Delete FPL?`.
+    - It is compared while the cursor is off and at the moment it goes off, by CRSR as by the OBS key. Any difference shows the automatic view: the alert's end as its start, an edit that gives the
+      active waypoint another number, OBS to Leg and back.
+    - What changes and changes back while the cursor is on leaves no trace.
     - An edit behind the active waypoint and a scroll of the cursor change nothing.
+    - Not read: the change between a leg and a Direct To to the same waypoint by itself, and between waypoints with the same number. They count (a call).
 
 ### 3.6 The last waypoint behind which only `*NO WPT SEQ` stands (#652, KLN 90B only)
 - The last waypoint is pinned in the bottom row, not the fence.
