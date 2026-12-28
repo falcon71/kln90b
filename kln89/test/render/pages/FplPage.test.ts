@@ -2499,3 +2499,62 @@ describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)'
         expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
     });
 });
+
+// The trainer, 2026-12-28 (docs/kln89-trainer-record.md): a plan of five waypoints with nothing active
+describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)', () => {
+    /** FPL 0 with the first five waypoints of TWENTY and a Direct To off the plan, the cursor on the label */
+    async function fiveUnit(): Promise<HeadlessUnit> {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 5));
+        directTo(props, HOME, wpt('KLO'));
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        return unit;
+    }
+
+    /** The page scrolled to its end, the cursor on the blank end */
+    async function scrolledUnit(): Promise<HeadlessUnit> {
+        const unit = await fiveUnit();
+        await walk(unit, 5);
+        if (cursorAt(unit) !== '6' || numbers(unit).join() !== '3,4,5,6') {
+            throw new Error('Precondition: the cursor on the blank end of the scrolled page');
+        }
+        return unit;
+    }
+
+    it.fails('the cursor goes onto the last waypoint in the bottom row without a scroll (#645)', async () => {
+        const unit = await fiveUnit();
+        await walk(unit, 4);
+        expect(cursorAt(unit)).toBe('5');
+        expect(numbers(unit)).toEqual(['2', '3', '4', '5']);
+    });
+
+    it.fails('an append shows the next blank row under the entry (#646)', async () => {
+        const {unit} = await planUnit(0, TWENTY.slice(0, 2));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, 2);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit).slice(2)).toEqual(['  3:ADAME', '  4:_____']);
+    });
+
+    it.fails('a deletion at the end keeps the top row (#647)', async () => {
+        const unit = await scrolledUnit();
+        await walk(unit, -1);
+        await clr(unit);
+        await ent(unit);
+        expect(cursorAt(unit)).toBe('5');
+        expect(numbers(unit)).toEqual(['3', '4', '5', '']);
+    });
+
+    it.fails('`Delete FPL?` gives up the scrolled view (#648)', async () => {
+        const unit = await scrolledUnit();
+        unit.panel.crsr();
+        await unit.ticks();
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '5']);
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '5']);
+    });
+});

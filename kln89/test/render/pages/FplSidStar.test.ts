@@ -979,6 +979,13 @@ describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12
         expect(unit.errors).toEqual([]);
     });
 
+    it.fails('CRSR with the header on the top row puts the cursor on it and scrolls nothing (#644)', async () => {
+        const {unit} = await starOnlyUnit(1);
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)).toEqual(onHeader(HEADER_ON_TOP));
+    });
+
     it('an entry keeps the header on the top row, one in front of the header takes the top row; CLR brings the rows back', async () => {
         const {unit} = await headerOnTopWithCursor();
         const entry = async (rows: string[]) => {

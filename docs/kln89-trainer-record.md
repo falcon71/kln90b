@@ -3243,3 +3243,15 @@ every step read from the text buffer.) It adds the cursor to the check of 2026-1
 - **An entry changes neither view** (high): in front of `1.TRUDO` and at `2:_____` the top row stays, and in front of the header the entry takes the top
   row, or the row under the label. CLR brings the rows back.
 - Outcome: #634, fixed.
+
+**2026-12-28, the window of FPL 0 at the end of a plan** (the same instance as the block before; a plain plan `ADAME BAE OSH C29 FAH` with nothing active,
+and the STAR with KMKE. 1 run each.)
+- **CRSR with a header on the top row lands on the header** (high, 3 times): `CHANGE STAR?`, nothing scrolls, as on 2026-12-11. With the empty row in view
+  it lands on the label.
+- **The cursor goes onto the last waypoint in the bottom row without a scroll** (high): rows 2, 3, 4, 5 with the cursor on 4 and on 5; the next click, onto
+  `6:_____`, scrolls to 3, 4, 5, 6.
+- **An append shows the next blank row under the entry** (high): `3:ADAME` and `4:_____` below it. In the bottom row the entry stands alone and
+  nothing scrolls.
+- **A deletion keeps the top row** (high): rows 3, 4, 5, `6:_____`, waypoint 5 deleted: 3, 4, `5:_____` and an empty row, also after the cursor went off and on.
+- **`Delete FPL?` gives up a scrolled view** (high): rows 1, 2 and 5 under the question, and 1, 2, 3, 5 after CLR.
+- Outcome: filed as #644 to #648 for the KLN 89. The numbered plans were not looked at.
