@@ -85,7 +85,8 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
      * of its own fields, where the cursor starts in OBS mode while the course is a stop. A page whose cursor controller
      * changes while it shows passes the field on to the new one (ActPage). A page without a field of its own has the
      * field as its one stop: CRSR puts the cursor on it (the KLN 89 trainer, 2026-12-06 and 2026-12-08: FSS, CTR,
-     * OTH 1, ACT 2), and has no cursor while the unit reads the course from the indicator (the maintainer, 2026-12-13). The shared NO_CURSOR_CONTROLLER takes no field and throws
+     * OTH 1, ACT 2), and CRSR does nothing there while the unit reads the course from the indicator (the maintainer,
+     * 2026-12-13); a cursor already on it stays (#661). The shared NO_CURSOR_CONTROLLER takes no field and throws
      */
     public setModeField(field: ModeField): void {
         if (this.hasModeStop()) {

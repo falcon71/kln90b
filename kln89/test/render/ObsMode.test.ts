@@ -788,7 +788,9 @@ describe('the course read from the indicator (4-37; the maintainer, 2026-12-08)'
         expect(mode(unit)).toBe('130');
     });
 
-    it('with the cursor on the course, the indicator switched to the GPS moves the cursor to line 2 (Review Focus 1)', async () => {
+    //The report of 2026-12-28, "Covering pages, and the course field", B. OBS back to Leg from there was not read: the rule of
+    //a cursor on the course (2026-12-08)
+    it('with the cursor on the course, the indicator switched to the GPS leaves the cursor there; OBS back to Leg turns it off (#661)', async () => {
         const {unit, props} = await activeUnit();
         await obs(unit, props);
         expectCursorOnMode(unit, await looksOf(unit));
@@ -796,11 +798,35 @@ describe('the course read from the indicator (4-37; the maintainer, 2026-12-08)'
         sim.set('GPS DRIVES NAV1', 'bool', true);
         sim.set('Nav OBS:1', 'degrees', 123);
         await unit.ticks(CALC_TICK);
-        const looks = await looksOf(unit);
         expect(mode(unit)).toBe('123');
-        expect(modeMask(looks.lit)).toBe('...');
-        expect(areaMask(looks.lit)[1]).toMatch(/U/);
-        expect(row3(unit)).toBe('*CRSR*');
+        expectCursorOnMode(unit, await looksOf(unit));
+        await obs(unit, props);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(mode(unit)).toBe('Leg');
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the course becomes readable under the cursor on a page with the course as its one stop (#661)', () => {
+    //Not read in the trainer; the rule of the pages with fields of their own
+    it('OTH 1 keeps the cursor on the course; CRSR turns it off, and the page has no cursor then (the maintainer, 2026-12-13)', async () => {
+        const {unit, props} = await activeUnit();
+        await showPage(unit, 'OTH', 1);
+        await obs(unit, props);
+        expectCursorOnMode(unit, await looksOf(unit));
+        const sim = coreSimEnv().sim;
+        sim.set('GPS DRIVES NAV1', 'bool', true);
+        sim.set('Nav OBS:1', 'degrees', 123);
+        await unit.ticks(CALC_TICK);
+        expect(mode(unit)).toBe('123');
+        unit.panel.outer(1);
+        expectCursorOnMode(unit, await looksOf(unit));
+        for (let i = 0; i < 2; i++) {
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        }
         expect(unit.errors).toEqual([]);
     });
 });

@@ -798,20 +798,21 @@ describe('the cursor around a header that starts the plan (#644)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    //The course is no stop once the unit reads it from the indicator (4-37), and the cursor moves on to the list without a
-    //key of the page
-    it('a cursor on the course that becomes readable from the indicator moves to the header, and nothing scrolls', async () => {
+    //The report of 2026-12-28, "Covering pages, and the course field", B, read with a waypoint on the top row
+    it('a cursor on the course that becomes readable from the indicator stays there, and the outer knob takes it to the header without a scroll (#661)', async () => {
         const {unit, props} = await starFirstUnit();
         props.modeController.switchToEnrObsMode();
         await unit.ticks(CALCULATION);
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('mode');
+        const rows = pageRows(unit);
         coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
         coreSimEnv().sim.set('NAV OBS:1', 'degrees', 123);
         await unit.ticks(2 * CALCULATION);
         expect(props.modeController.isObsReadFromIndicator()).toBe(true);
-        expect(cursorAt(unit)).toBe('CHANGE STAR?');
-        expect(pageRows(unit)[0]).toBe(CHANGE_STAR);
+        expect([cursorAt(unit), pageRows(unit)]).toEqual(['mode', rows]);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, ...rows.slice(1)]);
         expect(unit.errors).toEqual([]);
     });
 });

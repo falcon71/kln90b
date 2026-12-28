@@ -141,12 +141,15 @@ export class CursorController implements CursorHandler {
     }
 
     /**
-     * The leading field under the cursor. A leading field that turned read-only under it (the OBS course, once the unit
-     * reads it from the indicator; KLN 89 design of session 13, section 8.2) moves the cursor by the vanished-field rule:
-     * to the page's target, else to the first own field, and off on a page without one
+     * The leading field under the cursor. One that turned read-only under it (the OBS course, once the unit reads it from
+     * the indicator) keeps it: read-only, it is no stop to come to, but the cursor on it stays until a knob or CRSR takes it
+     * away (the KLN 89 trainer, 2026-12-28; #661). A page that no longer lets it be a stop (leadingIsStop), or that got
+     * another one that is none, moves the cursor by the vanished-field rule: to the page's target, else to the first own
+     * field, and off on a page without one
      */
     private currentLeadingField(): Field | null {
-        const leading = this.leadingStop();
+        const kept = this.focusedField !== null && this.focusedField === this.leadingField && this.leadingIsStop();
+        const leading = kept ? this.leadingField : this.leadingStop();
         if (leading !== null) {
             if (this.focusedField !== leading) {
                 this.focusedField?.setFocused(false);
@@ -170,7 +173,7 @@ export class CursorController implements CursorHandler {
         return fields[this.cursorField];
     }
 
-    /** The leading field while it is a stop: set, not read-only, and the page lets it be one now; else null */
+    /** The leading field while it is a stop to come to: set, not read-only, and the page lets it be one now; else null */
     private leadingStop(): Field | null {
         const leading = this.leadingField;
         return leading !== null && !leading.isReadonly && this.leadingIsStop() ? leading : null;
@@ -186,13 +189,14 @@ export class CursorController implements CursorHandler {
     /**
      * Sets the field in front of the page's own fields, which MainPage hands to a page of the page area: the frame's
      * mode field (KLN 89 design of session 13, section 8.2). It is the first stop while it is not read-only; the outer
-     * knob walks from it to the first own field and back, and stops at it. The start field, setDefaultCursorField,
+     * knob walks from it to the first own field and back, and stops at it. A cursor on it stays there when it turns
+     * read-only, and does not come back once it has left it (#661). The start field, setDefaultCursorField,
      * setDefaultCursorFieldToLast, focusIndex and the start field provider count the page's own fields only. The cursor
      * starts on it when leadingIsStart says so (OBS mode with the course a stop, KLN 89 4-37) or when the page has no
      * own field. A cursor that is on stays where it is
      * @param field the leading field, null for none
      * @param leadingIsStart whether the cursor starts on it
-     * @param leadingIsStop whether the page lets it be a stop now; while it does not, it counts as read-only
+     * @param leadingIsStop whether the page lets it be a stop now; while it does not, a cursor on it moves to an own field
      * @throws Error on the shared controller of the pages without a cursor, NO_CURSOR_CONTROLLER
      */
     public setLeadingField(field: Field | null, leadingIsStart: () => boolean = () => false,
@@ -212,8 +216,8 @@ export class CursorController implements CursorHandler {
 
     /**
      * Whether the cursor is on the leading field, for the status column, which draws the mode field's look by it: the
-     * field shows the cursor only under the page whose cursor is on it. A leading field that turned read-only under the
-     * cursor moves the cursor on here (getCurrentFocusedField)
+     * field shows the cursor only under the page whose cursor is on it. A page that no longer lets the leading field be a
+     * stop moves the cursor on here (getCurrentFocusedField)
      */
     public hasCursorOnLeadingField(): boolean {
         return this.cursorActive && this.cursorField === LEADING && this.getCurrentFocusedField() === this.leadingField;

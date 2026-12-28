@@ -1493,8 +1493,9 @@ the display tick that first shows the page.
   it is not read-only and `leadingIsStop()` holds: the outer knob counter-clockwise from own field 0 goes to it and
   stops there, clockwise from it goes to own field 0; CRSR starts on it when `leadingIsStart()` holds (OBS mode with
   the course a stop) or when the page has no own field, which makes it that page's one stop. A leading field that
-  turns read-only under the cursor moves the cursor by the vanished-field rule (the page's target, else own field 0,
-  else off). `hasCursorOnLeadingField()` tells the status column to draw the field's look. `NO_CURSOR_CONTROLLER`, a
+  turns read-only under the cursor keeps it, on every page, until the outer knob or CRSR takes it away, and is no stop to
+  come back to (the trainer, 2026-12-28; #661). A page that no longer lets it be a stop (`leadingIsStop()`), or a field
+  taken from the page, moves the cursor by the vanished-field rule (the page's target, else own field 0, else off). `hasCursorOnLeadingField()` tells the status column to draw the field's look. `NO_CURSOR_CONTROLLER`, a
   shared instance, throws on `setLeadingField`, so a page that takes the stop has a controller of its own.
   `FourLinePage.setModeField(field)` calls it when the page takes the stop (`hasModeStop()`, true by default; false on
   the Direct To page, the Duplicate Waypoint page, the approval, the make-room question and the waypoint type
@@ -1569,7 +1570,8 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   do nothing, and `Leg` is read-only and no stop while the course is read from the indicator (the maintainer,
   2026-12-13); on a course set on the unit the inner knob, pushed or pulled, steps it one whole magnetic degree a click
   (`modeController.stepObs`), and CLR, ENT and the keys do nothing; a course read from the indicator
-  (`isObsReadFromIndicator()`) is read-only and no stop (4-37). `MainPage` hands the field to every page that enters
+  (`isObsReadFromIndicator()`) is read-only and no stop (4-37). A cursor already on the field when the course becomes
+  readable stays there and does nothing (UI 3; #661). `MainPage` hands the field to every page that enters
   the page area (UI 3). **The OBS button** (`MainPage.obsPressed`, 4-35 to 4-37): into OBS mode
   `modeController.setExternalObsMode(true)`, then `cursorToCourse`: when the course shows, is a stop and the page lets
   it (`obsMovesCursor()`, false on the NRST menu and on the pages without the stop; `modeStopNow()`), an open entry is

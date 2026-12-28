@@ -298,7 +298,8 @@ the sense of `CursorController`:
   `canObsBeEntered`), it is a stop: the inner knob, pushed or pulled, steps the course one whole magnetic degree a click
   (`modeController.stepObs`); CLR, ENT and the keys of keyboard mode do nothing (section 3a; `ObsDtkElement.keyboard`).
 - **In OBS mode with the course read from the HSI** it is no stop (read-only), and shows the course. A cursor on it
-  when the course becomes readable moves by the controller's vanished-field rule.
+  when the course becomes readable moves by the controller's vanished-field rule. (Superseded on 2026-12-28, #661: it
+  stays on the course.)
 - **Its look** is a data field's (`FieldLook.ts`): the characters flash, the underline over cells 3 to 5 stays lit.
 
 The field is put **in front of every page's own stops**: `CursorController` gets the frame's field as a leading field,

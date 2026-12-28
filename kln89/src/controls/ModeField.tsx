@@ -24,7 +24,10 @@ const LEG = 'Leg';
  * - **The OBS course set on the unit** is a stop whose inner knob, pushed or pulled, steps the course one whole magnetic
  *   degree a click (`ModeController.stepObs`; the trainer, 2026-10-07, 2026-10-25 and 2026-12-08); CLR, ENT and the keys
  *   do nothing (as the KLN 90B's `ObsDtkElement.keyboard`).
- * - **The OBS course read from the indicator** (4-37; the maintainer, 2026-12-08) is no stop: read-only, it only shows.
+ * - **The OBS course read from the indicator** (4-37; the maintainer, 2026-12-08) is no stop: read-only, it only shows. A
+ *   cursor that is on the field when the course becomes readable stays there, on `Leg` too (not read), until the outer knob
+ *   or CRSR takes it away; it shows the indicator's course, and the inner knob does nothing (the trainer, 2026-12-28,
+ *   for the course; #661). The pulled knob, CLR and ENT do nothing either, and no Ent prompt shows (calls).
  *
  * Its look is a data field's (FieldLook.ts): the characters flash, the underline stays lit. It is drawn by whether the
  * cursor of the page shown is on it (`hasCursor`), not by its focus flag alone: a page pushed over a page whose cursor
@@ -48,7 +51,10 @@ export class ModeField implements Field {
         return this.props.modeController.isObsModeActive() && this.props.memory.nav.activeWaypoint.getActiveWpt() !== null;
     }
 
-    /** No stop while the unit reads the course from the indicator, in OBS mode as in Leg mode (the maintainer, 2026-12-13) */
+    /**
+     * No stop to come to while the unit reads the course from the indicator, in OBS mode as in Leg mode (the maintainer,
+     * 2026-12-13)
+     */
     public get isReadonly(): boolean {
         return this.props.modeController.isObsReadFromIndicator();
     }

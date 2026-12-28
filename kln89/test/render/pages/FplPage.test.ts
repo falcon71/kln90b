@@ -1118,6 +1118,92 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         });
     });
 
+    //The report of 2026-12-28, "Covering pages, and the course field", B
+    describe('the course becomes readable from the indicator under the cursor (#661)', () => {
+        /** The course readable, 300 at the indicator, one calculation tick later */
+        async function readable(unit: HeadlessUnit, props: PageProps): Promise<void> {
+            coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+            coreSimEnv().sim.set('NAV OBS:1', 'degrees', 300);
+            await unit.ticks(2 * CALCULATION);
+            expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        }
+
+        const course = (unit: HeadlessUnit): string => unit.screen.text()[2].substring(3, 6);
+
+        /** FPL 0 with seven waypoints in OBS mode to waypoint 2, scrolled to its end, the cursor off */
+        async function scrolledObs(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+            directTo(props, HOME, wpt(TWENTY[1]));
+            props.modeController.switchToEnrObsMode();
+            await showFpl(unit, 0);
+            unit.panel.crsr();
+            await unit.ticks();
+            await walkTo(unit, '8');
+            unit.panel.crsr();
+            await unit.ticks();
+            expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['5', '6', '7', '8']]);
+            return {unit, props};
+        }
+
+        it('the cursor stays on the course, no row moves and the inner knob does nothing; the outer knob goes to the top row and does not come back', async () => {
+            const {unit, props} = await scrolledObs();
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(cursorAt(unit)).toBe('mode');
+            await readable(unit, props);
+            expect([cursorAt(unit), course(unit), numbers(unit)]).toEqual(['mode', '300', ['5', '6', '7', '8']]);
+            unit.panel.inner(1);
+            await unit.ticks();
+            expect([cursorAt(unit), course(unit), numbers(unit)]).toEqual(['mode', '300', ['5', '6', '7', '8']]);
+            expect(await walk(unit, 1)).toEqual(['5']);
+            expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+            expect(await walk(unit, -5)).toEqual(['4', '3', '2', '1', '1']);
+            expect(numbers(unit)).toEqual(['1', '2', '3', '7']);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('CRSR off from the course and on again goes to the label, and the course is a stop again once it is not readable', async () => {
+            const {unit, props} = await scrolledObs();
+            unit.panel.crsr();
+            await unit.ticks();
+            await readable(unit, props);
+            unit.panel.crsr();
+            await unit.ticks();
+            expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['5', '6', '7', '8']]);
+            unit.panel.crsr();
+            await unit.ticks();
+            expect([cursorAt(unit), numbers(unit)]).toEqual(['label', ['5', '6', '7', '8']]);
+            coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+            await unit.ticks(2 * CALCULATION);
+            expect([cursorAt(unit), numbers(unit)]).toEqual(['label', ['5', '6', '7', '8']]);
+            unit.panel.crsr();
+            await unit.ticks();
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(cursorAt(unit)).toBe('mode');
+        });
+
+        it('readable from the start: the OBS key leaves the cursor off and shows the active leg, CRSR lands on the label', async () => {
+            const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+            await showFpl(unit, 0);
+            unit.panel.crsr();
+            await unit.ticks();
+            await walkTo(unit, '8');
+            unit.panel.crsr();
+            await unit.ticks();
+            await readable(unit, props);
+            expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+            await pressObs(unit);
+            expect(props.modeController.isObsModeActive()).toBe(true);
+            expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['1', '2', '3', '7']]);
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(cursorAt(unit)).toBe('label');
+            expect(await walk(unit, -2)).toEqual(['1', '1']);
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
     //A numbered plan's stop after the course is its header; from there the list starts at waypoint 1 as before (not read on a
     //scrolled page)
     it('on a scrolled numbered plan clockwise from the course comes the header, and from there waypoint 1', async () => {

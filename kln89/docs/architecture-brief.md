@@ -277,7 +277,8 @@ and [font.md](font.md) the display's.
       `NO_CURSOR_CONTROLLER` refuses a leading field. On `Leg` the knobs, CLR, ENT and the keys do nothing; while the unit
       reads the course from the indicator (`isObsReadFromIndicator()`), `Leg` is read-only too, so no stop, and a page
       without own fields then has no cursor (the maintainer, 2026-12-13). On a course set on the unit the inner knob, pushed or pulled, steps it one magnetic degree a click (`stepObs`); a course read
-      from the indicator is read-only, so no stop. **`MainPage.obsPressed`** takes OBS over any page of the frame and
+      from the indicator is read-only, so no stop; a cursor on the field when the course becomes readable stays there until
+      the outer knob or CRSR takes it away (#661). **`MainPage.obsPressed`** takes OBS over any page of the frame and
       over the message page, which it closes first; during the start-up pages it does nothing. Into OBS mode it calls
       `cursorToCourse`: an open entry closed, the cursor on and on the course, unless the course is read or the page
       keeps its cursor (`obsMovesCursor()` false: the NRST menu and the pages without the stop). Back to Leg it tells

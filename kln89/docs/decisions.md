@@ -72,7 +72,8 @@ before you change what the unit does in an area it names,** and add a decision h
   names none. The stop is taken to belong to the course field, editable only while the indicator cannot be read, so
   `Leg` follows the course's rule: with the GPS as the indicator's source and its course received, `Leg` is read-only,
   and a page without own fields (OTH 1, ACT 2, FSS, CTR, OTH 6, the air data and fuel pages, ALT 1 with the
-  barometer from an air data computer) then has no cursor.
+  barometer from an air data computer) then has no cursor. A cursor already on the field when the course becomes readable
+  stays there (the trainer, 2026-12-28, for the course; `Leg` and the pages without own fields by the same rule; #661).
 - **Sunrise and sunset come from one sun per date** (the maintainer, 2026-12-13, #581): far from the zone's meridian
   the trainer computes the sun once per date, whatever the longitude, which the core's Almanac algorithm (`Sun.ts`)
   reproduces at 03:15 UTC of the date, and not the waypoint's own local day the algorithm had. Both units follow it,

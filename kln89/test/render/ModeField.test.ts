@@ -196,14 +196,21 @@ describe('the mode field in Leg mode with the course read from the indicator', (
         expect(unit.errors).toEqual([]);
     });
 
-    it('a cursor on Leg moves to line 2 once the course becomes readable', async () => {
+    //Not read in the trainer, which was asked in OBS mode; the rule of the course (#661)
+    it('a cursor on Leg stays there once the course becomes readable; the outer knob leaves it for line 2 and does not come back', async () => {
         const {unit, props} = await poweredUnit();
         unit.panel.crsr();
         unit.panel.outer(-1);
         expect((await flashLooks(unit)).lit).toEqual(ON_MODE_LIT);
         await indicatorReadable(unit, props);
+        const looks = await flashLooks(unit);
+        expect(looks.lit).toEqual(ON_MODE_LIT);
+        expect(looks.dark).toEqual(ON_MODE_DARK);
+        expect([mode(unit), row3(unit)]).toEqual(['Leg', '*CRSR*']);
+        unit.panel.outer(1);
         expect(onLine2(await flashLooks(unit))).toBe(true);
-        expect(row3(unit)).toBe('*CRSR*');
+        unit.panel.outer(-1);
+        expect(onLine2(await flashLooks(unit))).toBe(true);
     });
 
     it('the hidden OBS mode without an active waypoint acts as Leg: no stop either', async () => {
@@ -373,7 +380,9 @@ describe('the mode field in OBS mode (through the engine)', () => {
         expect(props.modeController.getObsTrue()).toBe(45);
     });
 
-    it('read from the indicator the course shows and is no stop; a cursor on it moves to line 2', async () => {
+    //The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the course
+    //field", B, on NAV 1
+    it('read from the indicator the course shows and is no stop to come to; a cursor on it stays until the outer knob takes it to line 2 (#661)', async () => {
         const {unit, props} = await poweredUnit();
         coreSimEnv().magvar = () => 0;
         await activate(unit, props);
@@ -387,10 +396,30 @@ describe('the mode field in OBS mode (through the engine)', () => {
         await unit.ticks(2 * CALC_TICK);
         expect(props.modeController.isObsReadFromIndicator()).toBe(true);
         expect(mode(unit)).toBe('123');
-        const moved = await flashLooks(unit);
-        expect(onLine2(moved)).toBe(true);
+        const kept = await flashLooks(unit);
+        expect(kept.lit).toEqual(ON_MODE_LIT);
+        expect(kept.dark).toEqual(ON_MODE_DARK);
         expect(row3(unit)).toBe('*CRSR*');
+        //The inner knob changes nothing (the report). Not read, calls: the pulled knob, CLR, ENT and no Ent prompt
+        const screen = unit.screen.text();
+        expect(mainPage(unit).getPage().isEnterAccepted()).toBe(false);
+        unit.panel.inner(1);
+        unit.panel.pullScan();
+        unit.panel.inner(-1);
+        unit.panel.pushScan();
+        unit.panel.clr();
+        unit.panel.ent();
+        await unit.ticks(CALC_TICK);
+        expect(unit.screen.text()).toEqual(screen);
+        expect((await flashLooks(unit)).lit).toEqual(ON_MODE_LIT);
+        //It follows the indicator under the cursor
+        sim.set('NAV OBS:1', 'degrees', 130);
+        await unit.ticks(2 * CALC_TICK);
+        expect(mode(unit)).toBe('130');
+        expect((await flashLooks(unit)).lit).toEqual(ON_MODE_LIT);
 
+        unit.panel.outer(1);
+        expect(onLine2(await flashLooks(unit))).toBe(true);
         unit.panel.outer(-1);
         expect(onLine2(await flashLooks(unit))).toBe(true);
         unit.panel.crsr();
@@ -398,6 +427,6 @@ describe('the mode field in OBS mode (through the engine)', () => {
         expect(onLine2(await flashLooks(unit))).toBe(true);
         unit.panel.inner(1);
         await unit.ticks();
-        expect(mode(unit)).toBe('123');
+        expect(mode(unit)).toBe('130');
     });
 });

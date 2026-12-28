@@ -161,18 +161,79 @@ describe('CursorController, the leading field', () => {
         expect(focused(mode, a, b)).toEqual(['a']);
     });
 
-    it('a cursor on the leading field moves to own field 0 when the field turns read-only', () => {
-        const {cursor, mode, a, b} = controller();
+    //The KLN 89 trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the
+    //course field", B
+    it('a cursor on the leading field stays there when the field turns read-only, and does not come back once it has left (#661)', () => {
+        const {cursor, mode, a, b} = controller(() => true);
         cursor.setDefaultCursorField(1);
         cursor.setCursorActive(true);
-        cursor.outerLeft();
-        cursor.outerLeft();
         expect(at(cursor)).toBe('mode');
         mode.isReadonly = true;
+        expect(cursor.hasCursorOnLeadingField()).toBe(true);
+        expect(at(cursor)).toBe('mode');
+        cursor.outerLeft();
+        expect(at(cursor)).toBe('mode');
+        expect(focused(mode, a, b)).toEqual(['mode']);
+        cursor.outerRight();
+        expect(at(cursor)).toBe('a');
         expect(cursor.hasCursorOnLeadingField()).toBe(false);
+        expect(focused(mode, a, b)).toEqual(['a']);
+        cursor.outerLeft();
         expect(at(cursor)).toBe('a');
         expect(focused(mode, a, b)).toEqual(['a']);
-        expect(cursor.cursorActive).toBe(true);
+        mode.isReadonly = false;
+        cursor.outerLeft();
+        expect(at(cursor)).toBe('mode');
+    });
+
+    it('CRSR turns a cursor on the read-only leading field off and starts on the start field (#661)', () => {
+        const {cursor, mode, a, b} = controller(() => true);
+        cursor.setDefaultCursorField(1);
+        cursor.setCursorActive(true);
+        mode.isReadonly = true;
+        expect(at(cursor)).toBe('mode');
+        cursor.toggleCursor();
+        expect(cursor.cursorActive).toBe(false);
+        expect(focused(mode, a, b)).toEqual([]);
+        cursor.toggleCursor();
+        expect(at(cursor)).toBe('b');
+        expect(focused(mode, a, b)).toEqual(['b']);
+    });
+
+    it('a cursor on the leading field moves to own field 0 when the page no longer lets it be a stop, read-only or not', () => {
+        for (const readonly of [false, true]) {
+            let stop = true;
+            const {cursor, mode, a, b} = controller();
+            cursor.setLeadingField(mode, () => true, () => stop);
+            cursor.setCursorActive(true);
+            mode.isReadonly = readonly;
+            expect(at(cursor)).toBe('mode');
+            stop = false;
+            expect(cursor.hasCursorOnLeadingField()).toBe(false);
+            expect(at(cursor)).toBe('a');
+            expect(focused(mode, a, b)).toEqual(['a']);
+        }
+    });
+
+    it('a cursor on the leading field moves to own field 0 when the field is taken from the page, also a read-only one', () => {
+        for (const readonly of [false, true]) {
+            const {cursor, mode, a, b} = controller(() => true);
+            cursor.setCursorActive(true);
+            mode.isReadonly = readonly;
+            cursor.setLeadingField(null);
+            expect(at(cursor)).toBe('a');
+            expect(focused(mode, a, b)).toEqual(['a']);
+        }
+    });
+
+    it('a cursor on the leading field moves to own field 0 when the page gets another one that is read-only', () => {
+        const {cursor, mode, a, b} = controller(() => true);
+        cursor.setCursorActive(true);
+        const other = new FakeField('other');
+        other.isReadonly = true;
+        cursor.setLeadingField(other, () => true);
+        expect(at(cursor)).toBe('a');
+        expect(focused(mode, other, a, b)).toEqual(['a']);
     });
 
     it('a page without own fields lands on the leading field, which is its one stop', () => {
@@ -192,7 +253,8 @@ describe('CursorController, the leading field', () => {
         expect(mode.isFocused).toBe(false);
     });
 
-    it('a page without own fields turns its cursor off when the leading field turns read-only under it', () => {
+    //Not read in the trainer for a page without own fields; the same rule
+    it('a page without own fields keeps its cursor on the leading field that turns read-only under it; CRSR turns it off for good (#661)', () => {
         const mode = new FakeField('mode');
         let active: boolean | null = null;
         const cursor = new CursorController(NO_CHILDREN, isActive => active = isActive);
@@ -200,7 +262,13 @@ describe('CursorController, the leading field', () => {
         cursor.setCursorActive(true);
         expect(active).toBe(true);
         mode.isReadonly = true;
-        expect(cursor.getCurrentFocusedField()).toBeNull();
+        for (const knob of [() => cursor.outerRight(), () => cursor.outerLeft()]) {
+            knob();
+            expect(at(cursor)).toBe('mode');
+            expect(mode.isFocused).toBe(true);
+        }
+        expect(active).toBe(true);
+        expect(cursor.toggleCursor()).toBe(true);
         expect(cursor.cursorActive).toBe(false);
         expect(active).toBe(false);
         expect(mode.isFocused).toBe(false);
