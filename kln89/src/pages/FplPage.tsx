@@ -392,7 +392,17 @@ export abstract class FplPage extends FourLinePage {
     /** Puts the cursor, which CRSR has just turned on (on the first field's first stop), where the page wants it */
     protected abstract placeCursor(): void;
 
+    /** Gives the list its rows and its view by whether the header asks `Delete FPL?` */
+    private followQuestion(): void {
+        const question = this.children.get('header').question;
+        const list = this.children.get('list');
+        list.setRows(question ? 3 : this.rows);
+        list.setDeleteQuestion(question);
+    }
+
     public override cursorPressed(): boolean {
+        //The question may have been dropped since the last display tick, and the cursor coming on keeps the list's view
+        this.followQuestion();
         const wasOn = this.isCursorActive();
         const handled = super.cursorPressed();
         if (!wasOn && this.isCursorActive()) {
@@ -448,10 +458,7 @@ export abstract class FplPage extends FourLinePage {
      */
     override tick(blink: boolean): void {
         super.tick(blink);
-        const question = this.children.get('header').question;
-        const list = this.children.get('list');
-        list.setRows(question ? 3 : this.rows);
-        list.setDeleteQuestion(question);
+        this.followQuestion();
     }
 }
 

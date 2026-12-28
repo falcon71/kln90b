@@ -2114,6 +2114,8 @@ cells):
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the
   plan's first item, and a scrolled view is given up (the list's `setDeleteQuestion`; the trainer, 2026-12-28; #648).
+  OBS and D-> drop the question too, and the cursor passes over the list; the rows of the question are not kept then, so
+  the view is the automatic one once the cursor is off the list (#651).
 - **The header** (`FplHeader`, a `MultiStopField`): on a numbered plan `Copy FPL 0?` while it is empty (ENT copies
   FPL 0's en route waypoints, `Flightplan.load`), else the two stops `Use?` and `Use? Inverted?` (ENT copies the plan
   into FPL 0, `load` or `loadInverted`, calls `ModeController.onFpl0Replaced()` and shows FPL 0 with the cursor off);
@@ -2135,9 +2137,16 @@ cells):
   behind the blank end may be empty (the trainer, 2026-12-28; #647). With the cursor off
   FPL 0 follows the active leg (`autoTop`, its from waypoint on top, but no further down than what puts the last waypoint
   in the bottom row and never above a header that starts the plan; the trainer, 2026-12-28; #650), computed in every
-  display tick; a view the cursor scrolled stays until the active leg's instance or the Direct To flag changes (a
-  ruling of the plan) or the page begins or ends to mark an active row, as when the target of a Direct To is deleted (the
-  trainer, 2026-12-27; #633). Cell 7
+  display tick. The cursor coming onto the list keeps the view, scrolled or not (the list's `viewKept`), also once the
+  cursor is off. The list remembers what the automatic view rests on as it was when the page last showed with the cursor
+  off the list (`seen`): the active leg's instance, the index of the active waypoint the page marks (-1 for none, as when
+  the target of a Direct To is deleted; the trainer, 2026-12-27; #633), the Direct To flag and the waypoint alert. It
+  compares them in the display ticks with the cursor off the list and as the cursor comes on, never under the cursor, and a
+  difference brings the automatic view back (the trainer, 2026-12-28, a rule read from its runs; #651): also an edit in
+  front of the active waypoint, which gives it another number, but not one behind it; of the alert its start, a turn without
+  an alert before it included (#659). So a change under the cursor shows when the cursor goes off, wherever it scrolled
+  meanwhile, and one that is undone before that leaves no trace.
+  Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the
   waypoint alert (`symbolFlashes`); the leg symbols stay lit. The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,

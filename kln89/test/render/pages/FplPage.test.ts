@@ -2984,3 +2984,365 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         expect(numbers(unit)).toEqual(['', '1', '2', '5']);
     });
 });
+
+// The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cursor off and the active leg"
+describe('the view of FPL 0 when the cursor goes off (#651)', () => {
+    /** FPL 0 with twenty waypoints and leg 1 to 2 active, the cursor on the label */
+    async function cursorUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        return {unit, props};
+    }
+
+    async function cursorOff(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+    }
+
+    it('goes to the active leg after a sequencing under the cursor, though the cursor scrolled after it', async () => {
+        const {unit, props} = await cursorUnit();
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        await walk(unit, 7);
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+    });
+
+    it('goes to the target after a Direct To to the same leg under the cursor, though the cursor scrolled after it', async () => {
+        const {unit, props} = await cursorUnit();
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        directTo(props, HOME, wpt('ZNAMD'));
+        await unit.ticks();
+        expect(active.getActiveLeg()).toBe(leg); //Precondition: only the Direct To tells the change
+        await walk(unit, 7);
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    });
+
+    it('stays where the cursor scrolled it the next time, with no other change', async () => {
+        const {unit, props} = await cursorUnit();
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        await cursorOff(unit);
+        await cursorOnLabel(unit);
+        await walk(unit, 7);
+        const scrolled = numbers(unit);
+        expect(scrolled).toEqual(['7', '8', '9', '20']);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(numbers(unit)).toEqual(scrolled);
+    });
+
+    //A.7: leg 1 to 2 of six, scrolled to the end
+    it('keeps the short view after a deletion at the end, the active leg unchanged', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 6));
+        const leg = props.memory.nav.activeWaypoint.getActiveLeg();
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, 6);
+        await walk(unit, -1);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['6', '4,5,6,7']);
+        await clr(unit);
+        await ent(unit);
+        expect(numbers(unit)).toEqual(['4', '5', '6', '']);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()).toBe(leg);
+        expect(numbers(unit)).toEqual(['4', '5', '6', '']);
+    });
+
+    //A.7's rule on a view the cursor did not scroll: the automatic view would go up a row to show the last waypoint
+    it('keeps the view after a deletion the cursor did not scroll for, the active leg unchanged', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 8));
+        directTo(props, HOME, wpt(TWENTY[5]));
+        await showFpl(unit, 0);
+        const leg = props.memory.nav.activeWaypoint.getActiveLeg();
+        expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+        await cursorOnLabel(unit);
+        await walk(unit, 3);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['8', '5,6,7,8']);
+        await clr(unit);
+        await ent(unit);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()).toBe(leg);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(8));
+    });
+
+    //H.n1: a plan built with the cursor on, nothing active
+    it('keeps the view an append scrolled, with nothing active', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 3));
+        directTo(props, HOME, wpt('KLO'));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, 3);
+        expect(cursorAt(unit)).toBe('4');
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        await ent(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['5', '2,3,4,5']);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '5']);
+    });
+
+    //No reading of the trainer for these: the change under the cursor is not lost, however short the cursor is off
+    it.each([
+        {how: 'within one display tick', ticks: 0},
+        {how: 'for a display tick', ticks: 1},
+    ])('goes to the active leg too when the cursor is off only $how', async ({ticks}) => {
+        const {unit, props} = await cursorUnit();
+        await walk(unit, 7);
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+        unit.panel.crsr();
+        await unit.ticks(ticks);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['label', '2,3,4,20']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+    });
+
+    //Not read in the trainer; it follows from what the page compares, the state with the cursor off before and after
+    it('stays after a Direct To under the cursor that is canceled again before the cursor goes off', async () => {
+        const {unit, props} = await cursorUnit();
+        await walk(unit, 7);
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        directTo(props, HOME, wpt('ZNAMD'));
+        await unit.ticks();
+        active.cancelDirectTo();
+        await unit.ticks(CALCULATION);
+        expect(active.getActiveLeg()).toBe(leg); //Precondition: all as before the Direct To
+        expect(active.isDctNavigation()).toBe(false);
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(numbers(unit)).toEqual(['6', '7', '8', '20']);
+    });
+
+    it('goes to the active leg after a Direct To that ends under the cursor on the same leg', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNAMD'));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, 8);
+        expect(numbers(unit)).toEqual(['7', '8', '9', '20']);
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        active.cancelDirectTo();
+        await unit.ticks();
+        expect([active.getActiveLeg() === leg, active.isDctNavigation()]).toEqual([true, false]);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    });
+
+    //The trainer, 2026-12-28 ("Kept view, two more cases", 1) for the entry in front; A.7 for an edit behind
+    it.each([
+        {before: '2', active: 6, rows: ['6', '7', '8', '13'], what: 'goes to the target of a Direct To after an entry in front of it, which gives it another number'},
+        {before: '9', active: 5, rows: ['10', '11', '12', '13'], what: 'stays after an entry behind the target of a Direct To'},
+    ])('$what', async ({before, active, rows}) => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 12));
+        directTo(props, HOME, wpt(TWENTY[5]));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '12']);
+        for (let i = 0; i < 10 && cursorAt(unit) !== before; i++) {
+            await walk(unit, Number(before) < 5 ? -1 : 1);
+        }
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        await ent(unit);
+        expect(cursorAt(unit)).toBe(String(Number(before) + 1));
+        for (let i = 0; i < 20 && cursorAt(unit) !== '13'; i++) {
+            await walk(unit, 1);
+        }
+        expect(numbers(unit)).toEqual(['10', '11', '12', '13']);
+        await cursorOff(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(active);
+        expect(numbers(unit)).toEqual(rows);
+    });
+
+    //The trainer read the change of the number during a Direct To only (above); a plan leg follows by the same rule
+    it.each([
+        {edit: 'a deletion', active: 2, rows: ['2', '3', '4', '11']},
+        {edit: 'an entry', active: 4, rows: ['4', '5', '6', '13']},
+    ])('goes to the active leg after $edit in front of its from waypoint, the leg the same with another number', async ({edit, active, rows}) => {
+        const [from, to] = [position(wpt(TWENTY[2])), position(wpt(TWENTY[3]))];
+        //In the middle of leg 3 to 4, so that it is the nearest leg before and after the edit (#551)
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(), position: {lat: (from.lat + to.lat) / 2, lon: (from.lon + to.lon) / 2},
+        });
+        setFlightplan(props, 0, TWENTY.slice(0, 12).map(wpt));
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 0);
+        const nav = props.memory.nav.activeWaypoint;
+        const leg = nav.getActiveLeg();
+        expect([nav.getActiveFplIdx(), nav.isDctNavigation()]).toEqual([3, false]);
+        expect(numbers(unit)).toEqual(['3', '4', '5', '12']);
+        await cursorOnLabel(unit);
+        for (let i = 0; i < 5 && cursorAt(unit) !== '1'; i++) {
+            await walk(unit, -1);
+        }
+        if (edit === 'a deletion') {
+            await clr(unit);
+        } else {
+            unit.panel.inner(1);
+            await unit.ticks();
+            await ent(unit);
+        }
+        await ent(unit);
+        const end = String(props.memory.flightplans[0].getLegs().length + 1);
+        for (let i = 0; i < 20 && cursorAt(unit) !== end; i++) {
+            await walk(unit, 1);
+        }
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)[3]).toBe(end); //Precondition: scrolled to the end
+        //Precondition: only the number tells
+        expect([nav.getActiveLeg() === leg, nav.isDctNavigation(), nav.getActiveFplIdx()]).toEqual([true, false, active]);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The trainer, 2026-12-28, "Kept view, two more cases", 1
+    it('loses the empty row of a Direct To to waypoint 1 when the cursor goes off after an entry in front of it', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['', '1', '2', '7']);
+        await cursorOnLabel(unit);
+        await walk(unit, 1);
+        expect(cursorAt(unit)).toBe('1');
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['2', ',1,2,8']);
+        expect(pageRows(unit)[2].substring(0, 9)).toBe(`${ARROW} 2:ZCD12`);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '8']);
+        expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 2:ZCD12`);
+    });
+
+    //Not read in the trainer: a marking that begins, by the rule of the one that ends (#633)
+    it('goes to the target once FPL 0 marks it, the target of an off-plan Direct To appended under the cursor', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+        directTo(props, HOME, wpt('BADAN'));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        props.memory.flightplans[0].insertLeg(7, {wpt: wpt('BADAN'), type: KLNLegType.USER});
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '8']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+    });
+
+    it('goes to the target once FPL 0 marks it, a second waypoint appended during a Direct To to the only one', async () => {
+        const {unit, props} = await planUnit(0, ['ZNAMD']);
+        directTo(props, HOME, wpt('ZNAMD'));
+        await showFpl(unit, 0);
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        await cursorOnLabel(unit);
+        props.memory.flightplans[0].insertLeg(1, {wpt: wpt('ZNEAR'), type: KLNLegType.USER});
+        await unit.ticks();
+        expect([active.getActiveLeg() === leg, active.isDctNavigation()]).toEqual([true, true]); //Precondition: only the marking tells
+        expect(numbers(unit)).toEqual(['1', '2', '3', '']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '3']);
+        expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 1:ZNAMD`);
+    });
+
+    it('goes to the active leg once the cursor is on `Leg`, and stays at row 1 when the cursor has come back from there', async () => {
+        const {unit, props} = await cursorUnit();
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(await walk(unit, -2)).toEqual(['1', 'mode']);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        expect(await walk(unit, 1)).toEqual(['1']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    });
+
+    /** Twenty waypoints with leg 10 to 11 active, `Delete FPL?` asked with the cursor off */
+    async function questionUnit(): Promise<HeadlessUnit> {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 9; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
+        await clr(unit);
+        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+        return unit;
+    }
+
+    it('goes to the active leg after OBS under `Delete FPL?`, the cursor on the course', async () => {
+        const unit = await questionUnit();
+        await pressObs(unit);
+        expect(cursorAt(unit)).toBe('mode');
+        expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
+    });
+
+    it('goes to the active leg after D-> under `Delete FPL?`, back on FPL 0 with the cursor on and then off', async () => {
+        const unit = await questionUnit();
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        for (let i = 0; i < 3 && !(mainPage(unit).getPage() instanceof FplPage); i++) {
+            await clr(unit);
+        }
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        //The cursor is on row 1, in view (a call)
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['1', '1,2,3,20']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
+    });
+
+    it('shows four rows of the active leg after `Delete FPL?` dropped and CRSR within one display tick', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 6));
+        for (let i = 0; i < 4; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['3', '4', '5', '6']);
+        await clr(unit);
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['label', '3,4,5,6']);
+    });
+
+    it('goes to the active leg after `Delete FPL?` asked and dropped and CRSR within one display tick', async () => {
+        const {unit, props} = await cursorUnit();
+        for (let i = 0; i < 10; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await cursorOff(unit);
+        await cursorOnLabel(unit);
+        await walk(unit, -8);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['4', '5', '6', '20']);
+        unit.panel.clr();
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['label', '11,12,13,20']);
+        await cursorOff(unit);
+        expect(numbers(unit)).toEqual(['11', '12', '13', '20']);
+    });
+});
