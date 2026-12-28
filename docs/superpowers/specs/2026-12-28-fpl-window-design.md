@@ -54,16 +54,19 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
   page shows the automatic view.
 - **#650:** the automatic view of FPL 0 scrolls no further down than what puts the last waypoint in the bottom row. A header that starts the plan stays on the
   top row (#634).
-- **#651:** the cursor going off keeps the view, unless the active leg, the Direct To or the marking of the active row (#633) changed since the cursor came on. Then the
-  automatic view shows. This replaces the comparison with the moment of the scroll: the cursor coming on keeps the view, and such a change ends that, noticed in the display ticks.
+- **#651 and #659** (corrected on 2026-12-28 by the trainer's last readings, "Kept view, two more cases"): the page remembers what the view on the active leg rests on, as it was when the page
+  last showed with the cursor off the list: the active leg, the number of the active waypoint on the page (none while it marks no row, #633), whether it is a Direct To, and whether the waypoint alert is on.
+    - The cursor coming onto the list keeps the view. It is compared while the cursor is off and at the moment it goes off, never while it is on. Any difference shows the automatic view: the alert's end
+      as its start, and an edit that gives the active waypoint another number.
+    - What changes and changes back while the cursor is on leaves no trace: an alert that starts and ends under the cursor.
+    - An edit behind the active waypoint and a scroll of the cursor change nothing.
 
 ### 3.6 The last waypoint behind which only `*NO WPT SEQ` stands (#652, KLN 90B only)
 - The last waypoint is pinned in the bottom row, not the fence.
 
 ### 3.7 The symbols in cell 7 and the view on the active leg (KLN 89 only; added on 2026-12-28 at the maintainer's request)
 - **#656:** the row in front of the active waypoint takes the top row, whatever it is: a waypoint, a header or `*NO WPT SEQ`.
-- **#659:** the start of the waypoint alert counts as a change of the active leg in 3.5: with the cursor off the automatic view shows at once, with the cursor on when it goes off. A scroll during the alert stays until the next change. The end of the alert
-  changes nothing by itself.
+- **#659:** the waypoint alert is part of what the page remembers, see 3.5.
 - **#657:** while an entry is open, no row has a symbol in cell 7; the arrow of a Direct To goes too.
 - **#655:** a procedure's header has the middle piece of the leg symbol while the leg into the procedure's first waypoint is active, with the cursor on it and on the top row too.
 - **#658:** during the alert the symbol of the to waypoint flashes, as the arrow of a Direct To does. The from symbol and the middle piece stay lit.

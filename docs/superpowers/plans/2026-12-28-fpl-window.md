@@ -255,6 +255,8 @@ it('automaticTop: no further than the last waypoint in the bottom row', () => {
 
 ### Task 10: #651, the cursor going off after the active leg changed (KLN 89)
 
+**Superseded** by the spec's section 3.5, corrected on 2026-12-28 by the trainer's last readings; the text below is the plan as it was.
+
 **Files:** Modify `kln89/src/controls/FlightplanList.tsx`; Test `kln89/test/render/pages/FplPage.test.ts`
 
 **Interfaces — Produces:** in place of `held` and `marked`: `private viewKept: boolean` and `private seen: {leg: KLNFlightplanLeg | null, directTo: boolean, marked: boolean}`, one object, updated in place in every display tick.
@@ -268,6 +270,8 @@ The rule: the cursor coming onto the list keeps the view (`viewKept = true`). A 
 - [ ] **Step 5:** `npm test`, typecheck. Commit: `fixes #651 KLN 89: FPL 0 goes back to the active leg when the cursor goes off after the leg changed`
 
 ### Task 11: #659, the alert's start gives up a kept view (KLN 89)
+
+**Superseded** by the spec's section 3.5, corrected on 2026-12-28 by the trainer's last readings; the text below is the plan as it was.
 
 **Files:** as Task 10
 
