@@ -345,3 +345,67 @@ While the cursor is off, or when it goes off, it compares them with the present 
 - an alert that was already drawn with the cursor off and ends while the cursor is on does count (S5). This case was predicted from the rule before it was run;
 - an edit that only moves the active waypoint to another number counts too (R1).
 Contradicting it would be: a cursor off that moves the view although leg and alert are the ones of the last cursor off. Not read: whether alert -> turn counts as a change, and a leg that changes and changes back while the cursor is on.
+
+## Covering pages, and the course field
+
+### A. Pages that cover a flight plan page (#665)
+
+Plan `1:BAE 2:OSH 3:C29 4:FAH 5:STE 6:AUW 7:GRB`, leg 1-2 active; FPL 1 is a copy. Status column in every reading of a plan page: `30.2nm` / `OSH` / `Leg`, and `FPL 0`, `FPL 1` or, with the cursor on, `*CRSR*`.
+
+| page and cursor | before | covered by | uncovered | cursor | runs |
+|---|---|---|---|---|---|
+| FPL 0, off | `5:STE / 6:AUW / 7:GRB / 8:_____` | NRST NRST; NRST CLR; D-> CLR CLR; D-> MSG MSG; D-> NRST NRST; D-> CRSR and knob right, left | **`1:BAE / 2:OSH / 3:C29 / 7:GRB`** (the active leg) | off | 2 to 3 each, high (MSG MSG: the runs of D.4) |
+| FPL 0, ON at `[8:_____]` | `5 / 6 / 7 / [8:_____]` | MSG MSG; NRST NRST; NRST CLR; D-> CLR CLR; D-> MSG MSG; D-> NRST NRST | **`5 / 6 / 7 / [8:_____]`**, the same rows | **still on, on the same field** | MSG, NRST 2 to 3, the others 1; high |
+| the same, then CRSR | | | `5 / 6 / 7 / 8:_____` stay | off | as above |
+| FPL 1, off | `Use? Inverted? / 6:AUW / 7:GRB / 8:_____` | all of the above and MSG MSG | **`Use? Inverted? / 1:BAE / 2:OSH / 7:GRB`** (the first rows) | off | 2 to 3 each, high |
+| FPL 1, ON at `[8:_____]` | `Use? Inverted? / 6 / 7 / [8:_____]` | as for FPL 0 | **the same rows** | **still on, on the same field** | MSG, NRST 2 to 3, the others 1; high |
+| the same, then CRSR | | | `Use? Inverted? / 6 / 7 / 8:_____` stay | off | as above |
+
+- **ALT** (1 run per case, high): ALT opens ALT 1 with the cursor on `BARO:`, a second ALT opens ALT 2, CLR and ENT do not leave the page. It has to be left by the outer knob with the cursor off (CRSR first).
+    - Plan page with the cursor off before: the knob goes to the page groups beside FPL, right CAL 1, left NAV 1. It does not uncover the plan page.
+    - Plan page with the cursor ON before: a click right uncovers it with the same rows and the cursor on the same field (`[8:_____]`, already the last stop); a click left uncovers it AND moves the cursor one stop: `5 / 6 / [7:GRB] / 8:_____`. The same on FPL 1.
+- **D->, CRSR, then the outer knob** acts likewise: cursor off beneath, a click right shows CAL 1 and a click left from there FPL 0 anew; cursor on beneath, the click uncovers the plan page and acts on its cursor.
+- In short: the plan page is drawn anew when it is uncovered with its cursor off, and nothing at all is lost when its cursor was on.
+
+### B. The course field and a readable course (#661)
+
+**It can be brought about, by memory only.** The program still asks two routines whether the indicator's course can be read (0x40E4BC) and which course it is (0x40E4B0), from about 30 places; the PC version's routines always answer no. There is no menu, option or page for it (searched: the program's texts and these routines).
+In the hidden instance the two were led to a flag and a course of our own (nothing on disk changed). The status column then showed the given course (`300`), and CRSR behaved differently, so the unit's own code for a readable course ran. That the real unit answers these routines in this way is an inference; the rest is the program's behavior.
+FPL 0 with the plan above, the later part on the page (`5:STE / 6:AUW / 7:GRB / 8:_____`), OBS mode. "course" = the cursor on the three digits in the status column. The cursor field in memory agreed with the screen in every reading.
+
+| situation | cursor afterwards | rows | runs |
+|---|---|---|---|
+| course not readable, CRSR (control) | on the course | `5 / 6 / 7 / 8:_____`, no scroll | 4, high |
+| **cursor on the course, the course becomes readable** (read 0.3 s and 3 s later) | **stays on the course**; the digits change to the indicator's `300` | **`5 / 6 / 7 / 8:_____`, nothing moves** | 7, high |
+| then the inner knob | on the course, the course does not change | the same | 2 |
+| then the outer knob clockwise | on the top row's waypoint, `[5:STE]` | the same | 4 |
+| then counter-clockwise again, readable (the same as not readable, see the control below) | does not go back to the course: `[4:FAH]`, `[3:C29]` ..., the rows scroll | `[4:FAH] / 5 / 6 / 7:GRB` | 2 |
+| CRSR off from the course, CRSR on, readable | on the label (`5:STE [>Dis]`) | the same | 2 |
+| **readable from the start, CRSR in OBS mode** | **on the label, as in Leg mode** (cursor field 1) | `1:BAE [>Dis] / >2:OSH / 3:C29 / 7:GRB` | 2, high |
+| the same, counter-clockwise to the end | stops at waypoint 1; the course is no stop | the same | 2 |
+| readable, cursor off, the OBS key pressed in Leg mode | stays OFF (not readable: goes onto the course) | the scrolled view is set anew: `1:BAE / >2:OSH / 3:C29 / 7:GRB` | 2 |
+| readable, cursor on `[8:_____]`, OBS key to Leg and back to OBS | stays on `[8:_____]` | stay | 2 |
+| not readable again, cursor on the label | stays on the label; CRSR off and on: on the course | stay | 2 |
+
+- On NAV 1 the same: the cursor stays on the course when it becomes readable; the outer knob leaves it for line 2 and does not come back; CRSR then lands on line 2 (3 runs).
+- By-catch: Leg to OBS mode counts as a change for the kept view: after OBS (cursor goes onto the course, rows stay) the cursor off shows the active waypoint's rows.
+- By-catch: right after the OBS KEY put the cursor on the course over FPL 0, the first outer click does nothing, readable or not (5 of 5 runs); after CRSR put it there the first click works. Perhaps a trainer defect.
+
+### Control: the outer knob from the course when it is NOT readable
+
+O5 to O7; the two runs were identical in every reading; high. OBS mode, the cursor put on the course by CRSR, one click per arrow. Plan of O5 as above.
+
+| page | on the course (CRSR) | one click clockwise | then one click counter-clockwise |
+|---|---|---|---|
+| scrolled to the end | `5:STE / 6:AUW / 7:GRB / 8:_____` | **`[5:STE] / 6:AUW / 7:GRB / 8:_____`, no scroll** | **`[4:FAH] / 5:STE / 6:AUW / 7:GRB`**, one row up, NOT the course; then `[3:C29]`, `[2:OSH]` |
+| scrolled to the middle | `4:FAH / 5:STE / 6:AUW / 7:GRB` | `[4:FAH] / 5:STE / 6:AUW / 7:GRB` | `[3:C29] / 4:FAH / 5:STE / 7:GRB`; clockwise from there the label, 4, 5 as usual |
+| the view on an active waypoint further down (Direct To 5), not scrolled by hand | `4:FAH / >5:STE / 6:AUW / 7:GRB` | `[4:FAH] / >5:STE / 6:AUW / 7:GRB` | `[3:C29] / 4:FAH / >5:STE / 7:GRB` |
+| page at its top | `1:BAE / >2:OSH / 3:C29 / 7:GRB` | `[1:BAE]`, no scroll | back on the course (O1, 2 runs) |
+| a STAR's header on the top row | `SL1-STAR / 3.AAL1 / 4.BBL1 / 9:KAUW` | **onto the header: `[CHANGE STAR?] / 3.AAL1 / 4.BBL1 / 9:KAUW`**; the next click `[3.AAL1]` | `[2:OSH] / SL1-STAR / 3.AAL1 / 9:KAUW` |
+| `*NO WPT SEQ` on the top row | `*NO WPT SEQ / 6 AUWh / 7:GRB / 8:_____` | **onto the fence's row: the underline in cells 11 to 15 of `*NO WPT SEQ`**, no scroll | `[5 RW30m] / *NO WPT SEQ / 6 AUWh / 7:GRB` |
+
+- So the click goes to the top row on the page, whatever it is, exactly as in the readable case. The course is reached again only from waypoint 1 at the top of the list, and only when it is not readable.
+- The fence takes the cursor in no other way that was seen (from the label counter-clockwise the cursor goes to 5 RW30m); I take this one for a trainer defect: the field of the top row is taken without a look at what the row is. What CLR, ENT and the inner knob do there was not tried.
+- **Leg mode:** the cursor comes to `Leg` only by walking up, and every step up scrolls to that row, so the page is at its top by then: `1:BAE / 2:OSH / 3:C29 / 7:GRB`, clockwise `[1:BAE]` (2 runs). No way was found to have the cursor on `Leg` over a scrolled page: CRSR lands on the label, and the OBS key with the cursor on the course turns the cursor off. So Leg mode says nothing for or against the rule.
+- **The reading of 2026-12-08 does not contradict this.** Its table says "row 1 (empty plan and a plan)". The plan was `A C29 BJB`, three waypoints, which fit on the page with the blank row; the screenshots `q14-fplp-obs-1.png` and `q14-fplp-or-1.png` show `1:A / 2:C29 / 3:BJB / 4:_____` before and after the click. The page was at its top, where the top row and row 1 are the same.
+  The record's sentence "goes to the field that follows `Leg` in Leg mode (... FPL 0 row 1)" is a generalization from that.

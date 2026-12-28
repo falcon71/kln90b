@@ -2432,7 +2432,7 @@ repository. Observed unless marked.)
 - **CRSR in OBS mode** lands on the course on every page tried: NAV 1, NAV 2, NAV 3, VOR 1, APT 1, SET 2 (in Leg the
   date), OTH 1, OTH 2, OTH 4, CAL 1, ACT 1, FPL 0, NAV 4. The outer knob clockwise from the course goes to the field
   that follows `Leg` in Leg mode (NAV 1 line 2, NAV 2 `>PRESENT POSN`, NAV 3 zone, VOR 1 and APT 1 ident cell 8, SET 2
-  date, OTH 2 SV field, OTH 4 first row, CAL 1 `Wpt`, FPL 0 row 1); on OTH 1 and ACT 1 of an airport it stays.
+  date, OTH 2 SV field, OTH 4 first row, CAL 1 `Wpt`, FPL 0 row 1 (read on a page at its top; the top row, see 2026-12-28)); on OTH 1 and ACT 1 of an airport it stays.
   Counter-clockwise from the course the cursor stops (high).
 - **The course field:** three digits, zero padded (`009`), no degree sign; the digits flash and the underline stays.
   The inner knob pushed and pulled steps 1° per click; CLR and ENT do nothing. On `Leg` (Leg mode) the inner knob,
@@ -3317,3 +3317,19 @@ cell 7 read as character codes of the text buffer and the flashing from its attr
 - Caveat: some runs showed no reaction to the alert at all, no flashing either, while the guidance state went on. The report takes these for
   the trainer no longer updating its page, not for the unit's behavior (medium).
 - Outcome: #655 and #656 confirmed. #657 to #659 filed for the KLN 89.
+
+**2026-12-28, covering pages and the course field (#661, #665, #667)** (an agent check on the local KLN 89 trainer with hidden instances; text
+and cursor read from the text buffer and the unit's memory. The trainer never has a readable course: the two routines that answer for it were
+led to a flag and a course of our own in memory, so that the real unit answers them that way is an inference. The rows and the run counts are
+in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the course field".)
+- **A covered flight plan page is drawn anew when its cursor was off, and loses nothing when it was on** (high), FPL 0 and a numbered plan:
+  off, FPL 0 comes back on the active leg and a numbered plan on its first rows; on, the same rows with the cursor on the same field.
+- **The course keeps the cursor when it becomes readable** (high): nothing moves, the inner knob does nothing (2 runs), and the outer knob goes to
+  the field of the top row without a scroll (4 runs). The same click goes to the top row when the course is not readable (high).
+- **The course is reached again only from waypoint 1 at the top of the list, and not at all when it is readable** (2 runs each).
+- **CRSR in OBS mode with a readable course lands where it does in Leg mode, on the label** (high).
+- With `*NO WPT SEQ` on the top row that click puts the cursor on the fence's row (2 identical runs); no other way onto it was seen, so this is
+  taken for a trainer defect. CLR, ENT and the inner knob there were not tried. No way was found to have the cursor on `Leg` over a scrolled page.
+- By-catch: right after the OBS key put the cursor on the course over FPL 0, the first outer click does nothing (5 of 5 runs); after CRSR it
+  works. Taken for a trainer defect.
+- Outcome: #661 and #665 confirmed. #667 filed.
