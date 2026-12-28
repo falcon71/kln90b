@@ -1,7 +1,7 @@
 # The window of the flight plan pages (#644 to #648, #650, #651, #652): design
 
-Date: 2026-12-28. Branch: `fpl-window-644-648`, forked from `kln89`. The maintainer approved the behavior of section 3 for #644 to #648, #650 and
-#651 on 2026-12-28, the KLN 90B's part of #647 included. Open for approval: the shared core (section 4) and #652.
+Date: 2026-12-28. Branch: `fpl-window-644-648`, forked from `kln89`. Approved by the maintainer on 2026-12-28 with the shared core (section 4), #652 and the KLN 90B's
+part of #647.
 
 ## 1. Intent
 
@@ -34,7 +34,7 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
 ### 3.2 Edits (#647, both units)
 - Deleting a waypoint, `DELETE SID?`, `DELETE STAR?` and `DELETE APPR?` (`APR?`) keep the position of the top row. Rows behind the blank row are empty. In the extreme
   only the blank row is left, on the top row. (`DELETE SID?` and `DELETE APPR?` were not run in the trainer; they follow `DELETE STAR?`.)
-- `Delete FPL?` with ENT empties the plan and shows it from its start.
+- An emptied plan shows from its start, by `Delete FPL?` or by deleting its last waypoint, so that the KLN 90B's `LOAD FPL 0?` is on the page (a call).
 - **KLN 90B:** two tests of #319 change. After a deletion the blank row may stand in the bottom row, under the last waypoint.
 
 ### 3.3 An open entry (#646, both units)
@@ -78,8 +78,8 @@ waypoint, or the open entry right in front of it, so that the entry in the botto
 empty row for the label), the label and its stop, the cursor's stops, entries, drawing, and when a view is kept.
 
 - **KLN 89:** `FlightplanView.ts` keeps the items, the headers and `autoTop`'s from waypoint. `clampTop`, `lowestTop` and `scrollTop` go; `viewRows` asks `positionInRow`.
-- **KLN 90B:** `calculateRequiredScrollIdx`, `maxScrollIdx`, `isLastWaypointInView` and the pinned row in `getRowChild` of `FlightplanList` become calls of the core. An
-  append opens a row of its own in front of the blank row, as an insertion does (`createLeg`).
+- **KLN 90B:** `calculateRequiredScrollIdx`, `maxScrollIdx`, `isLastWaypointInView` and the pinned row in `getRowChild` of `FlightplanList` become calls of the core. The
+  next blank row of an append is a row for the display only, after the blank row the entry stands in, so that the entry's own code stays as it is.
 
 ## 5. Approaches considered
 
@@ -113,4 +113,4 @@ One per issue, each with its tests, docs and `it.fails` pins turned into tests. 
 
 ## 8. Left to the builder
 
-Names, the order of the steps inside a commit, and how the KLN 90B tells its blank row at the end from a row that an entry has just opened.
+Names, and the order of the steps inside a commit.
