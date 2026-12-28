@@ -73,13 +73,19 @@ export function hasLeadingEmpty(items: readonly number[], leadingEmpty: boolean)
     return leadingEmpty || (first !== undefined && isHeader(first));
 }
 
-/** The length of S */
-function sequenceLength(items: readonly number[], room: boolean, leadingEmpty: boolean): number {
-    return (hasLeadingEmpty(items, leadingEmpty) ? 1 : 0) + items.length + (room ? 1 : 0);
+/** The rows of S in front of the items, which is also the position of the first item in S: 1 with the empty row, else 0 */
+export function leadingRows(items: readonly number[], leadingEmpty: boolean): number {
+    return hasLeadingEmpty(items, leadingEmpty) ? 1 : 0;
 }
 
-function sequenceAt(position: number, items: readonly number[], leadingEmpty: boolean): number {
-    const index = hasLeadingEmpty(items, leadingEmpty) ? position - 1 : position;
+/** The length of S: [EMPTY_ROW if leading], the items, [BLANK_END if room] */
+export function sequenceLength(items: readonly number[], room: boolean, leadingEmpty: boolean): number {
+    return leadingRows(items, leadingEmpty) + items.length + (room ? 1 : 0);
+}
+
+/** What the position of S holds: a plan index, BLANK_END, EMPTY_ROW, ENTRY_ROW, a header or FENCE */
+export function sequenceAt(position: number, items: readonly number[], leadingEmpty: boolean): number {
+    const index = position - leadingRows(items, leadingEmpty);
     if (index < 0) {
         return EMPTY_ROW;
     }
@@ -94,7 +100,7 @@ function sequenceAt(position: number, items: readonly number[], leadingEmpty: bo
 function lastLegPosition(items: readonly number[], leadingEmpty: boolean): number {
     for (let i = items.length - 1; i >= 0; i--) {
         if (items[i] >= 0) {
-            return i + (hasLeadingEmpty(items, leadingEmpty) ? 1 : 0) - (items[i - 1] === ENTRY_ROW ? 1 : 0);
+            return i + leadingRows(items, leadingEmpty) - (items[i - 1] === ENTRY_ROW ? 1 : 0);
         }
     }
     return -1;
@@ -142,7 +148,7 @@ export function autoTop(items: readonly number[], activeIdx: number, isDirectTo:
     if (isDirectTo && activeIdx === 0 && items[0] === 0) {
         return {top: 0, leadingEmpty: true};
     }
-    const first = hasLeadingEmpty(items, false) ? 1 : 0;
+    const first = leadingRows(items, false);
     //The blank end does not move the last waypoint, so automaticTop needs no `room`
     const window = planWindow(items, rows, false, false);
     //The item in front of the active waypoint; the first one where nothing is in front, or nothing is active

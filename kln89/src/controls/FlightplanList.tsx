@@ -6,7 +6,10 @@ import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomS
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, EMPTY_ROW, ENTRY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
+import {
+    autoTop, BLANK_END, EMPTY_ROW, ENTRY_ROW, FENCE, headerItem, headerType, isHeader, leadingRows, planWindow, sequenceAt, sequenceLength,
+    viewRows,
+} from "./FlightplanView";
 import {keptTop, PlanWindow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
@@ -383,11 +386,6 @@ export class FlightplanList implements MultiStopField {
         return items;
     }
 
-    /** Whether the sequence starts with an empty row: a Direct To to waypoint 1, or a plan that starts with a header */
-    private hasLeadingEmpty(items: readonly number[]): boolean {
-        return hasLeadingEmpty(items, this.leadingEmpty);
-    }
-
     /**
      * Whether the blank end position shows: the plan takes another waypoint (4-2; #241), an open entry counted as one of
      * its type, an append too (the trainer, 2026-12-28; #646)
@@ -400,18 +398,14 @@ export class FlightplanList implements MultiStopField {
         return this.options.fpl.fits(1 + enRoute, 1 - enRoute);
     }
 
-    /** The length of the sequence S: [EMPTY_ROW if leading], the items, [BLANK_END if shown] */
+    /** The length of the sequence of FlightplanView as the list shows it now */
     private sequenceLength(items: readonly number[] = this.items()): number {
-        return (this.hasLeadingEmpty(items) ? 1 : 0) + items.length + (this.blankEndShown() ? 1 : 0);
+        return sequenceLength(items, this.blankEndShown(), this.leadingEmpty);
     }
 
-    /** What the position of the sequence holds: a plan index, BLANK_END, EMPTY_ROW, ENTRY_ROW, a header or FENCE */
+    /** What the position of that sequence holds (sequenceAt) */
     private valueAt(position: number, items: readonly number[] = this.items()): number {
-        const index = this.hasLeadingEmpty(items) ? position - 1 : position;
-        if (index < 0) {
-            return EMPTY_ROW;
-        }
-        return index < items.length ? items[index] : BLANK_END;
+        return sequenceAt(position, items, this.leadingEmpty);
     }
 
     /** The position in the sequence of the value (a plan index, ENTRY_ROW, a header or BLANK_END); -1 where none holds it */
@@ -697,7 +691,7 @@ export class FlightplanList implements MultiStopField {
         }
         if (this.deleteQuestion) {
             //No empty row of a Direct To to waypoint 1; a header that starts the plan is on the top row
-            this.top = hasLeadingEmpty(this.items(), false) ? 1 : 0;
+            this.top = leadingRows(this.items(), false);
             this.leadingEmpty = false;
             return;
         }
@@ -1084,9 +1078,9 @@ export class FlightplanList implements MultiStopField {
      */
     private keepTopRow(edit: () => void): void {
         const top = this.topRowIdx();
-        const before = this.hasLeadingEmpty(this.items()) ? 1 : 0;
+        const before = leadingRows(this.items(), this.leadingEmpty);
         edit();
-        this.top = top - before + (this.hasLeadingEmpty(this.items()) ? 1 : 0);
+        this.top = top - before + leadingRows(this.items(), this.leadingEmpty);
     }
 
     /**
