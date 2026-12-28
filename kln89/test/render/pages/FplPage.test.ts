@@ -1183,6 +1183,32 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
             expect(cursorAt(unit)).toBe('mode');
         });
 
+        /** The cursor on waypoint 7 of the scrolled page with the course readable, and then the OBS key back to Leg mode */
+        async function obsToLegOnRow(): Promise<{ props: PageProps, before: unknown[], after: unknown[] }> {
+            const {unit, props} = await scrolledObs();
+            await readable(unit, props);
+            unit.panel.crsr();
+            await unit.ticks();
+            await walkTo(unit, '7');
+            const before = [cursorAt(unit), numbers(unit)];
+            await pressObs(unit);
+            return {props, before, after: [cursorAt(unit), numbers(unit)]};
+        }
+
+        //What the pin below rests on
+        it('the OBS key with the cursor on a waypoint switches back to Leg mode', async () => {
+            const {props, before} = await obsToLegOnRow();
+            expect(before).toEqual(['7', ['5', '6', '7', '8']]);
+            expect(props.modeController.isObsModeActive()).toBe(false);
+            expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        });
+
+        //"The cursor under covering pages", 4: only with a course that is not readable does the cursor go off
+        it.fails('the OBS key back to Leg mode leaves the cursor on its waypoint and the rows as they are (#669)', async () => {
+            const {after} = await obsToLegOnRow();
+            expect(after).toEqual(['7', ['5', '6', '7', '8']]);
+        });
+
         it('readable from the start: the OBS key leaves the cursor off and shows the active leg, CRSR lands on the label', async () => {
             const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
             await showFpl(unit, 0);

@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
-import {flashLooks, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
+import {COVERS, flashLooks, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -13,6 +13,7 @@ import {DirectToPage} from '../../../src/pages/DirectToPage';
 import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
 import {Vor1Page} from '../../../src/pages/VorPage';
+import {Cal1Page} from '../../../src/pages/CalTripPage';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
@@ -106,7 +107,8 @@ describe('MSG with no message', () => {
     });
 
     it('turns a cursor that is on beneath off, as NRST does; the second MSG returns to the page with the cursor off', async () => {
-        // A call of the design (the brief of session 8b, task 8): the trainer did not show MSG with the cursor on
+        // A call of the design (the brief of session 8b, task 8). The trainer shows otherwise since 2026-12-28: the cursor
+        // stays on its field, pinned below (#668)
         const {unit} = await vorUnit();
         await onVor1(unit, true);
         await msg(unit);
@@ -116,6 +118,43 @@ describe('MSG with no message', () => {
         expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
         expect(statusRow3(unit)).toBe('VOR 1 ');
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "The cursor under covering
+// pages", 3: CAL 1 with the cursor on its second stop, under MSG MSG and under NRST NRST
+describe('the cursor of a page of the page tree under MSG and NRST (#668)', () => {
+    /** CAL 1 with the cursor on its second stop, covered and uncovered: the cursor's cells before and after */
+    async function coverCal1(name: string): Promise<{ unit: HeadlessUnit, start: string[], before: string[], after: string[] }> {
+        const {unit} = await poweredUnit();
+        await showPage(unit, 'CAL', 1);
+        unit.panel.crsr();
+        const start = (await flashLooks(unit)).lit;
+        unit.panel.outer(1);
+        const before = (await flashLooks(unit)).lit;
+        await COVERS.find(c => c.name === name)!.cover(unit);
+        return {unit, start, before, after: (await flashLooks(unit)).lit};
+    }
+
+    // What the pins below rest on
+    it.each(['MSG MSG', 'NRST NRST'])('%s shows CAL 1 again, whose cursor was on its second stop', async name => {
+        const {unit, start, before} = await coverCal1(name);
+        expect(start.join('')).toMatch(/U/);
+        expect(before.join('')).toMatch(/U/);
+        expect(before).not.toEqual(start);
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Cal1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.fails('MSG MSG leaves the cursor on its field (#668)', async () => {
+        const {before, after} = await coverCal1('MSG MSG');
+        expect(after).toEqual(before);
+    });
+
+    it.fails('NRST NRST leaves the cursor on its field (#668)', async () => {
+        const {before, after} = await coverCal1('NRST NRST');
+        expect(after).toEqual(before);
     });
 });
 
