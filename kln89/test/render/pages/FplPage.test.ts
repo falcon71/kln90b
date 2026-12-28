@@ -1437,11 +1437,12 @@ describe('entering a waypoint (4-2, 4-5; design 7.4; the trainer, 2026-10-08 and
         expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', whole(toGo(three, 1, 2))));
         unit.panel.inner(1);
         await unit.ticks();
-        //Row 1 keeps its label; the blank end leaves the window, the last waypoint at the bottom
+        //Row 1 keeps its label; the blank end leaves the window, the last waypoint at the bottom. No leg symbol shows (the
+        //report of 2026-12-28, "Entry and alert on FPL 0", point 1; #657)
         expect(pageRows(unit)).toEqual([
-            labelRow(LEG_FROM, 1, 'ZCD12'),
+            labelRow(' ', 1, 'ZCD12'),
             fplRow(' ', 2, 'ADAME', '----'),
-            fplRow(LEG_TO, 3, 'ZNAMD', '----'),
+            fplRow(' ', 3, 'ZNAMD', '----'),
             fplRow(' ', 4, 'ZNEAR', '----'),
         ]);
     });
@@ -1588,6 +1589,61 @@ describe('entering a waypoint (4-2, 4-5; design 7.4; the trainer, 2026-10-08 and
     });
 });
 
+// The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Entry and alert on FPL 0", point 1
+describe.each([
+    {active: 'the leg 1 to 2', direct: false, symbols: [LEG_FROM, LEG_TO, ' ', ' ']},
+    {active: 'a Direct To to waypoint 2', direct: true, symbols: [' ', ARROW, ' ', ' ']},
+])('the symbols of FPL 0 while an entry is open, $active (#657)', ({direct, symbols}) => {
+    /** Cell 7 of the page area's rows */
+    const cell7 = (unit: HeadlessUnit): string[] => pageRows(unit).map(row => row.charAt(0));
+
+    /** FPL 0 with three waypoints and waypoint 2 active, the cursor on row `number` */
+    async function unitOnRow(number: number): Promise<HeadlessUnit> {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        if (direct) {
+            directTo(props, HOME, wpt('ZNAMD'));
+        }
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, number === 1 ? -1 : number - 1);
+        expect(cursorAt(unit)).toBe(String(number));
+        expect(cell7(unit)).toEqual(symbols);
+        return unit;
+    }
+
+    it.each([1, 2, 3, 4])('an entry at row %i removes them all, and CLR brings them back', async number => {
+        const unit = await unitOnRow(number);
+        const rows = pageRows(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
+        expect(heads(unit)[number - 1]).toBe(`  ${number}:ADAME`);
+        expect(cell7(unit)).toEqual([' ', ' ', ' ', ' ']);
+        await clr(unit);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the approval of the entry brings them back', async () => {
+        const unit = await unitOnRow(4);
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        await ent(unit);
+        //One row scrolled: the symbols of waypoints 2 to 4
+        expect(heads(unit)[2]).toBe('  4:ADAME');
+        expect(cell7(unit)).toEqual([...symbols.slice(1), ' ']);
+    });
+
+    //Not read in the trainer: the delete question leaves the symbols of the other rows as they were
+    it('the delete question on another row removes none', async () => {
+        const unit = await unitOnRow(3);
+        await clr(unit);
+        expect(heads(unit)[2]).toBe('Del ZNEAR');
+        expect(cell7(unit)).toEqual([symbols[0], symbols[1], 'D', ' ']);
+    });
+});
+
 describe('deleting a waypoint (4-6; design 7.5; the trainer, 2026-10-08, T21 and T25)', () => {
     it('delete: CLR shows Del XXXXX ? with the value kept, ENT deletes, the cursor on the waypoint that moved up', async () => {
         const {unit, props} = await planUnit(0, EIGHT);
@@ -1704,7 +1760,8 @@ describe('deleting a waypoint (4-6; design 7.5; the trainer, 2026-10-08, T21 and
         await clr(unit);
         unit.panel.inner(1);
         await unit.ticks();
-        expect(heads(unit)).toEqual([`${LEG_TO} 2:ZNAMD`, '  3:ZNEAR', '  4:ADAME', '  9:BADAN']);
+        //The open entry removes the leg symbols (the report of 2026-12-28, "Entry and alert on FPL 0", point 1; #657)
+        expect(heads(unit)).toEqual(['  2:ZNAMD', '  3:ZNEAR', '  4:ADAME', '  9:BADAN']);
         expect((await flashLooks(unit)).lit[2].substring(7)).toBe(ENTRY_LIT);
         expect(idents(props, 0)).toEqual(EIGHT);
     });

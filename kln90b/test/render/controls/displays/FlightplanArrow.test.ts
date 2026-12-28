@@ -106,6 +106,12 @@ describe('FlightplanArrow', () => {
 });
 
 describe('FlightplanArrow (characterization)', () => {
+    // "All arrows" of the comment in the code; the KLN 89 trainer, 2026-12-28, blanked these two as well (#657)
+    it('characterization: the Direct To arrow and the shaft on a procedure header row are gone while a field is being edited (#657)', () => {
+        expect(arrow(2, navState(2, true), true).text).toBe(' ');
+        expect(arrow(1.5, navState(2), true).text).toBe(' ');
+    });
+
     // A procedure header row sits between two waypoints; FlightplanList gives it the index i - 0.5
     it('characterization: a procedure header row right before the active waypoint draws the shaft', () => {
         expect(arrow(1.5, navState(2)).text).toBe('Â');

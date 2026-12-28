@@ -609,6 +609,34 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
         expect(unit.errors).toEqual([]);
     });
 
+    //The report of 2026-12-28, "Cell 7 of a header": the entries in front of the header and of the first STAR waypoint
+    it.each([
+        ['the header', 'CHANGE STAR?', ':'],
+        ['the STAR\'s first waypoint', '2', '.'],
+    ])('an entry in front of %s removes every leg symbol, and CLR brings them back (#657)', async (_name, row, separator) => {
+        const world = sidStarWorld();
+        const position = pointBefore(at(world.bae), at(world.trudo), 10);
+        const {unit, props} = await worldUnit(world, {position});
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '1', -1);
+        await walkTo(unit, row);
+        const rows = pageRows(unit);
+        expect(rows[0].charAt(0)).toBe(LEG_FROM);
+        expect(rows[2].charAt(0)).toBe(LEG_TO);
+        unit.panel.inner(1);
+        await unit.ticks();
+        const entered = pageRows(unit);
+        expect(entered.map(r => r.charAt(0))).toEqual([' ', ' ', ' ', ' ']);
+        expect(entered.filter(r => r.startsWith(`  2${separator}ADAME`))).toHaveLength(1);
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
     //The trainer, 2026-12-28, E.3
     it('CRSR with a SID\'s header on the top row puts the cursor on it and scrolls nothing; counter-clockwise KUGN scrolls in (#644)', async () => {
         const world = sidStarWorld();

@@ -2151,7 +2151,8 @@ cells):
   Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the
-  waypoint alert (`symbolFlashes`); the leg symbols stay lit. The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,
+  waypoint alert (`symbolFlashes`); the leg symbols stay lit. While a waypoint entry is open no row has a symbol, the
+  arrow gone too (the trainer, 2026-12-28; #657). The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,
   each part an element of its own (symbol, number, ident in three parts, gap, value, the label's `>` and choice), so
   that a look or the delete question changes classes of that part only.
 - **An approach in FPL 0** (5-7 to 5-9; the trainer, 2026-12-10, with its report
