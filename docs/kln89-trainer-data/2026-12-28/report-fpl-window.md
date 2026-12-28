@@ -113,6 +113,8 @@ The cursor stays on the deleted waypoint's place (the next waypoint or the blank
    - `2:BAE / 3:OSH / 4:C29 / [5:FAH]` -> `2:BAE / 3:OSH / 4:C29 / [5:ADAME]`: no scroll, FAH and the blank row are out of view.
    - CLR: `2:BAE / 3:OSH / 4:C29 / [5:FAH]`.
    - Approved: `3:OSH / 4:C29 / 5:GRB / [6:FAH]`: scrolled by one, the cursor on the last waypoint, again in the bottom row and without the blank row. The next click gives `4 / 5 / 6 / [7:_____]`.
+4. **Past `*NO WPT SEQ` in a long plan** (FPL 0, `BAE OSH`, the VOR-A of KAUW, `GRB DLL` behind it, the leg to OSH active; 1 run; a later check of the same day)
+   - Clockwise from `3 AUWi / 4 AUWf / [5 RW30m] / 8:DLL`: `5 RW30m / *NO WPT SEQ / [6 AUWh] / 8:DLL` (two rows on, the last waypoint staying in the bottom row); `*NO WPT SEQ / 6 AUWh / [7:GRB] / 8:DLL`; `*NO WPT SEQ / 6 AUWh / 7:GRB / [8:DLL]`; `6 AUWh / 7:GRB / 8:DLL / [9:_____]`; no further stop.
 
 ## D. `Delete FPL?` (#648)
 

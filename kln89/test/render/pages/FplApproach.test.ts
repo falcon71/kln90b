@@ -707,7 +707,9 @@ describe('an approach whose last waypoint is its MAP (Review Focus 1 of the plan
         expect(await walk(unit, 5)).toEqual(['2', '3', 'header', '4', '5']);
         expect(pageRows(unit)).toEqual([RNAV_25_HEADER, appRow(' ', 4, 'ENWIAi', '----'), appRow(' ', 5, 'ENWFFf', '----'), appRow(' ', 6, 'RW25m', '----')]);
         expect(await walk(unit, 1)).toEqual(['6']);
-        expect(pageRows(unit)).toEqual([appLabelRow(' ', 4, 'ENWIAi'), appRow(' ', 5, 'ENWFFf', '----'), appRow(' ', 6, 'RW25m', '----'), FENCE]);
+        //The MAP is the last waypoint: it takes the bottom row without a scroll (the trainer, 2026-12-28, the report's C.1 and
+        //rule 3, read on plans without an approach; #645)
+        expect(pageRows(unit)).toEqual([RNAV_25_HEADER, appRow(' ', 4, 'ENWIAi', '----'), appRow(' ', 5, 'ENWFFf', '----'), appRow(' ', 6, 'RW25m', '----')]);
         expect(await walk(unit, 2)).toEqual(['7', '7']);
         expect(pageRows(unit)).toEqual([appLabelRow(' ', 5, 'ENWFFf'), appRow(' ', 6, 'RW25m', '----'), FENCE, blankEndRow(7)]);
         expect(unit.errors).toEqual([]);

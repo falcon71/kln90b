@@ -1,12 +1,17 @@
 import {describe, expect, it} from 'vitest';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {
-    autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType, isHeader,
-    scrollTop, viewRows,
+    autoTop, BLANK_END as B, clampTop, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType,
+    isHeader, planWindow, viewRows,
 } from '../../../src/controls/FlightplanView';
+import {scrollToCursor} from '@klncore/data/flightplan/PlanWindow';
 
 /** The items of a plan of n waypoints without an approach: their plan indices */
 const legs = (n: number): number[] => Array.from({length: n}, (_, i) => i);
+
+/** The top row after the cursor moved to the position `target` of S, as the list takes it: the core's rule, held inside S */
+const toStop = (top: number, target: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number =>
+    clampTop(scrollToCursor(top, target, planWindow(items, rows, room, leadingEmpty)), rows, items, room, leadingEmpty);
 
 describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
     it.each([
@@ -63,36 +68,49 @@ describe('autoTop', () => {
     });
 });
 
-describe('scrollTop', () => {
-    it('clockwise lets the cursor go down to row rows - 2 and then scrolls', () => {
-        expect(scrollTop(0, 2, 4, 1, legs(20), false, false)).toBe(0);
-        expect(scrollTop(0, 3, 4, 1, legs(20), false, false)).toBe(1);
-        expect(scrollTop(1, 4, 4, 1, legs(20), false, false)).toBe(2);
+describe('planWindow', () => {
+    it('counts S, the empty row and the blank end included, and names the last waypoint\'s position', () => {
+        expect(planWindow(legs(5), 4, true, false)).toEqual({rows: 4, length: 6, last: 4});
+        expect(planWindow([H, 0, 1, 2, F, 3], 3, true, false)).toEqual({rows: 3, length: 8, last: 6});
+        expect(planWindow([], 4, true, false)).toEqual({rows: 4, length: 1, last: -1});
+    });
+});
+
+describe('scrollToCursor over planWindow', () => {
+    it('down the plan the cursor goes to row rows - 2 and then scrolls', () => {
+        expect(toStop(0, 2, 4, legs(20), false, false)).toBe(0);
+        expect(toStop(0, 3, 4, legs(20), false, false)).toBe(1);
+        expect(toStop(1, 4, 4, legs(20), false, false)).toBe(2);
     });
 
-    it('counter-clockwise keeps the cursor on row 0 and scrolls', () => {
-        expect(scrollTop(5, 4, 4, -1, legs(20), false, false)).toBe(4);
-        expect(scrollTop(5, 6, 4, -1, legs(20), false, false)).toBe(5);
+    it('up the plan the cursor stays on row 0 and scrolls', () => {
+        expect(toStop(5, 4, 4, legs(20), false, false)).toBe(4);
+        expect(toStop(5, 6, 4, legs(20), false, false)).toBe(5);
+    });
+
+    it('the last waypoint takes the bottom row (the trainer, 2026-12-28, #645)', () => {
+        expect(toStop(0, 4, 4, legs(5), true, false)).toBe(1);
+        expect(toStop(1, 5, 4, legs(5), true, false)).toBe(2);
     });
 
     it('never scrolls past the end of the sequence', () => {
-        expect(scrollTop(16, 20, 4, 1, legs(20), true, false)).toBe(17);
+        expect(toStop(16, 20, 4, legs(20), true, false)).toBe(17);
     });
 
     it('does not scroll a sequence that fits, whatever the top was', () => {
-        expect(scrollTop(0, 2, 4, 1, legs(2), true, false)).toBe(0);
-        expect(scrollTop(3, 1, 4, -1, legs(2), true, false)).toBe(0);
+        expect(toStop(0, 2, 4, legs(2), true, false)).toBe(0);
+        expect(toStop(3, 1, 4, legs(2), true, false)).toBe(0);
     });
 
-    it('keeps the top on a clockwise move inside the window', () => {
-        expect(scrollTop(5, 6, 4, 1, legs(20), false, false)).toBe(5);
+    it('keeps the top on a move inside the window', () => {
+        expect(toStop(5, 6, 4, legs(20), false, false)).toBe(5);
     });
 
     it('counts the leading empty row in the sequence', () => {
         //S has 20 positions for n = 19, 21 for n = 20: the largest tops are 16 and 17
-        expect(scrollTop(10, 25, 4, 1, legs(19), false, true)).toBe(16);
-        expect(scrollTop(0, 3, 4, 1, legs(20), false, true)).toBe(1);
-        expect(scrollTop(0, 20, 4, 1, legs(20), false, true)).toBe(17);
+        expect(toStop(10, 25, 4, legs(19), false, true)).toBe(16);
+        expect(toStop(0, 3, 4, legs(20), false, true)).toBe(1);
+        expect(toStop(0, 20, 4, legs(20), false, true)).toBe(17);
     });
 });
 
@@ -137,16 +155,16 @@ describe('the items of an approach (design of session 18, section 8.1; the train
         expect(autoTop(NDB_23, 0, true)).toEqual({top: 0, leadingEmpty: true});
     });
 
-    it('scrollTop: a click past the fence onto the pinned last waypoint scrolls one row (q5-fpl0-or6)', () => {
-        expect(scrollTop(2, 6, 4, 1, NDB_23, true, false)).toBe(3);
-        expect(scrollTop(3, 7, 4, 1, NDB_23, true, false)).toBe(4);
+    it('a click past the fence onto the pinned last waypoint scrolls one row (q5-fpl0-or6)', () => {
+        expect(toStop(2, 6, 4, NDB_23, true, false)).toBe(3);
+        expect(toStop(3, 7, 4, NDB_23, true, false)).toBe(4);
     });
 
-    it('scrollTop: a click past the fence onto a waypoint the bottom row does not show puts it in row 2', () => {
-        expect(scrollTop(3, 7, 4, 1, EN_ROUTE_AND_NDB_23, true, false)).toBe(5);
+    it('a click past the fence onto a waypoint the bottom row does not show puts it in row 2', () => {
+        expect(toStop(3, 7, 4, EN_ROUTE_AND_NDB_23, true, false)).toBe(5);
         expect(viewRows(EN_ROUTE_AND_NDB_23, 4, 5, true, false)).toEqual([4, F, 5, 6]);
         //From the MAP that is last, past the fence, to the blank end
-        expect(scrollTop(4, 8, 4, 1, MAP_LAST, true, false)).toBe(5);
+        expect(toStop(4, 8, 4, MAP_LAST, true, false)).toBe(5);
     });
 });
 
@@ -211,14 +229,14 @@ describe('a procedure waypoint alone, which fits with the empty row and without 
             expect(viewRows(items, 4, 2, true, false)).toEqual([header, 0, B, E]);
         });
 
-        it('no click clockwise scrolls, since every row shows', () => {
-            expect([1, 2, 3].map(target => scrollTop(0, target, 4, 1, items, true, false))).toEqual([0, 0, 0]);
-            expect([2, 3].map(target => scrollTop(1, target, 4, 1, items, true, false))).toEqual([1, 1]);
+        it('no click down the plan scrolls, since every row shows', () => {
+            expect([1, 2, 3].map(target => toStop(0, target, 4, items, true, false))).toEqual([0, 0, 0]);
+            expect([2, 3].map(target => toStop(1, target, 4, items, true, false))).toEqual([1, 1]);
         });
 
-        it('a click counter-clockwise onto a row that shows does not scroll', () => {
-            expect([2, 1].map(target => scrollTop(1, target, 4, -1, items, true, false))).toEqual([1, 1]);
-            expect(scrollTop(0, 1, 4, -1, items, true, false)).toBe(0);
+        it('a click up the plan onto a row that shows does not scroll', () => {
+            expect([2, 1].map(target => toStop(1, target, 4, items, true, false))).toEqual([1, 1]);
+            expect(toStop(0, 1, 4, items, true, false)).toBe(0);
         });
     });
 

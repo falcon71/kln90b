@@ -6,7 +6,8 @@ import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomS
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, clampTop, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, lowestTop, scrollTop, viewRows} from "./FlightplanView";
+import {autoTop, BLANK_END, clampTop, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
+import {scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
 import {ZONES} from "../data/Timezones";
@@ -147,9 +148,10 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  * - **The cursor's stops** (design 7.3; the trainer, Q3): the waypoint rows and the blank end position, each a stop,
  *   with the label as the stop after the top visible row, wherever the window is scrolled; the empty row above
  *   waypoint 1 is none. The outer knob walks them and never wraps (#218). Clockwise the cursor goes down to the
- *   second-last list row and then the window scrolls under it (`scrollTop`), the bottom row keeping the last waypoint
- *   until the cursor reaches it; counter-clockwise it goes up to the top row and the window scrolls down. A row under
- *   the cursor has the look of a data field on its ident cells (Q3: cells 11 to 15 underlined).
+ *   second-last list row and then the window scrolls under it, the bottom row keeping the last waypoint; the cursor goes
+ *   onto the last waypoint in the bottom row, without a scroll, and what follows it takes that row too (the core's
+ *   `scrollToCursor`; #645). Counter-clockwise it goes up to the top row and the window scrolls down. A row under the
+ *   cursor has the look of a data field on its ident cells (Q3: cells 11 to 15 underlined).
  * - **A view the cursor scrolled stays** when the cursor goes off and on (Q2), until the active leg changes (FPL 0):
  *   the list keeps the active leg's instance and whether it was a Direct To from the moment the cursor scrolled, and a
  *   difference in a display tick with the cursor off returns it to the view that follows the active leg (D7.2; a ruling
@@ -466,21 +468,26 @@ export class FlightplanList implements MultiStopField {
         }
         this.stop = stops[next];
         this.headerQuestion = false;
-        this.scrollToStop(direction);
+        this.scrollToStop();
         return true;
     }
 
     /**
-     * Scrolls the window to the stop as the outer knob does in the direction (scrollTop); a scrolled view is held until
-     * the active leg or the Direct To changes (computeView). On the label only where the header has the top row
+     * Scrolls the window to the stop (topShowing); a scrolled view is held until the active leg or the Direct To changes
+     * (computeView). On the label only where the header has the top row
      */
-    private scrollToStop(direction: 1 | -1): void {
+    private scrollToStop(): void {
         if (this.stop === LABEL) {
             this.showLabel();
             return;
         }
-        const current = this.topRowIdx();
-        this.scrollTo(scrollTop(current, this.stop, this.rows, direction, this.items(), this.blankEndShown(), this.leadingEmpty));
+        this.scrollTo(this.topShowing(this.stop));
+    }
+
+    /** The top row after the cursor moved to the position: the core's scroll rule, held inside the plan */
+    private topShowing(position: number): number {
+        const window = planWindow(this.items(), this.rows, this.blankEndShown(), this.leadingEmpty);
+        return this.clampTop(scrollToCursor(this.topRowIdx(), position, window));
     }
 
     /** Puts the window's top row at the position, as the cursor scrolls it: a view that changed is held (computeView) */
@@ -505,14 +512,12 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * Scrolls the window as little as needed to show the position: up to it when it lies above the window, else so that
-     * it is no lower than the second-last list row where the window does not reach the end, as the outer knob scrolls
-     * (scrollTop). A row the window shows stays where it is (#319)
+     * Scrolls the window to the position after an entry opened or an edit, by the rule of the outer knob (topShowing),
+     * without holding the view. A position the window shows stays where it is (#319), unless it is in the bottom row in
+     * front of the last waypoint, which that row holds
      */
     private reveal(position: number): void {
-        const current = this.topRowIdx();
-        const lowest = lowestTop(position, this.rows, this.items(), this.blankEndShown(), this.leadingEmpty);
-        this.top = this.clampTop(position < current ? position : Math.max(current, lowest));
+        this.top = this.topShowing(position);
     }
 
     public focusLastStop(): void {

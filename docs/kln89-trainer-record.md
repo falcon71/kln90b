@@ -3267,6 +3267,9 @@ included. The rows and the run counts are in [the report](kln89-trainer-data/202
   row where that takes it.
 - **The cursor goes onto the last waypoint in the bottom row without a scroll** (high), on a plan of 5 and of 20 waypoints; the inner knob there
   draws the entry in the bottom row, also without a scroll.
+- **Past `*NO WPT SEQ` in a long plan the cursor scrolls as anywhere** (1 run): with en route waypoints behind the approach, the click from the
+  waypoint in front of the fence onto the one behind it puts that one in the third row, two rows on, and the last waypoint is reached in the
+  bottom row without a scroll.
 - **Under `Delete FPL?` the rows start at waypoint 1 and the last waypoint is in the bottom row** (high), with an active leg too. Dropped by CLR,
   CRSR or a knob, the page is drawn as if newly shown; leaving the page instead ends in that view too. The leg 11-12 of 20 is 1 run.
 - **During a Direct To to waypoint 1 there is no empty row under the question** (high, 2 runs each): the label stands beside waypoint 1, the

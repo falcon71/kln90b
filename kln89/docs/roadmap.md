@@ -3103,8 +3103,7 @@ boot, the last active waypoint's `WPT xxxxx Deleted` first, then the plans' plan
 label above the empty row of a Direct To to waypoint 1 the cursor stays, and the empty row does not come back by the
 knob; the label is a stop on an empty plan too, after the blank row 1; a plan that shrinks under the cursor moves it to
 the last stop left; after a delete of waypoint 1 during a Direct To to it, the empty row above waypoint 1 stays until
-the cursor goes off; no page bar on the make-room question and on the waypoint type page; after ENT ENT the view
-scrolls one row when the next row is the bottom one and the list goes on, and an append scrolls to the new blank end;
+the cursor goes off; no page bar on the make-room question and on the waypoint type page;
 a letter in keyboard mode on a row or the blank end opens an entry with it, and on the delete question drops it and
 opens an entry in front; D-> during an open entry drops it, the cursor on the waypoint the entry stood in front of (or
 the blank end), whose waypoint is the default; CLR asks `Delete FPL?` on an empty plan too (as the KLN 90B); the
@@ -3328,8 +3327,7 @@ core's room rule protecting the from waypoint of the active leg as well as the D
 row drawing the leg-from mark in cell 7 while the from waypoint's row is scrolled away; an empty row above a header
 that starts the plan, for the label; counter-clockwise the label met twice in a full walk, after the top row and again
 over the empty row above the header; `DELETE APPR?` not an entry state, so that the outer knob drops it and moves on
-and the inner knob opens the entry in front of the header; the one-row scroll only for a click past the fence onto
-the pinned last waypoint; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
+and the inner knob opens the entry in front of the header; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
 row, also from a scrolled view; the suffix of an ident of five letters in cell 16 on ACT row 0 (the value then losing
 its first cell, which every value leaves blank but an airport's elevation of seven cells) and on FPL 0; NAV 1's from
 ident without a suffix; the status column and NAV 1 showing the active waypoint's suffix only while its leg is in
@@ -3341,8 +3339,7 @@ also as an approach waypoint, from one reading of a runway fix and the record's 
 empty FPL 0, with the aircraft about 5300 NM away, the trainer showed `----` beside `RW23m` and `UGh` below the active
 `UGf` (the report's `q1-ent-add`), where the unit shows distances, as design section 8.1 has the column continue;
 unexplained and not chased. The counter-clockwise order of FPL 0's stops with en route rows before an approach (only
-the clockwise order was read); the inner knob on `DELETE APPR?`; and the scroll past the fence in a long plan with en
-route waypoints after the approach, since the one-row scroll rests on one screen (`or6`). What a Direct To to an
+the clockwise order was read); and the inner knob on `DELETE APPR?`. What a Direct To to an
 approach waypoint becomes when `DELETE APPR?` deletes its approach: kept with the bare ident, as the unit does, or
 canceled.
 

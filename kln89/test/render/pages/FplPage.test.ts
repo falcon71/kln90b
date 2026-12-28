@@ -2522,11 +2522,77 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         return unit;
     }
 
-    it.fails('the cursor goes onto the last waypoint in the bottom row without a scroll (#645)', async () => {
+    //The record's block "2026-12-28, the window of FPL 0 at the end of a plan"; the report of 2026-12-28, C.3
+    it('the cursor goes onto the last waypoint in the bottom row without a scroll (#645)', async () => {
         const unit = await fiveUnit();
         await walk(unit, 4);
         expect(cursorAt(unit)).toBe('5');
         expect(numbers(unit)).toEqual(['2', '3', '4', '5']);
+        await walk(unit, 1);
+        expect(cursorAt(unit)).toBe('6');
+        expect(numbers(unit)).toEqual(['3', '4', '5', '6']);
+    });
+
+    //The rows follow from the rule (the report of 2026-12-28, rule 3); they were not read in the trainer
+    it('during a Direct To to waypoint 1 the cursor stays on the page down to the blank end (#645)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 5));
+        directTo(props, HOME, wpt(TWENTY[0]));
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        const read = (at: string | null): [string | null, string] => [at, numbers(unit).join()];
+        const steps = [read(cursorAt(unit))];
+        for (let i = 0; i < 6; i++) {
+            const [at] = await walk(unit, 1);
+            steps.push(read(at));
+        }
+        expect(steps).toEqual([
+            ['label', ',1,2,5'], ['1', ',1,2,5'], ['2', ',1,2,5'], ['3', '1,2,3,5'], ['4', '2,3,4,5'], ['5', '2,3,4,5'], ['6', '3,4,5,6'],
+        ]);
+    });
+
+    //The report of 2026-12-28, C.1: the rows under the header line
+    it('a numbered plan of five: the outer knob onto the last waypoint and back (#645)', async () => {
+        const {unit} = await planUnit(1, TWENTY.slice(0, 5));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await walk(unit, 2);
+        const read = async (direction: 1 | -1): Promise<[string | null, string]> => {
+            const [at] = await walk(unit, direction);
+            return [at, numbers(unit).slice(1).join(' ')];
+        };
+        expect([cursorAt(unit), numbers(unit).slice(1).join(' ')]).toEqual(['1', '1 2 5']);
+        const down: [string | null, string][] = [];
+        for (let i = 0; i < 6; i++) {
+            down.push(await read(1));
+        }
+        expect(down).toEqual([
+            ['label', '1 2 5'], ['2', '1 2 5'], ['3', '2 3 5'], ['4', '3 4 5'], ['5', '3 4 5'], ['6', '4 5 6'],
+        ]);
+        const up: [string | null, string][] = [];
+        for (let i = 0; i < 6; i++) {
+            up.push(await read(-1));
+        }
+        expect(up).toEqual([
+            ['5', '4 5 6'], ['label', '4 5 6'], ['4', '4 5 6'], ['3', '3 4 5'], ['2', '2 3 5'], ['1', '1 2 5'],
+        ]);
+    });
+
+    //The approval scrolls by the rule of the outer knob (the report of 2026-12-28, rule 3). The nearest reading is the
+    //approval of C.3; these rows follow from the rule
+    it('after ENT ENT the cursor goes onto the last waypoint in the bottom row without a scroll (#645)', async () => {
+        const {unit} = await planUnit(0, TWENTY.slice(0, 3));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await walk(unit, 2);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit)[2]).toBe('  3:ADAME');
+        await ent(unit);
+        await ent(unit);
+        expect(cursorAt(unit)).toBe('4');
+        expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
     });
 
     it.fails('an append shows the next blank row under the entry (#646)', async () => {

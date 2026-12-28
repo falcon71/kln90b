@@ -1,4 +1,5 @@
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {PlanWindow, positionInRow} from "@klncore/data/flightplan/PlanWindow";
 
 /** A position of the sequence the rows window over: the blank end position, where the next waypoint is entered (`n:_____`) */
 export const BLANK_END = -1;
@@ -103,40 +104,24 @@ export function clampTop(top: number, rows: number, items: readonly number[], ro
     return Math.max(0, Math.min(top, highest));
 }
 
-/**
- * The top row that puts the position `target` of S no lower than row rows - 2, where the outer knob clockwise and an entry
- * scroll to. 0 where S fits on the page: every row shows then, and nothing scrolls down (the trainer, 2026-12-28, #634)
- */
-export function lowestTop(target: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
-    return sequenceLength(items, room, leadingEmpty) <= rows ? 0 : target - (rows - 2);
+/** S as the core's scroll rule sees it (scrollToCursor, positionInRow): its positions, the bottom row for the last waypoint */
+export function planWindow(items: readonly number[], rows: number, room: boolean, leadingEmpty: boolean): PlanWindow {
+    return {rows, length: sequenceLength(items, room, leadingEmpty), last: lastLegPosition(items, leadingEmpty)};
 }
 
 /**
- * The rows a flight plan page shows (KLN 89 4-4, 4-13; the trainer, 2026-12-07, Q3 and Q4): a window of `rows` rows over
- * S, from `top` (clampTop). A sequence that fits is padded with EMPTY_ROW. In a longer one, unless the window
- * reaches the end of S, the last row is the last waypoint, pinned in the bottom row. A last waypoint the rows above
- * show already is not pinned twice: the window shows S on to its bottom row (an approach that ends with its MAP, whose
- * fence follows it; Review Focus 1 of the plan of session 18)
+ * The rows a flight plan page shows (KLN 89 4-4, 4-9, 4-13; the trainer, 2026-12-07, Q3 and Q4, and 2026-12-28): a
+ * window of `rows` rows over S, from `top` (clampTop). The bottom row is the last waypoint while that lies further down;
+ * a last waypoint the rows above show already is not shown twice (an approach that ends with its MAP, whose fence follows
+ * it; Review Focus 1 of the plan of session 18). Rows behind the end of S are empty
  */
 export function viewRows(items: readonly number[], rows: number, top: number, room: boolean, leadingEmpty: boolean): number[] {
-    const m = sequenceLength(items, room, leadingEmpty);
-    const result: number[] = [];
+    const window = planWindow(items, rows, room, leadingEmpty);
     const start = clampTop(top, rows, items, room, leadingEmpty);
-    if (m <= rows) {
-        for (let i = start; i < start + rows; i++) {
-            result.push(i < m ? sequenceAt(i, items, leadingEmpty) : EMPTY_ROW);
-        }
-        return result;
-    }
-    const reachesEnd = start + rows - 1 >= m - 1;
-    const lastLeg = lastLegPosition(items, leadingEmpty);
-    const pinned = !reachesEnd && lastLeg > start + rows - 2;
-    const shown = pinned ? rows - 1 : rows;
-    for (let i = 0; i < shown; i++) {
-        result.push(sequenceAt(start + i, items, leadingEmpty));
-    }
-    if (pinned) {
-        result.push(sequenceAt(lastLeg, items, leadingEmpty));
+    const result: number[] = [];
+    for (let row = 0; row < rows; row++) {
+        const position = positionInRow(row, start, window);
+        result.push(position === null ? EMPTY_ROW : sequenceAt(position, items, leadingEmpty));
     }
     return result;
 }
@@ -169,24 +154,4 @@ export function autoTop(items: readonly number[], activeIdx: number, isDirectTo:
     }
     const from = Math.max(0, Math.min(activeIdx - 1, n - 1));
     return {top: offset + Math.max(0, items.indexOf(from)), leadingEmpty: false};
-}
-
-/**
- * The top row after the cursor moved to the position `target` of S (the trainer, Q4): clockwise the cursor goes down to
- * row rows - 2 and then the window scrolls, a row a click; counter-clockwise the cursor stays on row 0 and the window
- * scrolls. A click that skips a row that is no stop (the fence) scrolls one row only where the target then shows in the
- * bottom row as the pinned last waypoint (the trainer, 2026-12-10, q5-fpl0-or6: the cursor on `4 UGh` in the bottom row
- * under `*NO WPT SEQ`); otherwise the target goes to row rows - 2
- */
-export function scrollTop(top: number, target: number, rows: number, direction: 1 | -1, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
-    if (direction === -1) {
-        return clampTop(Math.min(top, target), rows, items, room, leadingEmpty);
-    }
-    const lowest = lowestTop(target, rows, items, room, leadingEmpty);
-    if (top >= lowest) {
-        return clampTop(top, rows, items, room, leadingEmpty);
-    }
-    const next = top + 1;
-    const oneRow = target - next === rows - 1 && target === lastLegPosition(items, leadingEmpty);
-    return clampTop(oneRow ? next : lowest, rows, items, room, leadingEmpty);
 }

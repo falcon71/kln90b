@@ -2119,10 +2119,13 @@ cells):
   `Use?` and ` Inverted?` elements of their own, so that ` Inverted?` stays lit while `Use?` flashes. A stop that
   vanished under the cursor counts as the first stop of now (`currentStop`).
 - **The list** (`controls/FlightplanList.tsx`, its class comment has the rules) windows the rows over the plan's
-  sequence by the pure functions of `controls/FlightplanView.ts` (`viewRows`, `autoTop`, `scrollTop`): the waypoints,
+  sequence by the pure functions of `controls/FlightplanView.ts` (`viewRows`, `autoTop`, `planWindow`): the waypoints,
   the blank end position `n:_____` while the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row
   above them, but not while it is the plan's only waypoint: that Direct To is drawn as one outside the plan
-  (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while the window does not reach the end. With the cursor off
+  (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while it lies further down. The scrolling is the
+  core's, shared with the KLN 90B (`@klncore/data/flightplan/PlanWindow`): the cursor goes down to the row above the
+  bottom one, the last waypoint and what follows it take the bottom row, so that the cursor goes onto the last waypoint
+  there without a scroll (the trainer, 2026-12-28; #645), and an entry and an edit scroll by the same rule. With the cursor off
   FPL 0 follows the active leg (`autoTop`, its from waypoint on top), computed in every display tick; a view the
   cursor scrolled stays until the active leg's instance or the Direct To flag changes (a ruling of the plan) or the
   page begins or ends to mark an active row, as when the target of a Direct To is deleted (the trainer, 2026-12-27; #633). Cell 7
@@ -2140,14 +2143,14 @@ cells):
   its MAP). A plan that starts with the header has an empty row above it, so that the label has a row
   (`hasLeadingEmpty`; the trainer's `or1`). With the cursor off the header is on the top row and the empty row above the
   window, also where the plan is one procedure waypoint alone and would fit with it (`clampTop`); the cursor coming to the
-  label brings the empty row, which then stays while the cursor goes down to the blank end (`lowestTop`) and when it goes
+  label brings the empty row, which then stays while the cursor goes down to the blank end and when it goes
   off (the trainer, 2026-12-28, #634). The rows (`FlightplanRowContent.kind`: `leg`, `header`, `fence`) number on
   across the approach, with `:` in cell 10 for an en route waypoint and a blank for an approach waypoint, whose
   suffix stands right after its ident (in cell 16 after five letters, `LEESRi`); the header shows the approach's name
   from cell 8 (`approachHeaderName`, the airport from cell 19) and the fence `*NO WPT SEQ` from cell 7. **The stops:**
   the header is one, before the approach's rows, the fence none; the label's stop goes below the top row, or below the
-  row above it when the header has the top row, and the cursor coming to the label then scrolls one row up; a click
-  that skips the fence onto the pinned last waypoint scrolls one row only. With the cursor the header is the prompt
+  row above it when the header has the top row, and the cursor coming to the label then scrolls one row up. With the
+  cursor the header is the prompt
   `CHANGE APPR?`, underlined over cells 8 to 22: ENT calls `onChangeProcedure` with the type, which FPL 0 maps to
   `Apt8Page.showForChange` (APT 8 of the airport with the cursor on the loaded approach, UI 10), and CLR toggles it
   with `DELETE APPR?`, whose ENT removes the approach (`removeProcedure(APP)`, an edit, so the engine activates the

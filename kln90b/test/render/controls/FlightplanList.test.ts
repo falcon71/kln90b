@@ -144,6 +144,25 @@ describe('FlightplanList, scrolling with the cursor (4-3, 4-8)', () => {
         expect(rows.filter(r => /^[ÁÀ]/.test(r))).toEqual(['Á 2:FB01   ', 'À 3:FB02   ']);
         expect(rows[5]).toBe(' 12:FB11   ');
     });
+
+    // The rule the KLN 89 takes over with #645, the same on this unit: the cursor goes onto the last waypoint in the
+    // bottom row without a scroll, and only the blank position scrolls on
+    it('goes onto the last waypoint of a numbered plan in the bottom row without a scroll (#645)', async () => {
+        const unit = await fpl4(eight());
+        const numbers = (): string[] => left().map(r => r.slice(0, 3).trim().replace(':', ''));
+
+        await unit.panel.outer('L', 8); // USE? INVRT?, waypoints 1 to 7
+        expect(unit.panel.focused('L').text).toBe('FX7AA');
+        expect(numbers()).toEqual(['3', '4', '5', '6', '7', '8']);
+
+        await unit.panel.outer('L', 1);
+        expect(unit.panel.focused('L')).toEqual({row: 5, col: 4, text: 'FX8AA'});
+        expect(numbers()).toEqual(['3', '4', '5', '6', '7', '8']);
+
+        await unit.panel.outer('L', 1);
+        expect(unit.panel.focused('L')).toEqual({row: 5, col: 4, text: '     '});
+        expect(numbers()).toEqual(['4', '5', '6', '7', '8', '9']);
+    });
 });
 
 describe('FlightplanList, the cursor row while the page scrolls (characterization)', () => {
