@@ -504,8 +504,9 @@ and [font.md](font.md) the display's.
       `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`: `moved`, the row showing the new entry, or
       `noIntercept`, `No` / `Intcpt` with the entry kept); a second CLR ends it with the cursor kept, an inner click
       silently, an outer click moving on, and so does the leg's going (design of session 19b, section 6.1). With the
-      cursor off and the approach's first leg active, the header takes the top row and draws the leg-from mark while the
-      from waypoint's row is scrolled away (#239; a call). **A SID and a STAR in FPL 0** (5-32, 5-33; design of
+      cursor off and the approach's first leg active, the header takes the top row and the from waypoint's row is scrolled
+      away (#239); the header has the middle piece of the leg symbol (`leg-bar`, #655). **A SID and
+      a STAR in FPL 0** (5-32, 5-33; design of
       session 20, section 8; the trainer, 2026-12-11): each procedure has a header item of its type in front of its
       first leg (`HEADER_APP`, `HEADER_SID`, `HEADER_STAR`, `headerItem`, `isHeader`), so FPL 0 may show three, every
       rule of the approach's header holding for each; a SID's or STAR's header shows its name (` TRUDO1-STAR`, the

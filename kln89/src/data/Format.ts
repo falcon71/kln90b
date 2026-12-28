@@ -7,6 +7,8 @@ export const ACTIVE_ARROW = '\u25B6';
 export const DIRECT_TO = '\u0110';
 /** The leg symbol on the from waypoint's row of FPL 0, the glyph `leg-from` (docs/font.md) */
 export const LEG_FROM = '\u250C';
+/** The middle piece of the leg symbol, on the row of a header between the two waypoints, the glyph `leg-bar` (docs/font.md) */
+export const LEG_BAR = '\u2502';
 /** The leg symbol on the to waypoint's row of FPL 0, the glyph `leg-to` (docs/font.md) */
 export const LEG_TO = '\u2514';
 

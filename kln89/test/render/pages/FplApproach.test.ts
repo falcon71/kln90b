@@ -27,6 +27,7 @@ afterEach(() => {
 // the views of q5-fpl0-or1 to or7 are the trainer's screenshots of that check, cursor stop by cursor stop)
 
 const LEG_FROM = '\u250C';
+const LEG_BAR = '\u2502';
 const LEG_TO = '\u2514';
 const ARROW = '\u25B6';
 const BLANK = ' '.repeat(16);
@@ -762,8 +763,9 @@ describe('the waypoint behind the fence active with the cursor off (#656)', () =
 });
 
 describe('the approach\'s first waypoint active with the cursor off (the trainer, 2026-10-15, #239)', () => {
-    //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.2)
-    it('the header takes the top row with the from mark, the from waypoint scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise C29 scrolls in (#644)', async () => {
+    //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.2; the
+    //header's cell 7: "Cell 7 of a header", point 5; #655)
+    it('the header takes the top row with the middle piece of the leg symbol, the from waypoint scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise C29 scrolls in (#644)', async () => {
         const world = approachWorld();
         //10 NM before UG on the leg from C29: the engine activates the leg to the approach's first waypoint (#551)
         const position = pointBefore(at(world.c29), at(world.ug), 10);
@@ -774,7 +776,7 @@ describe('the approach\'s first waypoint active with the cursor off (the trainer
         const ug = nm(position, at(world.ug));
         const kugn = ug + nm(at(world.ug), at(world.rw23)) + nm(at(world.rw23), at(world.ug)) + nm(at(world.ug), at(world.kugn));
         expect(pageRows(unit)).toEqual([
-            LEG_FROM + NDB_23_HEADER.substring(1),
+            LEG_BAR + NDB_23_HEADER.substring(1),
             appRow(LEG_TO, 3, 'UGi', whole(ug)),
             appRow(' ', 4, 'UGf', whole(ug)),
             fplRow(' ', 7, 'KUGN', whole(kugn)),
@@ -783,14 +785,14 @@ describe('the approach\'s first waypoint active with the cursor off (the trainer
         const rows = pageRows(unit);
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('header');
-        expect(pageRows(unit)).toEqual([LEG_FROM + CHANGE.substring(1), ...rows.slice(1)]);
+        expect(pageRows(unit)).toEqual([LEG_BAR + CHANGE.substring(1), ...rows.slice(1)]);
         expect(await walk(unit, 1)).toEqual(['3']);
         expect(pageRows(unit)).toEqual(rows);
         expect(await walk(unit, -2)).toEqual(['header', '2']);
-        //The from waypoint with its mark on the top row beside the label, the header without one
+        //The from waypoint with its mark on the top row beside the label, the header with the middle piece
         expect(pageRows(unit)).toEqual([
             labelRow(LEG_FROM, 2, 'C29'),
-            NDB_23_HEADER,
+            LEG_BAR + NDB_23_HEADER.substring(1),
             appRow(LEG_TO, 3, 'UGi', whole(ug)),
             fplRow(' ', 7, 'KUGN', whole(kugn)),
         ]);

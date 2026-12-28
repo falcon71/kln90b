@@ -24,6 +24,7 @@ afterEach(() => {
 const MINUTE = 60 * 1000;
 const KEY = 'KLN89.TEST.profile_1.';
 const LEG_FROM = '\u250C';
+const LEG_BAR = '\u2502';
 const LEG_TO = '\u2514';
 
 /** A powered unit with a Direct To to the facility, from HOME */
@@ -136,8 +137,8 @@ describe('the approach over a power cycle (5-7; the KLN 90B 6-5, #94, #423; desi
         return unit.screen.text().map(row => row.substring(7, 18));
     }
 
-    /** The rows of FPL 0 with the approach, the leg BAE - UGi active (the view the page opens on) */
-    const WITH_APPROACH = [`${LEG_FROM}NDB   23  `, `${LEG_TO} 3 UGi    `, '  4 UGf    ', '  7:KUGN   '];
+    /** The rows of FPL 0 with the approach, the leg BAE - UGi active (the view the page opens on; the header's cell 7: #655) */
+    const WITH_APPROACH = [`${LEG_BAR}NDB   23  `, `${LEG_TO} 3 UGi    `, '  4 UGf    ', '  7:KUGN   '];
 
     it('keeps the approach over 1 minute off', async () => {
         const {unit, props} = await approachLoaded();

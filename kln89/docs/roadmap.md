@@ -2260,7 +2260,7 @@ core's approach modes run from this session on (design section 9a). Against the 
       KLN 89's status column, NAV 1 and ACT row 0 do (`SuperNav1Page.test.ts`, `SuperNav5Left.test.ts`).
     - **The calls of the session to check** are in "Left for later" ("No source: the calls of session 18"). The ones a
       pilot meets first: the order of APT 8's list (ruling R6), the circling DME names `VOR/D-` and `NDB/D-`, the room
-      question asked again with a new count (R7, R7b), and the from mark on FPL 0's header row.
+      question asked again with a new count (R7, R7b), and the from mark on FPL 0's header row (answered 2026-12-28, #655).
     - **Nothing was seen in the sim.** With an approach in FPL 0 the core's modes now arm within 30 NM of its airport
       and activate before the FAF, and nothing but the approach's deletion disarms them until the GPS APR switch comes
       in session 19.
@@ -3326,9 +3326,8 @@ replace question showing over the preview; the room judged after the replace, on
 an active adjacent duplicate with room needed answered by `Fpl Is Full` (R5); the room question's ENT asking again
 with a new count when the plan changed under it, and loading at once when no waypoint has to go any more (R7, R7b);
 the redundancy judged on the plan after the adjacent deletion and before the room's (one medium trainer reading); the
-core's room rule protecting the from waypoint of the active leg as well as the Direct To target; on FPL 0 the header's
-row drawing the leg-from mark in cell 7 while the from waypoint's row is scrolled away; an empty row above a header
-that starts the plan, for the label; counter-clockwise the label met twice in a full walk of a plan that starts with a
+core's room rule protecting the from waypoint of the active leg as well as the Direct To target; an empty row above a
+header that starts the plan, for the label; counter-clockwise the label met twice in a full walk of a plan that starts with a
 header, after the top row while a waypoint has it, and again over the empty row above the header (with the header on the
 top row it is met over the empty row only, the trainer, 2026-12-28; #644); `DELETE APPR?` not an entry state, so that
 the outer knob drops it and moves on and the inner knob opens the entry in front of the header; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty

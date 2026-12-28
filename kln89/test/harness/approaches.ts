@@ -263,7 +263,8 @@ export async function deleteApproachByPanel(unit: HeadlessUnit): Promise<void> {
     await showPage(unit, 'FPL', 0);
     unit.panel.crsr();
     await unit.ticks();
-    const onHeader = () => unit.screen.text().some(row => row.substring(7) === ' CHANGE APPR?   ');
+    //From cell 8: cell 7 has the middle piece of the leg symbol while the leg into the approach is active (#655)
+    const onHeader = () => unit.screen.text().some(row => row.substring(8) === 'CHANGE APPR?   ');
     for (let i = 0; i < 20 && !onHeader(); i++) {
         unit.panel.outer(-1);
         await unit.ticks();
@@ -277,7 +278,7 @@ export async function deleteApproachByPanel(unit: HeadlessUnit): Promise<void> {
     }
     unit.panel.clr();
     await unit.ticks();
-    if (!unit.screen.text().some(row => row.substring(7) === ' DELETE APPR?   ')) {
+    if (!unit.screen.text().some(row => row.substring(8) === 'DELETE APPR?   ')) {
         throw new Error('deleteApproachByPanel: DELETE APPR? does not show');
     }
     unit.panel.ent();

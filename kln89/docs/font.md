@@ -50,8 +50,9 @@ Three sources, best first. The header of each glyph in the glyph tables names ev
 | `guide` | The figure fonts embedded in the Pilot's Guide, in which every dot is a contour of its own | Close, not exact |
 
 A glyph is taken from the best source that shows it. `guide` alone means that neither a photo nor the trainer has
-confirmed the picture. The guide's fonts are copyrighted: their dot patterns were read, the fonts themselves are not
-in the repository.
+confirmed the picture. That holds for `leg-bar` too: the trainer has it on a procedure's header of FPL 0 (2026-12-28),
+which was read from the character codes of the trainer's text buffer, not from its dots. The guide's fonts are
+copyrighted: their dot patterns were read, the fonts themselves are not in the repository.
 
 Where the guide's figures are wrong, by the photo and the trainer (2026-12-04):
 `A`, `L`, `W`, `w`, the digits `2`, `5`, `6`, `7` and `9`, the brackets, the large `3` and `4`, the arrow before the

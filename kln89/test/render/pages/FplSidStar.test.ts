@@ -6,7 +6,7 @@ import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, loseFix, mainPage, poweredUnit} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {blankEndRow, fplRow, setFlightplan} from '../../harness/flightplan';
@@ -31,6 +31,7 @@ import {WaypointTypePage} from '../../../src/pages/WaypointTypePage';
 type World = ReturnType<typeof sidStarWorld>;
 
 const LEG_FROM = '\u250C';
+const LEG_BAR = '\u2502';
 const LEG_TO = '\u2514';
 const ARROW = '\u25B6';
 /** One calculation tick of 1 s, in display ticks */
@@ -548,9 +549,26 @@ describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s
 });
 
 describe('the STAR\'s first waypoint active with the cursor off (#239 for every header, design 8.1)', () => {
+    /** Cell 7 of the page area's rows */
+    const cell7 = (unit: HeadlessUnit): string[] => pageRows(unit).map(row => row.charAt(0));
+
+    /** `KUGN BAE [TRUDO1 01L] KMKE`, the leg from BAE to the STAR's TRUDO active, FPL 0 shown */
+    async function legIntoStarUnit() {
+        const world = sidStarWorld();
+        const position = pointBefore(at(world.bae), at(world.trudo), 10);
+        const {unit, props} = await worldUnit(world, {position});
+        setFlightplan(props, 0, [world.kugn, world.bae, world.kmke]);
+        insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        const active = props.memory.nav.activeWaypoint;
+        expect([active.getActiveFplIdx(), active.isDctNavigation()]).toEqual([2, false]);
+        await showFpl0(unit);
+        return {unit, props, world, position};
+    }
+
     //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.1 "STAR with
-    //waypoints in front" and E.4)
-    it('the STAR\'s header takes the top row with the from mark, BAE scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise BAE scrolls in (#644)', async () => {
+    //waypoints in front" and E.4; the header's cell 7: "Cell 7 of a header" (#655)
+    it('the STAR\'s header takes the top row with the middle piece of the leg symbol, BAE scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise BAE scrolls in (#644)', async () => {
         const world = sidStarWorld();
         //10 NM before TRUDO on the leg from BAE: the engine activates the leg to the STAR's first waypoint (#551)
         const position = pointBefore(at(world.bae), at(world.trudo), 10);
@@ -566,13 +584,13 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
         const kmke = veena + nm(at(world.veena), at(world.matru)) + nm(at(world.matru), at(world.bukki))
             + nm(at(world.bukki), at(world.cappy)) + nm(at(world.cappy), at(world.kmke));
         expect(pageRows(unit)).toEqual([
-            LEG_FROM + TRUDO1_HEADER.substring(1),
+            LEG_BAR + TRUDO1_HEADER.substring(1),
             sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
             sidStarRow(' ', 3, 'VEENA', whole(veena)),
             fplRow(' ', 7, 'KMKE', whole(kmke)),
         ]);
 
-        const prompt = LEG_FROM + CHANGE_STAR.substring(1);
+        const prompt = LEG_BAR + CHANGE_STAR.substring(1);
         const headerOnTop = (header: string) => [
             header,
             sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
@@ -583,18 +601,18 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
         expect(cursorAt(unit)).toBe('CHANGE STAR?');
         expect(pageRows(unit)).toEqual(headerOnTop(prompt));
         await press(unit, 'crsr');
-        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_BAR + TRUDO1_HEADER.substring(1)));
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('CHANGE STAR?');
         expect(await walk(unit, 1)).toEqual(['2']);
-        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_BAR + TRUDO1_HEADER.substring(1)));
         expect(await walk(unit, 1)).toEqual(['3']);
-        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_BAR + TRUDO1_HEADER.substring(1)));
 
         expect(await walk(unit, -3)).toEqual(['2', 'CHANGE STAR?', '1']);
         const baeOnTop = [
             labelRow(LEG_FROM, 1, 'BAE'),
-            TRUDO1_HEADER,
+            LEG_BAR + TRUDO1_HEADER.substring(1),
             sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
             fplRow(' ', 7, 'KMKE', whole(kmke)),
         ];
@@ -609,29 +627,93 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
         expect(unit.errors).toEqual([]);
     });
 
+    //The report of 2026-12-28, "Cell 7 of a header", the table
+    it('the header has the middle piece wherever it shows, also as CHANGE STAR? and DELETE STAR? (#655)', async () => {
+        const {unit} = await legIntoStarUnit();
+        expect(pageRows(unit)[0]).toBe(LEG_BAR + TRUDO1_HEADER.substring(1));
+        expect(cell7(unit)).toEqual([LEG_BAR, LEG_TO, ' ', ' ']);
+        const prompts = async (row: number, symbols: string[]) => {
+            expect(pageRows(unit)[row]).toBe(LEG_BAR + CHANGE_STAR.substring(1));
+            expect(cell7(unit)).toEqual(symbols);
+            await press(unit, 'clr');
+            expect(pageRows(unit)[row]).toBe(LEG_BAR + DELETE_STAR.substring(1));
+            expect(cell7(unit)).toEqual(symbols);
+            await press(unit, 'clr');
+        };
+        await press(unit, 'crsr');
+        await prompts(0, [LEG_BAR, LEG_TO, ' ', ' ']);
+
+        //From, middle and to, the cursor on the from waypoint, the header and the to waypoint
+        for (const where of ['2', 'CHANGE STAR?', '3']) {
+            await walkTo(unit, where, where === '2' ? -1 : 1);
+            expect(cell7(unit)).toEqual([LEG_FROM, LEG_BAR, LEG_TO, ' ']);
+        }
+
+        //The to waypoint out of view below
+        await walkTo(unit, '1', -1);
+        await walkTo(unit, 'CHANGE STAR?');
+        await prompts(2, [' ', LEG_FROM, LEG_BAR, ' ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the header has no symbol during a Direct To to the STAR\'s first waypoint (#655)', async () => {
+        const {unit, props, position} = await legIntoStarUnit();
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(position), 2);
+        await unit.ticks(CALCULATION);
+        expect(pageRows(unit)[0]).toBe(TRUDO1_HEADER);
+        expect(cell7(unit)).toEqual([' ', ARROW, ' ', ' ']);
+    });
+
+    //The rule of the leg symbols (4-8), not read for the header
+    it('the header has no symbol while the navigation is flagged (#655)', async () => {
+        const {unit, props} = await legIntoStarUnit();
+        loseFix(props);
+        await unit.ticks(CALCULATION);
+        expect(props.memory.nav.distToActive).toBeNull();
+        expect(pageRows(unit)[0]).toBe(TRUDO1_HEADER);
+        expect(cell7(unit)).toEqual([' ', ' ', ' ', ' ']);
+    });
+
+    //"Cell 7 of a header", point 5
+    it('the leg from the STAR into the approach behind it: the approach\'s header has the middle piece, the STAR\'s none (#655)', async () => {
+        const world = sidStarWorld();
+        const position = pointBefore(at(world.cappy), at(world.mk), 1);
+        const {unit, props} = await worldUnit(world, {position});
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, await approachLegs(props, world.kmke, 'NDB 01L', 'MK'));
+        insertLegs(props, 1, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        expect(plan(props)).toEqual([':BAE', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', 'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE']);
+        const active = props.memory.nav.activeWaypoint;
+        expect([active.getActiveFplIdx(), active.isDctNavigation()]).toEqual([6, false]);
+        await showFpl0(unit);
+        expect(pageRows(unit)[0]).toBe(LEG_BAR + NDB_01L_HEADER.substring(1));
+        expect(cell7(unit)).toEqual([LEG_BAR, LEG_TO, ' ', ' ']);
+        await press(unit, 'crsr');
+        expect(pageRows(unit)[0]).toBe(LEG_BAR + CHANGE_APPR.substring(1));
+        await walkTo(unit, '6', -1);
+        expect(cell7(unit)).toEqual([LEG_FROM, LEG_BAR, LEG_TO, ' ']);
+        await walkTo(unit, '1', -1);
+        expect(pageRows(unit)[1]).toBe(TRUDO1_HEADER);
+        expect(cell7(unit)).toEqual([' ', ' ', ' ', ' ']);
+        expect(unit.errors).toEqual([]);
+    });
+
     //The report of 2026-12-28, "Cell 7 of a header": the entries in front of the header and of the first STAR waypoint
     it.each([
         ['the header', 'CHANGE STAR?', ':'],
-        ['the STAR\'s first waypoint', '2', '.'],
+        ['the STAR\'s first waypoint', '3', '.'],
     ])('an entry in front of %s removes every leg symbol, and CLR brings them back (#657)', async (_name, row, separator) => {
-        const world = sidStarWorld();
-        const position = pointBefore(at(world.bae), at(world.trudo), 10);
-        const {unit, props} = await worldUnit(world, {position});
-        setFlightplan(props, 0, [world.bae, world.kmke]);
-        insertLegs(props, 1, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
-        await unit.ticks(2 * CALCULATION);
-        await showFpl0(unit);
+        const {unit} = await legIntoStarUnit();
         await press(unit, 'crsr');
-        await walkTo(unit, '1', -1);
+        await walkTo(unit, '2', -1);
         await walkTo(unit, row);
         const rows = pageRows(unit);
-        expect(rows[0].charAt(0)).toBe(LEG_FROM);
-        expect(rows[2].charAt(0)).toBe(LEG_TO);
+        expect(cell7(unit)).toEqual([LEG_FROM, LEG_BAR, LEG_TO, ' ']);
         unit.panel.inner(1);
         await unit.ticks();
-        const entered = pageRows(unit);
-        expect(entered.map(r => r.charAt(0))).toEqual([' ', ' ', ' ', ' ']);
-        expect(entered.filter(r => r.startsWith(`  2${separator}ADAME`))).toHaveLength(1);
+        expect(cell7(unit)).toEqual([' ', ' ', ' ', ' ']);
+        expect(pageRows(unit).filter(r => r.startsWith(`  3${separator}ADAME`))).toHaveLength(1);
         await press(unit, 'clr');
         expect(pageRows(unit)).toEqual(rows);
         expect(unit.errors).toEqual([]);

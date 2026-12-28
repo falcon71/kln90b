@@ -11,7 +11,7 @@ import {keptTop, PlanWindow, scrollToCursor} from "@klncore/data/flightplan/Plan
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
 import {ZONES} from "../data/Timezones";
-import {ACTIVE_ARROW, LEG_FROM, LEG_TO} from "../data/Format";
+import {ACTIVE_ARROW, LEG_BAR, LEG_FROM, LEG_TO} from "../data/Format";
 import {WaypointEditor} from "./editors/WaypointEditor";
 import {cellOffers} from "./IdentCells";
 import {ScratchpadMessage, showScratchpad} from "./StatusColumn";
@@ -134,11 +134,12 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  * - **The column** is computed once per display tick by the core's `flightplanColumn`, up to the largest index shown.
  *   The column's label (`>` and the choice) stands on the top row and hides its value.
  * - **The symbols in cell 7** (FPL 0 only): `leg-from` and `leg-to` on the rows of the active leg while the navigation
- *   is valid (4-8; flagged is `nav.distToActive === null`, a ruling of the plan); during a Direct To to a waypoint of
- *   the plan the active arrow on its row and no leg symbol (4-8, 4-12). While an entry is open, no row has a symbol, the
- *   arrow gone too (the trainer, 2026-12-28; #657); `Del XXXXX ?` leaves those of the other rows (a call). The arrow
- *   flashes during the waypoint alert, dark on the dark tick, as NAV 1's (3-35, 4-10: on the FPL 0 page; design of
- *   session 10, section 11.4); the leg symbols stay lit (a call: the guide speaks of the arrow only).
+ *   is valid (4-8; flagged is `nav.distToActive === null`, a ruling of the plan), with `leg-bar` on a procedure's header
+ *   between them, wherever the page shows it and whatever the cursor is on (the trainer, 2026-12-28; #655); during a
+ *   Direct To to a waypoint of the plan the active arrow on its row and no leg symbol (4-8, 4-12). While an entry is
+ *   open, no row has a symbol, the arrow gone too (the trainer, 2026-12-28; #657); `Del XXXXX ?` leaves those of the other
+ *   rows (a call). The arrow flashes during the waypoint alert, dark on the dark tick, as NAV 1's (3-35, 4-10: on the
+ *   FPL 0 page; design of session 10, section 11.4); the leg symbols stay lit (a call: the guide speaks of the arrow only).
  * - **The column's label** is a cursor stop, with the look of a data field: the name goes dark on the dark tick, the
  *   underline and the `>` stay lit (the trainer, Q2 and Follow-up 1). CLR there steps the choice, wrapping (4-13; Q5);
  *   the inner knob does nothing, except on the ETA, where it steps the zone of SET 2 and the label follows (Follow-up 2).
@@ -191,14 +192,14 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   `CHANGE APPR?`, a prompt; CLR toggles it with `DELETE APPR?`, whose ENT removes the approach (an edit), the cursor
  *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeProcedure`. The inner knob on the header opens an en route
  *   entry in front of it (T27, the KLN 90B's #377); on an approach row it refuses with `Invald` / `Add`, and CLR there
- *   with `Invald` / `Del`, except on the start of a DME arc that begins the approach, where CLR asks `MOVE? `. **A
- *   call:** with the cursor off and the approach's first waypoint active, the header takes the top row and the from
- *   waypoint is scrolled away (#239); the trainer record does not settle cell 7 there, so the header's row draws the
- *   leg-from symbol while the from waypoint's row is not shown.
+ *   with `Invald` / `Del`, except on the start of a DME arc that begins the approach, where CLR asks `MOVE? `. With
+ *   the cursor off and the approach's first waypoint active, the header takes the top row and the from waypoint is
+ *   scrolled away (#239).
  * - **A SID and a STAR in FPL 0** (5-33; design of session 20, sections 8.1 and 8.2; the STAR's the trainer's, 2026-12-11,
  *   section 7, F4 to F6, the SID's the design's and the program's texts): each has a header of its own in front of its first waypoint, with every rule of the approach's header
  *   above: the name (` TRUDO1-STAR`), `CHANGE SID?` / `CHANGE STAR?` with `DELETE SID?` / `DELETE STAR?`, ENT on
- *   `CHANGE` calling `onChangeProcedure` with the type, the en route entry in front of it and the leg-from mark of #239.
+ *   `CHANGE` calling `onChangeProcedure` with the type, the en route entry in front of it and the middle piece of the leg
+ *   symbol.
  *   Their rows have bare idents and the separator `.`, a blank on the start and the end fix of a DME arc (the trainer,
  *   2026-12-15, #603). A header item is a type's (`headerItem`), so FPL 0 may show three.
  * - **Editing a SID or a STAR** (5-33; design of session 20, sections 8.3 and 8.4; the trainer, 2026-12-11, section 7):
@@ -616,7 +617,7 @@ export class FlightplanList implements MultiStopField {
                 content.entryCursor = open !== null ? open.cursor : null;
             } else if (isHeader(idx)) {
                 content.kind = 'header';
-                content.symbol = this.headerSymbol(shown, headerType(idx));
+                content.symbol = this.headerSymbol(headerType(idx));
                 content.headerFocused = onRow && cursorValue === idx;
                 content.header = this.headerText(legs, headerType(idx), content.headerFocused);
             } else if (idx === FENCE) {
@@ -659,14 +660,13 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * Cell 7 of a header's row (a call, the class comment): the leg-from symbol while the active leg is the plan leg to
-     * the procedure's first waypoint and the row of its from waypoint is not shown, so that the leg keeps its from mark
-     * with the from waypoint scrolled away (the trainer, 2026-10-15, #239; every header, design of session 20, 8.1)
+     * Cell 7 of a header's row, its prompt's too: the middle piece of the leg symbol while the active leg is the plan leg
+     * to the procedure's first waypoint, whichever rows show; nothing during a Direct To (the trainer, 2026-12-28, a STAR's
+     * and an approach's; #655; a SID's by the same rule)
      */
-    private headerSymbol(shown: readonly number[], type: KLNLegType): string {
+    private headerSymbol(type: KLNLegType): string {
         const first = firstLegOf(this.options.fpl.getLegs(), type);
-        const fromMark = first > 0 && this.symbol(first) === LEG_TO && shown.indexOf(first - 1) === -1;
-        return fromMark ? LEG_FROM : ' ';
+        return first > 0 && this.symbol(first) === LEG_TO ? LEG_BAR : ' ';
     }
 
     /** Whether the line of the page area is one of the list's: the bottom `rows` */

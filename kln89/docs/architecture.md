@@ -2150,7 +2150,8 @@ cells):
   scrolled meanwhile, and one that is undone before that leaves no trace, as an alert that starts and ends then.
   Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
-  (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the
+  (`nav.distToActive !== null`), with `leg-bar` on a procedure's header between them (`headerSymbol`; the trainer,
+  2026-12-28; #655), or the active arrow on a Direct To target in the plan, which flashes during the
   waypoint alert (`symbolFlashes`); the leg symbols stay lit. While a waypoint entry is open no row has a symbol, the
   arrow gone too (the trainer, 2026-12-28; #657). The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,
   each part an element of its own (symbol, number, ident in three parts, gap, value, the label's `>` and choice), so
@@ -2191,16 +2192,17 @@ cells):
   `moveArcEntry` (Core 13): `moved` shows the new entry (`D348Ui`) with the cursor on the row, `noIntercept` gives
   `No` / `Intcpt` with the entry kept; a second CLR ends the question with the cursor kept, an inner click ends it
   silently, an outer click ends it and moves on. Every other approach row keeps `Invald` / ` Del `. With the cursor off
-  and the approach's first leg active the header takes the top row and draws the leg-from mark in cell 7 while the from
-  waypoint's row is scrolled away (#239;
-  a call). A Direct To from an approach row flies that copy (`shownFplIdx`, #493).
+  and the approach's first leg active the header takes the top row and the from waypoint's row is scrolled away (#239);
+  the header has the middle piece of the leg symbol in cell 7 (#655). A Direct To from an approach row flies that copy
+  (`shownFplIdx`, #493).
 - **A SID and a STAR in FPL 0** (5-32, 5-33; the trainer, 2026-12-11, with its report
   `docs/kln89-trainer-data/2026-12-11/report-session-20-star.md`, sections 7 and F4 to F6; design of session 20,
   sections 8.1 to 8.4; the list's class comment has the rules). Each procedure has a header item of its type in front
   of its first leg (`headerItem`: `HEADER_APP`, `HEADER_SID`, `HEADER_STAR`; `isHeader` and `headerType` of
   `FlightplanView.ts`, whose window functions take any header), so FPL 0 may show three, and every rule of the
-  approach's header holds for each: the empty row above a plan that starts with one, CRSR and the label, the leg-from mark
-  of #239. A SID's or a STAR's header shows the procedure's `displayName` from cell 8 (` TRUDO1-STAR`, Core 11); its
+  approach's header holds for each: the empty row above a plan that starts with one, CRSR and the label, the middle
+  piece of the leg symbol. A SID's or a STAR's header shows the procedure's `displayName` from cell 8 (` TRUDO1-STAR`,
+  Core 11); its
   rows have the separator `.` in cell 10, a blank on the start and the end fix of a DME arc (the trainer, 2026-12-15,
   #603), and bare idents, never a suffix. With the cursor it reads `CHANGE SID?` or
   `CHANGE STAR?` (the trainer's for the STAR, the program's for the SID), CLR toggling `DELETE SID?` / `DELETE STAR?`;
@@ -3534,9 +3536,9 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   guide's; a bus voltage of 0 V as no reading; the engine-running fuel on board from the aircraft's fuel; the end of
   SET 3 at `Data Loader Not Ready`, whose place on the screen is a call. The calls of session 16 are listed in the roadmap.
 - Session 18 (its design and the ledger of its build): APT 8's order, the approaches to a runway first and then the
-  circling ones, each part alphabetical (ruling R6); the circling DME names `VOR/D-` and `NDB/D-`; the from mark of
-  FPL 0's leg on the header's row; the room question asked again with a new count (R7); the suffix of an ident of five
-  letters in cell 16 on ACT row 0. The calls of session 18 are listed in the roadmap.
+  circling ones, each part alphabetical (ruling R6); the circling DME names `VOR/D-` and `NDB/D-`; the room
+  question asked again with a new count (R7); the suffix of an ident of five letters in cell 16 on ACT row 0.
+  The calls of session 18 are listed in the roadmap.
 - Session 19a (its design and the ledger of its build): the approach's variation, the SDK's `MagVar` at the approach's
   airport (the maintainer's decision; the trainer's different values per copy are not modeled), and the closed list it
   reaches; FPL 0's approach rows by it whenever the approach is loaded; the GPS APR switch over any page and the message
