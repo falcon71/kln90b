@@ -286,6 +286,7 @@ The rule: the cursor coming onto the list keeps the view (`viewKept = true`). A 
 **Files:** Modify `kln89/src/controls/FlightplanView.ts`; Test `FlightplanView.test.ts`, `FplApproach.test.ts`
 
 - [ ] **Step 1: Failing tests.** Unit, items `[0, 1, HEADER_APP, 2, 3, 4, FENCE, 5, 6, 7, 8, 9]`, a Direct To to 5, 4 rows: top 6 (the limit would allow 8; report "Cell 7 of a header", point 6). With `[…, FENCE, 5, 6, 7]`: 6, the limit's row too. Render: BAE, C29, NDB 23 of KUGN, KUGN and two more en route waypoints, a Direct To to UGh: the fence with the label on the top row, then UGh with the arrow.
+- [ ] **Step 1b: Failing tests for a header in front of waypoint 1:** a plan that starts with a STAR and a Direct To to its first waypoint: the header on the top row, waypoint 1 with the arrow, waypoint 2, the last one; no empty row and no label (report "Delete FPL? during a Direct To to waypoint 1", the STAR's row). Unit: `autoTop([HEADER_STAR, 0, 1, 2], 0, true, 4)` gives top 1 without the empty row. The cursor going to the label still brings the empty row. Where no header is in front, a Direct To to waypoint 1 keeps its empty row.
 - [ ] **Step 2:** Run → FAIL (5).
 - [ ] **Step 3:** Implement: the anchor is the item in front of the active waypoint's, whatever it is; the special case for a header goes with it.
 - [ ] **Step 4:** Docs. Commit: `fixes #656 KLN 89: FPL 0 starts at *NO WPT SEQ when the waypoint behind it is active`
