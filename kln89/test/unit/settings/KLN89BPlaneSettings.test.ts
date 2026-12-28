@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {Approval, INSTRUMENT_NAME, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
+import {Approval, hasAltitudeInput, INSTRUMENT_NAME, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
 import {saveKey} from '../../../src/settings/KLN89BUserSettings';
 import {DEFAULT_LVARS} from '../../../src/LVars';
 
@@ -220,6 +220,15 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
     });
 
     // ALT 1, the Self Test page and Press ALT To Set Baro (5-10) take the barometer as sent only with the computer itself
+    it('hasAltitudeInput: an encoding altimeter or an air data computer is enough (#617)', () => {
+        const input = (altimeter: boolean, airdata: boolean) =>
+            parse(`<AltimeterInterfaced>${altimeter}</AltimeterInterfaced><Airdata><IsInterfaced>${airdata}</IsInterfaced></Airdata>`).settings;
+        expect(hasAltitudeInput(input(false, false))).toBe(false);
+        expect(hasAltitudeInput(input(true, false))).toBe(true);
+        expect(hasAltitudeInput(input(false, true))).toBe(true);
+        expect(hasAltitudeInput(input(true, true))).toBe(true);
+    });
+
     it('isBaroTransmitted: a BaroSource without the air data computer sends no barometer (a call of the KLN 89, design 13)', () => {
         expect(isBaroTransmitted(parse('<Airdata><BaroSource>1</BaroSource></Airdata>').settings)).toBe(false);
         expect(isBaroTransmitted(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata>').settings)).toBe(true);

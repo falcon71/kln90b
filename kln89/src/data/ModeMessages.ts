@@ -168,7 +168,7 @@ export class ModeMessages implements CalcTickable {
 
     /**
      * @param lacksAltitudeInput whether the unit is approved for IFR and has no altitude input (`Approval` en route or
-     *                           approach with `Input.AltimeterInterfaced` false), which `Altitude Fail` stands for
+     *                           approach without `hasAltitudeInput`), which `Altitude Fail` stands for
      */
     constructor(private readonly nav: NavState, private readonly modeController: ModeController, private readonly magvar: KLN89BMagvar,
                 private readonly unitFormat: UnitFormat, obsMag: () => number | null, gps: GPS, private readonly lacksAltitudeInput: boolean = false) {

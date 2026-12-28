@@ -74,9 +74,9 @@ default prefix.
 section of its `sound.xml` (the KLN 90B's sound; its `kln_long_beep`, for the KLN 90B's height above airport alert, is
 not played by the KLN 89). The unit asks for one tone at a time and the next when the sim reports the end of the last:
 three tones 1000 ft before the altitude selected on ALT 2, two on reaching it, four on leaving the warn band of SET 9
-(with SET 9's Alert on and an altitude input: `Input.AltimeterInterfaced`), and five at the approval of the Self Test
-page's `Ok?`. Without `Output.AltitudeAlertEnabled` it plays none. The instrument cannot set the loudness of a sound,
-so an aircraft that wants SET 9's volume maps `L:KLN90B_AlertVolume` to a Wwise RTPC on the sound. An aircraft without
+(with SET 9's Alert on and an altitude input: `Input.AltimeterInterfaced` or `Input.Airdata.IsInterfaced`), and five at
+the approval of the Self Test page's `Ok?`. Without `Output.AltitudeAlertEnabled` it plays none. The instrument cannot
+set the loudness of a sound, so an aircraft that wants SET 9's volume maps `L:KLN90B_AlertVolume` to a Wwise RTPC on the sound. An aircraft without
 `kln_short_beep` gets no report of an end: `L:KLN90B_AltAlert` then goes dark 3 s after a tone whose end is not
 reported, and the rest of the pattern is dropped.
 
@@ -339,7 +339,7 @@ page at the start.
 | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2). The real unit's factory setting is VFR |
 | `LVarPrefix` | letters, digits and `_` | `KLN90B_` | The prefix of every LVar of the unit (#578): `L:<prefix>Power` and so on. Fictional. The KLN 90B has the same key |
 | `FlightPlannerId` | letters, digits and `_` | `kln89` | The id of the SDK flight planner that mirrors FPL 0 (#578). Fictional. The KLN 90B has the same key, with the default `kln90b` |
-| `Input.AltimeterInterfaced` | `true`, `false` | `true` | Whether an encoding altimeter is connected |
+| `Input.AltimeterInterfaced` | `true`, `false` | `true` | Whether an encoding altimeter is connected. Irrelevant with `Input.Airdata.IsInterfaced` true: the air data computer then supplies the altitude. Without either the unit has no altitude input |
 | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none. `L:KLN90B_ObsSource` overrides it |
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |
 | `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars, writes the flight planner `kln89` and answers the EFB's route request (the import of a route does not ask it). Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |

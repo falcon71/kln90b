@@ -361,7 +361,7 @@ and [font.md](font.md) the display's.
       Published` / `Approach Being Used` (a manual value set since the power-on with an approach's waypoint active,
       in place of the others), and
       `Altitude Fail` (B-1, IM 2-71), a constant of the configuration (approved for IFR without
-      `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of
+      an altitude input, `hasAltitudeInput`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of
       `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below), and `Timer Expired` one of `CalTimers`;
       `Low Bus Voltage` / `Check Charging System` is the lasting message of `BusMonitor` (above); `Airspace Alert` and
       `Inside SUA` are the messages of the core's airspace alert, which answer from flags the alert sets in its tick;

@@ -14,7 +14,7 @@ import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {Approval, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
+import {Approval, hasAltitudeInput, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {Hardware} from "./Hardware";
@@ -807,7 +807,7 @@ export class KLN89BCore {
         //The lasting messages of the modes and the variation (4-10, 4-46, 4-47, B-1 to B-4), whose conditions are computed
         //in the calculation tick, after the engine, and read by the handler from their flags
         const modeMessages = new ModeMessages(memory.nav, modeController, magvar, unitFormat, () => indicator.obsMag, gps,
-            planeSettings.approval !== Approval.VFR && !planeSettings.input.altimeterInterfaced);
+            planeSettings.approval !== Approval.VFR && !hasAltitudeInput(planeSettings));
         this.messageHandler.persistentMessages.push(...modeMessages.messages());
 
         //B-5: a start with the engine running shows no Initialization page, so its side of the effective date is taken at

@@ -10,7 +10,7 @@ import {TickController} from "@klncore/TickController";
 import {DEGREE} from "../../data/Format";
 import {StepField} from "../../controls/selects/StepField";
 import {stepBaro} from "../../data/UnitFormat";
-import {isBaroTransmitted} from "../../settings/KLN89BPlaneSettings";
+import {hasAltitudeInput, isBaroTransmitted} from "../../settings/KLN89BPlaneSettings";
 
 /** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
 const SELF_TEST_DISTANCE_NM = 34.5;
@@ -61,6 +61,7 @@ const BLANKS = (n: number) => ' '.repeat(n);
 export class SelfTestPage extends FullScreenPage {
     readonly children: UIElementChildren<{ baro?: StepField, ok: Button, cdi: DeviationIndicator }>;
     readonly cursorController: CursorController;
+    private readonly hasAltitudeInput: boolean;
     private readonly row1Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly baroUnitRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly obsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -72,12 +73,13 @@ export class SelfTestPage extends FullScreenPage {
         //with the engine running alike, and ends at the approval of Ok? or a power-off (NavState's power-on reset), as the
         //KLN 90B's SelfTestLeftPage and SelfTestRightPage do (spec of session 9, section 6)
         props.memory.nav.isSelfTestActive = true;
+        this.hasAltitudeInput = hasAltitudeInput(props.planeSettings);
         const airdata = props.airdata;
         const baroTransmitted = isBaroTransmitted(props.planeSettings);
         this.children = new UIElementChildren({
             cdi: new DeviationIndicator(SELF_TEST_DEVIATION_NM, FROM, SELF_TEST_FULL_SCALE_NM),
             //Before Ok?, so that the outer knob counter-clockwise from Ok? reaches it. Only with an altitude input
-            ...(props.planeSettings.input.altimeterInterfaced ? {
+            ...(this.hasAltitudeInput ? {
                 baro: new StepField(() => this.baroMetric() ? 4 : 5, () => this.baroText(),
                     direction => airdata.barometer = stepBaro(airdata.barometer, props.unitFormat.baroUnit(), direction),
                     () => baroTransmitted),
@@ -121,7 +123,7 @@ export class SelfTestPage extends FullScreenPage {
 
     /** Row 1 after `Baro:` and its field: from the unit on, 18 cells; without an altitude input the whole row of 23. See the class comment */
     private row1Text(): string {
-        if (!this.props.planeSettings.input.altimeterInterfaced) {
+        if (!this.hasAltitudeInput) {
             return `${BLANKS(3)}No Altitude Input${BLANKS(3)}`;
         }
         const unitFormat = this.props.unitFormat;
@@ -154,9 +156,9 @@ export class SelfTestPage extends FullScreenPage {
                 {BLANKS(4)}
                 {this.children.get('cdi').render()}
                 {`${BLANKS(1)}\n`}
-                {this.props.planeSettings.input.altimeterInterfaced ? 'Baro:' : ''}
-                {this.props.planeSettings.input.altimeterInterfaced ? this.children.get('baro')!.render() : ''}
-                {this.props.planeSettings.input.altimeterInterfaced ? <span ref={this.baroUnitRef}>{this.baroUnitText()}</span> : ''}
+                {this.hasAltitudeInput ? 'Baro:' : ''}
+                {this.hasAltitudeInput ? this.children.get('baro')!.render() : ''}
+                {this.hasAltitudeInput ? <span ref={this.baroUnitRef}>{this.baroUnitText()}</span> : ''}
                 <span ref={this.row1Ref}>{this.row1Text()}</span>
                 {`\nRMI 130${DEGREE}${BLANKS(5)}OBS `}
                 <span ref={this.obsRef}>{this.obsText()}</span>
@@ -172,7 +174,7 @@ export class SelfTestPage extends FullScreenPage {
         //The inputs change once a second on the calculation tick; the DOM changes here. The distance is drawn once: the
         //unit of SET 8 cannot change while this page shows
         SelfTestPage.show(this.row1Ref, this.row1Text());
-        if (this.props.planeSettings.input.altimeterInterfaced) {
+        if (this.hasAltitudeInput) {
             SelfTestPage.show(this.baroUnitRef, this.baroUnitText());
         }
         SelfTestPage.show(this.obsRef, this.obsText());

@@ -380,7 +380,7 @@ value, which then gets its default.
   | Key | Values | Default | Meaning |
   |---|---|---|---|
   | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2): `approval` of the enum `Approval`. The real unit's factory setting is VFR; the default gives an aircraft without the key the full unit |
-  | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected |
+  | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected. `hasAltitudeInput(settings)` is true with it or with an air data computer (#617) |
   | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
   | `Input.ElectricitySimVar` | SimVar name | empty | The bool SimVar of the aircraft's power (P892-19; IM 1-1, 2-7), trimmed; empty keeps the unit on its knob alone. A name that ends in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` (Core 15) |
   | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 14); fictional, as on the KLN 90B |
@@ -1700,8 +1700,8 @@ itself with the Fuel on Board page (`MainPage.replaceOverlayPage`, the same pop 
 
 - **`SelfTestPage`** (3-2, 3-3, figure 3-4): the distance `34.5 nm` in the unit of SET 8, the deviation indicator
   (`DeviationIndicator`) with the fixed values FROM and half the scale left of course, the barometer and the indicated
-  altitude in the units of SET 8 (or `No Altitude Input` without `Input.AltimeterInterfaced`; the altitude is dashes
-  while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
+  altitude in the units of SET 8 (or `No Altitude Input` without an altitude input, `hasAltitudeInput`; the altitude is
+  dashes while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
   digits or `---`, `ANNUN ON`, `Pass` (`Fail` while `memory.selfTestFailed`, the power-on a hung boot held up, Core 1)
   and `Ok?`. With an altitude input the barometer is a `StepField` before `Ok?` (design of session 14, section 12.3;
   3-3 step 4), stepped by `stepBaro` as ALT 1's and read-only while an air data computer sends it
@@ -3005,7 +3005,7 @@ session 8b, section 7):
   time; it goes in the calculation after the course is within 5 degrees, and once read it goes and comes back unread
   more than 12 s later; its number follows the live DTK, not padded (the program's `%u`). `Altitude Fail` (B-1, IM 2-71;
   design of session 14, section 13) is a `FlagMessage` whose condition is a constant of the configuration, passed in by
-  `KLN89BCore` (`Approval` other than VFR and no `Input.AltimeterInterfaced`), listed while the Self Test page does not
+  `KLN89BCore` (`Approval` other than VFR and no `hasAltitudeInput`), listed while the Self Test page does not
   show: from the approval of `Ok?` on, steady once read.
 - **The airspace messages** (3-69, 3-70, B-1, B-3): `Airspace Alert` and `Inside SUA`, the core's
   `AirspaceAlertMessage` and `InsideAirspaceMessage` with the KLN 89's three lines (Core 11). The alert posts them and

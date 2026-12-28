@@ -336,6 +336,25 @@ describe('Self Test page: the five tones of Ok? (IM 2-68; design of session 14, 
     });
 });
 
+// Source: cfg/panel.xml (Input.AltimeterInterfaced is irrelevant with an air data computer), 3-3, figure 3-4
+describe('Self Test page with the altitude from the air data computer and no encoding altimeter (#617)', () => {
+    const AIR_DATA_ONLY = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced>'
+        + '<Airdata><IsInterfaced>true</IsInterfaced></Airdata></Input></Instrument></PlaneHTMLConfig>';
+
+    it('shows the altitude and the barometer, which the pilot sets', async () => {
+        const {unit, props} = await startedUnit({panelXml: AIR_DATA_ONLY});
+        coreSimEnv().sim.set('PRESSURE ALTITUDE', 'feet', 20000);
+        await settle(unit);
+        expect(unit.screen.text()[1]).toBe('Baro:29.92"  Alt19999ft');
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(props.airdata.barometer).toBeCloseTo(29.93, 6);
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:29.93"');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 // Source: design 14 (the Self Test page with an air data computer that sends the barometer); the row's layout is figure 3-4
 describe('Self Test page with the barometer from the air data computer (design of session 16, section 14)', () => {
     const BARO_TRANSMITTED = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced>'

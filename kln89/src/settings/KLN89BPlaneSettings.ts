@@ -76,6 +76,15 @@ export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, Fu
 }
 
 /**
+ * Whether the unit receives an altitude: from an encoding altimeter (`Input.AltimeterInterfaced`) or from an air data
+ * computer (`Input.Airdata.IsInterfaced`), which makes the altimeter's key irrelevant (#617). Without one the Self Test page
+ * shows `No Altitude Input` and a unit approved for IFR lists `Altitude Fail`
+ */
+export function hasAltitudeInput(settings: KLN89BPlaneSettings): boolean {
+    return settings.input.altimeterInterfaced || settings.input.airdata.isInterfaced;
+}
+
+/**
  * Whether an air data computer sends the barometer (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0): ALT 1
  * and the Self Test page then show it read-only, and `Press ALT To Set Baro` is not posted (5-10's note)
  */

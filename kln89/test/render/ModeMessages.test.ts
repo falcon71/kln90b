@@ -539,6 +539,17 @@ describe('Altitude Fail (B-1, IM 2-71; design of session 14, section 13)', () =>
         }
     });
 
+    it('is not listed when an air data computer supplies the altitude without an encoding altimeter (#617)', async () => {
+        for (const approval of ['EnRoute', 'Approach']) {
+            const panelXml = panelOf(approval, false).replace('</Input>', '<Airdata><IsInterfaced>true</IsInterfaced></Airdata></Input>');
+            const {unit, props} = await poweredUnit({panelXml});
+            await unit.ticks(2 * CALC_TICK);
+            expect(props.planeSettings.input.airdata.isInterfaced).toBe(true);
+            expect(texts(props)).toEqual([]);
+            expect(await prompt(unit)).toBe('none');
+        }
+    });
+
     it('is listed again after a power cycle, once Ok? is approved (a read message comes back read, #351)', async () => {
         const {unit, props} = await poweredUnit({panelXml: panelOf('EnRoute', false)});
         await unit.ticks(2 * CALC_TICK);
