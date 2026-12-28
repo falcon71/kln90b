@@ -2143,9 +2143,9 @@ cells):
   the target of a Direct To is deleted; the trainer, 2026-12-27; #633), the Direct To flag and the waypoint alert. It
   compares them in the display ticks with the cursor off the list and as the cursor comes on, never under the cursor, and a
   difference brings the automatic view back (the trainer, 2026-12-28, a rule read from its runs; #651): also an edit in
-  front of the active waypoint, which gives it another number, but not one behind it; of the alert its start, a turn without
-  an alert before it included (#659). So a change under the cursor shows when the cursor goes off, wherever it scrolled
-  meanwhile, and one that is undone before that leaves no trace.
+  front of the active waypoint, which gives it another number, but not one behind it, and the alert's end as its start, a turn
+  without an alert before it included (#659). So a change under the cursor shows when the cursor goes off, wherever it
+  scrolled meanwhile, and one that is undone before that leaves no trace, as an alert that starts and ends then.
   Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), or the active arrow on a Direct To target in the plan, which flashes during the

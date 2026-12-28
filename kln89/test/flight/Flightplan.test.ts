@@ -5,6 +5,7 @@ import {World} from '@klncore/testing/flight/World';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Flight, UNREAD_COURSE_PANEL} from '../harness/flight/Flight';
+import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
 import {savedFlightplan} from '../harness/flightplan';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {mainPage} from '../harness/pages';
@@ -430,6 +431,53 @@ describe('FPL 0 flown with turn anticipation off (SET 4, 4-10; the trainer recor
             expect(r.alertDropped, turn.ident).toBe(false);
             expect(r.alertEnd - r.sequencing, turn.ident).toBeLessThanOrEqual(1.25);
         }
+    });
+});
+
+describe('a scrolled FPL 0 and a turn that starts without an alert before it (#659)', () => {
+    //The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Entry and alert on FPL 0", point 3
+    it('goes back to the active leg as the turn starts', async () => {
+        //FPB is 10 NM north of FPA, and the rest of the plan goes east from there: a right turn of 90 degrees at FPB
+        const eastOf = (nm: number): LatLon => pointFrom(FPB, 90, nm);
+        const legs: Facility[] = [vor('FPA', FPA.lat, FPA.lon), vor('FPB', FPB.lat, FPB.lon),
+            ...[10, 20, 30, 40, 50, 60, 70].map((nm, i) => vor(`E${i + 3}`, eastOf(nm).lat, eastOf(nm).lon))];
+        const before = (nm: number): LatLon => pointFrom(FPA, 0, distanceNm(FPA, FPB) - nm);
+        const start = before(9);
+        const flight = await Flight.start({
+            world: new World().add(...legs),
+            storage: savedFlightplan(0, legs),
+            aircraft: {lat: start.lat, lon: start.lon, altitudeFt: 3000, groundspeedKt: GS, trackTrue: 0},
+        });
+        await flight.flyUntil(() => flight.nav.activeIdent !== null, {timeout: 5, description: 'a waypoint active'});
+        await showFpl0(flight);
+        flight.unit.panel.crsr();
+        await flight.unit.ticks();
+        for (let i = 0; i < 8; i++) {
+            flight.unit.panel.outer(1);
+            await flight.unit.ticks();
+        }
+        flight.unit.panel.crsr();
+        await flight.fly(2);
+        const numbers = () => pageRows(flight.unit).map(row => row.substring(1, 3).trim());
+        expect(numbers()).toEqual(['6', '7', '8', '9']);
+        expect([flight.nav.activeIdent, flight.nav.waypointAlert, turnStack(flight)]).toEqual(['FPB', false, 0]);
+
+        await flight.flyUntil(() => flight.props.memory.nav.activeWaypoint.turnPlan === TurnPlan.AT_LEAD, {timeout: 60, description: 'a turn at the lead planned'});
+        expect(flight.nav.waypointAlert).toBe(false);
+        //A jump over the 20 s of the alert before the turn, to a place inside the lead of 0.63 NM
+        flight.teleport(before(0.6));
+        const alertWithoutTurn: number[] = [];
+        await flight.flyUntil(() => {
+            if (flight.nav.waypointAlert && turnStack(flight) === 0) {
+                alertWithoutTurn.push(flight.t);
+            }
+            return turnStack(flight) > 0;
+        }, {timeout: 10, description: 'the turn at FPB', stepSeconds: 1 / 16});
+        expect(alertWithoutTurn).toEqual([]);
+        await flight.fly(0.5);
+        //The turn, not the sequencing: FPB is still active
+        expect([flight.nav.activeIdent, flight.nav.waypointAlert]).toEqual(['FPB', true]);
+        expect(numbers()).toEqual(['1', '2', '3', '9']);
     });
 });
 

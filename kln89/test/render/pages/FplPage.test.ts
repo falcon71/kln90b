@@ -3346,3 +3346,139 @@ describe('the view of FPL 0 when the cursor goes off (#651)', () => {
         expect(numbers(unit)).toEqual(['11', '12', '13', '20']);
     });
 });
+
+// The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Entry and alert on FPL 0", points 2 to 4,
+// and "Kept view, two more cases"
+describe.each([
+    {active: 'a plan leg', direct: false},
+    {active: 'a Direct To to a waypoint of the plan', direct: true},
+])('the view of FPL 0 at the start of the waypoint alert, $active (#659)', ({direct}) => {
+    /** Starts the alert by the groundspeed, 1 NM before the active waypoint: 20 s at 180 kt; or ends it, at 0 kt */
+    async function setAlert(unit: HeadlessUnit, props: PageProps, on: boolean): Promise<void> {
+        const leg = props.memory.nav.activeWaypoint.getActiveLeg();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', on ? 180 : 0);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.waypointAlert).toBe(on);
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()).toBe(leg); //No sequencing, only the alert
+    }
+
+    /** FPL 0 with nine waypoints and waypoint 2 active, 1 NM ahead, without the alert, and the cursor on the blank end */
+    async function scrolledUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        props.userSettings.getSetting('turnAnticipation').set(false);
+        const south = addUserWaypoint(props, 'ALR1', HOME.lat - 5 / 60, HOME.lon);
+        const near = addUserWaypoint(props, 'ALR2', HOME.lat + 1 / 60, HOME.lon);
+        setFlightplan(props, 0, [south, near, ...TWENTY.slice(1, 8).map(wpt)]);
+        await unit.ticks(CALCULATION);
+        if (direct) {
+            directTo(props, HOME, near);
+        }
+        await showFpl(unit, 0);
+        const active = props.memory.nav.activeWaypoint;
+        expect([active.getActiveFplIdx(), active.isDctNavigation(), props.memory.nav.waypointAlert]).toEqual([1, direct, false]);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+        await cursorOnLabel(unit);
+        await walk(unit, 9);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['10', '7,8,9,10']);
+        return {unit, props};
+    }
+
+    async function crsr(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+
+    it('with the cursor off a scrolled page goes back to the active waypoint', async () => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(numbers(unit)).toEqual(['7', '8', '9', '10']);
+        await setAlert(unit, props, true);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor on no row moves; the page goes to the active waypoint when the cursor goes off during the alert', async () => {
+        const {unit, props} = await scrolledUnit();
+        await setAlert(unit, props, true);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['10', '7,8,9,10']);
+        await crsr(unit);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+
+    //A numbered plan has no active leg (the report, A.6)
+    it('a scrolled numbered plan stays', async () => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        setFlightplan(props, 1, TWENTY.map(wpt));
+        await showFpl(unit, 1);
+        await crsr(unit);
+        await walk(unit, 7);
+        await crsr(unit);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['', '4', '5', '20']);
+        await setAlert(unit, props, true);
+        expect(numbers(unit)).toEqual(['', '4', '5', '20']);
+    });
+
+    //"Kept view, two more cases", 2, S3 and S4
+    it('a scroll during the alert stays while the alert goes on, and its end brings the page back to the active waypoint', async () => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        await setAlert(unit, props, true);
+        await cursorOnLabel(unit);
+        await walk(unit, 6);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '9']);
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '9']);
+        await setAlert(unit, props, false);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+
+    //The rule on a scroll with nothing changed since; not read after an alert that ended without a sequencing
+    it('a scroll after the end of the alert stays with the cursor off', async () => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        await setAlert(unit, props, true);
+        await setAlert(unit, props, false);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+        await cursorOnLabel(unit);
+        await walk(unit, 6);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '9']);
+        await crsr(unit);
+        expect(cursorAt(unit)).toBeNull();
+        for (let i = 0; i < 2 * CALCULATION; i++) {
+            expect(numbers(unit)).toEqual(['5', '6', '7', '9']);
+            await unit.ticks();
+        }
+    });
+
+    //S1 and S2
+    it('an alert that starts and ends under the cursor leaves no trace', async () => {
+        const {unit, props} = await scrolledUnit();
+        await setAlert(unit, props, true);
+        await setAlert(unit, props, false);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['10', '7,8,9,10']);
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['7', '8', '9', '10']);
+    });
+
+    //S5
+    it('an alert that was on when the cursor came on and ended under it sends the page to the active waypoint when the cursor goes off', async () => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        await setAlert(unit, props, true);
+        await cursorOnLabel(unit);
+        await walk(unit, 9);
+        await setAlert(unit, props, false);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['10', '7,8,9,10']);
+        await crsr(unit);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+});

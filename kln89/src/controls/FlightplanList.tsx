@@ -152,9 +152,10 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   rests on, as it was when the page last showed with the cursor off the list (`seen`), and compares it in the display
  *   ticks with the cursor off, never with the cursor on. A difference brings the view that follows the active leg back, also
  *   where the cursor scrolled after the change: another active leg (its instance), another number of the active waypoint,
- *   as an edit in front of it gives it, or no active row any more (#633), or a Direct To that starts or
- *   ends. So a change that is undone while the cursor is on leaves no trace, and a scroll or an edit
- *   behind the active waypoint ends nothing. The rule is the reading of the trainer's runs, not a reading itself.
+ *   as an edit in front of it gives it, or no active row any more (#633), a Direct To that starts or ends, and the
+ *   waypoint alert that goes on or off (#659). So a change that is undone while the cursor is on leaves no trace (read in
+ *   the trainer for the alert only), and a scroll or an edit behind the active waypoint ends nothing. The rule is an
+ *   interpretation of the trainer's runs.
  * - **`Delete FPL?`** (the trainer, 2026-12-28; #648): under the page's question the rows start at the plan's first item,
  *   also with a leg active or a Direct To to waypoint 1, and a scrolled view is given up: once the question is gone, the
  *   view is the one of a page newly shown.
@@ -229,10 +230,11 @@ export class FlightplanList implements MultiStopField {
      * updated in place: the active leg, whether it is a Direct To, and the index of the active waypoint the page marks, -1 for
      * none (getFplPageActiveIdx). An edit in front of the active waypoint changes the index (the trainer, 2026-12-28). It
      * is -1 when a plan shrinks to the target of a Direct To (#633), and when the target of a Direct To is deleted from a plan
-     * of any length (the trainer, 2026-12-27, 2 runs, and one without the deletion, which kept the scrolled view).
+     * of any length (the trainer, 2026-12-27, 2 runs, and one without the deletion, which kept the scrolled view). The waypoint
+     * alert, which is on during a turn too, ends the kept view by its start as by its end (the trainer, 2026-12-28; #659)
      */
-    private readonly seen: { leg: KLNFlightplanLeg | null, directTo: boolean, activeIdx: number } =
-        {leg: null, directTo: false, activeIdx: -1};
+    private readonly seen: { leg: KLNFlightplanLeg | null, directTo: boolean, activeIdx: number, alert: boolean } =
+        {leg: null, directTo: false, activeIdx: -1, alert: false};
     /** Whether the page asks `Delete FPL?`, under which the view starts at the plan's first item (setDeleteQuestion) */
     private deleteQuestion = false;
     /** The cursor's stop: LABEL, or a position of the sequence */
@@ -709,14 +711,17 @@ export class FlightplanList implements MultiStopField {
     /** Whether FPL 0 differs from what `seen` holds; updates it. Called with the cursor off the list */
     private seenChanged(): boolean {
         const seen = this.seen;
-        const active = this.props.memory.nav.activeWaypoint;
+        const nav = this.props.memory.nav;
+        const active = nav.activeWaypoint;
         const leg = active.getActiveLeg();
         const directTo = active.isDctNavigation();
         const activeIdx = active.getFplPageActiveIdx();
-        const changed = leg !== seen.leg || directTo !== seen.directTo || activeIdx !== seen.activeIdx;
+        const alert = nav.waypointAlert;
+        const changed = leg !== seen.leg || directTo !== seen.directTo || activeIdx !== seen.activeIdx || alert !== seen.alert;
         seen.leg = leg;
         seen.directTo = directTo;
         seen.activeIdx = activeIdx;
+        seen.alert = alert;
         return changed;
     }
 
