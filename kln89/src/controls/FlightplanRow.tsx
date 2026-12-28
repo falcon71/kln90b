@@ -15,7 +15,10 @@ export interface FlightplanRowContent {
     kind: FlightplanRowKind;
     /** Cell 7: a blank, a leg symbol or the active arrow; on a header row too */
     symbol: string;
-    /** Whether cell 7 goes dark on the dark tick: the active arrow during the waypoint alert (3-35, 4-10) */
+    /**
+     * Whether cell 7 goes dark on the dark tick: the active arrow and the symbol of the to waypoint during the waypoint
+     * alert (3-35, 4-10; #658)
+     */
     symbolFlashes: boolean;
     /** The waypoint's number, 1 for the first; null for a row with nothing */
     number: number | null;

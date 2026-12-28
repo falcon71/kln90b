@@ -118,6 +118,11 @@ describe('FlightplanArrow (characterization)', () => {
         expect(arrow(1.5, navState(2, true)).text).toBe(' ');
     });
 
+    // 4-8 speaks of the arrow in front of the active waypoint; the KLN 89 trainer, 2026-12-28, kept the shaft lit (#658)
+    it('characterization: the shaft on a procedure header row stays steady during waypoint alerting (#658)', () => {
+        expect(arrowCycle(1.5, navState(2, false, true))).toEqual(Array(4).fill({text: 'Â', mask: '.'}));
+    });
+
     // #322: during a NAV flag no arrow is drawn in front of the Direct To target either (4-7 names the leg symbol)
     it('draws no Direct To arrow while the navigation is flagged (characterization, #322)', () => {
         expect(arrow(1, navState(1, true, false, null)).text).toBe(' ');

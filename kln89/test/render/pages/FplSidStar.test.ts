@@ -549,14 +549,19 @@ describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s
 });
 
 describe('the STAR\'s first waypoint active with the cursor off (#239 for every header, design 8.1)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
     /** Cell 7 of the page area's rows */
     const cell7 = (unit: HeadlessUnit): string[] => pageRows(unit).map(row => row.charAt(0));
 
-    /** `KUGN BAE [TRUDO1 01L] KMKE`, the leg from BAE to the STAR's TRUDO active, FPL 0 shown */
-    async function legIntoStarUnit() {
+    /** `KUGN BAE [TRUDO1 01L] KMKE`, `milesBefore` NM before TRUDO on the active leg from BAE to it, FPL 0 shown */
+    async function legIntoStarUnit(milesBefore = 10) {
         const world = sidStarWorld();
-        const position = pointBefore(at(world.bae), at(world.trudo), 10);
+        const position = pointBefore(at(world.bae), at(world.trudo), milesBefore);
         const {unit, props} = await worldUnit(world, {position});
+        props.userSettings.getSetting('turnAnticipation').set(false); //The alert from 36 s before TRUDO (4-10)
         setFlightplan(props, 0, [world.kugn, world.bae, world.kmke]);
         insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
         await unit.ticks(2 * CALCULATION);
@@ -653,6 +658,29 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
         await walkTo(unit, '1', -1);
         await walkTo(unit, 'CHANGE STAR?');
         await prompts(2, [' ', LEG_FROM, LEG_BAR, ' ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //"Cell 7 of a header", point 7, and "Entry and alert on FPL 0", point 5
+    it('during the waypoint alert the middle piece stays lit and the symbol of the to waypoint flashes, the cursor on the header too (#658)', async () => {
+        const {unit, props, world} = await legIntoStarUnit(1.5);
+        //0.5 NM on along the leg, which gives the receiver the track: 1 NM before TRUDO at 180 kt, 20 s to go
+        const next = pointBefore(at(world.bae), at(world.trudo), 1);
+        moveAircraft(next.lat, next.lon);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        let looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.charAt(7))).toEqual([LEG_BAR, LEG_TO, ' ', ' ']);
+        expect(looks.dark.map(row => row.charAt(7))).toEqual(['.', 'B', '.', '.']);
+
+        await press(unit, 'crsr');
+        await walkTo(unit, '2', -1);
+        await walkTo(unit, 'CHANGE STAR?');
+        looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.charAt(7))).toEqual([LEG_FROM, LEG_BAR, LEG_TO, ' ']);
+        expect(looks.dark.map(row => row.charAt(7))).toEqual(['.', '.', 'B', '.']);
+        expect(looks.dark[1].substring(7)).toBe(PROMPT_DARK);
         expect(unit.errors).toEqual([]);
     });
 

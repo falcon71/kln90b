@@ -3116,16 +3116,14 @@ plan edited while it shows drops the entry, and a two-digit number stands right-
 nothing active shows `No Active` / `Waypoint`, a scan shows ACT 1 of the waypoint scanned to, an ACT page shown with
 nothing active switches to the active waypoint once there is one, and VOR 2 and NDB 2 show the frequency in the ACT
 row; the default of the Direct To page from the active waypoint keeps its plan index (#493), a typed ident flies the
-first copy in FPL 0, and a stale index flies the waypoint by facility; only the arrow flashes on FPL 0 during the
-alert, the leg symbols stay lit; SET 4's select underlines eight cells in both states; NAV 1's from cells stay blank
-on a plan leg without a from waypoint; the course message at a turn is posted in the calculation that marks the leg
-change, with the new leg's DTK.
+first copy in FPL 0, and a stale index flies the waypoint by facility; SET 4's select underlines eight
+cells in both states; NAV 1's from cells stay blank on a plan leg without a from waypoint; the course message at a turn
+is posted in the calculation that marks the leg change, with the new leg's DTK.
 
-**No source: open trainer questions of sessions 10 and 11.** Worth a look when the trainer is at hand: whether the
-leg-to glyph of a plan leg flashes on FPL 0 during the waypoint alert (left open by the maintainer, 2026-12-08; 4-10
-speaks of "the arrow"; the unit flashes
-only a Direct To's arrow, `FlightplanList.tsx`); whether a full FPL 0 refuses or asks to make room during a Direct To
-to a later plan waypoint (the check of 2026-12-07 tried a Direct To to waypoint 1 and one off the plan only); and the
+**No source: open trainer questions of sessions 10 and 11.** Worth a look when the trainer is at hand (whether the
+leg-to glyph of a plan leg flashes on FPL 0 during the waypoint alert was one of them until 2026-12-28: it does, #658):
+whether a full FPL 0 refuses or asks to make room during a Direct To to a later plan waypoint (the check of 2026-12-07
+tried a Direct To to waypoint 1 and one off the plan only); and the
 underline of the delete question on a numbered plan, which the check once saw over cells 7 to 21 (`Del A     ?  122`)
 where every other reading and the unit have cells 7 to 17.
 

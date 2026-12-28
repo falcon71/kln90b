@@ -2552,7 +2552,7 @@ describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)'
         }
     });
 
-    it('the arrow on FPL 0 is lit on every tick without the alert, and the leg symbols never flash', async () => {
+    it('the arrow and the leg symbols on FPL 0 are lit on every tick without the alert', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
         directTo(props, HOME, wpt('ZNEAR'));
@@ -2562,13 +2562,67 @@ describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)'
         expect(looks.text[1].substring(7, 16)).toBe(`${ARROW} 3:ZNEAR`);
         expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
 
-        //A plan leg during the alert (stubbed): the leg-to symbol stays lit
         props.memory.nav.activeWaypoint.cancelDirectTo();
         await unit.ticks(CALCULATION);
-        Object.defineProperty(props.memory.nav, 'waypointAlert', {get: () => true, set: () => undefined, configurable: true});
+        expect(props.memory.nav.waypointAlert).toBe(false);
         looks = await flashLooks(unit);
         expect(looks.text[1].substring(7, 8)).toBe(LEG_TO);
         expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
+    });
+
+    // The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header", point 7, and
+    // "Entry and alert on FPL 0", point 5
+    describe('the symbol of the to waypoint during the alert (#658)', () => {
+        /** FPL 0 with the leg 1 to 2 or a Direct To to 2 active, 1 NM before waypoint 2 at 180 kt: 20 s to go, within the alert */
+        async function alertUnit(direct = false): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const {unit, props} = await poweredUnit({facilities: testDatabase()});
+            props.userSettings.getSetting('turnAnticipation').set(false);
+            const south = addUserWaypoint(props, 'ALR1', HOME.lat - 5 / 60, HOME.lon);
+            const near = addUserWaypoint(props, 'ALR2', HOME.lat + 1 / 60, HOME.lon);
+            setFlightplan(props, 0, [south, near, wpt('ZNEAR'), wpt('ZZAA')]);
+            await unit.ticks(CALCULATION);
+            if (direct) {
+                directTo(props, HOME, near);
+            }
+            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+            await showFpl(unit, 0);
+            await unit.ticks(2 * CALCULATION);
+            const active = props.memory.nav.activeWaypoint;
+            expect([active.getActiveFplIdx(), active.isDctNavigation(), props.memory.nav.waypointAlert]).toEqual([1, direct, true]);
+            expect(heads(unit)).toEqual([`${direct ? ' ' : LEG_FROM} 1:ALR1 `, `${direct ? ARROW : LEG_TO} 2:ALR2 `, '  3:ZNEAR', '  4:ZZAA ']);
+            return {unit, props};
+        }
+
+        it('is dark on the dark tick, the from symbol and the other rows lit', async () => {
+            const {unit} = await alertUnit();
+            const looks = await flashLooks(unit);
+            const LIT = '.'.repeat(16);
+            expect(looks.lit.map(row => row.substring(7))).toEqual([LIT, LIT, LIT, LIT]);
+            expect(looks.dark.map(row => row.substring(7))).toEqual([LIT, 'B...............', LIT, LIT]);
+        });
+
+        it.each([['leg-to', false], ['the arrow of a Direct To', true]])('%s flashes with the cursor on another row and on its own', async (_name, direct) => {
+            const {unit} = await alertUnit(direct);
+            await cursorOnWaypoint(unit, 3);
+            let looks = await flashLooks(unit);
+            expect(looks.dark.map(row => row.substring(7, 12))).toEqual(['.....', 'B....', '....u', '.....']);
+            await walk(unit, -1);
+            expect(cursorAt(unit)).toBe('2');
+            looks = await flashLooks(unit);
+            expect(looks.lit[1].substring(7)).toBe('....UUUUU.......');
+            expect(looks.dark[1].substring(7)).toBe('B...uuuuu.......');
+        });
+
+        //The alert is on until the turn's end (stubbed)
+        it('flashes beside the new to waypoint after the sequencing in a turn', async () => {
+            const {unit, props} = await alertUnit();
+            Object.defineProperty(props.memory.nav, 'waypointAlert', {get: () => true, set: () => undefined, configurable: true});
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+            await unit.ticks();
+            const looks = await flashLooks(unit);
+            expect(looks.text.map(row => row.substring(7, 16))).toEqual(['  1:ALR1 ', `${LEG_FROM} 2:ALR2 `, `${LEG_TO} 3:ZNEAR`, '  4:ZZAA ']);
+            expect(looks.dark.map(row => row.substring(7, 8))).toEqual(['.', '.', 'B', '.']);
+        });
     });
 });
 

@@ -138,8 +138,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   between them, wherever the page shows it and whatever the cursor is on (the trainer, 2026-12-28; #655); during a
  *   Direct To to a waypoint of the plan the active arrow on its row and no leg symbol (4-8, 4-12). While an entry is
  *   open, no row has a symbol, the arrow gone too (the trainer, 2026-12-28; #657); `Del XXXXX ?` leaves those of the other
- *   rows (a call). The arrow flashes during the waypoint alert, dark on the dark tick, as NAV 1's (3-35, 4-10: on the
- *   FPL 0 page; design of session 10, section 11.4); the leg symbols stay lit (a call: the guide speaks of the arrow only).
+ *   rows (a call). The arrow and `leg-to` flash during the waypoint alert, dark on the dark tick, as NAV 1's arrow (3-35,
+ *   4-10: on the FPL 0 page), wherever the cursor is; `leg-from` and `leg-bar` stay lit (the trainer, 2026-12-28; #658).
+ *   The alert is on during a turn too, so that the flashing goes on beside the new to waypoint.
  * - **The column's label** is a cursor stop, with the look of a data field: the name goes dark on the dark tick, the
  *   underline and the `>` stay lit (the trainer, Q2 and Follow-up 1). CLR there steps the choice, wrapping (4-13; Q5);
  *   the inner knob does nothing, except on the ETA, where it steps the zone of SET 2 and the label follows (Follow-up 2).
@@ -633,7 +634,7 @@ export class FlightplanList implements MultiStopField {
                 content.question = this.question && onRow && idx === cursorValue;
                 content.move = this.moveLeg !== null && legs[idx] === this.moveLeg;
             }
-            content.symbolFlashes = alert && content.symbol === ACTIVE_ARROW;
+            content.symbolFlashes = alert && (content.symbol === ACTIVE_ARROW || content.symbol === LEG_TO);
             //The header's row cannot hold the label (the trainer, 2026-12-10, q5-fpl0-or4 and q5-fpl0-rnav05)
             const labelLine = line === offset && !isHeader(idx);
             content.label = labelLine ? label : null;
