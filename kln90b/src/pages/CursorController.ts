@@ -26,6 +26,12 @@ export interface Field extends CursorHandler, UiElement {
 
     readonly isReadonly: boolean;
 
+    /**
+     * True while the field, read-only, keeps a cursor that is on it. It is no stop for a cursor that comes to it. Left out,
+     * a field that turns read-only loses the cursor (#217)
+     */
+    readonly keepsCursorWhenReadonly?: boolean;
+
     isEnterAccepted(): boolean;
 
     isClearAccepted(): boolean;
@@ -58,7 +64,7 @@ export class CursorController implements CursorHandler {
     private startFieldIsLast: boolean = false;
     private startFieldProvider: () => Field | null = () => null;
     /**
-     * The field this controller focused last. It can turn read-only under the cursor (#217)
+     * The field this controller focused last. It can turn read-only under the cursor (#217), and may keep it then (#675)
      */
     private focusedField: Field | null = null;
 
@@ -83,7 +89,7 @@ export class CursorController implements CursorHandler {
         const fields = this.getFields();
         if (fields[this.cursorField] !== this.focusedField) {
             //Fields can turn read-only while the cursor is on: the date and time at the first fix (3-53), the magnetic
-            //variation inside the area (5-44) (#217)
+            //variation inside the area (5-44) (#217). A field that keeps the cursor then is still in the list (#675)
             const index = this.focusedField === null ? -1 : fields.indexOf(this.focusedField);
             if (index !== -1) {
                 //A field before the cursor changed, the cursor stays on its field
@@ -347,9 +353,14 @@ export class CursorController implements CursorHandler {
         return this.getCurrentFocusedField()?.isEntered ?? false;
     }
 
+    /**
+     * The stops of the cursor in page order. A read-only field that keeps the cursor is one as long as the cursor is on it,
+     * so the outer knob leaves it for the field next to it and does not find it on the way back (the KLN 89 trainer,
+     * 2026-12-28; the maintainer, 2026-12-28; #675)
+     */
     private getFields(): Field[] {
         // @ts-ignore
-        return this.children.getallFlat().filter(c => isField(c) && !(c as Field).isReadonly);
+        return this.children.getallFlat().filter(c => isField(c) && (!c.isReadonly || (c === this.focusedField && c.keepsCursorWhenReadonly)));
     }
 
     public keyboard(key: string): boolean {

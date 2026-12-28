@@ -2186,6 +2186,12 @@ read as V2 whatever `userDataFormat` says.
   shared instance for pages without fields. Built with `new CursorController(this.children)`.
 - Fields are obtained by `children.getallFlat().filter(isField && !isReadonly)` and **recomputed on every call**.
   Toggling `isReadonly` (or `setVisible` on a `Button`) therefore adds or removes a field live.
+- A field that turns read-only under the cursor loses it to the field that takes its position (#217). A field with
+  `keepsCursorWhenReadonly` keeps it: it stays in the list only while the cursor is on it, so the outer knob goes to the
+  field next to it as before and does not come back. The OBS course (`ObsDtkElement` on NAV 3 and Super NAV 5, MOD 2) sets
+  it when the unit begins to read the course from the indicator; the inner knob is then taken and changes nothing. When
+  OBS mode ends, or field 2 of Super NAV 5 hides the course (#500), the cursor moves on (the KLN 89 trainer, 2026-12-28;
+  the maintainer, 2026-12-28; #675).
 - **Cursor order = depth-first insertion order of the children map.** Declaring children in a different order changes
   the CRSR sequence. Nested sub-page children (e.g. `Apt2Page.dbPage/userPage`) are included.
 - `toggleCursor()` returns false when there are no fields, while `setCursorActive(true)` throws then. A page that turns
@@ -2205,7 +2211,8 @@ read as V2 whatever `userDataFormat` says.
 - `refreshChildren(children)` must be called when the child *instance set* changes (dynamic lists). `isEnterAccepted()`
   drives the blinking `ent` in the status line.
 - `Field` interface = `CursorHandler` (`outerLeft/outerRight/innerLeft/innerRight/enter/clear/keyboard(key)`) +
-  `UiElement` + `isFocused`, `isEntered`, `isReadonly`, `isEnterAccepted()`, `isClearAccepted()`, `setFocused()`.
+  `UiElement` + `isFocused`, `isEntered`, `isReadonly`, `isEnterAccepted()`, `isClearAccepted()`, `setFocused()` and
+  the optional `keepsCursorWhenReadonly`.
 - **Duck typing:** `isField(el)` is `"isReadonly" in el`. Similar checks: `isListItem` (`"isItemFocused" in el`),
   `isWapointPage` (`"facility" in page`), `isCustomPageTreeController` (`"pageTreeController" in page`). Adding a
   property with one of these names to an unrelated class changes routing.

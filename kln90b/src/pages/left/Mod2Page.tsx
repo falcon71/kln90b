@@ -120,12 +120,25 @@ class ModObsElement implements Field {
         return Promise.resolve(EnterResult.Not_Handled);
     }
 
+    /**
+     * A cursor on the course stays when the unit begins to read it from the indicator (the KLN 89 trainer, 2026-12-28; the
+     * maintainer, 2026-12-28; #675), but not when OBS mode ends
+     */
+    public get keepsCursorWhenReadonly(): boolean {
+        return this.modeController.isObsModeActive();
+    }
+
     public innerLeft(): boolean {
-        this.modeController.stepObs(-1);
+        if (this.canObsBeEntered()) { //A course read from the indicator takes the knob and does not change (#675)
+            this.modeController.stepObs(-1);
+        }
         return true;
     }
 
     public innerRight(): boolean {
+        if (!this.canObsBeEntered()) {
+            return true;
+        }
         this.modeController.stepObs(1);
         return false;
     }

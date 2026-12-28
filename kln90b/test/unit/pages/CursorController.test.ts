@@ -67,6 +67,10 @@ class FakeField implements Field {
     }
 }
 
+class KeepingField extends FakeField {
+    public keepsCursorWhenReadonly = true;
+}
+
 /** A text or container element without isReadonly: not a field */
 class Box implements UiElement {
     constructor(public readonly children: UIElementChildren<any> = NO_CHILDREN) {
@@ -439,6 +443,131 @@ describe('CursorController when fields turn read-only (3-53, #217)', () => {
         expect(cc.isEnterAccepted()).toBe(true);
         expect(cc.innerRight()).toBe(true);
         expect(all[2].events).toEqual(['innerRight']);
+    });
+});
+
+// The OBS course under the cursor, once the unit reads it from the indicator (the KLN 89 trainer, 2026-12-28; the maintainer,
+// 2026-12-28): the cursor stays, and leaves the field as if it were still one, but does not come back
+describe('CursorController with a field that keeps the cursor when it turns read-only (#675)', () => {
+    /** Three fields, the cursor on the one at `at`, which has turned read-only and keeps it */
+    function onKeptField(at: number) {
+        const all = [new KeepingField('a'), new KeepingField('b'), new KeepingField('c')];
+        const changes: boolean[] = [];
+        const cc = new CursorController(children({a: all[0], b: all[1], c: all[2]}), active => changes.push(active));
+        cc.setCursorActive(true);
+        for (let i = 0; i < at; i++) {
+            cc.outerRight();
+        }
+        all[at].isReadonly = true;
+        cc.isEnterAccepted(); // what the status line asks on every display tick (StatusLine.tick)
+        return {all, cc, changes};
+    }
+
+    it('keeps the cursor on the field, which gets the inner knob', () => {
+        const {all, cc, changes} = onKeptField(1);
+
+        expect(focused(cc, all)).toBe('b');
+        expect(cc.cursorField).toBe(1);
+        expect(cc.innerLeft()).toBe(true);
+        expect(cc.innerRight()).toBe(true);
+        expect(all[1].events).toEqual(['innerLeft', 'innerRight']);
+        expect(changes).toEqual([true]);
+    });
+
+    it.each([
+        ['right', 'c', 'a'],
+        ['left', 'a', 'c'],
+    ] as const)('moves to the neighbor with the outer knob %s and passes the field on the way back', (dir, neighbor, opposite) => {
+        const {all, cc} = onKeptField(1);
+        const turn = (d: 'left' | 'right') => d === 'right' ? cc.outerRight() : cc.outerLeft();
+
+        expect(turn(dir)).toBe(true);
+        expect(focused(cc, all)).toBe(neighbor);
+        expect(turn(dir === 'right' ? 'left' : 'right')).toBe(true);
+        expect(focused(cc, all)).toBe(opposite);
+    });
+
+    it.each([
+        ['the first', 0, 'left', 'right', 'b'],
+        ['the last', 2, 'right', 'left', 'b'],
+    ] as const)('stops on it at the end of the page when it is %s field (#218)', (_name, at, outward, inward, next) => {
+        const {all, cc} = onKeptField(at);
+        const turn = (d: 'left' | 'right') => d === 'right' ? cc.outerRight() : cc.outerLeft();
+
+        expect(turn(outward)).toBe(true);
+        expect(focused(cc, all)).toBe(['a', 'b', 'c'][at]);
+        turn(inward);
+        expect(focused(cc, all)).toBe(next);
+        turn(outward);
+        expect(focused(cc, all)).toBe(next); // The page ends here now
+    });
+
+    it('keeps the cursor on it as the only field, until CRSR turns it off, and has no cursor then', () => {
+        const only = new KeepingField('only');
+        const cc = new CursorController(children({only}));
+        cc.toggleCursor();
+        only.isReadonly = true;
+
+        cc.outerRight();
+        cc.outerLeft();
+        expect(focused(cc, [only])).toBe('only');
+        expect(cc.toggleCursor()).toBe(true);
+        expect(cc.cursorActive).toBe(false);
+        expect(only.isFocused).toBe(false);
+        expect(cc.toggleCursor()).toBe(false);
+        expect(cc.cursorActive).toBe(false);
+    });
+
+    it('does not start the cursor on it', () => {
+        const {all, cc} = onKeptField(0);
+        cc.setCursorActive(false);
+
+        cc.setCursorActive(true);
+
+        expect(focused(cc, all)).toBe('b');
+    });
+
+    it('moves the cursor on once the field no longer keeps it', () => {
+        const {all, cc} = onKeptField(1);
+        all[1].keepsCursorWhenReadonly = false;
+
+        cc.isEnterAccepted();
+
+        expect(focused(cc, all)).toBe('c');
+    });
+
+    it('stays on the field when it can be edited again, and it is a stop again for a cursor that left it', () => {
+        const {all, cc} = onKeptField(1);
+        all[1].isReadonly = false;
+        expect(focused(cc, all)).toBe('b');
+
+        all[1].isReadonly = true;
+        cc.outerRight();
+        all[1].isReadonly = false;
+        cc.outerLeft();
+        expect(focused(cc, all)).toBe('b');
+    });
+
+    // The index of a page (focusIndex, the kept cursorField) counts the fields as before
+    it('keeps the positions of the other fields while the cursor is on it', () => {
+        const {all, cc} = onKeptField(1);
+        cc.refocus();
+        expect(focused(cc, all)).toBe('b');
+
+        cc.focusIndex(2);
+        expect(focused(cc, all)).toBe('c');
+    });
+
+    it('leaves the cursor on it when a field in front of it turns read-only', () => {
+        const {all, cc} = onKeptField(1);
+        all[0].keepsCursorWhenReadonly = false;
+        all[0].isReadonly = true;
+
+        cc.isEnterAccepted();
+
+        expect(focused(cc, all)).toBe('b');
+        cc.outerRight();
+        expect(focused(cc, all)).toBe('c');
     });
 });
 

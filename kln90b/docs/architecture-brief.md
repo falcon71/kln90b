@@ -102,4 +102,5 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
     - Knob, CLR and cursor handlers return `boolean` (handled or not). ENT returns `EnterResult`.
     - A pushed page that does not handle a knob is popped and the event is dispatched again (KLN 89 trainer behaviour).
     - `CursorController` finds fields in the order the children are declared. It uses duck typing:
-      `"isReadonly" in el` marks a field.
+      `"isReadonly" in el` marks a field. A read-only field is no stop; the OBS course alone keeps a cursor that is on it
+      when the indicator supplies it (`keepsCursorWhenReadonly`, #675).

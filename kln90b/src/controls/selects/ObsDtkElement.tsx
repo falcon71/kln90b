@@ -43,6 +43,14 @@ export class ObsDtkElement implements Field {
         return !this.canObsBeEntered() || !this.shownInPlace();
     }
 
+    /**
+     * A cursor on the course stays when the unit begins to read it from the indicator (the KLN 89 trainer, 2026-12-28; the
+     * maintainer, 2026-12-28; #675), but not when OBS mode ends or the host hides the course (#500)
+     */
+    public get keepsCursorWhenReadonly(): boolean {
+        return this.modeController.isObsModeActive() && this.shownInPlace();
+    }
+
     public clear(): boolean {
         return false;
     }
@@ -52,12 +60,18 @@ export class ObsDtkElement implements Field {
     }
 
     public innerLeft(): boolean {
-        this.modeController.stepObs(-1);
-        return true;
+        return this.step(-1);
     }
 
     public innerRight(): boolean {
-        this.modeController.stepObs(1);
+        return this.step(1);
+    }
+
+    /** The knob is taken on a course read from the indicator too, and changes nothing there (#675) */
+    private step(clicks: 1 | -1): boolean {
+        if (this.canObsBeEntered()) {
+            this.modeController.stepObs(clicks);
+        }
         return true;
     }
 
