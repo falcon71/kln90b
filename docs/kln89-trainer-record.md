@@ -3254,4 +3254,63 @@ and the STAR with KMKE. 1 run each.)
   nothing scrolls.
 - **A deletion keeps the top row** (high): rows 3, 4, 5, `6:_____`, waypoint 5 deleted: 3, 4, `5:_____` and an empty row, also after the cursor went off and on.
 - **`Delete FPL?` gives up a scrolled view** (high): rows 1, 2 and 5 under the question, and 1, 2, 3, 5 after CLR.
-- Outcome: filed as #644 to #648 for the KLN 89. The numbered plans were not looked at.
+- Outcome: filed as #644 to #648 for the KLN 89. The numbered plans were not looked at then; the next block has them.
+
+**2026-12-28, the window of the flight plan pages (#644 to #648)** (an agent check on the local KLN 89 trainer with hidden instances at speed 5,
+text and cursor marks read from the text buffer; the data bases differ from the original only in the STARs and the SID of KAUW. Numbered plans
+included. The rows and the run counts are in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md).)
+- **A deletion keeps the index of the top row** (high), also by `DELETE STAR?` and on a numbered plan. The cursor stays on the deleted place,
+  after `DELETE STAR?` on the waypoint behind the STAR. A gap of one waypoint before the last one closes by itself with the deletion; a larger
+  one stays (`3 / 4 / [5:STE] / 8:DLL`). Deleting on from the end can leave the blank row alone on the top row.
+- **An append shows the next blank row under the entry** (high), on a numbered plan too, and the row goes as soon as the entry makes the 20th en
+  route waypoint. This was seen only with a STAR in the plan; on a plain plan that row is out of view. In the bottom row the entry stands alone. After the second ENT the cursor is on the row behind the entry, with a scroll of one
+  row where that takes it.
+- **The cursor goes onto the last waypoint in the bottom row without a scroll** (high), on a plan of 5 and of 20 waypoints; the inner knob there
+  draws the entry in the bottom row, also without a scroll.
+- **Under `Delete FPL?` the rows start at waypoint 1 and the last waypoint is in the bottom row** (high), with an active leg too. Dropped by CLR,
+  CRSR or a knob, the page is drawn as if newly shown; leaving the page instead ends in that view too. The leg 11-12 of 20 is 1 run.
+- **During a Direct To to waypoint 1 there is no empty row under the question** (high, 2 runs each): the label stands beside waypoint 1, the
+  arrow shows, and the empty row is back after it. A plan that starts with a STAR has its header on the top row during a Direct To to the
+  STAR's first waypoint, without an empty row.
+- **CRSR with a header on the top row lands on the header and nothing scrolls** (high): STAR, approach and SID. Counter-clockwise the waypoint
+  above scrolls in and takes the cursor; only a STAR with nothing in front brings the empty row and the label. With `*NO WPT SEQ` on the top row
+  CRSR lands on the label beside it.
+- **The cursor going off leaves the view, or the view goes to the active leg** (high on the readings): the row in front of the active waypoint
+  on top, but no further down than what puts the last waypoint in the bottom row. It left the view where nothing had changed and went to the
+  leg after the plan was built under the cursor. What decides between the two is in the block on cell 7 below.
+- **A later reading of that view** (high; the report's "Cursor off, addition"): the limit holds with a procedure's header in front of the active
+  waypoint too, by a leg and by a Direct To. The row in front of the active waypoint can be the fence `*NO WPT SEQ`, which then takes the top
+  row. A header between the from and the to waypoint has the middle piece of the leg symbol in cell 7. No approach of the trainer's data ends
+  at its MAP, so that plan was not seen.
+- The report proposes a rule for the top row. It is an interpretation of these readings, not a reading.
+- Not settled: `DELETE APPR?` and `DELETE SID?` were not run; how the active leg anchors the view in a plan with more than one procedure.
+  Whether the cursor going off reacts to a changed leg or to any recalculation is answered by the next block, on cell 7.
+- Outcome: #644 to #648 confirmed. #650 (the view on the active leg) and #651 (the view when the cursor goes off) filed for the KLN 89,
+  as were #655 (the middle piece of the leg symbol) and #656 (the fence as the row in front).
+
+**2026-12-28, the symbols in cell 7 of FPL 0 and the view during the alert (#655 to #659)** (an agent check on the local KLN 89 trainer;
+cell 7 read as character codes of the text buffer and the flashing from its attribute, repeatedly in each state; the alert runs flown at
+150 kt, speed 5. The rows and the run counts are in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header" and
+"Entry and alert on FPL 0".)
+- **A header between the from and the to waypoint has the middle piece of the leg symbol** (high), an approach's also while it reads
+  `CHANGE APPR?`; behind a STAR, the STAR's own header has nothing. **The cursor changes no symbol.**
+- **An open entry removes every symbol, the arrow of a Direct To too** (high, 1 run of the entries in front of waypoints and at the blank
+  row); CLR brings them back.
+- **In the alert the to symbol and the arrow flash; the from symbol and the middle piece do not** (high), wherever the cursor is.
+- **The fence `*NO WPT SEQ` really is the row in front** (high on the anchor; the deciding reading, four waypoints behind the fence, is 1 run):
+  a Direct To the missed approach's holding point puts the fence on the top row, also where the limit would allow a lower one.
+- **The start of the alert sets the view anew** (high), and so does a turn that starts without an alert before it: with the cursor off at
+  once. With the cursor on the rows do not move; cursor off during the alert goes to the active waypoint.
+- **The end of the alert sets it too** (high; the report's "Kept view, two more cases", as for the next two bullets): a view scrolled during an
+  alert that was on the page with the cursor off goes to the leg when the alert ends, with no sequencing (5 runs), or with the cursor on at
+  that moment, at the next cursor off (2 runs).
+- **An alert that starts and ends while the cursor is on leaves no trace** (high, 5 runs): the scrolled rows stay at cursor off.
+- **An edit that gives the active waypoint another number counts** (high): after an entry in front of waypoint 1 during a Direct To to it, the
+  empty row stays while the cursor is on (4 runs) and is gone with the cursor off (2 runs).
+- Interpretation of the readings above: the page compares the active waypoint with its number, and the alert, with what they were when it last
+  showed with the cursor off, and sets the view anew only where they differ, at once with the cursor off, else when it goes off.
+- Not read: going from the alert into the turn, a leg that changes and changes back while the cursor is on, and an open entry during an alert.
+  The leg from the missed approach point to the holding point could not be made active.
+- Caveat: some runs showed no reaction to the alert at all, no flashing either, while the guidance state went on. The report takes these for
+  the trainer no longer updating its page, not for the unit's behavior (medium).
+- Outcome: #655 and #656 confirmed. #657 to #659 filed for the KLN 89.
