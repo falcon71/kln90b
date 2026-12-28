@@ -960,3 +960,177 @@ describe('the alert of a waypoint without an anticipated turn counts along the l
         expect(still.state.waypointAlert).toBe(false);
     });
 });
+
+// The KLN 89 trainer, 2026-12-28 (docs/kln89-trainer-record.md): in the first calculation of every leg the alert is off, also where the one of
+// its waypoint is already due. Flown on legs of 1 NM with turns of 0, 5 and 30 degrees
+describe('the waypoint alert pauses in the first calculation of a leg (#623)', () => {
+    interface Calculation {
+        active: string;
+        /** A turn is on the stack */
+        turning: boolean;
+        alert: boolean;
+    }
+
+    /**
+     * Flies SSS, 10 NM, AAA, `leg` NM, BBB, `leg` NM, CCC, 20 NM, DDD along the path of the unit, with turns of `turn` degrees right and left
+     * in turn, from 7 NM after SSS and `late` seconds: every calculation from the first alert until CCC is passed
+     */
+    function flyShortLegs(o: {turn: number, gs: number, late: number, leg?: number, anticipation?: boolean, flyOver?: boolean}): Calculation[] {
+        coreSimEnv().magvar = () => 0;
+        const points: LatLon[] = [W];
+        [10, o.leg ?? 1, o.leg ?? 1, 20].forEach((nm, i) => points.push(pointFrom(points[i], 90 + (i % 2 === 1 ? o.turn : 0), nm)));
+        const nav = fakeNav({...pointFrom(W, 90, 7 + o.late * o.gs / 3600), groundspeed: o.gs, trackTrue: 90, turnAnticipation: o.anticipation ?? true});
+        points.forEach((p, i) => plan(nav).insertLeg(i, {
+            wpt: vor(['SSS', 'AAA', 'BBB', 'CCC', 'DDD'][i], p.lat, p.lon), type: KLNLegType.USER, flyOver: o.flyOver === true && i > 0 && i < 4,
+        }));
+        nav.state.onCourse = true;
+        const log: Calculation[] = [];
+        for (let t = 0; t < 300; t++) {
+            nav.tick();
+            const turning = nav.state.activeWaypoint.turnStack.length > 0;
+            if (log.length > 0 || nav.state.waypointAlert) {
+                log.push({active: active(nav), turning, alert: nav.state.waypointAlert});
+            }
+            if (active(nav) === 'DDD' && !turning) {
+                return log;
+            }
+            const path = nav.state.steeringPath!;
+            nav.gps.trackTrue = path.bearingAt(path.closest(nav.gps.coords, new Float64Array(3)));
+            const pos = pointFrom(nav.gps.coords, nav.gps.trackTrue, o.gs / 3600);
+            nav.move(pos.lat, pos.lon);
+        }
+        throw new Error('flyShortLegs: CCC was never passed');
+    }
+
+    // The fraction of a second moves the calculations against the waypoints
+    const LATE = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+    it.each<[string, {turn: number, gs: number, leg?: number, anticipation?: boolean, flyOver?: boolean}]>([
+        ['straight ahead, 239 kt', {turn: 0, gs: 239}],
+        ['straight ahead, 119 kt, 0.5 NM', {turn: 0, gs: 119, leg: 0.5}],
+        ['a turn of 1 degree', {turn: 1, gs: 239}],
+        ['a turn of 5 degrees', {turn: 5, gs: 239}],
+        ['fly-overs', {turn: 0, gs: 239, flyOver: true}],
+        ['no anticipation, straight ahead', {turn: 0, gs: 239, anticipation: false}],
+        ['no anticipation, straight ahead, 119 kt', {turn: 0, gs: 119, anticipation: false}],
+        ['no anticipation, turns of 30 degrees', {turn: 30, gs: 239, anticipation: false}],
+    ])('for one calculation on each leg: %s', (_name, o) => {
+        for (const late of LATE) {
+            const log = flyShortLegs({...o, late});
+            for (const wpt of ['BBB', 'CCC']) {
+                const start = log.findIndex(c => c.active === wpt && !c.turning);
+                expect(log.map((c, i) => c.active === wpt && !c.alert ? i : -1).filter(i => i >= 0), `${wpt}, ${late} s late`).toEqual([start]);
+            }
+            expect(log.filter(c => c.active === 'AAA' && !c.alert), `AAA, ${late} s late`).toEqual([]);
+        }
+    });
+
+    it('goes on through the turn, whose waypoint is sequenced in it', () => {
+        const log = flyShortLegs({turn: 5, gs: 239, late: 0});
+        const turning = log.filter(c => c.turning);
+        expect(turning.map(c => c.active)).toEqual(expect.arrayContaining(['AAA', 'BBB', 'CCC', 'DDD']));
+        expect(turning.filter(c => !c.alert)).toEqual([]);
+    });
+
+    // Our roll-in, which the trainer does not have, can start the next turn before the turn onto the leg has ended
+    it('does not pause where the next turn begins in the turn onto the leg, which is then never flown by itself', () => {
+        const log = flyShortLegs({turn: 60, gs: 239, late: 0});
+        const bbb = log.filter(c => c.active === 'BBB');
+        expect(bbb.length).toBeGreaterThan(5);
+        expect(bbb.filter(c => !c.turning)).toEqual([]);
+        expect(bbb.filter(c => !c.alert)).toEqual([]);
+    });
+
+    /** Whether the alert is on in the calculation before `done`, in the one that brings it, and in the next */
+    function alertAround(nav: FakeNav, done: () => boolean): boolean[] {
+        let before = nav.state.waypointAlert;
+        flyUntil(nav, () => {
+            if (done()) {
+                return true;
+            }
+            before = nav.state.waypointAlert;
+            return false;
+        });
+        const at = nav.state.waypointAlert;
+        fly(nav);
+        return [before, at, nav.state.waypointAlert];
+    }
+
+    // The trainer always has the pause between two turns; here the second can start in the calculation in which the first ends
+    it('also where the next turn starts in the calculation in which the turn onto the leg ends', () => {
+        const log = flyShortLegs({turn: 5, gs: 180, late: 0, leg: 0.5});
+        const off = log.map((c, i) => c.alert ? -1 : i).filter(i => i >= 0 && log[i].active !== 'DDD');
+        expect(off.filter(i => log[i].turning).length).toBeGreaterThan(0);
+        for (const i of off) {
+            expect(log[i - 1].turning).toBe(true);
+            expect([log[i - 1].alert, log[i + 1].alert]).toEqual([true, true]);
+        }
+    });
+
+    /** Turns the last waypoint of the plan into NNN */
+    const endAtNnn = (nav: FakeNav) => plan(nav).deleteLeg(3);
+
+    // WWW is passed, then the leg to NNN is flown on its course, whose alert is due from the start
+    it.each<[string, Setup, ((nav: FakeNav) => void)?]>([
+        ['at the end of a turn of no size', {along: 0.2, right: -0.1, turn: 30, gs: 45, outbound: 0.15}],
+        ['at a sequencing inside the bisector', {along: 1.5, right: 0.8, turn: 90, outbound: 1.2}],
+        ['at a sequencing beyond the limit of the cross track', {along: 1, right: -4.3, turn: 5, outbound: 0.5}],
+        ['on the last leg', {along: 1, turn: 5, gs: 239, outbound: 0.9}, endAtNnn],
+        ['on the leg to the MAP', {along: 1, turn: 5, gs: 239, outbound: 0.9}, nav => {
+            (plan(nav).getLegs()[2] as {fixType?: KLNFixType}).fixType = KLNFixType.MAP;
+        }],
+    ])('with turn anticipation %s', (_name, o, prepare) => {
+        const nav = setup(o);
+        prepare?.(nav);
+        flyUntil(nav, () => {
+            if (active(nav) === 'NNN' || nav.state.activeWaypoint.ownTurnStarted) {
+                nav.gps.trackTrue = IN + o.turn!;
+            }
+            return active(nav) === 'NNN' && nav.state.activeWaypoint.turnStack.length === 0;
+        }, 120);
+        const at = nav.state.waypointAlert;
+        fly(nav);
+        expect(active(nav)).toBe('NNN');
+        expect([at, nav.state.waypointAlert]).toEqual([false, true]);
+    });
+
+    it('where a turn ends because of its cross track', () => {
+        const nav = setup({along: 1, turn: 5, outbound: 0.5});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const beside = at(0.1, -4.3);
+        nav.move(beside.lat, beside.lon);
+        nav.gps.trackTrue = IN + 5;
+        const alerts: boolean[] = [];
+        for (let t = 0; t < 3; t++) {
+            nav.tick();
+            expect(nav.state.activeWaypoint.turnStack.length > 0).toBe(t === 0);
+            alerts.push(nav.state.waypointAlert);
+        }
+        expect(active(nav)).toBe('NNN');
+        expect(alerts).toEqual([true, false, true]);
+    });
+
+    it('where the bisector sequences without anticipation, before the abeam line', () => {
+        // 0.3 NM inside 90 degrees the bisector lies 9 s before the abeam line, and NNN 21 s of the next leg away
+        const nav = setup({along: 1, right: 0.3, anticipation: false, outbound: 1});
+        const alerts = alertAround(nav, () => active(nav) === 'NNN');
+        expect(alongNow(nav)).toBeGreaterThan(0.2);
+        nav.gps.trackTrue = IN + 90;
+        fly(nav);
+        expect([...alerts.slice(0, 2), nav.state.waypointAlert]).toEqual([true, false, true]);
+    });
+
+    it('where a turn ends because anticipation is switched off', () => {
+        const nav = setup({along: 1, turn: 5, outbound: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        expect(nav.state.waypointAlert).toBe(true);
+        nav.calculator['turnAnticipation'].set(false);
+        const alerts: boolean[] = [];
+        for (let t = 0; t < 3; t++) {
+            fly(nav);
+            expect(active(nav)).toBe('NNN');
+            alerts.push(nav.state.waypointAlert);
+        }
+        expect(alerts).toEqual([false, true, true]);
+    });
+});

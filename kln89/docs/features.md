@@ -72,7 +72,7 @@ also inverted, or deleted; FPL 0 is deleted by `Delete FPL?`. The column beside 
 ETE, the ETA or the DTK on FPL 0, live, and the distance or the DTK on a numbered plan; FPL 0 marks the active leg
 and follows it. The ACT pages show the pages of the active waypoint's type and scan through FPL 0. **The unit flies
 FPL 0:** it activates the nearest leg after an edit, sequences, anticipates the turns unless SET 4 disables it,
-raises the waypoint alert before each turn and the course message at a turn, and NAV 1 shows the active leg from
+raises the waypoint alert before each turn (it pauses for a second where a new leg begins, #623) and the course message at a turn, and NAV 1 shows the active leg from
 waypoint to waypoint. A Direct To to a waypoint of the plan flies the copy the page shows and continues the plan
 after it, and its cancel returns to the plan. While that waypoint is the only one of FPL 0, the FPL 0 page does not mark it
 (#633).

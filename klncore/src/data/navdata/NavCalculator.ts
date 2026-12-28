@@ -111,6 +111,12 @@ export class NavCalculator implements CalcTickable {
     private legChange = false;
 
     /**
+     * Set when the turn onto the active leg has ended in this calculation, or the waypoint before it was sequenced without a turn. The alert is
+     * off in this calculation (#623), also when the waypoint's own turn starts in it. tick() clears it first
+     */
+    private legStarted = false;
+
+    /**
      * Whether the DTK of this calculation is the tangent of a DME arc, for the TO/FROM output (NavOutputs.setToFrom).
      * updateCourse sets it, and it is cleared before each pass, so it is false without a DTK
      */
@@ -134,6 +140,7 @@ export class NavCalculator implements CalcTickable {
         //#434: a leg change is measured against the DTK the previous calculation showed
         const previousDtk = nav.desiredTrack;
         this.legChange = false;
+        this.legStarted = false;
         nav.legChangeDtkDelta = null;
         this.onArc = false;
         if (nav.isSelfTestActive) {
@@ -384,6 +391,15 @@ export class NavCalculator implements CalcTickable {
             nav.waypointAlert = false;
         }
 
+        //#623: in the first calculation of a leg the alert is off, also where the one of its waypoint is already due, so on short legs it pauses
+        //for a second, on the pages and on the light alike. The real unit does that (flown in the KLN 89 trainer with
+        //turns of 0, 5 and 30 degrees, with and without turn anticipation and at fly-overs, 2026-12-28, docs/kln89-trainer-record.md;
+        //KLN 90B 4-8, 4-9, KLN 89 4-9, 4-10). Also when the waypoint's own turn has just started above: the trainer always has the pause
+        //between two turns. There is none where that turn replaced the one onto the leg before its end, which only our roll-in brings about
+        if (this.legStarted) {
+            nav.waypointAlert = false;
+        }
+
         //#407: a turn start or a sequencing shows its new leg in the calculation that made it: ident, distance, bearing,
         //ETE, DTK, XTK and TO/FROM, on the pages and in every output alike (checked in the KLN 89 trainer, 2026-10-27,
         //docs/kln89-trainer-record.md: no lag at any turn start or sequencing, also with turn anticipation off, run a12).
@@ -528,6 +544,7 @@ export class NavCalculator implements CalcTickable {
             } else {
                 this.lastTurnStackDistance = null;
                 activeWaypoint.onTurnEnded();
+                this.legStarted = true;
             }
         } else {
             this.lastTurnStackDistance = distFromCurrent;
@@ -750,6 +767,7 @@ export class NavCalculator implements CalcTickable {
         if (!this.turnAnticipation.get() || Math.abs(this.navState.xtkToActive ?? 0) > this.turnXtkLimit()) {
             activeWaypoint.endTurn();
             this.lastTurnStackDistance = null;
+            this.legStarted = true;
         }
     }
 
@@ -769,6 +787,7 @@ export class NavCalculator implements CalcTickable {
             this.updateTurnPlan();
             if (withoutTurn) {
                 this.legChange = true;
+                this.legStarted = true;
             }
         }
     }

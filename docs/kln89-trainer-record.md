@@ -3203,3 +3203,15 @@ settles what the check of 2026-12-11 (session 20, F8) left open.** The demo data
 - **It refuses an unknown ident there too** (1 run, high): the unknown `QZ` typed on SET 1, `User Pos R/D?`, the unknown `QX` in `Ref`: `NoSuch` /
   ` Wpt`, `Ref` blank with the cursor on it, the form still on screen. An outer click moved the cursor to `Rad` and left the message.
 - Outcome: #635, fixed: `Ref` of USR 2 refuses the ident wherever the page shows.
+
+**2026-12-28, the alert between waypoints on short legs (#623)** (an agent check on the local KLN 89 trainer with hidden instances at speed 4: STARs
+of a data base of our own with legs of 1 NM, the guidance state in memory and the arrow of NAV 1 sampled every 0.06 s. 8 runs: at 239 kt turns
+of 0 and 5 and 30 degrees with turn anticipation on and off, and of 0 degrees with every waypoint marked as a fly-over in memory; at 119 kt 0 degrees with it off.)
+- **In the first calculation of every leg the alert is off, also where the one of its waypoint is already due** (high, in every run at every waypoint):
+  about 1.0 s in the state, and the arrow stands steady for 0.6 to 0.8 s of it. Then the alert, or the next turn, starts.
+- With turn anticipation it comes after the turn, whose own calculations have the alert; a next leg straight ahead has one calculation of turn. Without turn
+  anticipation it is the calculation that changes the waypoint.
+- **It corrects "The alert goes on through both" of 2026-12-26** (report-straight-turns.md, section 3): between two turns on a short leg there is this gap.
+- Outcome: #623 had expected the alert to stay on. Both units now have the gap where a leg begins after a sequencing or a turn, except where our
+  roll-in, which the trainer lacks, starts the next turn before the last one has ended; before, they had it only where a waypoint was
+  sequenced without a turn, and not always there (the maintainer, 2026-12-28).

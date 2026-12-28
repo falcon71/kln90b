@@ -1210,7 +1210,10 @@ sim.
   (`WPT_ALERT_WITHOUT_TURN_ANTI`). A turn of more than 175° flown over takes the 36 s with turn anticipation on too
   (#444, checked in the KLN 89 trainer, 2026-10-29: 36 to 39 s before the waypoint), and so does a fly-over (#613, checked
   2026-12-26; as the last waypoint too, the design's call), but not in OBS mode, which has 15 s for every waypoint. The alert of a waypoint without a
-  turn ends once the waypoint is behind (FROM), unless a turn is still being flown.
+  turn ends once the waypoint is behind (FROM), unless a turn is still being flown. In the first calculation of every leg, after a sequencing without
+  a turn or at the end of the turn onto it, the alert is off, also where the next one is already due (`NavCalculator.legStarted`, #623, checked in
+  the KLN 89 trainer, 2026-12-28). So it is when the next turn starts in the calculation in which the turn onto the leg ends. Where the
+  roll-in of the next turn begins before that, the leg is never flown by itself and there is no such pause (the design's call: the trainer has no roll-in).
 - At the end of the tick, after the sequencing, it publishes `navPage.steeringPath`, the path roll steering follows: the
   leg path without a turn (also the OBS leg, an arc's circle and, past a final leg without length, the leg before it),
   the turn circle (`turnStack[0]`) from the start of the lead-in, or the next leg (`pathForDtk`) once the aircraft was
