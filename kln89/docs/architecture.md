@@ -2112,7 +2112,10 @@ cells):
   header that is on the top row (the list's `focusTopRow`; the trainer, 2026-12-28; #644), and to the blank row 1 of
   an empty plan. `FplCursorController`, after OTH 4's pattern, lets the outer knob walk the stops inside a
   field (`MultiStopField`: `stepStop`, `focusLastStop`) before it moves to the next field, and never wraps (#218);
-  the mode field is the stop before the first one (`focusFirstStop` scrolls the stop it enters clockwise into view);
+  the mode field is the stop before the first one. Clockwise from it the cursor comes to FPL 0's top row, a waypoint, a
+  header or the blank row, wherever the page is scrolled, and nothing scrolls; with the empty row or `*NO WPT SEQ` there it
+  comes to the label beside it (`focusFirstShownStop`; the trainer, 2026-12-28; #667; the label beside the fence is a
+  call). From a numbered plan's header it comes to row 1, scrolled into view (`focusFirstStop`);
   in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off (`FplPage.obsToLeg`, the trainer).
   **CLR with the cursor off** asks `Delete FPL?`
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),

@@ -1574,7 +1574,8 @@ plan and the roadmap's block:
   (whose `placeAt` and `measure` became instance methods) changed with it; `DirectToPage.hasModeStop()` came with the
   mode field, which an existing test of the Direct To page needed; the Save page's overwrite question became an entry
   (`isEntered`), so that the knobs keep doing nothing on it; `MultiStopField.focusFirstStop` on the FPL list and header,
-  so that the cursor coming clockwise from the course finds row 1 scrolled into view; `ActPage` and
+  so that the cursor coming clockwise from the course finds row 1 scrolled into view (since 2026-12-28 it goes to the top
+  row and nothing scrolls, the trainer, #667); `ActPage` and
   `UserWaypointCreationPage` hand the mode field to the pages they build inside; `CursorController.setLeadingField`'s
   third predicate with `FourLinePage.modeStopNow()`, false on NAV 4 while its menu is open; the test pages of the
   harness without a field got controllers of their own; `MainPage.closeOpenEntry`, shared by D-> and OBS;
@@ -3330,7 +3331,7 @@ header that starts the plan, for the label; counter-clockwise the label met twic
 header, after the top row while a waypoint has it, and again over the empty row above the header (with the header on the
 top row it is met over the empty row only, the trainer, 2026-12-28; #644); `DELETE APPR?` not an entry state, so that
 the outer knob drops it and moves on and the inner knob opens the entry in front of the header; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
-row, also from a scrolled view; the suffix of an ident of five letters in cell 16 on ACT row 0 (the value then losing
+row (from a scrolled view it goes to the top row, the trainer, 2026-12-28; #667); the suffix of an ident of five letters in cell 16 on ACT row 0 (the value then losing
 its first cell, which every value leaves blank but an airport's elevation of seven cells) and on FPL 0; NAV 1's from
 ident without a suffix; the status column and NAV 1 showing the active waypoint's suffix only while its leg is in
 FPL 0, so that a Direct To kept off the plan after its approach was deleted or replaced (core #67) shows the bare

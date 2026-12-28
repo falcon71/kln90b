@@ -778,9 +778,10 @@ describe('the cursor around a header that starts the plan (#644)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    //Not read in the trainer: CRSR lands on the course in OBS mode (design of session 13, section 8.2), and nothing scrolls
-    //for a cursor that is not on the page
-    it('in OBS mode CRSR lands on the course and scrolls nothing; clockwise the label comes over the empty row', async () => {
+    //CRSR lands on the course in OBS mode (design of session 13, section 8.2). Clockwise the header on the top row takes the
+    //cursor (the report of 2026-12-28, "Control: the outer knob from the course when it is NOT readable", read with waypoints
+    //in front of the STAR; #667)
+    it('in OBS mode CRSR lands on the course and scrolls nothing; clockwise the cursor goes onto the header, without a scroll', async () => {
         const {unit, props} = await starFirstUnit();
         props.modeController.switchToEnrObsMode();
         await unit.ticks(CALCULATION);
@@ -789,8 +790,11 @@ describe('the cursor around a header that starts the plan (#644)', () => {
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('mode');
         expect(pageRows(unit)).toEqual(rows);
-        expect(await walk(unit, 1)).toEqual(['label']);
-        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, rows[1], rows[3]]);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, ...rows.slice(1)]);
+        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -3)).toEqual(['CHANGE STAR?', 'label', 'mode']);
         expect(unit.errors).toEqual([]);
     });
 
@@ -808,6 +812,32 @@ describe('the cursor around a header that starts the plan (#644)', () => {
         expect(props.modeController.isObsReadFromIndicator()).toBe(true);
         expect(cursorAt(unit)).toBe('CHANGE STAR?');
         expect(pageRows(unit)[0]).toBe(CHANGE_STAR);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+//The report of 2026-12-28, "Control: the outer knob from the course when it is NOT readable"
+describe('the outer knob from the course with a STAR\'s header on the top row (#667)', () => {
+    it('goes onto the header without a scroll, clockwise to the first waypoint; counter-clockwise the waypoint in front scrolls in', async () => {
+        const {unit, props} = await starUnit();
+        props.modeController.switchToEnrObsMode();
+        await unit.ticks(CALCULATION);
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        await walkTo(unit, '6');
+        await walkTo(unit, 'CHANGE STAR?', -1);
+        await press(unit, 'crsr');
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(TRUDO1_HEADER);
+        await press(unit, 'crsr');
+        expect([cursorAt(unit), pageRows(unit)]).toEqual(['mode', rows]);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, ...rows.slice(1)]);
+        expect(await walk(unit, 1)).toEqual(['3']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -2)).toEqual(['CHANGE STAR?', '2']);
+        expect(pageRows(unit)[0].substring(1, 7)).toBe(' 2:BAE');
+        expect(pageRows(unit)[1]).toBe(TRUDO1_HEADER);
         expect(unit.errors).toEqual([]);
     });
 });

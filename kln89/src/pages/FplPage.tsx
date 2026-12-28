@@ -21,8 +21,8 @@ type FplPageChildren = {
 /**
  * The cursor of the FPL pages: the outer knob walks the stops inside a field (the header's two prompts, the list's rows
  * and its label) before it moves to the next field, and a field the cursor comes to counter-clockwise takes it on its
- * last stop, clockwise on its first, shown (from the mode field of the frame to FPL 0's row 1; design of session 13,
- * section 8.3). It never wraps (#218)
+ * last stop, clockwise on its first, shown, but from the mode field of the frame on the first that the page shows, without a
+ * scroll: FPL 0's top row (the trainer, 2026-12-28; #667). It never wraps (#218)
  */
 class FplCursorController extends CursorController {
     public override outerRight(): boolean {
@@ -30,10 +30,15 @@ class FplCursorController extends CursorController {
             return true;
         }
         const before = this.getCurrentFocusedField();
+        const fromModeField = this.hasCursorOnLeadingField();
         const handled = super.outerRight();
         const after = this.getCurrentFocusedField();
         if (after !== null && after !== before && isMultiStopField(after)) {
-            after.focusFirstStop();
+            if (fromModeField) {
+                after.focusFirstShownStop();
+            } else {
+                after.focusFirstStop();
+            }
         }
         return handled;
     }
@@ -191,6 +196,11 @@ export abstract class FplHeader implements MultiStopField {
 
     public focusFirstStop(): void {
         this.stop = this.stops()[0];
+    }
+
+    /** The header line never scrolls */
+    public focusFirstShownStop(): void {
+        this.focusFirstStop();
     }
 
     /** The cursor comes to the header on its first stop; the cursor leaving it drops the question */

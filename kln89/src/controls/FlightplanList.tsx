@@ -107,11 +107,14 @@ export interface MultiStopField extends Field {
     /** Puts the cursor on the field's last stop, when the cursor comes to it counter-clockwise */
     focusLastStop(): void;
 
-    /**
-     * Puts the cursor on the field's first stop, shown, when the cursor comes to it clockwise: from the mode field of the
-     * frame to FPL 0's row 1, which the view may have scrolled away (design of session 13, sections 3a and 8.3)
-     */
+    /** Puts the cursor on the field's first stop, shown, when the cursor comes to it clockwise from the field before it */
     focusFirstStop(): void;
+
+    /**
+     * Puts the cursor on the field's first stop on the page, when the cursor comes to it clockwise from the mode field of the
+     * frame; nothing scrolls (the trainer, 2026-12-28; #667)
+     */
+    focusFirstShownStop(): void;
 }
 
 export function isMultiStopField(field: Field): field is MultiStopField {
@@ -154,7 +157,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   row keeping the last waypoint; the cursor goes onto the last waypoint in the bottom row, without a scroll, and what
  *   follows it takes that row too (the core's `scrollToCursor`; #645). Counter-clockwise it goes up to the top row and the
  *   window scrolls down. A row under the cursor has the look of a data field on its ident cells (Q3: cells 11 to 15
- *   underlined).
+ *   underlined). From the mode field clockwise the cursor comes to the top row, wherever the window is scrolled, and
+ *   nothing scrolls (focusFirstShownStop; the trainer, 2026-12-28; #667); the mode field is the stop before the plan's first
+ *   row only.
  * - **The cursor keeps the view** (Q2; the trainer, 2026-12-28; #651): the cursor coming onto the list keeps the view of
  *   that moment, scrolled or not, and so it stays when the cursor goes off. FPL 0 remembers what the view on the active leg
  *   rests on, as it was when the page last showed with the cursor off the list (`seen`), and compares it in the display
@@ -555,14 +560,21 @@ export class FlightplanList implements MultiStopField {
         this.scrollToStop();
     }
 
-    /**
-     * The first stop of the window scrolled to its top, row 1 above the window included: the window scrolls up to it.
-     * Where the sequence starts with an empty row, that is the label on it (the trainer, 2026-12-10, q5-fpl0-or1: from
-     * `Leg` clockwise to `>Dis` over the header)
-     */
+    /** Row 1, from a numbered plan's header: the window scrolls up to it */
     public focusFirstStop(): void {
         this.top = 0;
         this.stop = this.stops()[0];
+    }
+
+    /**
+     * The top row, a waypoint, the blank end or a procedure's header (the trainer, 2026-12-28; #667). The empty row and the
+     * fence are no stops: there the label beside them (for the empty row the trainer, 2026-12-10, q5-fpl0-or1; for the fence
+     * a call, the trainer underlines the fence itself there and nowhere else)
+     */
+    public focusFirstShownStop(): void {
+        const top = this.topRowIdx();
+        const value = this.valueAt(top);
+        this.stop = value === EMPTY_ROW || value === FENCE ? LABEL : top;
     }
 
     public render(): VNode {
@@ -1205,7 +1217,7 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The cursor comes to the list on its first stop, and nothing scrolls: whoever wants another stop or a scroll asks for it
-     * afterwards (focusTopRow, focusFirstStop, focusLastStop), and the tick moves it from the label to a header on the top
+     * afterwards (focusTopRow, focusFirstShownStop, focusFirstStop, focusLastStop), and the tick moves it from the label to a header on the top
      * row. The cursor keeps the view the page would show in the next display tick (computeView), so that a change of the
      * active leg before the cursor went off is not lost when it was off for less than a tick (a call; #651). It does not keep
      * the rows of `Delete FPL?`, when OBS or D-> drops the question and the cursor comes from it to the list: they stay

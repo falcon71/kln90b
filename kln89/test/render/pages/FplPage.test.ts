@@ -851,6 +851,7 @@ describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q
         await obsCursorOnLabel(unit);
         await clr(unit, 3);
         expect(labelOn(unit, 0)).toBe('>OBS');
+        expect(await walk(unit, -2)).toEqual(['2', '1']); //So that waypoint 2 stands under the label's row
         //The course the button lays: the Direct To's bearing, the variation 0 everywhere
         const course = fromTo(HOME, position(wpt('ZNEAR'))).bearing;
         expect(pageRows(unit).slice(1)).toEqual([
@@ -952,23 +953,29 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         expect(await walk(empty.unit, 4)).toEqual(['Copy FPL 0?', '1', 'label', 'label']);
     });
 
-    it('during a Direct To to waypoint 1, clockwise from Leg the cursor goes to the label over the empty row, also from a scrolled view (the trainer, 2026-12-10, q5-fpl0-or1)', async () => {
+    //The label over the empty row: the trainer, 2026-12-10, q5-fpl0-or1. With that row scrolled away the top row is waypoint 1:
+    //not read, the same rule as from the course (#667)
+    it('during a Direct To to waypoint 1, clockwise from Leg the cursor goes to the label over the empty row, and to waypoint 1 where that row is scrolled away', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         directTo(props, HOME, wpt('ZCD12'));
         await showFpl(unit, 0);
         unit.panel.crsr();
         await unit.ticks();
-        await walk(unit, 6);
+        expect(await walk(unit, -1)).toEqual(['mode']);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(pageRows(unit)[0]).toBe(BLANK.substring(0, 12) + '>Dis');
+        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+        expect(await walk(unit, 1)).toEqual(['1']);
+        await walk(unit, 5);
         //Back up to Leg: the cursor's scroll leaves waypoint 1 on the top row, the empty row above it scrolled away
         for (let i = 0; i < 12 && cursorAt(unit) !== 'mode'; i++) {
             await walk(unit, -1);
         }
         expect(cursorAt(unit)).toBe('mode');
         expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
-        expect(await walk(unit, 1)).toEqual(['label']);
-        expect(pageRows(unit)[0]).toBe(BLANK.substring(0, 12) + '>Dis');
-        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
         expect(await walk(unit, 1)).toEqual(['1']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(await walk(unit, -1)).toEqual(['mode']);
     });
 
     it('the outer knob on FPL 0: Leg, row 1, the label, row 2 ... row 20, and no wrap at either end', async () => {
@@ -1035,19 +1042,101 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         expect(await walk(unit, 1)).toEqual(['label']);
     });
 
-    it('in OBS mode clockwise from the course the cursor goes to row 1, and the view scrolls up to it (session 13, 3a and 8.3)', async () => {
-        const {unit, props} = await planUnit(0, TWENTY);
-        directTo(props, HOME, wpt('ZNEAR'));
+    //The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Control: the outer knob from the
+    //course when it is NOT readable"
+    describe('in OBS mode clockwise from the course the cursor goes to the top row of FPL 0 and nothing scrolls (#667)', () => {
+        /** FPL 0 with seven waypoints in OBS mode to waypoint `active`, the cursor on the course over the row `top` on top */
+        async function courseUnit(active: number, top: number | null): Promise<HeadlessUnit> {
+            const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+            directTo(props, HOME, wpt(TWENTY[active - 1]));
+            props.modeController.switchToEnrObsMode();
+            await showFpl(unit, 0);
+            if (top !== null) {
+                unit.panel.crsr();
+                await unit.ticks();
+                await walkTo(unit, String(Math.min(top + 3, 8)));
+                for (let i = 0; i < 10 && numbers(unit)[0] !== String(top); i++) {
+                    await walk(unit, -1);
+                }
+                unit.panel.crsr();
+                await unit.ticks();
+            }
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(cursorAt(unit)).toBe('mode');
+            return unit;
+        }
+
+        it.each([
+            {view: 'scrolled to the end', active: 2, top: 5, rows: ['5', '6', '7', '8']},
+            {view: 'scrolled to the middle', active: 2, top: 4, rows: ['4', '5', '6', '7']},
+            {view: 'the view on an active waypoint further down', active: 4, top: null, rows: ['3', '4', '5', '7']},
+        ])('$view; counter-clockwise from there the row above scrolls in, not the course', async ({active, top, rows}) => {
+            const unit = await courseUnit(active, top);
+            expect(numbers(unit)).toEqual(rows);
+            expect(await walk(unit, 1)).toEqual([rows[0]]);
+            expect(numbers(unit)).toEqual(rows);
+            const above = String(Number(rows[0]) - 1);
+            expect(await walk(unit, -1)).toEqual([above]);
+            expect(numbers(unit).slice(0, 2)).toEqual([above, rows[0]]);
+            expect(await walk(unit, 2)).toEqual(['label', rows[0]]);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('the page at its top: waypoint 1, and back on the course', async () => {
+            const unit = await courseUnit(2, null);
+            expect(numbers(unit)).toEqual(['1', '2', '3', '7']);
+            expect(await walk(unit, 1)).toEqual(['1']);
+            expect(numbers(unit)).toEqual(['1', '2', '3', '7']);
+            expect(await walk(unit, -1)).toEqual(['mode']);
+            expect(await walk(unit, 2)).toEqual(['1', 'label']);
+            expect(numbers(unit)).toEqual(['1', '2', '3', '7']);
+        });
+
+        //Not read with the blank row on top; the rule of the top row
+        it('the blank row alone on the page: onto it', async () => {
+            const {unit, props} = await planUnit(0, TWENTY.slice(0, 5));
+            directTo(props, HOME, wpt('KLO'));
+            props.modeController.switchToEnrObsMode();
+            await showFpl(unit, 0);
+            unit.panel.crsr();
+            await unit.ticks();
+            await walkTo(unit, '6');
+            props.memory.flightplans[0].deleteLeg(4);
+            props.memory.flightplans[0].deleteLeg(3);
+            props.memory.flightplans[0].deleteLeg(2);
+            await unit.ticks();
+            const rows = ['3', '', '', ''];
+            expect(numbers(unit)).toEqual(rows);
+            unit.panel.crsr();
+            await unit.ticks();
+            unit.panel.crsr();
+            await unit.ticks();
+            expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', rows]);
+            expect(await walk(unit, 1)).toEqual(['3']);
+            expect(numbers(unit)).toEqual(rows);
+        });
+    });
+
+    //A numbered plan's stop after the course is its header; from there the list starts at waypoint 1 as before (not read on a
+    //scrolled page)
+    it('on a scrolled numbered plan clockwise from the course comes the header, and from there waypoint 1', async () => {
+        const {unit, props} = await planUnit(1, TWENTY.slice(0, 7));
+        directTo(props, HOME, wpt('KLO'));
         props.modeController.switchToEnrObsMode();
-        await showFpl(unit, 0);
-        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        await showFpl(unit, 1);
         unit.panel.crsr();
         await unit.ticks();
-        expect(cursorAt(unit)).toBe('mode');
+        await walkTo(unit, '8');
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', ['', '6', '7', '8']]);
+        expect(await walk(unit, 2)).toEqual(['Use?', 'Use? Inverted?']);
+        expect(numbers(unit)).toEqual(['', '6', '7', '8']);
         expect(await walk(unit, 1)).toEqual(['1']);
-        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
-        expect(pageMask(unit)[0]).toBe('....UUUUU.......');
-        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(numbers(unit)).toEqual(['', '1', '2', '7']);
     });
 
     it('the numbered plan: Use?, the whole header, row 1, the label, row 2 ... the last, and back to Use? and Leg', async () => {
@@ -3316,15 +3405,17 @@ describe('the view of FPL 0 when the cursor goes off (#651)', () => {
         expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 1:ZNAMD`);
     });
 
-    it('goes to the active leg once the cursor is on `Leg`, and stays at row 1 when the cursor has come back from there', async () => {
+    //From `Leg` clockwise the top row, without a scroll: the rule of the course (#667), not read for `Leg` over a scrolled page
+    it('goes to the active leg once the cursor is on `Leg`, and stays there when the cursor has come back onto the top row', async () => {
         const {unit, props} = await cursorUnit();
         props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
         await unit.ticks();
         expect(await walk(unit, -2)).toEqual(['1', 'mode']);
         expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
-        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
         await cursorOff(unit);
-        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
     });
 
     /** Twenty waypoints with leg 10 to 11 active, `Delete FPL?` asked with the cursor off */

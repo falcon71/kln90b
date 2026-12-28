@@ -660,6 +660,32 @@ describe('CRSR with the fence on the top row (#644)', () => {
     });
 });
 
+//The report of 2026-12-28, "Control: the outer knob from the course when it is NOT readable": nothing scrolls. The trainer
+//underlines the fence itself there, which it does nowhere else; the label beside it is a call
+describe('the outer knob from the course with the fence on the top row (#667)', () => {
+    it('goes to the label beside the fence without a scroll; clockwise the MAHP, counter-clockwise the MAP on the top row', async () => {
+        const world = approachWorld();
+        const {unit, props} = await approachUnit([world.bae, world.c29, world.kugn], w => w.kugn, 'NDB 23', 'UG');
+        await directToOffPlan(unit, props);
+        props.modeController.switchToEnrObsMode();
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '8');
+        await press(unit, 'crsr');
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(FENCE_LABEL);
+        await press(unit, 'crsr');
+        expect([cursorAt(unit), pageRows(unit)]).toEqual(['mode', rows]);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, 1)).toEqual(['6']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -2)).toEqual(['label', '5']);
+        expect(pageRows(unit)[1]).toBe(FENCE);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 //The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header", point 6
 describe('the waypoint behind the fence active with the cursor off (#656)', () => {
     it('a Direct To to the MAHP puts the fence with the label on the top row, also where the page could scroll further', async () => {

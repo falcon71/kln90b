@@ -478,7 +478,7 @@ and [font.md](font.md) the display's.
       `data/flightplan/FplColumn.ts`, the values by the core's `flightplanColumn`); what differs is passed in as
       options, never branched on the plan's index. The header (`FplHeader`: `Use?`, `Use? Inverted?`, `Copy FPL 0?`,
       `Delete FPL?`) and the list are multi-stop fields (`MultiStopField`) that the page's `FplCursorController` walks
-      stop by stop. FPL 0 follows the active leg with the cursor off; the cursor coming onto the list keeps the view, also
+      stop by stop; from the mode field clockwise it comes to FPL 0's top row, without a scroll (#667). FPL 0 follows the active leg with the cursor off; the cursor coming onto the list keeps the view, also
       when it goes off, until the active leg, the number of the active waypoint (`getFplPageActiveIdx`, #633), the
       Direct To or the waypoint alert differs from when the page last showed with the cursor off (#651, #659). A flight
       plan page that shows again after another page covered it is as newly opened when its cursor is off, and unchanged when

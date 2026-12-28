@@ -315,7 +315,8 @@ shared instance, gives way to a controller per page where a page takes the stop.
 **Where CRSR lands:** in Leg mode on the page's own start field, as now; on `Leg` only on a page without a field of
 its own. In OBS mode with the course a stop, on the course, on every page that takes the stop, also where the Leg-mode
 cursor lands on a page field (4-37; section 3a). The outer knob walks from the mode field to the page's first field and
-back, and stops at both ends, as now: from the course clockwise to the field that follows `Leg` in Leg mode.
+back, and stops at both ends, as now: from the course clockwise to the field that follows `Leg` in Leg mode. (Superseded
+on 2026-12-28 for FPL 0, #667: to the page's top row, without a scroll.)
 
 **CLR and ENT with the cursor on the mode field** reach the mode field through the page's cursor controller, where they
 do nothing. A page whose CLR or ENT acts before its cursor controller is asked (the NRST menu's CLR returns to the page
