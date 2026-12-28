@@ -3325,9 +3325,10 @@ with a new count when the plan changed under it, and loading at once when no way
 the redundancy judged on the plan after the adjacent deletion and before the room's (one medium trainer reading); the
 core's room rule protecting the from waypoint of the active leg as well as the Direct To target; on FPL 0 the header's
 row drawing the leg-from mark in cell 7 while the from waypoint's row is scrolled away; an empty row above a header
-that starts the plan, for the label; counter-clockwise the label met twice in a full walk, after the top row and again
-over the empty row above the header; `DELETE APPR?` not an entry state, so that the outer knob drops it and moves on
-and the inner knob opens the entry in front of the header; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
+that starts the plan, for the label; counter-clockwise the label met twice in a full walk of a plan that starts with a
+header, after the top row while a waypoint has it, and again over the empty row above the header (with the header on the
+top row it is met over the empty row only, the trainer, 2026-12-28; #644); `DELETE APPR?` not an entry state, so that
+the outer knob drops it and moves on and the inner knob opens the entry in front of the header; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
 row, also from a scrolled view; the suffix of an ident of five letters in cell 16 on ACT row 0 (the value then losing
 its first cell, which every value leaves blank but an airport's elevation of seven cells) and on FPL 0; NAV 1's from
 ident without a suffix; the status column and NAV 1 showing the active waypoint's suffix only while its leg is in

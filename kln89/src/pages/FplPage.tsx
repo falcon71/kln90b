@@ -354,10 +354,11 @@ export class NumberedFplHeader extends FplHeader {
  *
  * CRSR (design 7.3; the trainer, Q2 and Q9): on a numbered plan with waypoints the cursor goes to `Use?`, on an empty
  * plan to the blank row 1 (the subclass's placeCursor); on FPL 0 with waypoints to the column's label, also with the
- * list scrolled and during a Direct To off the plan, and on an empty FPL 0 to the blank row 1. The outer knob walks the
- * stops of the header and of the list (FplCursorController); counter-clockwise from the first stop, FPL 0's row 1 or a
- * numbered plan's `Use?`, it goes on to the mode field `Leg` of the frame and stops there (design of session 13, section
- * 8.3). CLR with the cursor off asks `Delete FPL?` (4-7; design 7.6).
+ * list scrolled and during a Direct To off the plan, but to a procedure's header that is on the top row (the trainer,
+ * 2026-12-28; #644), and on an empty FPL 0 to the blank row 1. The outer knob walks the stops of the header and of the
+ * list (FplCursorController); counter-clockwise from the first stop, FPL 0's row 1 or a numbered plan's `Use?`, it goes
+ * on to the mode field `Leg` of the frame and stops there (design of session 13, section 8.3). CLR with the cursor off
+ * asks `Delete FPL?` (4-7; design 7.6).
  */
 export abstract class FplPage extends FourLinePage {
     readonly pageType = 'FPL';
@@ -473,10 +474,13 @@ export class Fpl0Page extends FplPage {
         }, (fpl, cursorOff) => new Fpl0Header(fpl, cursorOff));
     }
 
-    /** With waypoints the column's label (the trainer, Q2); an empty plan's list starts on its blank row 1 */
+    /**
+     * With waypoints the column's label (the trainer, Q2), or a procedure's header on the top row, whose row cannot hold the
+     * label (the trainer, 2026-12-28; #644), without a scroll; an empty plan's list starts on its blank row 1
+     */
     protected placeCursor(): void {
         if (this.fpl.getLegs().length > 0) {
-            this.children.get('list').focusLabel();
+            this.children.get('list').focusTopRow();
         }
     }
 

@@ -155,8 +155,8 @@ async function starUnit(world: World = sidStarWorld(), kmke: AirportFacility = w
 }
 
 /**
- * Where the cursor is: 'label', a header's text (`CHANGE STAR?`), the number of a waypoint row or the blank end, 'mode'
- * on the frame's mode field, null with the cursor off
+ * Where the cursor is: 'label', a header's text without cell 7 (`CHANGE STAR?`), the number of a waypoint row or the
+ * blank end, 'mode' on the frame's mode field, null with the cursor off
  */
 function cursorAt(unit: HeadlessUnit): string | null {
     const rows = pageRows(unit);
@@ -169,7 +169,7 @@ function cursorAt(unit: HeadlessUnit): string | null {
             return rows[r].substring(1, 3).trim();
         }
         if (/^\.[UB]{15}$/.test(mask[r])) {
-            return rows[r].trim();
+            return rows[r].substring(1).trim();
         }
     }
     expect(mask.join('')).not.toMatch(/[UuB]/);
@@ -231,6 +231,12 @@ describe('FPL 0 with a SID, a STAR and an approach (design of session 20, sectio
         expect(await walk(unit, 21)).toEqual([
             'CHANGE SID?', '2', '3', '4', '5', '6', 'CHANGE STAR?', '7', '8', '9', '10', '11', 'CHANGE APPR?',
             '12', '13', '14', '15', '16', '17', '17', '17',
+        ]);
+        //Back: the label only after the top row at the start, the fence's (the trainer, 2026-12-28, E.5). From there the cursor
+        //is on the top row, and the row above a header there is a waypoint, never the label (E.1; #644)
+        expect(await walk(unit, -21)).toEqual([
+            '16', '15', 'label', '14', '13', '12', 'CHANGE APPR?', '11', '10', '9', '8', '7', 'CHANGE STAR?',
+            '6', '5', '4', '3', '2', 'CHANGE SID?', '1', 'mode',
         ]);
         expect(unit.errors).toEqual([]);
     });
@@ -541,7 +547,9 @@ describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s
 });
 
 describe('the STAR\'s first waypoint active with the cursor off (#239 for every header, design 8.1)', () => {
-    it('the STAR\'s header takes the top row with the from mark, BAE scrolled away; CRSR scrolls it back for the label', async () => {
+    //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.1 "STAR with
+    //waypoints in front" and E.4)
+    it('the STAR\'s header takes the top row with the from mark, BAE scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise BAE scrolls in (#644)', async () => {
         const world = sidStarWorld();
         //10 NM before TRUDO on the leg from BAE: the engine activates the leg to the STAR's first waypoint (#551)
         const position = pointBefore(at(world.bae), at(world.trudo), 10);
@@ -563,16 +571,196 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
             fplRow(' ', 7, 'KMKE', whole(kmke)),
         ]);
 
+        const prompt = LEG_FROM + CHANGE_STAR.substring(1);
+        const headerOnTop = (header: string) => [
+            header,
+            sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
+            sidStarRow(' ', 3, 'VEENA', whole(veena)),
+            fplRow(' ', 7, 'KMKE', whole(kmke)),
+        ];
         await press(unit, 'crsr');
-        expect(cursorAt(unit)).toBe('label');
-        expect(pageRows(unit)).toEqual([
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)).toEqual(headerOnTop(prompt));
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+        expect(await walk(unit, 1)).toEqual(['3']);
+        expect(pageRows(unit)).toEqual(headerOnTop(LEG_FROM + TRUDO1_HEADER.substring(1)));
+
+        expect(await walk(unit, -3)).toEqual(['2', 'CHANGE STAR?', '1']);
+        const baeOnTop = [
             labelRow(LEG_FROM, 1, 'BAE'),
             TRUDO1_HEADER,
             sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
             fplRow(' ', 7, 'KMKE', whole(kmke)),
-        ]);
+        ];
+        expect(pageRows(unit)).toEqual(baeOnTop);
+        //With a waypoint on the top row CRSR lands on the label, nothing scrolls either
+        await press(unit, 'crsr');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)).toEqual(baeOnTop);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(await walk(unit, -2)).toEqual(['label', '1']);
         expect(unit.errors).toEqual([]);
     });
+
+    //The trainer, 2026-12-28, E.3
+    it('CRSR with a SID\'s header on the top row puts the cursor on it and scrolls nothing; counter-clockwise KUGN scrolls in (#644)', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kugn, world.bae]);
+        insertLegs(props, 1, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+        expect(plan(props)).toEqual([':KUGN', 'SRW05', 'SDAREN', 'SKENOS', 'SLEESR', ':BAE']);
+        //A Direct To to the SID's first waypoint puts its header on the top row
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 1);
+        await unit.ticks(CALCULATION);
+        await showFpl0(unit);
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(KENOS3_HEADER);
+        expect(rows[3].substring(0, 9)).toBe('  6:BAE  ');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('CHANGE SID?');
+        expect(pageRows(unit)).toEqual([CHANGE_SID, ...rows.slice(1)]);
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -2)).toEqual(['CHANGE SID?', '1']);
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KUGN'), KENOS3_HEADER, rows[1], rows[3]]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+//The trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.1): the empty row and the label come
+//in only over a header that starts the plan
+describe('the cursor around a header that starts the plan (#644)', () => {
+    async function starFirstUnit() {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kmke]);
+        insertLegs(props, 0, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        return {unit, props, world};
+    }
+
+    const TRUDO = sidStarRow(' ', 1, 'TRUDO', '----');
+    const VEENA = sidStarRow(' ', 2, 'VEENA', '----');
+    const KMKE = fplRow(' ', 6, 'KMKE', '----');
+    const LABEL_ROW = '            >Dis';
+
+    it('CRSR lands on the header, one click counter-clockwise brings the label over the empty row, and clockwise the header holds no label', async () => {
+        const {unit} = await starFirstUnit();
+        expect(pageRows(unit)).toEqual([TRUDO1_HEADER, TRUDO, VEENA, KMKE]);
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, TRUDO, VEENA, KMKE]);
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, TRUDO, KMKE]);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual([LABEL_ROW, CHANGE_STAR, TRUDO, KMKE]);
+        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, TRUDO, KMKE]);
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(pageRows(unit)).toEqual([TRUDO1_HEADER, TRUDO, VEENA, KMKE]);
+        expect(await walk(unit, -4)).toEqual(['1', 'CHANGE STAR?', 'label', 'mode']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR with the empty row on the top row lands on the label', async () => {
+        const {unit} = await starFirstUnit();
+        await press(unit, 'crsr');
+        await walk(unit, -1);
+        await press(unit, 'crsr');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, TRUDO, KMKE]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //Not read in the trainer: CRSR lands on the course in OBS mode (design of session 13, section 8.2), and nothing scrolls
+    //for a cursor that is not on the page
+    it('in OBS mode CRSR lands on the course and scrolls nothing; clockwise the label comes over the empty row', async () => {
+        const {unit, props} = await starFirstUnit();
+        props.modeController.switchToEnrObsMode();
+        await unit.ticks(CALCULATION);
+        const rows = pageRows(unit);
+        expect(rows[0]).toBe(TRUDO1_HEADER);
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('mode');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, rows[1], rows[3]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The course is no stop once the unit reads it from the indicator (4-37), and the cursor moves on to the list without a
+    //key of the page
+    it('a cursor on the course that becomes readable from the indicator moves to the header, and nothing scrolls', async () => {
+        const {unit, props} = await starFirstUnit();
+        props.modeController.switchToEnrObsMode();
+        await unit.ticks(CALCULATION);
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('mode');
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+        coreSimEnv().sim.set('NAV OBS:1', 'degrees', 123);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)[0]).toBe(CHANGE_STAR);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the last row with a header on the top row (#644; no wrap, #218)', () => {
+    it('clockwise the cursor stays on the blank end: the label, which the header does not hold, comes nowhere else either', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, (await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null)).slice(0, 1));
+        expect(plan(props)).toEqual([':BAE', 'TTRUDO', ':KMKE']);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '4');
+        const rows = [TRUDO1_HEADER, sidStarRow(' ', 2, 'TRUDO', '----'), fplRow(' ', 3, 'KMKE', '----'), blankEndRow(4)];
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, 2)).toEqual(['4', '4']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -5)).toEqual(['3', '2', 'CHANGE STAR?', '1', 'mode']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+//Not read in the trainer: FPL 0 changes by no key of the page here, and a header's row cannot hold the label
+describe('a header that comes to the top row under the cursor on the label (#644)', () => {
+    it('the cursor goes onto the header, and the knob goes on from there', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        await walkTo(unit, 'label', -1);
+        expect(pageRows(unit)[0]).toBe(labelRow(' ', 2, 'BAE'));
+        props.memory.flightplans[0].deleteLeg(0);
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)[0]).toBe(CHANGE_STAR);
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([['clockwise onto TRUDO', 1, '2'], ['counter-clockwise onto BAE', -1, '1']] as const)(
+        'a click before the next display tick goes on from the header, %s', async (_name, direction, wanted) => {
+            const {unit, props} = await starUnit();
+            await press(unit, 'crsr');
+            await walkTo(unit, '3');
+            await walkTo(unit, 'label', -1);
+            expect(pageRows(unit)[0]).toBe(labelRow(' ', 2, 'BAE'));
+            props.memory.flightplans[0].deleteLeg(0);
+            expect(await walk(unit, direction)).toEqual([wanted]);
+            expect(unit.errors).toEqual([]);
+        });
 });
 
 /** The Ent prompt in cells 0 and 1 of status row 2 */
@@ -1029,8 +1217,9 @@ describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12
 
     it('clockwise from the label the empty row stays down to the blank end, and with the cursor off, until the page is shown again', async () => {
         const {unit} = await starOnlyUnit(1);
+        //CRSR lands on the header, the label is one click counter-clockwise (report-fpl-window.md of 2026-12-28, E.1; #644)
         await press(unit, 'crsr');
-        expect(cursorAt(unit)).toBe('label');
+        expect(await walk(unit, -1)).toEqual(['label']);
         expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
         expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
         expect(pageRows(unit)).toEqual(onHeader(LABEL_ON_TOP));
@@ -1050,11 +1239,14 @@ describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12
         expect(unit.errors).toEqual([]);
     });
 
-    it.fails('CRSR with the header on the top row puts the cursor on it and scrolls nothing (#644)', async () => {
+    it('CRSR with the header on the top row puts the cursor on it and scrolls nothing; counter-clockwise the label comes over the empty row (#644)', async () => {
         const {unit} = await starOnlyUnit(1);
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('CHANGE STAR?');
         expect(pageRows(unit)).toEqual(onHeader(HEADER_ON_TOP));
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(unit.errors).toEqual([]);
     });
 
     it('an entry keeps the header on the top row, one in front of the header takes the top row; CLR brings the rows back', async () => {
@@ -1096,7 +1288,9 @@ describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12
 
     it('an entry keeps the empty row above the header where the page shows it', async () => {
         const {unit} = await starOnlyUnit(1);
+        //CRSR lands on the header, the label is one click counter-clockwise (report-fpl-window.md of 2026-12-28, E.1; #644)
         await press(unit, 'crsr');
+        expect(await walk(unit, -1)).toEqual(['label']);
         const entry = async (rows: string[]) => {
             unit.panel.inner(1);
             await unit.ticks();

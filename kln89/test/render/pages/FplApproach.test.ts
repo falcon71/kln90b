@@ -719,8 +719,32 @@ describe('an approach whose last waypoint is its MAP (Review Focus 1 of the plan
     });
 });
 
+//The trainer, 2026-12-28, E.5
+describe('CRSR with the fence on the top row (#644)', () => {
+    it('lands on the label beside the fence and scrolls nothing; clockwise the MAHP, counter-clockwise the MAP on the top row', async () => {
+        const world = approachWorld();
+        const {unit, props} = await approachUnit([world.bae, world.c29, world.kugn], w => w.kugn, 'NDB 23', 'UG');
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '8');
+        const rows = [FENCE_LABEL, appRow(' ', 6, 'UGh', '----'), fplRow(' ', 7, 'KUGN', '----'), blankEndRow(8)];
+        expect(pageRows(unit)).toEqual(rows);
+        await press(unit, 'crsr');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, 1)).toEqual(['6']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -2)).toEqual(['label', '5']);
+        expect(pageRows(unit)).toEqual([appLabelRow(' ', 5, 'RW23m'), FENCE, appRow(' ', 6, 'UGh', '----'), fplRow(' ', 7, 'KUGN', '----')]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('the approach\'s first waypoint active with the cursor off (the trainer, 2026-10-15, #239)', () => {
-    it('the header takes the top row with the from mark, the from waypoint scrolled away; CRSR scrolls it back for the label', async () => {
+    //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.2)
+    it('the header takes the top row with the from mark, the from waypoint scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise C29 scrolls in (#644)', async () => {
         const world = approachWorld();
         //10 NM before UG on the leg from C29: the engine activates the leg to the approach's first waypoint (#551)
         const position = pointBefore(at(world.c29), at(world.ug), 10);
@@ -737,9 +761,14 @@ describe('the approach\'s first waypoint active with the cursor off (the trainer
             fplRow(' ', 7, 'KUGN', whole(kugn)),
         ]);
 
+        const rows = pageRows(unit);
         await press(unit, 'crsr');
-        expect(cursorAt(unit)).toBe('label');
-        //The from waypoint with its mark under the label, the header without one
+        expect(cursorAt(unit)).toBe('header');
+        expect(pageRows(unit)).toEqual([LEG_FROM + CHANGE.substring(1), ...rows.slice(1)]);
+        expect(await walk(unit, 1)).toEqual(['3']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(await walk(unit, -2)).toEqual(['header', '2']);
+        //The from waypoint with its mark on the top row beside the label, the header without one
         expect(pageRows(unit)).toEqual([
             labelRow(LEG_FROM, 2, 'C29'),
             NDB_23_HEADER,

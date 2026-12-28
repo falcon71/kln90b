@@ -489,9 +489,10 @@ and [font.md](font.md) the display's.
       front of the approach's first waypoint and the fence `*NO WPT SEQ` after its missed approach point (`HEADER_APP`,
       `FENCE` of `FlightplanView.ts`, whose functions take the items), and a plan that starts with the header has an
       empty row above it for the label, which the cursor brings into view, also in a plan that would fit with it (#634).
-      The numbers run on; an approach row has a blank separator in cell 10 and the
-      suffix right after its ident (`approachSuffix`; cell 16 after an ident of five letters). The header is a stop,
-      the fence none: the header reads `CHANGE APPR?` with the cursor, a prompt whose ENT calls the list's
+      The header's row holds no label: with the header on the top row CRSR lands on it without a scroll (`focusTopRow`,
+      #644), and the label is then a stop only over that empty row. The numbers run on; an approach row has a blank
+      separator in cell 10 and the suffix right after its ident (`approachSuffix`; cell 16 after an ident of five
+      letters). The header is a stop, the fence none: the header reads `CHANGE APPR?` with the cursor, a prompt whose ENT calls the list's
       `onChangeProcedure` (FPL 0's shows APT 8 on the loaded approach, `Apt8Page.showForChange`) and whose CLR toggles
       `DELETE APPR?`, whose ENT removes the approach (`removeProcedure`, an edit); the inner knob on it opens an en
       route entry in front of it. On an approach row the inner knob and a key refuse with `Invald` / ` Add ` and CLR

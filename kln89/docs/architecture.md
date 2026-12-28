@@ -2104,8 +2104,9 @@ cells):
   `NUMBERED_FPL_PAGES`) has the header in row 0, three list rows from waypoint 1 and the column choices of 4-4. What
   differs is passed to the list as `FlightplanListOptions`, never branched on the plan's index. The inner knob with the
   cursor off pages through FPL 0 to FPL 25 and wraps. **CRSR** goes to `Use?` on a numbered plan with waypoints, to
-  the column's label on FPL 0 with waypoints (also scrolled and during a Direct To off the plan), and to the blank
-  row 1 of an empty plan. `FplCursorController`, after OTH 4's pattern, lets the outer knob walk the stops inside a
+  the column's label on FPL 0 with waypoints (also scrolled and during a Direct To off the plan), or to a procedure's
+  header that is on the top row (the list's `focusTopRow`; the trainer, 2026-12-28; #644), and to the blank row 1 of
+  an empty plan. `FplCursorController`, after OTH 4's pattern, lets the outer knob walk the stops inside a
   field (`MultiStopField`: `stepStop`, `focusLastStop`) before it moves to the next field, and never wraps (#218);
   the mode field is the stop before the first one (`focusFirstStop` scrolls the stop it enters clockwise into view);
   in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off (`FplPage.obsToLeg`, the trainer).
@@ -2155,9 +2156,11 @@ cells):
   across the approach, with `:` in cell 10 for an en route waypoint and a blank for an approach waypoint, whose
   suffix stands right after its ident (in cell 16 after five letters, `LEESRi`); the header shows the approach's name
   from cell 8 (`approachHeaderName`, the airport from cell 19) and the fence `*NO WPT SEQ` from cell 7. **The stops:**
-  the header is one, before the approach's rows, the fence none; the label's stop goes below the top row, or below the
-  row above it when the header has the top row, and the cursor coming to the label then scrolls one row up. With the
-  cursor the header is the prompt
+  the header is one, before the approach's rows, the fence none; the label's stop goes below the top row. While the header
+  has the top row the label is no stop (`labelRow`): CRSR puts the cursor on the header without a scroll, clockwise
+  follows the procedure's first waypoint, and counter-clockwise the waypoint in front of the header scrolls in and takes the
+  cursor (the trainer, 2026-12-28; #644). Only over a header that starts the plan is the label the stop
+  counter-clockwise, and the empty row scrolls in with it. With the cursor the header is the prompt
   `CHANGE APPR?`, underlined over cells 8 to 22: ENT calls `onChangeProcedure` with the type, which FPL 0 maps to
   `Apt8Page.showForChange` (APT 8 of the airport with the cursor on the loaded approach, UI 10), and CLR toggles it
   with `DELETE APPR?`, whose ENT removes the approach (`removeProcedure(APP)`, an edit, so the engine activates the
@@ -2183,7 +2186,7 @@ cells):
   sections 8.1 to 8.4; the list's class comment has the rules). Each procedure has a header item of its type in front
   of its first leg (`headerItem`: `HEADER_APP`, `HEADER_SID`, `HEADER_STAR`; `isHeader` and `headerType` of
   `FlightplanView.ts`, whose window functions take any header), so FPL 0 may show three, and every rule of the
-  approach's header holds for each: the empty row above a plan that starts with one, the label's row, the leg-from mark
+  approach's header holds for each: the empty row above a plan that starts with one, CRSR and the label, the leg-from mark
   of #239. A SID's or a STAR's header shows the procedure's `displayName` from cell 8 (` TRUDO1-STAR`, Core 11); its
   rows have the separator `.` in cell 10, a blank on the start and the end fix of a DME arc (the trainer, 2026-12-15,
   #603), and bare idents, never a suffix. With the cursor it reads `CHANGE SID?` or

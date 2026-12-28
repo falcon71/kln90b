@@ -140,12 +140,13 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   underline and the `>` stay lit (the trainer, Q2 and Follow-up 1). CLR there steps the choice, wrapping (4-13; Q5);
  *   the inner knob does nothing, except on the ETA, where it steps the zone of SET 2 and the label follows (Follow-up 2).
  * - **The cursor's stops** (design 7.3; the trainer, Q3): the waypoint rows and the blank end position, each a stop,
- *   with the label as the stop after the top visible row, wherever the window is scrolled; the empty row above
- *   waypoint 1 is none. The outer knob walks them and never wraps (#218). Clockwise the cursor goes down to the
- *   second-last list row and then the window scrolls under it, the bottom row keeping the last waypoint; the cursor goes
- *   onto the last waypoint in the bottom row, without a scroll, and what follows it takes that row too (the core's
- *   `scrollToCursor`; #645). Counter-clockwise it goes up to the top row and the window scrolls down. A row under the
- *   cursor has the look of a data field on its ident cells (Q3: cells 11 to 15 underlined).
+ *   with the label as the stop after the top visible row, wherever the window is scrolled, but not while that is a
+ *   procedure's header (below); the empty row above waypoint 1 is none. The outer knob walks them and never wraps
+ *   (#218). Clockwise the cursor goes down to the second-last list row and then the window scrolls under it, the bottom
+ *   row keeping the last waypoint; the cursor goes onto the last waypoint in the bottom row, without a scroll, and what
+ *   follows it takes that row too (the core's `scrollToCursor`; #645). Counter-clockwise it goes up to the top row and the
+ *   window scrolls down. A row under the cursor has the look of a data field on its ident cells (Q3: cells 11 to 15
+ *   underlined).
  * - **A view the cursor scrolled stays** when the cursor goes off and on (Q2), until the active leg changes (FPL 0):
  *   the list keeps the active leg's instance and whether it was a Direct To from the moment the cursor scrolled, and a
  *   difference in a display tick with the cursor off returns it to the view that follows the active leg (D7.2; a ruling
@@ -171,9 +172,10 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   `*NO WPT SEQ` after its MAP; the window's rules hold for them, the last waypoint pinned. The numbers run on across
  *   the approach; its rows have a blank separator and the suffix after the ident. A plan that starts with the header has
  *   an empty row above it, for the label. The header's row cannot hold the label: with the header on the top row the
- *   label does not show, and the cursor coming to the label scrolls one row up (the trainer, q5-fpl0-or1 and or4). The
- *   same holds for a plan that is one procedure waypoint alone, whose rows fit on the page with the empty row and
- *   without it (#634; the trainer, 2026-12-28).
+ *   label does not show and is no stop, CRSR puts the cursor on the header without a scroll, and counter-clockwise the
+ *   waypoint in front of the header scrolls in and takes the cursor. Only the empty row above a header that starts the
+ *   plan comes in with the cursor on the label (the trainer, 2026-12-10, q5-fpl0-or1 and or4, and 2026-12-28; #644), also
+ *   in a plan that is one procedure waypoint alone, whose rows fit on the page with the empty row and without it (#634).
  *   The stops: the header is one, before the approach rows; the fence is none. With the cursor the header reads
  *   `CHANGE APPR?`, a prompt; CLR toggles it with `DELETE APPR?`, whose ENT removes the approach (an edit), the cursor
  *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeProcedure`. The inner knob on the header opens an en route
@@ -308,10 +310,13 @@ export class FlightplanList implements MultiStopField {
         return value >= 0 ? value : null;
     }
 
-    /** Puts the cursor, which is on the list, on the column's label (CRSR on FPL 0 with waypoints; the trainer, Q2) */
-    public focusLabel(): void {
-        this.stop = LABEL;
-        this.showLabel();
+    /**
+     * Puts the cursor on the top row's header, whose row cannot hold the label, else on the column's label. Nothing scrolls
+     * (CRSR on FPL 0 with waypoints; the trainer, Q2, and 2026-12-28; #644)
+     */
+    public focusTopRow(): void {
+        const top = this.topRowIdx();
+        this.stop = isHeader(this.valueAt(top)) ? top : LABEL;
     }
 
     /**
@@ -404,25 +409,29 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * The position in the sequence below which the label's stop comes: the top visible row, or the row above it where
-     * the top row is a header, whose row cannot hold the label (showLabel scrolls to it)
+     * The position in the sequence below which the label's stop comes: the top visible row. A header there cannot hold the
+     * label: then it is the empty row right above the header, which the cursor coming to the label scrolls in (scrollToStop),
+     * and null, no stop, where a waypoint is above it (the trainer, 2026-12-28; #644)
      */
-    private labelRow(items: readonly number[]): number {
+    private labelRow(items: readonly number[]): number | null {
         const top = this.topRowIdx();
-        return isHeader(this.valueAt(top, items)) ? top - 1 : top;
+        if (!isHeader(this.valueAt(top, items))) {
+            return top;
+        }
+        return this.valueAt(top - 1, items) === EMPTY_ROW ? top - 1 : null;
     }
 
     /**
      * The cursor's stops in the order of the outer knob: the positions of the sequence that are a row with a number
-     * (a waypoint or the blank end) or a header, with LABEL in front of the first one below the label's row (Q3; the
-     * trainer, 2026-12-10, q5-fpl0-or1 to or7). The empty row and the fence are none
+     * (a waypoint or the blank end) or a header, with LABEL, where it is a stop, in front of the first one below the
+     * label's row (Q3; the trainer, 2026-12-10, q5-fpl0-or1 to or7). The empty row and the fence are none
      */
     private stops(): number[] {
         const items = this.items();
         const labelRow = this.labelRow(items);
         const stops: number[] = [];
         for (let position = 0; position < this.sequenceLength(items); position++) {
-            if (position > labelRow && stops.indexOf(LABEL) === -1) {
+            if (labelRow !== null && position > labelRow && stops.indexOf(LABEL) === -1) {
                 stops.push(LABEL);
             }
             const value = this.valueAt(position, items);
@@ -430,7 +439,7 @@ export class FlightplanList implements MultiStopField {
                 stops.push(position);
             }
         }
-        if (stops.indexOf(LABEL) === -1) {
+        if (labelRow !== null && stops.indexOf(LABEL) === -1) {
             stops.push(LABEL);
         }
         return stops;
@@ -459,9 +468,14 @@ export class FlightplanList implements MultiStopField {
     public stepStop(direction: 1 | -1): boolean {
         const stops = this.stops();
         if (stops.indexOf(this.stop) === -1) {
-            //The plan got shorter under the cursor: its stop is the last row left, never the label, which is the last stop
-            //where the top row is the plan's last (#647)
-            this.stop = this.stopAtOrBefore(Number.MAX_VALUE);
+            if (this.stop === LABEL) {
+                //FPL 0 changed since the last tick, and a header came to the top row under the label (tick)
+                this.focusTopRow();
+            } else {
+                //The plan got shorter under the cursor: its stop is the last row left, never the label, which is the last
+                //stop where the top row is the plan's last (#647)
+                this.stop = this.stopAtOrBefore(Number.MAX_VALUE);
+            }
         }
         const next = stops.indexOf(this.stop) + direction;
         if (next < 0 || next >= stops.length) {
@@ -475,14 +489,18 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * Scrolls the window to the stop (topShowing); a scrolled view is held until the active leg or the Direct To changes
-     * (computeView). On the label only where the header has the top row
+     * (computeView). To the label only from the header on the top row, one row up onto the empty row above it (labelRow;
+     * the trainer, 2026-12-10, q5-fpl0-or1: `>Dis` on the empty row above the header)
      */
     private scrollToStop(): void {
-        if (this.stop === LABEL) {
-            this.showLabel();
+        if (this.stop !== LABEL) {
+            this.scrollTo(this.topShowing(this.stop));
             return;
         }
-        this.scrollTo(this.topShowing(this.stop));
+        const top = this.topRowIdx();
+        if (isHeader(this.valueAt(top))) {
+            this.scrollTo(top - 1);
+        }
     }
 
     /** The top row after the cursor moved to the position: the core's scroll rule */
@@ -501,17 +519,6 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * The cursor on the label: where the header has the top row, whose row cannot hold the label, the window scrolls one
-     * row up (the trainer, 2026-12-10, q5-fpl0-or1: `>Dis` on the empty row above the header)
-     */
-    private showLabel(): void {
-        const top = this.topRowIdx();
-        if (isHeader(this.valueAt(top))) {
-            this.scrollTo(top - 1);
-        }
-    }
-
-    /**
      * Scrolls the window to the position after an entry opened or an edit, by the rule of the outer knob (topShowing),
      * without holding the view. A position the window shows stays where it is (#319), unless an approved entry leaves the
      * cursor in the bottom row in front of the last waypoint, which that row holds. An entry opens on the row of the
@@ -524,9 +531,7 @@ export class FlightplanList implements MultiStopField {
     public focusLastStop(): void {
         const stops = this.stops();
         this.stop = stops[stops.length - 1];
-        if (this.stop === LABEL) {
-            this.showLabel();
-        }
+        this.scrollToStop();
     }
 
     /**
@@ -552,6 +557,10 @@ export class FlightplanList implements MultiStopField {
         const legs = fpl.getLegs();
         if (this.moveLeg !== null && legs.indexOf(this.moveLeg) === -1) {
             this.moveLeg = null; //FPL 0 changed under the question: the leg is gone (the trainer, 2026-12-11)
+        }
+        if (this.isFocused && this.stop === LABEL) {
+            //A header on the top row holds no label: FPL 0 changed under the cursor, or the cursor came to the list by itself
+            this.focusTopRow();
         }
         const items = this.items();
         const shown = viewRows(items, this.rows, this.top, this.blankEndShown(), this.leadingEmpty);
@@ -1154,8 +1163,9 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * The cursor comes to the list on its first stop: the top visible row, or the label above the empty row. The cursor
-     * leaving it (CRSR) closes an open entry, whose row drops, and the delete question
+     * The cursor comes to the list on its first stop, and nothing scrolls: whoever wants another stop or a scroll asks for it
+     * afterwards (focusTopRow, focusFirstStop, focusLastStop), and the tick moves it from the label to a header on the top
+     * row. The cursor leaving the list (CRSR) closes an open entry, whose row drops, and the delete question
      */
     setFocused(focused: boolean): void {
         if (!focused) {
@@ -1166,9 +1176,6 @@ export class FlightplanList implements MultiStopField {
             this.entry = null;
         } else if (!this.isFocused) {
             this.stop = this.stops()[0];
-            if (this.stop === LABEL) {
-                this.showLabel();
-            }
         }
         this.editor.setFocused(focused);
         this.isFocused = focused;
