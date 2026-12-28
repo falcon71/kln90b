@@ -71,6 +71,15 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
 - **#655:** a procedure's header has the middle piece of the leg symbol while the leg into the procedure's first waypoint is active, with the cursor on it and on the top row too.
 - **#658:** during the alert the symbol of the to waypoint flashes, as the arrow of a Direct To does. The from symbol and the middle piece stay lit.
 
+### 3.8 Covering pages, and the course field (KLN 89 only; added on 2026-12-28 at the maintainer's request)
+- **#665:** a flight plan page, FPL 0 or a numbered one, that shows again after another page covered it (MSG, NRST, the Direct To page, ALT) is as newly shown if its cursor was off: FPL 0 on the active leg, a
+  numbered plan at its start. If its cursor was on, nothing changes: the cursor, the rows, and the view with the cursor off afterwards.
+- **#667:** the outer knob clockwise from the mode field (the course, or `Leg`) puts the cursor on the top row of the page, a waypoint, a header or the blank row, and scrolls nothing. Where the top row is no
+  stop (the empty row, `*NO WPT SEQ`), the cursor goes to the column's label beside it. For the empty row that was read; the trainer underlines the fence itself, which it does nowhere else, and that is
+  not taken over (a call). Counter-clockwise from there the plan's rows come first; the mode field comes before waypoint 1 only, as today.
+- **#661:** a course under the cursor that becomes readable from the indicator keeps the cursor, on every page. It shows the indicator's value, the inner knob does nothing, and nothing on the page moves. The outer knob
+  clockwise leaves it as from any mode field; after that it is no stop until the course is no longer readable. CRSR with a readable course starts as in Leg mode. The same for `Leg` under the cursor (not read; the same rule).
+
 ## 4. The shared core
 
 `klncore/src/data/flightplan/PlanWindow.ts`, pure functions over positions, without a leg, a row's text or a unit's name:
@@ -119,6 +128,9 @@ One per issue, each with its tests, docs and `it.fails` pins turned into tests. 
 13. #657, KLN 89.
 14. #655, KLN 89.
 15. #658, KLN 89.
+16. #665, KLN 89.
+17. #667, KLN 89.
+18. #661, KLN 89.
 
 ## 7. Tests
 

@@ -321,3 +321,30 @@ The rule: the cursor coming onto the list keeps the view (`viewKept = true`). A 
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement: `symbolFlashes` for `ACTIVE_ARROW` and `LEG_TO`.
 - [ ] **Step 4:** Docs, and the roadmap's call "the leg symbols stay lit". `npm test`, `npm run typecheck`, `npm run build` in the root → all pass (the build into `build/`, `communityDir` unset). Commit: `fixes #658 KLN 89: The symbol of the to waypoint on FPL 0 flashes during the waypoint alert`
+
+### Task 16: #665, a flight plan page shown again after a covering page (KLN 89)
+
+**Files:** Modify `kln89/src/controls/FlightplanList.tsx`, `kln89/src/pages/FplPage.tsx`, where needed `kln89/src/pages/MainPage.tsx`; Test `FplPage.test.ts`
+
+- [ ] **Step 1: Failing tests** (report "Covering pages, and the course field", A): twenty waypoints with a leg active, scrolled to the end by the cursor, the cursor off: MSG MSG, NRST NRST and D-> CLR CLR each show the view on the active leg, in the first tick in which the page shows again. A numbered plan of five, scrolled, the cursor off: MSG MSG shows 1 2 5. The cursor on at the blank row: after MSG MSG and NRST NRST the same rows, the cursor on it, and the scrolled rows after CRSR; on FPL 0 and on the numbered plan.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement with what MainPage already has for a page that is uncovered; the page gives the list's kept view up only when its cursor is off. A page pushed over the plan page by its own entry (the approval, a creation, the make-room question) comes with the cursor on and changes nothing.
+- [ ] **Step 4:** Docs. Commit: `fixes #665 KLN 89: A flight plan page shows from the active leg or its start again after another page covered it with the cursor off`
+
+### Task 17: #667, from the mode field onto the top row (KLN 89)
+
+**Files:** Modify `kln89/src/controls/FlightplanList.tsx`; Test `FplPage.test.ts`, `FplSidStar.test.ts`, `FplApproach.test.ts`
+
+- [ ] **Step 1: Failing tests** (the report's "Control: the outer knob from the course when it is NOT readable"): OBS mode, CRSR, one click clockwise, then one counter-clockwise: scrolled to the end; the view on an active waypoint further down; the page at its top (back to the course); a STAR's header on top (`CHANGE STAR?`, the next click the first waypoint). The fence on top: the label, then the waypoint behind it. A Direct To to waypoint 1 with the empty row on top: the label (2026-12-10), and with that row scrolled away waypoint 1, without a scroll. The test "clockwise from the course the cursor goes to row 1, and the view scrolls up to it" and the one that brings the empty row back from a scrolled view state the old call and change.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement `focusFirstStop`: the stop of the top row, else the label; no scroll. An empty plan and the numbered plans' header are as today.
+- [ ] **Step 4:** Docs; the record's block of 2026-12-08 gets a note that its reading was made on a page at its top. Commit: `fixes #667 KLN 89: The outer knob from the OBS course goes to the top row of FPL 0 and scrolls nothing`
+
+### Task 18: #661, the course becomes readable under the cursor (KLN 89)
+
+**Files:** Modify `kln89/src/pages/CursorController.ts`, where needed the mode field and `kln89/src/pages/FourLinePage.tsx`; Test `kln89/test/unit/pages/CursorController.test.ts`, `kln89/test/render/ModeField.test.ts`, `ObsMode.test.ts`, `FplPage.test.ts`, `FplSidStar.test.ts`
+
+- [ ] **Step 1: Failing tests** (the report's B): OBS mode, the cursor on the course over a scrolled FPL 0 and over NAV 1, then the course readable: the cursor stays on the course, which shows the indicator's value; no row moves; the inner knob changes nothing; the outer knob clockwise goes to the top row's stop (FPL 0) or line 2 (NAV 1); counter-clockwise to the first own field does not come back to the course. CRSR with a readable course: the label (FPL 0), line 2 (NAV 1). The OBS key with a readable course and the cursor off leaves it off.
+- [ ] **Step 2:** Run → FAIL. The tests that state the vanished-field rule for the mode field (`CursorController.test.ts`, `ModeField.test.ts`, `FplSidStar.test.ts`) change by the same readings; the one for `Leg` by the same rule, said to be not read.
+- [ ] **Step 3:** Implement: the leading field keeps a cursor that is on it when it turns read-only; it is no stop to come to. A page without own fields keeps the cursor on it too. ENT and CLR act as on a field without a use for them. A page that no longer takes the mode field (`setModeField(null)`) moves the cursor as today.
+- [ ] **Step 4:** Docs: architecture.md (the leading field), its brief, `docs/superpowers/specs/2026-12-08-session-13-obs-design.md` of the KLN 89 with one line at 8.2 that the rule is superseded. `npm test`, typecheck, build. Commit: `fixes #661 KLN 89: The cursor stays on the OBS course when it becomes readable from the indicator`
