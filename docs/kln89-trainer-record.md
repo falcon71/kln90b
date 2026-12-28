@@ -3280,7 +3280,8 @@ included. The rows and the run counts are in [the report](kln89-trainer-data/202
   CRSR lands on the label beside it.
 - **The cursor going off leaves the view, or the view goes to the active leg** (high on the readings): the row in front of the active waypoint
   on top, but no further down than what puts the last waypoint in the bottom row. It left the view where nothing had changed and went to the
-  leg after the plan was built under the cursor. What decides between the two is in the block on cell 7 below.
+  leg after the plan was built under the cursor. What decides between the two, the active waypoint, the alert and the mode, is in the block on
+  cell 7 below.
 - **A later reading of that view** (high; the report's "Cursor off, addition"): the limit holds with a procedure's header in front of the active
   waypoint too, by a leg and by a Direct To. The row in front of the active waypoint can be the fence `*NO WPT SEQ`, which then takes the top
   row. A header between the from and the to waypoint has the middle piece of the leg symbol in cell 7. No approach of the trainer's data ends
@@ -3293,8 +3294,8 @@ included. The rows and the run counts are in [the report](kln89-trainer-data/202
 
 **2026-12-28, the symbols in cell 7 of FPL 0 and the view during the alert (#655 to #659)** (an agent check on the local KLN 89 trainer;
 cell 7 read as character codes of the text buffer and the flashing from its attribute, repeatedly in each state; the alert runs flown at
-150 kt, speed 5. The rows and the run counts are in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header" and
-"Entry and alert on FPL 0".)
+150 kt, speed 5. The rows and the run counts are in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header",
+"Entry and alert on FPL 0", "Kept view, two more cases" and "OBS mode and the kept view".)
 - **A header between the from and the to waypoint has the middle piece of the leg symbol** (high), an approach's also while it reads
   `CHANGE APPR?`; behind a STAR, the STAR's own header has nothing. **The cursor changes no symbol.**
 - **An open entry removes every symbol, the arrow of a Direct To too** (high, 1 run of the entries in front of waypoints and at the blank
@@ -3310,9 +3311,19 @@ cell 7 read as character codes of the text buffer and the flashing from its attr
 - **An alert that starts and ends while the cursor is on leaves no trace** (high, 5 runs): the scrolled rows stay at cursor off.
 - **An edit that gives the active waypoint another number counts** (high): after an entry in front of waypoint 1 during a Direct To to it, the
   empty row stays while the cursor is on (4 runs) and is gone with the cursor off (2 runs).
-- Interpretation of the readings above: the page compares the active waypoint with its number, and the alert, with what they were when it last
-  showed with the cursor off, and sets the view anew only where they differ, at once with the cursor off, else when it goes off.
-- Not read: going from the alert into the turn, a leg that changes and changes back while the cursor is on, and an open entry during an alert.
+- **The mode, Leg or OBS, sets it too** (high; the report's "OBS mode and the kept view", as for the next three bullets). Into OBS mode the key puts
+  the cursor on the course, from off or from a row, and a scrolled view stays as long as the cursor is there; with the cursor off it is set
+  anew. Back to Leg it is set anew at once. The same with a Direct To to a waypoint of the plan active, where only the mode changes (2 runs each way).
+- **In OBS mode a scrolled view stays with the cursor off** when nothing has changed since the page last showed with it off (high, 4 runs).
+- **With the cursor on the course or on `Leg` no row moves** (high, 2 runs each): not at the start of an alert, and not at a sequencing, where only the
+  leg symbols go on. The view is set anew when the cursor goes off.
+- In OBS mode an alert that starts and ends with the cursor on the course leaves the scrolled rows (medium-high, 4 of 5 runs; in the fifth the page
+  still flashed the arrow). With the cursor off its start and its end set the view (high, 4 and 3 runs).
+- Interpretation of the readings above: the page compares the active waypoint with its number, the alert, and the mode with what they were when it
+  last showed with the cursor off, and sets the view anew only where they differ, at once with the cursor off, else when it goes off. While the cursor
+  is on, wherever it is on the page, it compares nothing.
+- Not read: going from the alert into the turn, a leg that changes and changes back while the cursor is on, an open entry during an alert, and a
+  change between a leg and a Direct To to the same waypoint by itself.
   The leg from the missed approach point to the holding point could not be made active.
 - Caveat: some runs showed no reaction to the alert at all, no flashing either, while the guidance state went on. The report takes these for
   the trainer no longer updating its page, not for the unit's behavior (medium).

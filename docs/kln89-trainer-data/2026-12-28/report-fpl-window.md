@@ -476,3 +476,37 @@ Plan `1:BAE 2:OSH 3:C29 4:FAH 5:STE 6:AUW 7:GRB`, leg 1-2 active. The cursor's f
 
    - Cursor OFF beneath: outer left NAV 1, outer right CAL 1, inner right FPL 1: the click turns the page from FPL 0.
    - Messages: the first MSG of a run showed two messages (`*User Data Lost`, `*User Data Base Lost`) on ONE page; the outer left click on it closed it at once. In all later cases the page read `No Message`. More messages than fit on one page were not brought about, so whether a knob click then pages through them is not known.
+
+## OBS mode and the kept view
+
+Runs Z1 at rest; Z3, Z3b, Z3c and Z4 flown, 150 kt toward 2:OSH, no turn anticipation. Plan `1:BAE 2:OSH 3:C29 4:FAH 5:STE 6:AUW 7:GRB`, leg 1-2 active, the course set on the unit. "scrolled" = `5:STE / 6:AUW / 7:GRB / 8:_____`; "anew" = `1:BAE / 2:OSH / 3:C29 / 7:GRB`; "course" = the cursor on the digits of the status column.
+
+| # | case | rows while the cursor is on the course or `Leg` | rows with the cursor off | runs |
+|---|---|---|---|---|
+| 1 | Leg mode, scrolled, cursor OFF, OBS key; CRSR 5 s later | **scrolled, they stay** | **anew** | 2, and O1, O3, O4 (7): high |
+| 2 | the same, cursor ON `[8:_____]` when the OBS key is pressed | **scrolled, they stay** (the cursor leaves row 8 for the course) | **anew** | 2, high |
+| - | control: OBS mode, view already drawn with the cursor off in OBS mode, scrolled, CRSR (course), CRSR | scrolled | **scrolled** | 4, high |
+| 3 | OBS mode, course over the scrolled page, the alert starts | **scrolled, they do not move** (8 s) | cursor off in the alert: **anew**, 0.8 s later | 2, high |
+| 3b | the same, the alert starts AND ends under the course | scrolled | cursor off 5 s after its end: **scrolled** | 4 of 5, medium-high |
+| 3c | OBS mode, scrolled, cursor OFF, the alert starts | - | **anew** | 4, high |
+| 3d | then scrolled during the alert, cursor off, the alert ends | - | scrolled until the end, then **anew** | 3, high |
+| 4 | Leg mode, cursor on `Leg`, page at its top; alert and sequencing to leg 2-3 | **`1 / 2 / 3 / 7`, they do not move**; the symbols do: 87 89 20 20 becomes 20 87 89 20 | **`2:OSH / 3:C29 / 4:FAH / 7:GRB`**, 0.1 to 0.2 s later | 2, high |
+| 5 | OBS mode, scrolled, cursor OFF, OBS key to Leg; a plan leg active before OBS mode | - | **anew** at once | 2, high |
+| 5b | the same with a Direct To 2:OSH active before OBS mode | - | **anew** at once, the arrow (86) at 2:OSH | 2, high |
+| 5c | OBS mode, course over the scrolled page, OBS key to Leg (turns the cursor off) | - | **anew** | 2, high |
+| 6 | Direct To 2:OSH in Leg mode, scrolled, cursor OFF, OBS key, then CRSR | **scrolled, they stay** | **anew** | 2, high |
+
+- In 5b and 6 the active waypoint, its number, the Direct To's arrow (86 in both modes) and the alert are the same before and after. So the MODE itself is part of what is compared.
+- A cursor on the course or on `Leg` is a cursor that is on: the rows do not move, as with a cursor on a row.
+- **Two runs that do not fit at first sight:**
+    - Z3b.p2: the alert had ended in the guidance state 5 s before the cursor went off, but the page then went anew, with the arrow FLASHING, and it still flashed 5 s later. The page had not been told of the end of the alert. For what the page knew, the state differed, so this fits the rule if it is read with the page's own copy of the alert (the flashing arrow).
+    - Z3c.p3: the view went anew at 6.6 s, before the alert, with nothing changed in the guidance state. The status column of that run stood still and jumped (`1.8nm` from 6.6 s to 17 s, `1.3nm` to the end), so its page ran late; the mode change just before the run is the likely late event. Low value either way. Z3c.p1 stood still from the start and is not counted.
+
+**The completed rule (interpretation).**
+1. The page remembers three things as they were when it last drew with the cursor off: the active waypoint (its number in the plan), whether there is an alert (or turn), and the mode, Leg or OBS.
+2. While the cursor is off it compares them all the time; when the cursor goes off, by CRSR or by the OBS key, it compares them then. If any one differs, the view is set anew: on the row in front of the active waypoint, at most the row that puts the last waypoint in the bottom row.
+3. While the cursor is on, wherever it is (a row, the label, a header, `Leg`, the course), nothing is compared and the rows move by the cursor alone. A change that is undone before the cursor goes off leaves no trace.
+4. Showing the page (from another page, or uncovered with the cursor off) and dropping `Delete FPL?` set the view anew in any case.
+5. Whether the active waypoint is reached by a leg or by a Direct To was not tested as a thing of its own, since a Direct To cannot be made without leaving the page.
+
+**It would be contradicted by:** rows that move while the cursor is on the course, on `Leg` or on a row without a click; a cursor off that sets the view anew although waypoint, alert and mode are those of the last cursor off (with a page that runs, see Z3c.p3); a cursor off after a mode change, or after the start of an alert that still lasts, that keeps the scrolled rows; an OBS key with the cursor off and the course readable (O2) or back to Leg (5) that keeps them.
