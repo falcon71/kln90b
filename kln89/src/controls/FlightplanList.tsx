@@ -122,12 +122,14 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *
  * - **The rows** are a window over the sequence of FlightplanView: the waypoints, the blank end position `n:_____` while
  *   the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row above them (`viewRows`), but not with
- *   the cursor off while that is the only waypoint: then FPL 0 marks no active row (`getFplPageActiveIdx`, #633). The list
+ *   the cursor off while that is the only waypoint: then FPL 0 marks no active row (`getFplPageActiveIdx`, #633); nor while
+ *   a header is in front of it, which is on the top row then (the trainer, 2026-12-28; #656). The list
  *   has four lines of the page area, of which it shows the bottom `rows`: four on FPL 0, three under a header (a
  *   numbered plan's, and FPL 0's `Delete FPL?`, the trainer, Q8). `setRows` switches at run time; the page shows its
  *   header in the line the list leaves, so that no two elements share it.
  * - **The view with the cursor off** is computed anew in every display tick: FPL 0 follows the active leg (`autoTop`),
- *   so that the sequencing scrolls it, but no further down than what puts the last waypoint in the bottom row (#650); a
+ *   the row in front of the active waypoint on top, a waypoint, a header or the fence (the trainer, 2026-12-28; #656), so
+ *   that the sequencing scrolls it, but no further down than what puts the last waypoint in the bottom row (#650); a
  *   numbered plan shows its first waypoints. The last waypoint stays in the bottom row while it lies further down.
  * - **The column** is computed once per display tick by the core's `flightplanColumn`, up to the largest index shown.
  *   The column's label (`>` and the choice) stands on the top row and hides its value.

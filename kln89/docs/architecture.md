@@ -2126,7 +2126,8 @@ cells):
   sequence by the pure functions of `controls/FlightplanView.ts` (`viewRows`, `autoTop`, `planWindow`): the waypoints,
   the blank end position `n:_____` while the plan has room, and on FPL 0 during a Direct To to waypoint 1 an empty row
   above them, but not while it is the plan's only waypoint: that Direct To is drawn as one outside the plan
-  (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while it lies further down. The scrolling is the
+  (`getFplPageActiveIdx`, #633), and not while a header is in front of it, which then has the top row (the trainer,
+  2026-12-28; #656); the last waypoint stays in the bottom row while it lies further down. The scrolling is the
   core's, shared with the KLN 90B (`@klncore/data/flightplan/PlanWindow`): the cursor goes down to the row above the
   bottom one, the last waypoint and what follows it take the bottom row, so that the cursor goes onto the last waypoint
   there without a scroll (the trainer, 2026-12-28; #645), and an approved entry scrolls by the same rule. Opening an entry
@@ -2135,8 +2136,9 @@ cells):
   open entry fills the plan (`blankEndShown`; the trainer, 2026-12-28; #646). A deletion
   keeps the top row while a row of the plan is left on the page (`keptTop`; the list's `editRows`), so that the rows
   behind the blank end may be empty (the trainer, 2026-12-28; #647). With the cursor off
-  FPL 0 follows the active leg (`autoTop`, its from waypoint on top, but no further down than what puts the last waypoint
-  in the bottom row and never above a header that starts the plan; the trainer, 2026-12-28; #650), computed in every
+  FPL 0 follows the active leg (`autoTop`, the row in front of the active waypoint on top, whether a waypoint, a header or
+  the fence `*NO WPT SEQ` (#656), but no further down than what puts the last waypoint in the bottom row and never above a
+  header that starts the plan (#650); the trainer, 2026-12-28), computed in every
   display tick. The cursor coming onto the list keeps the view, scrolled or not (the list's `viewKept`), also once the
   cursor is off. The list remembers what the automatic view rests on as it was when the page last showed with the cursor
   off the list (`seen`): the active leg's instance, the index of the active waypoint the page marks (-1 for none, as when

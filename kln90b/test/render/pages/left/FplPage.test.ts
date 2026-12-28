@@ -207,17 +207,23 @@ function rnavWorld(missedApproach = true) {
     return {kprc, enraa, facilities: [kprc, iafaa, ifaaa, fafaa, mapaa, mahaa, enraa]};
 }
 
-/** FPL 0 is ENRAA, KPRC with RNAV 27 loaded; the aircraft is beyond ENRAA, on the leg ENRAA to IAFAA */
-async function bootWithApproach(missedApproach = true) {
+/**
+ * FPL 0 is ENRAA, KPRC with RNAV 27 loaded; the aircraft is beyond ENRAA, on the leg ENRAA to IAFAA
+ * @param missedApproach false leaves the approach without one, so that it ends with the MAP
+ * @param behind waypoints of FPL 0 behind KPRC
+ */
+async function bootWithApproach(missedApproach = true, behind: Facility[] = []) {
     const w = rnavWorld(missedApproach);
     const unit = await bootUnit({
-        facilities: w.facilities, position: {lat: 47.7, lon: 7.3}, storage: savedFlightplan(0, [w.enraa, w.kprc]),
+        facilities: [...w.facilities, ...behind], position: {lat: 47.7, lon: 7.3},
+        storage: savedFlightplan(0, [w.enraa, w.kprc, ...behind]),
         panelXml: panelXml(APR_ARM_SWITCH),
     });
     await settle(unit);
     await unit.panel.loadProcedure('APT 8');
     const missed = missedApproach ? ['MAHAA'] : [];
-    expect(fplIdents(unit, 0)).toEqual(['ENRAA', 'IAFAA', 'IFAAA', 'FAFAA', 'MAPAA', ...missed, 'KPRC']); // Precondition
+    expect(fplIdents(unit, 0)).toEqual(['ENRAA', 'IAFAA', 'IFAAA', 'FAFAA', 'MAPAA', ...missed, 'KPRC',
+        ...behind.map(f => f.icaoStruct.ident)]); // Precondition
     return unit;
 }
 
@@ -243,6 +249,26 @@ describe('FPL 0 page with an approach', () => {
         expect(unit.panel.focused('L')).toEqual({row: 0, col: 0, text: 'CHANGE APR?'});
         expect(Screen.read().status().mode).toBe('enr-leg ent');
     });
+
+    // Characterization: the entry in front of the target of a Direct To takes the top row, here the fence after the MAP.
+    // Seven waypoints from the target on, so that the plan's end does not decide it. The guide does not show this case; the
+    // KLN 89 trainer, 2026-12-28, puts the fence there too (#656)
+    it('characterization: a Direct To to the waypoint behind the fence puts *NO WPT SEQ on the top row (#656)', async () => {
+        const behind = line12().slice(6, 11).map((f, i) => intersection(f.icaoStruct.ident, 46 - i / 10, 9));
+        const unit = await bootWithApproach(true, behind);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'MAHAAâ', 40);
+        await unit.panel.dct();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(Screen.read().status().left).toBe('FPL 0'); // Precondition: the cursor is off
+        expect(activeIdent(unit)).toBe('MAHAA'); // Precondition
+        expect(left()).toEqual(['*NO WPT SEQ', '› 6 MAHAAâ ', '  7:KPRC   ', '  8:FB06   ', '  9:FB07   ', ' 12:FB10   ']);
+        expect(unit.errors).toEqual([]);
+    });
+
     // 6-5: a header ABBBB-CCCC above the approach waypoints (type letter, runway, airport). 6-7: approach waypoints
     // have a blank instead of the colon after their number. 6-6 to 6-7: the IAF, FAF, MAP and missed approach holding
     // point carry a suffix (i, f, m, h); the font kln90b.ttf draws à, á, ã and â as a dash and that small letter

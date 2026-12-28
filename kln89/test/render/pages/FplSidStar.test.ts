@@ -32,6 +32,7 @@ type World = ReturnType<typeof sidStarWorld>;
 
 const LEG_FROM = '\u250C';
 const LEG_TO = '\u2514';
+const ARROW = '\u25B6';
 /** One calculation tick of 1 s, in display ticks */
 const CALCULATION = 4;
 /** A navdata cycle that ended long before the test's clock: the data base is expired */
@@ -677,6 +678,32 @@ describe('the cursor around a header that starts the plan (#644)', () => {
         await press(unit, 'crsr');
         expect(cursorAt(unit)).toBe('label');
         expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, TRUDO, KMKE]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, "Delete FPL? during a Direct To to waypoint 1", the rows of the STAR; the cursor's way to the
+    //label as in E.1
+    it('a Direct To to the first waypoint keeps the header on the top row, without the empty row, which only the label brings (#656)', async () => {
+        const {unit, props, world} = await starFirstUnit();
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 0);
+        await unit.ticks(CALCULATION);
+        const trudo = nm(HOME, at(world.trudo));
+        const veena = trudo + nm(at(world.trudo), at(world.veena));
+        const active = sidStarRow(ARROW, 1, 'TRUDO', whole(trudo));
+        const rows = pageRows(unit);
+        expect(rows.slice(0, 3)).toEqual([TRUDO1_HEADER, active, sidStarRow(' ', 2, 'VEENA', whole(veena))]);
+        expect(rows[3].substring(0, 9)).toBe('  6:KMKE ');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, ...rows.slice(1)]);
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, active, rows[3]]);
+        //The view of the cursor stays when it goes off, and the page shown again starts with the header
+        await press(unit, 'crsr');
+        expect(pageRows(unit)).toEqual([LABEL_ROW, TRUDO1_HEADER, active, rows[3]]);
+        await showPage(unit, 'FPL', 1);
+        await showFpl0(unit);
+        expect(pageRows(unit)).toEqual(rows);
         expect(unit.errors).toEqual([]);
     });
 

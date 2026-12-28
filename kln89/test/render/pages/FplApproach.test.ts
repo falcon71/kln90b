@@ -742,6 +742,25 @@ describe('CRSR with the fence on the top row (#644)', () => {
     });
 });
 
+//The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Cell 7 of a header", point 6
+describe('the waypoint behind the fence active with the cursor off (#656)', () => {
+    it('a Direct To to the MAHP puts the fence with the label on the top row, also where the page could scroll further', async () => {
+        const world = approachWorld();
+        const {unit, props} = await approachUnit([world.bae, world.c29, world.kugn, testFacility('KLO', 'V'), testFacility('TRA', 'V')],
+            w => w.kugn, 'NDB 23', 'UG');
+        expect(shapes(props)).toEqual(['BAE', 'C29', 'UGi', 'UGf', 'RW23m', 'UGh', 'KUGN', 'KLO', 'TRA']);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 5);
+        await unit.ticks(CALCULATION);
+        await showFpl0(unit);
+        const mahp = nm(HOME, at(world.ug));
+        const kugn = mahp + nm(at(world.ug), at(world.kugn));
+        const rows = pageRows(unit);
+        expect(rows.slice(0, 3)).toEqual([FENCE_LABEL, appRow(ARROW, 6, 'UGh', whole(mahp)), fplRow(' ', 7, 'KUGN', whole(kugn))]);
+        expect(rows[3].substring(0, 9)).toBe('  9:TRA  ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('the approach\'s first waypoint active with the cursor off (the trainer, 2026-10-15, #239)', () => {
     //The rows after CRSR: the trainer, 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md, E.2)
     it('the header takes the top row with the from mark, the from waypoint scrolled away; CRSR puts the cursor on it and scrolls nothing, and counter-clockwise C29 scrolls in (#644)', async () => {

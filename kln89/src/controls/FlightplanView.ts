@@ -62,8 +62,8 @@ export function headerItem(type: KLNLegType): number {
  */
 
 /**
- * Whether S starts with an empty row: during a Direct To to waypoint 1 (`leadingEmpty`, autoTop), and whenever the plan
- * starts with a header, so that the column's label, which the header's row cannot hold, has a row above it (the KLN 89
+ * Whether S starts with an empty row: during a Direct To to waypoint 1 with nothing in front of it (`leadingEmpty`,
+ * autoTop), and whenever the plan starts with a header, so that the column's label, which the header's row cannot hold, has a row above it (the KLN 89
  * trainer, 2026-12-10, q5-fpl0-or1: the cursor on `>Dis` over the approach's header in an empty top row; a SID's or a
  * STAR's header the same, design of session 20, section 8.1). An entry row in front of that header leaves the empty row
  * where it is
@@ -124,41 +124,28 @@ export function viewRows(items: readonly number[], rows: number, top: number, ro
 }
 
 /**
- * The first row of a plan page that opens on FPL 0 (the trainer, Q3), as a position of S: the from waypoint of the active
- * leg at the top; a Direct To to the first waypoint shows an empty row above it; nothing active or a Direct To off the
- * plan starts at the first item. When the active waypoint is a procedure's first, its header takes the top row and the
- * from waypoint is scrolled away (the trainer, 2026-10-15, #239; 2026-12-10, q5-fpl0-rnav05 for the approach's header on
- * top; a SID's or a STAR's the same, design of session 20, section 8.1). The view goes no further down than what puts the
- * last waypoint in the bottom row (the core's `automaticTop`; the trainer, 2026-12-28; #650), but never above the first
- * item: a header that starts the plan stays on the top row (#634)
+ * The first row of a plan page that opens on FPL 0 (the trainer, Q3), as a position of S: the row in front of the active
+ * waypoint, whatever it is, during a leg and a Direct To alike: a waypoint, a procedure's header, the from waypoint then
+ * scrolled away (the trainer, 2026-10-15, #239; 2026-12-10, q5-fpl0-rnav05 for the approach's header; a SID's or a STAR's
+ * the same, design of session 20, section 8.1), or the fence (the trainer, 2026-12-28; #656). A Direct To to waypoint 1
+ * with nothing in front of it shows an empty row above it; nothing active or a Direct To off the plan starts at the first
+ * item. The view goes no further down than what puts the last waypoint in the bottom row (the core's `automaticTop`; the
+ * trainer, 2026-12-28; #650), but never above the first item: a header that starts the plan stays on the top row (#634),
+ * also during a Direct To to the waypoint after it, where the empty row above it does not show (the trainer, 2026-12-28;
+ * #656)
  * @param items the plan's items, without an entry row
  * @param activeIdx the plan index of the active waypoint, -1 for none
  * @param rows the rows of the list
- * @returns the top, and whether S starts with the empty row of a Direct To to the first waypoint
+ * @returns the top, and whether S starts with the empty row of a Direct To to waypoint 1
  */
 export function autoTop(items: readonly number[], activeIdx: number, isDirectTo: boolean, rows: number): { top: number, leadingEmpty: boolean } {
-    if (isDirectTo && activeIdx === 0) {
+    if (isDirectTo && activeIdx === 0 && items[0] === 0) {
         return {top: 0, leadingEmpty: true};
     }
     const first = hasLeadingEmpty(items, false) ? 1 : 0;
     //The blank end does not move the last waypoint, so automaticTop needs no `room`
     const window = planWindow(items, rows, false, false);
-    return {top: Math.max(first, automaticTop(first + anchorItem(items, activeIdx), window)), leadingEmpty: false};
-}
-
-/** The index of the item the view on the active leg wants on the top row: the first one with nothing active */
-function anchorItem(items: readonly number[], activeIdx: number): number {
-    if (activeIdx < 0) {
-        return 0;
-    }
-    const at = items.indexOf(activeIdx);
-    if (at > 0 && isHeader(items[at - 1])) {
-        return at - 1;
-    }
-    let n = 0;
-    for (const item of items) {
-        n += item >= 0 ? 1 : 0;
-    }
-    const from = Math.max(0, Math.min(activeIdx - 1, n - 1));
-    return Math.max(0, items.indexOf(from));
+    //The item in front of the active waypoint; the first one where nothing is in front, or nothing is active
+    const anchor = activeIdx < 0 ? 0 : Math.max(0, items.indexOf(activeIdx) - 1);
+    return {top: Math.max(first, automaticTop(first + anchor, window)), leadingEmpty: false};
 }

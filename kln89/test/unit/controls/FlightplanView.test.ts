@@ -100,6 +100,24 @@ describe('autoTop', () => {
         expect(autoTop([0, 1, 2, HT, 3], 3, false, 4).top).toBe(1);
         expect(autoTop([0, 1, 2, HT, 3, 4], 3, false, 4).top).toBe(2);
     });
+
+    //The report of 2026-12-28, "Cell 7 of a header", point 6: a Direct To to the MAHP with four waypoints behind it, where
+    //the limit would allow a lower top row, and with two behind it, where the limit gives the fence too. A plan leg to the
+    //MAHP was not seen; it follows the same rule
+    it('puts the fence on the top row when the waypoint behind it is active (#656)', () => {
+        const items = [0, 1, H, 2, 3, 4, F, 5, 6, 7, 8, 9];
+        expect(autoTop(items, 5, true, 4)).toEqual({top: 6, leadingEmpty: false});
+        expect(autoTop(items, 5, false, 4)).toEqual({top: 6, leadingEmpty: false});
+        expect(autoTop([0, 1, H, 2, 3, 4, F, 5, 6, 7], 5, true, 4)).toEqual({top: 6, leadingEmpty: false});
+        //One waypoint behind it: the limit is above the fence
+        expect(autoTop([0, 1, H, 2, 3, 4, F, 5, 6], 5, true, 4)).toEqual({top: 5, leadingEmpty: false});
+    });
+
+    //The report of 2026-12-28, "Delete FPL? during a Direct To to waypoint 1", the row of the STAR
+    it('puts a header in front of waypoint 1 on the top row during a Direct To to it, without the empty row (#656)', () => {
+        expect(autoTop([HT, 0, 1, 2], 0, true, 4)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop([HS, 0, 1, 2, 3, 4], 0, true, 4)).toEqual({top: 1, leadingEmpty: false});
+    });
 });
 
 describe('planWindow', () => {
@@ -209,7 +227,11 @@ describe('the items of an approach (design of session 18, section 8.1; the train
 
     it('autoTop: nothing active shows the first item, the header of a plan that starts with it (q5-fpl0-rnav05)', () => {
         expect(autoTop(NDB_23, -1, false, 4)).toEqual({top: 1, leadingEmpty: false});
-        expect(autoTop(NDB_23, 0, true, 4)).toEqual({top: 0, leadingEmpty: true});
+    });
+
+    //The report of 2026-12-28, "Delete FPL? during a Direct To to waypoint 1", read with a STAR (#656)
+    it('autoTop: a Direct To to the first waypoint of a plan that starts with the approach shows the header on top, no empty row', () => {
+        expect(autoTop(NDB_23, 0, true, 4)).toEqual({top: 1, leadingEmpty: false});
     });
 
     it('a click past the fence onto the pinned last waypoint scrolls one row (q5-fpl0-or6)', () => {
