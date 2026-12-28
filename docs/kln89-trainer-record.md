@@ -3215,3 +3215,19 @@ of 0 and 5 and 30 degrees with turn anticipation on and off, and of 0 degrees wi
 - Outcome: #623 had expected the alert to stay on. Both units now have the gap where a leg begins after a sequencing or a turn, except where our
   roll-in, which the trainer lacks, starts the next turn before the last one has ended; before, they had it only where a waypoint was
   sequenced without a turn, and not always there (the maintainer, 2026-12-28).
+
+**2026-12-28, how often the unit calculates (#643)** (the trainer's program read with the disassembler, and the guidance state of the flights of the
+block before, sampled every 0.06 s)
+- **The navigation is calculated once a second** (read and observed, high). The timer thread starts the task that computes the distance, the DTK, the
+  sequencing and the waypoint alert every 1024 ticks (0x448C1A; the task: 0x40870F, the calculation: 0x41C8AC). A clock on the same timer
+  advances every 4 ticks and starts again at 22,118,400, which is 86,400 times 256: so a tick is 1/1024 s.
+    - The task counts 60 of its runs and then starts another task, and logs `NAV Slow overrun!` when a run comes more than about 1.15 s after the
+      last one.
+    - Flown, the period was 0.975 s of the trainer's time: the PC program makes 21 ticks in 20 ms, 1050 a second, and 1024 of them take 0.975 s.
+- **A second task is started about 10 times a second** (every 102 or 103 ticks, 0x408674) and writes the cross track in the guidance state: it
+  changed about every 0.1 s, the distance once a second (read and observed, high).
+- Open: where the fast cross track goes (the CDI, the pages, the outputs, or only the take-home autopilot), and which event sets the
+  counter of the slow task to 870 of its 1024 ticks (0x448D3A).
+- It is the PC program, not the memory of a real unit. Its texts name the unit's own tasks (`RTI 1 KHZ task started`). For the KLN 90B the
+  rate rests on the Tu-154 video (`klncore/src/TickController.ts`).
+- Outcome: the units calculate once a second already. The cross track was filed as #643 for both units.

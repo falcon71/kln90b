@@ -236,7 +236,7 @@ Turn-On page ticks during the boot (#416).
   the time the unit was off never counts (#458). `addCalculations` calls it at once while the controller is disabled:
   the calculations of a unit that is disabled at the load missed the stop (#609).
 - Rationale is given in the class doc: the real unit has a CRT redrawn line by line (maintenance manual p.43) and does
-  its calculations at 1 Hz (from a video). The 16 Hz loop emulates the analog D-bar driver through the core's
+  its calculations at 1 Hz (from a video; for the KLN 89 read in the trainer's program, 2026-12-28; its faster XTK is #643). The 16 Hz loop emulates the analog D-bar driver through the core's
   `services/SignalOutputFilter`: the PWM deviation, clamped to two full scales, through the RC low-pass of the main
   module (51.1 kΩ × 4.7 µF, τ = 0.24 s; the class doc has the reading of the schematic). It filters the deviation in
   full scales and gives it back on the current scale, so it never overshoots and a scale change moves the needle
