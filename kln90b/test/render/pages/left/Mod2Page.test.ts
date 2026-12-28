@@ -9,6 +9,7 @@ import {Screen} from '../../../harness/render/screen';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {NavMode} from '../../../../src/data/VolatileMemory';
+import type {MainPage} from '../../../../src/pages/MainPage';
 
 /** The unit cannot read the external indicator, so the OBS course is entered on the unit and OBS shows a colon (5-35) */
 const OBS_SOURCE_OFF = panelXml(NO_OBS);
@@ -330,6 +331,90 @@ describe('MOD 2 OBS course just below north', () => {
         expect(mc.getObsMag()).toBeLessThan(360);
 
         expect(Screen.read().rows('L')[3]).toBe('OBS:000°   ');
+    });
+});
+
+// With the external LEG/OBS switch OBS mode can end while the left cursor is on the course of MOD 2 (5-33). A course that is
+// no field any more loses the cursor (#217), and in LEG mode no knob on MOD 2 may set a course. Each pin has its setup in a
+// sibling that passes
+describe('MOD 2 when the external switch ends OBS mode with the cursor on the course (#676)', () => {
+    /** The switch to OBS or LEG; the unit reads it in the next calculation tick, the page follows in its display ticks */
+    async function setSwitch(unit: HeadlessUnit, obs: boolean): Promise<void> {
+        unit.env.sim.set('GPS OBS ACTIVE', 'bool', obs);
+        await vi.advanceTimersByTimeAsync(2000);
+    }
+
+    /** OBS mode by the switch, the course 050 set on the unit, the left cursor on it */
+    async function onCourse050(): Promise<HeadlessUnit> {
+        const unit = await onEquatorLeg(panelXml({...LEG_OBS_SWITCH, ...NO_OBS}));
+        await unit.panel.selectPage('L', 'MOD 2');
+        await setSwitch(unit, true);
+        await unit.panel.cursor('L');
+        await unit.panel.inner('L', -40);
+        await vi.advanceTimersByTimeAsync(1000);
+        return unit;
+    }
+
+    const onMessagePage = (unit: HeadlessUnit): boolean => (unit.props.pageManager.getCurrentPage() as MainPage).isMessagePageShown();
+
+    /** The same, the MSG page over MOD 2, then LEG mode */
+    async function legUnderMessagePage(): Promise<HeadlessUnit> {
+        const unit = await onCourse050();
+        await unit.panel.msg();
+        await setSwitch(unit, false);
+        return unit;
+    }
+
+    const DASHES = {row: 3, col: 4, text: '---°'};
+
+    it('has the cursor on the course in OBS mode, and shows dashes for the course in LEG mode (setup of #676)', async () => {
+        const unit = await onCourse050();
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS);
+        expect(unit.panel.focused('L')).toEqual({row: 3, col: 4, text: '050°'});
+
+        await setSwitch(unit, false);
+
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_LEG);
+        expect(Screen.read().rows('L')[3]).toBe('OBS:---°   ');
+        expect(Screen.read().status().left).toBe('CRSR');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.fails('moves the cursor off the course field in the display ticks after the switch to LEG (#217, #676)', async () => {
+        const unit = await onCourse050();
+
+        await setSwitch(unit, false);
+
+        expect(unit.panel.focused('L')).not.toEqual(DASHES);
+    });
+
+    it('closes the MSG page with the inner knob in LEG mode, on the course 050 that was set (setup of #676)', async () => {
+        const unit = await legUnderMessagePage();
+        const nav = unit.props.memory.navPage;
+        expect(onMessagePage(unit)).toBe(true);
+        expect(nav.navmode).toBe(NavMode.ENR_LEG);
+        expect(nav.desiredTrack).toBeCloseTo(50, 0);
+        //36 NM west of ABC with a course of 050 through it: 36 * sin(40) left of the course, which is negative
+        expect(Math.abs(nav.xtkToActive! + 36 * Math.sin(40 * Math.PI / 180))).toBeLessThan(0.5);
+
+        await unit.panel.inner('L', 1);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(onMessagePage(unit)).toBe(false);
+        expect(Screen.read().rows('L')[0]).not.toBe('ACTIVE MODE');
+        expect(nav.navmode).toBe(NavMode.ENR_LEG);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.fails('changes neither the DTK nor the cross track with that click (#676)', async () => {
+        const unit = await legUnderMessagePage();
+        const nav = unit.props.memory.navPage;
+        const [dtk, xtk] = [nav.desiredTrack!, nav.xtkToActive!];
+
+        await unit.panel.inner('L', 1);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect([nav.desiredTrack!.toFixed(1), nav.xtkToActive!.toFixed(1)]).toEqual([dtk.toFixed(1), xtk.toFixed(1)]);
     });
 });
 
