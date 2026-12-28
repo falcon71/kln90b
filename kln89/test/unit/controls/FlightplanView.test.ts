@@ -195,3 +195,34 @@ describe('the header items of a SID, a STAR and an approach (design of session 2
         expect(autoTop(STAR_FIRST, 0, false)).toEqual({top: 1, leadingEmpty: false});
     });
 });
+
+/** Header, waypoint and blank end: with the empty row above them exactly the four rows of FPL 0 */
+describe('a procedure waypoint alone, which fits with the empty row and without it (#634; the trainer, 2026-12-28)', () => {
+    describe.each([['a SID', HS], ['a STAR', HT], ['an approach', H]])('%s', (_name, header) => {
+        const items = [header, 0];
+
+        it('opens with the header on the top row', () => {
+            expect(autoTop(items, -1, false)).toEqual({top: 1, leadingEmpty: false});
+            expect(viewRows(items, 4, 1, true, false)).toEqual([header, 0, B, E]);
+        });
+
+        it('shows the empty row from top 0, and goes no further down than the header', () => {
+            expect(viewRows(items, 4, 0, true, false)).toEqual([E, header, 0, B]);
+            expect(viewRows(items, 4, 2, true, false)).toEqual([header, 0, B, E]);
+        });
+
+        it('no click clockwise scrolls, since every row shows', () => {
+            expect([1, 2, 3].map(target => scrollTop(0, target, 4, 1, items, true, false))).toEqual([0, 0, 0]);
+            expect([2, 3].map(target => scrollTop(1, target, 4, 1, items, true, false))).toEqual([1, 1]);
+        });
+
+        it('a click counter-clockwise onto a row that shows does not scroll', () => {
+            expect([2, 1].map(target => scrollTop(1, target, 4, -1, items, true, false))).toEqual([1, 1]);
+            expect(scrollTop(0, 1, 4, -1, items, true, false)).toBe(0);
+        });
+    });
+
+    it('the empty row of a Direct To to waypoint 1 is not scrolled away where everything fits', () => {
+        expect(viewRows(legs(2), 4, 1, true, true)).toEqual([E, 0, 1, B]);
+    });
+});

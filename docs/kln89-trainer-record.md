@@ -3231,3 +3231,15 @@ block before, sampled every 0.06 s)
 - It is the PC program, not the memory of a real unit. Its texts name the unit's own tasks (`RTI 1 KHZ task started`). For the KLN 90B the
   rate rests on the Tu-154 video (`klncore/src/TickController.ts`).
 - Outcome: the units calculate once a second already. The cross track was filed as #643 for both units.
+
+**2026-12-28, the window of FPL 0 over one procedure waypoint alone (#634)** (an agent check on the local KLN 89 trainer with a hidden
+instance at speed 4: TRUDO1 loaded into an empty FPL 0, KMKE and then the STAR's waypoints deleted down to TRUDO, nothing active. 1 run,
+every step read from the text buffer.) It adds the cursor to the check of 2026-12-27.
+- **Two views of the same three rows** (high): `TRUDO1-STAR`, `1.TRUDO`, `2:_____` from the top row, or an empty row with the label above them.
+- **Only the cursor coming to the label brings the empty row** (high): counter-clockwise from `2:_____` over `1.TRUDO` to `CHANGE STAR?` the header
+  stays on the top row, and the next click shows the label above it.
+- **From the label clockwise nothing scrolls** (high): the empty row stays while the cursor goes down to `2:_____` in the bottom row, and when
+  the cursor goes off. It is gone when the page is left and shown again, and after `Delete FPL?` is asked and dropped.
+- **An entry changes neither view** (high): in front of `1.TRUDO` and at `2:_____` the top row stays, and in front of the header the entry takes the top
+  row, or the row under the label. CLR brings the rows back.
+- Outcome: #634, fixed.

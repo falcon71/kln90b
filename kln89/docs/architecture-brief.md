@@ -488,7 +488,8 @@ and [font.md](font.md) the display's.
       in FPL 0** (5-7 to 5-9; design of session 18, section 8): the window's items are the waypoints with the header in
       front of the approach's first waypoint and the fence `*NO WPT SEQ` after its missed approach point (`HEADER_APP`,
       `FENCE` of `FlightplanView.ts`, whose functions take the items), and a plan that starts with the header has an
-      empty row above it for the label. The numbers run on; an approach row has a blank separator in cell 10 and the
+      empty row above it for the label, which the cursor brings into view, also in a plan that would fit with it (#634).
+      The numbers run on; an approach row has a blank separator in cell 10 and the
       suffix right after its ident (`approachSuffix`; cell 16 after an ident of five letters). The header is a stop,
       the fence none: the header reads `CHANGE APPR?` with the cursor, a prompt whose ENT calls the list's
       `onChangeProcedure` (FPL 0's shows APT 8 on the loaded approach, `Apt8Page.showForChange`) and whose CLR toggles

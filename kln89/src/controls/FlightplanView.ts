@@ -93,27 +93,41 @@ function lastLegPosition(items: readonly number[], leadingEmpty: boolean): numbe
     return -1;
 }
 
-function clampTop(top: number, m: number, rows: number): number {
-    return Math.max(0, Math.min(top, m - rows));
+/**
+ * The top, held inside S: the last window ends with S. A plan that starts with a header may always have the header on the
+ * top row, also where S fits on the page with its empty row, which is a procedure's only waypoint alone in FPL 0 (#634; the
+ * trainer, 2026-12-27 and 2026-12-28). The empty row of a Direct To to waypoint 1 is never scrolled away there
+ */
+export function clampTop(top: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
+    const highest = Math.max(hasLeadingEmpty(items, false) ? 1 : 0, sequenceLength(items, room, leadingEmpty) - rows);
+    return Math.max(0, Math.min(top, highest));
+}
+
+/**
+ * The top row that puts the position `target` of S no lower than row rows - 2, where the outer knob clockwise and an entry
+ * scroll to. 0 where S fits on the page: every row shows then, and nothing scrolls down (the trainer, 2026-12-28, #634)
+ */
+export function lowestTop(target: number, rows: number, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
+    return sequenceLength(items, room, leadingEmpty) <= rows ? 0 : target - (rows - 2);
 }
 
 /**
  * The rows a flight plan page shows (KLN 89 4-4, 4-13; the trainer, 2026-12-07, Q3 and Q4): a window of `rows` rows over
- * S. A sequence that fits is padded with EMPTY_ROW. A longer one shows S from `top` (clamped), and unless the window
- * reaches the end of S, its last row is the last waypoint, pinned in the bottom row. A last waypoint the rows above
+ * S, from `top` (clampTop). A sequence that fits is padded with EMPTY_ROW. In a longer one, unless the window
+ * reaches the end of S, the last row is the last waypoint, pinned in the bottom row. A last waypoint the rows above
  * show already is not pinned twice: the window shows S on to its bottom row (an approach that ends with its MAP, whose
  * fence follows it; Review Focus 1 of the plan of session 18)
  */
 export function viewRows(items: readonly number[], rows: number, top: number, room: boolean, leadingEmpty: boolean): number[] {
     const m = sequenceLength(items, room, leadingEmpty);
     const result: number[] = [];
+    const start = clampTop(top, rows, items, room, leadingEmpty);
     if (m <= rows) {
-        for (let i = 0; i < rows; i++) {
+        for (let i = start; i < start + rows; i++) {
             result.push(i < m ? sequenceAt(i, items, leadingEmpty) : EMPTY_ROW);
         }
         return result;
     }
-    const start = clampTop(top, m, rows);
     const reachesEnd = start + rows - 1 >= m - 1;
     const lastLeg = lastLegPosition(items, leadingEmpty);
     const pinned = !reachesEnd && lastLeg > start + rows - 2;
@@ -165,15 +179,14 @@ export function autoTop(items: readonly number[], activeIdx: number, isDirectTo:
  * under `*NO WPT SEQ`); otherwise the target goes to row rows - 2
  */
 export function scrollTop(top: number, target: number, rows: number, direction: 1 | -1, items: readonly number[], room: boolean, leadingEmpty: boolean): number {
-    const m = sequenceLength(items, room, leadingEmpty);
     if (direction === -1) {
-        return clampTop(Math.min(top, target), m, rows);
+        return clampTop(Math.min(top, target), rows, items, room, leadingEmpty);
     }
-    const lowest = target - (rows - 2);
+    const lowest = lowestTop(target, rows, items, room, leadingEmpty);
     if (top >= lowest) {
-        return clampTop(top, m, rows);
+        return clampTop(top, rows, items, room, leadingEmpty);
     }
     const next = top + 1;
     const oneRow = target - next === rows - 1 && target === lastLegPosition(items, leadingEmpty);
-    return clampTop(oneRow ? next : lowest, m, rows);
+    return clampTop(oneRow ? next : lowest, rows, items, room, leadingEmpty);
 }

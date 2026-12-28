@@ -2138,7 +2138,10 @@ cells):
   waypoint and `FENCE` after its missed approach point, and the entry row (a SID's and a STAR's headers below); the window's rules hold for them, the last
   waypoint pinned, and a last waypoint the rows above show already is not pinned twice (an approach that ends with
   its MAP). A plan that starts with the header has an empty row above it, so that the label has a row
-  (`hasLeadingEmpty`; the trainer's `or1`). The rows (`FlightplanRowContent.kind`: `leg`, `header`, `fence`) number on
+  (`hasLeadingEmpty`; the trainer's `or1`). With the cursor off the header is on the top row and the empty row above the
+  window, also where the plan is one procedure waypoint alone and would fit with it (`clampTop`); the cursor coming to the
+  label brings the empty row, which then stays while the cursor goes down to the blank end (`lowestTop`) and when it goes
+  off (the trainer, 2026-12-28, #634). The rows (`FlightplanRowContent.kind`: `leg`, `header`, `fence`) number on
   across the approach, with `:` in cell 10 for an en route waypoint and a blank for an approach waypoint, whose
   suffix stands right after its ident (in cell 16 after five letters, `LEESRi`); the header shows the approach's name
   from cell 8 (`approachHeaderName`, the airport from cell 19) and the fence `*NO WPT SEQ` from cell 7. **The stops:**

@@ -833,23 +833,22 @@ describe('deleting the last remaining waypoint of a SID or STAR (#592; the train
         expect(unit.errors).toEqual([]);
     });
 
-    // The header stands above the waypoint, so the label does not hide its value (the trainer, 2026-12-27). Only the
-    // waypoint's row is compared: the empty row above the header is #634
+    // The header stands above the waypoint, so the label does not hide its value (the trainer, 2026-12-27)
     it('a Direct To to the last remaining waypoint, alone in the plan: dashes and no arrow, blank in OBS mode (#633)', async () => {
         const {unit, props, world} = await trudo1Unit(() => [], () => []);
         directTo(props, HOME, world.trudo);
         await leaveTrudo(unit, props);
         await press(unit, 'crsr');
         await unit.ticks(CALCULATION);
-        expect(pageRows(unit).filter(row => row.includes('1.TRUDO'))).toEqual([sidStarRow(' ', 1, 'TRUDO', '----')]);
+        expect(pageRows(unit)).toEqual([TRUDO1_HEADER, sidStarRow(' ', 1, 'TRUDO', '----'), blankEndRow(2), EMPTY]);
         unit.panel.obs();
         await unit.ticks(CALCULATION);
-        expect(pageRows(unit).filter(row => row.includes('1.TRUDO'))).toEqual([sidStarRow(' ', 1, 'TRUDO', '')]);
+        expect(pageRows(unit)).toEqual([TRUDO1_HEADER, sidStarRow(' ', 1, 'TRUDO', ''), blankEndRow(2), EMPTY]);
         expect(unit.errors).toEqual([]);
     });
 
     // The trainer, 2026-12-27: the empty row with the label comes only when the cursor goes back to the label
-    it.fails('the last remaining waypoint alone in the plan, the cursor off: the header on the top row (#634)', async () => {
+    it('the last remaining waypoint alone in the plan, the cursor off: the header on the top row (#634)', async () => {
         const {unit, props} = await trudo1Unit(() => [], () => []);
         await leaveTrudo(unit, props);
         await press(unit, 'crsr');
@@ -897,6 +896,135 @@ describe('deleting the last remaining waypoint of a SID or STAR (#592; the train
         expect(cursorAt(unit)).toBe('2');
         await press(unit, 'crsr');
         expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'KUGN'), fplRow(' ', 2, 'BAE', '----'), blankEndRow(3), EMPTY]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The trainer, 2026-12-28: header, waypoint and blank end fit on the page with the empty row and without it, so the page
+// has two views, and only the cursor coming to the label and a page shown afresh change from one to the other
+describe('FPL 0 that is one procedure waypoint alone (#634; the trainer, 2026-12-27 and 2026-12-28)', () => {
+    const EMPTY = ' '.repeat(16);
+    const TRUDO_ROW = sidStarRow(' ', 1, 'TRUDO', '----');
+    const HEADER_ON_TOP = [TRUDO1_HEADER, TRUDO_ROW, blankEndRow(2), EMPTY];
+    const LABEL_ON_TOP = ['            >Dis', TRUDO1_HEADER, TRUDO_ROW, blankEndRow(2)];
+    const PROMPT = ' CHANGE STAR?   ';
+    /** The rows with the header under the cursor, which shows its prompt there */
+    const onHeader = (rows: string[]) => rows.map(row => row === TRUDO1_HEADER ? PROMPT : row);
+
+    /** FPL 0 with the first `count` waypoints of TRUDO1 and nothing active, shown with the cursor off */
+    async function starOnlyUnit(count: number) {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        const star = await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null);
+        insertLegs(props, 0, star.slice(0, count));
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        return {unit, props, world};
+    }
+
+    /** The cursor on the blank end with the header on the top row, after VEENA, the second waypoint, was deleted */
+    async function headerOnTopWithCursor() {
+        const {unit, props} = await starOnlyUnit(2);
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        await walkTo(unit, '2', -1);
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(['TTRUDO']);
+        expect(cursorAt(unit)).toBe('2');
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        return {unit, props};
+    }
+
+    it('shows the header on the top row with the cursor off', async () => {
+        const {unit, props} = await starOnlyUnit(1);
+        expect(plan(props)).toEqual(['TTRUDO']);
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('counter-clockwise the rows stay up to the header, and the empty row comes with the label', async () => {
+        const {unit} = await headerOnTopWithCursor();
+        expect(await walk(unit, -1)).toEqual(['1']);
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        expect(await walk(unit, -1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual(onHeader(HEADER_ON_TOP));
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(await walk(unit, -1)).toEqual(['mode']);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('clockwise from the label the empty row stays down to the blank end, and with the cursor off, until the page is shown again', async () => {
+        const {unit} = await starOnlyUnit(1);
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(await walk(unit, 1)).toEqual(['CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual(onHeader(LABEL_ON_TOP));
+        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(await walk(unit, 2)).toEqual(['2', '2']);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+
+        await press(unit, 'crsr');
+        await unit.ticks(2 * CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+
+        await showPage(unit, 'NAV', 1);
+        await showFpl0(unit);
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an entry keeps the header on the top row, one in front of the header takes the top row; CLR brings the rows back', async () => {
+        const {unit} = await headerOnTopWithCursor();
+        const entry = async (rows: string[]) => {
+            unit.panel.inner(1);
+            await unit.ticks();
+            expect(pageRows(unit).slice(0, 3)).toEqual(rows);
+            await press(unit, 'clr');
+        };
+        await entry([TRUDO1_HEADER, TRUDO_ROW, fplRow(' ', 2, 'ADAME', '----')]);
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        await walk(unit, -1);
+        await entry([TRUDO1_HEADER, sidStarRow(' ', 1, 'ADAME', '----'), sidStarRow(' ', 2, 'TRUDO', '----')]);
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
+        await walk(unit, -1);
+        await entry([labelRow(' ', 1, 'ADAME'), TRUDO1_HEADER, sidStarRow(' ', 2, 'TRUDO', '----')]);
+        expect(pageRows(unit)).toEqual(onHeader(HEADER_ON_TOP));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an entry keeps the empty row above the header where the page shows it', async () => {
+        const {unit} = await starOnlyUnit(1);
+        await press(unit, 'crsr');
+        const entry = async (rows: string[]) => {
+            unit.panel.inner(1);
+            await unit.ticks();
+            expect(pageRows(unit)).toEqual([LABEL_ON_TOP[0], ...rows]);
+            await press(unit, 'clr');
+        };
+        await walkTo(unit, 'CHANGE STAR?');
+        await entry([fplRow(' ', 1, 'ADAME', '----'), TRUDO1_HEADER, sidStarRow(' ', 2, 'TRUDO', '----')]);
+        expect(pageRows(unit)).toEqual(onHeader(LABEL_ON_TOP));
+        await walkTo(unit, '1');
+        await entry([TRUDO1_HEADER, sidStarRow(' ', 1, 'ADAME', '----'), sidStarRow(' ', 2, 'TRUDO', '----')]);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        await walkTo(unit, '2');
+        await entry([TRUDO1_HEADER, TRUDO_ROW, fplRow(' ', 2, 'ADAME', '----')]);
+        expect(pageRows(unit)).toEqual(LABEL_ON_TOP);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('`Delete FPL?` stands above the same three rows, and CLR brings the header back to the top row', async () => {
+        const {unit} = await starOnlyUnit(1);
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toEqual(['Delete FPL?     ', ...HEADER_ON_TOP.slice(0, 3)]);
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toEqual(HEADER_ON_TOP);
         expect(unit.errors).toEqual([]);
     });
 });

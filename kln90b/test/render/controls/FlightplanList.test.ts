@@ -1130,3 +1130,41 @@ describe('FlightplanList, the last remaining waypoint of a SID or STAR deleted (
         expect(unit.errors).toEqual([]);
     });
 });
+
+// The KLN 90B's FPL 0 has no column label, for which the KLN 89 needs a row above a header that starts the plan. Line 1 is
+// the place of DELETE FPL? (4-5) with every plan, and the plan starts below it whether it begins with a header or not
+describe('FlightplanList, one waypoint of a STAR alone in FPL 0 (#634, a bug of the KLN 89)', () => {
+    it('starts at the header right below line 1, with the cursor on and off', async () => {
+        const w = sidStarWorld({sids: ['DEP1'], stars: true});
+        const unit = await bootUnit({...w, storage: savedFlightplan(0, [w.facilities[1], w.facilities[0]])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 2);
+        await unit.panel.cursor('R');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.selectPage('L', 'FPL 0');
+        expect(fplIdents(unit)).toEqual(['ENRAA', 'TRNAA', 'SIDAB', 'KPRC']); // Precondition
+        expect(left()[0]).toBe('           ');
+        await unit.panel.cursor('L');
+        for (const ident of ['KPRC', 'SIDAB', 'ENRAA']) {
+            await unit.panel.cursorTo('L', ident);
+            await unit.panel.clr();
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(500);
+        }
+        expect(fplIdents(unit)).toEqual(['TRNAA']);
+        const rows = ['           ', ' ARR1-\u00C6    ', '  1.TRNAA  ', '  2:       ', '           ', '           '];
+        await unit.panel.outer('L', 2); // off the header, which the cursor turns into CHANGE STAR?
+        expect(left()).toEqual(rows);
+        await unit.panel.cursor('L');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(left()).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+});

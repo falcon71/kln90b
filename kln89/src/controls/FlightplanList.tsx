@@ -6,7 +6,7 @@ import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomS
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, scrollTop, viewRows} from "./FlightplanView";
+import {autoTop, BLANK_END, clampTop, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, lowestTop, scrollTop, viewRows} from "./FlightplanView";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
 import {ZONES} from "../data/Timezones";
@@ -170,7 +170,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   `*NO WPT SEQ` after its MAP; the window's rules hold for them, the last waypoint pinned. The numbers run on across
  *   the approach; its rows have a blank separator and the suffix after the ident. A plan that starts with the header has
  *   an empty row above it, for the label. The header's row cannot hold the label: with the header on the top row the
- *   label does not show, and the cursor coming to the label scrolls one row up (the trainer, q5-fpl0-or1 and or4).
+ *   label does not show, and the cursor coming to the label scrolls one row up (the trainer, q5-fpl0-or1 and or4). The
+ *   same holds for a plan that is one procedure waypoint alone, whose rows fit on the page with the empty row and
+ *   without it (#634; the trainer, 2026-12-28).
  *   The stops: the header is one, before the approach rows; the fence is none. With the cursor the header reads
  *   `CHANGE APPR?`, a prompt; CLR toggles it with `DELETE APPR?`, whose ENT removes the approach (an edit), the cursor
  *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeProcedure`. The inner knob on the header opens an en route
@@ -292,8 +294,7 @@ export class FlightplanList implements MultiStopField {
     }
 
     private clampTop(top: number): number {
-        const length = this.sequenceLength();
-        return length <= this.rows ? 0 : Math.max(0, Math.min(top, length - this.rows));
+        return clampTop(top, this.rows, this.items(), this.blankEndShown(), this.leadingEmpty);
     }
 
     /** The plan index under the cursor, an approach waypoint's too; null while the cursor is not on a waypoint row */
@@ -510,7 +511,8 @@ export class FlightplanList implements MultiStopField {
      */
     private reveal(position: number): void {
         const current = this.topRowIdx();
-        this.top = this.clampTop(position < current ? position : Math.max(current, position - (this.rows - 2)));
+        const lowest = lowestTop(position, this.rows, this.items(), this.blankEndShown(), this.leadingEmpty);
+        this.top = this.clampTop(position < current ? position : Math.max(current, lowest));
     }
 
     public focusLastStop(): void {
