@@ -114,6 +114,10 @@ support, to see what already exists,** and add a line when something moves in.
   `FlightplanColumn.ts` has the values beside a plan's waypoints (`flightplanColumn`: the
   cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
   the rows shown into objects the caller keeps; which of the two a null is stays each page's rule.
+  `PlanWindow.ts` has the scroll rule of the flight plan pages over positions alone (`scrollToCursor`, `keptTop`,
+  `automaticTop`, `positionInRow`; KLN 90B 4-3, 4-8, KLN 89 4-3, 4-9, the KLN 89 trainer, 2026-12-28); the unit gives
+  the rows of its list, the number of positions and the one pinned to the bottom row, and keeps the positions, the
+  cursor's stops and the drawing (moved from the KLN 90B's `FlightplanList`).
 - `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
   read) and `MessageHandler`, a calculation tickable; each unit keeps its message page and its texts. **A message of
   the core answers from a flag:** its `isConditionValid()` computes nothing, and its condition is computed in a

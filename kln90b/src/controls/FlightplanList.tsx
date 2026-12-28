@@ -21,6 +21,7 @@ import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
+import {automaticTop, PlanWindow, positionInRow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 
 export const enum FplWptEnterMode {
     ROTATE_LEFT, //Rotate inner cursor
@@ -753,7 +754,7 @@ export class FlightplanList extends List {
         const scrollIdx = this.scrollIdx; //#319 a rebuild keeps the page where it was (4-4, 4-8)
         super.refresh(children);
         if (this.children === children && scrollIdx > 0) {
-            this.scrollIdx = Math.min(scrollIdx, this.maxScrollIdx(children.getall().length));
+            this.scrollIdx = automaticTop(scrollIdx, this.planWindow());
             this.redraw();
         }
     }
@@ -784,7 +785,7 @@ export class FlightplanList extends List {
                     const fromIdx = actIdx > 0 && !this.activeWaypoint.isDctNavigation()
                         ? childList.findIndex(c => c instanceof FlightplanListItem && c.origWptIdx === actIdx - 1) : -1;
                     const anchor = fromIdx !== -1 ? fromIdx : i - 1;
-                    const requiredScrollIdx = Math.max(Math.min(anchor, this.maxScrollIdx(childList.length)), 0); //not using clamp, the order is important
+                    const requiredScrollIdx = automaticTop(anchor, this.planWindow());
                     if (requiredScrollIdx !== this.scrollIdx) {
                         this.scrollIdx = requiredScrollIdx;
                         this.redraw();
@@ -835,13 +836,14 @@ export class FlightplanList extends List {
     }
 
     protected override getRowChild(row: number): UiElement | null {
-        const childList = this.children.getall();
-        if (row !== 5 || this.isLastWaypointInView(childList.length)) {
-            return super.getRowChild(row);
-        }
+        const position = positionInRow(row, this.scrollIdx, this.planWindow());
+        return position === null ? null : this.children.getall()[position];
+    }
 
-        //The last waypoint will always be shown
-        return childList[this.lastWaypointChildIdx(childList.length)];
+    /** The list as the core's scroll rule sees it: one position per child */
+    private planWindow(): PlanWindow {
+        const length = this.children.getall().length;
+        return {rows: this.height, length: length, last: this.lastWaypointChildIdx(length)};
     }
 
     /** The index of the child shown in the last row while the end of the list is out of view: the last waypoint (4-8) */
@@ -849,33 +851,8 @@ export class FlightplanList extends List {
         return this.editPlan.hasTrailingBlank ? numChildren - 2 : numChildren - 1;
     }
 
-    /** The largest scroll offset that still shows the last waypoint in the last row */
-    private maxScrollIdx(numChildren: number): number {
-        return Math.max(this.lastWaypointChildIdx(numChildren) - (this.height - 1), 0);
-    }
-
     protected override calculateRequiredScrollIdx(focusedIdx: number) {
-        const childList = this.children.getall();
-        let requiredScrollIdx = this.scrollIdx;
-        if (focusedIdx < requiredScrollIdx) {
-            requiredScrollIdx = focusedIdx;
-        }
-        if (focusedIdx < this.lastWaypointChildIdx(childList.length)) {
-            //behaves like a five line list
-            if (focusedIdx >= requiredScrollIdx + 5) {
-                requiredScrollIdx = focusedIdx - 4;
-            }
-        } else {
-            if (focusedIdx >= requiredScrollIdx + 6) {
-                requiredScrollIdx = focusedIdx - 5;
-            }
-        }
-
-        return requiredScrollIdx;
-    }
-
-    private isLastWaypointInView(numChildren: number): boolean {
-        return this.scrollIdx + 6 >= numChildren;
+        return scrollToCursor(this.scrollIdx, focusedIdx, this.planWindow());
     }
 
     private getLegIdx(row: number): number {
