@@ -30,7 +30,7 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   `appLabelRow`, `whole`), shows a plan (`showFpl`, `showFpl0`), takes the active leg away (`directToOffPlan`), reads
   cells of the rows (`cell7`, `rowHeads`) and reads and moves the cursor (`flightplanCursor`, which takes the test's way
   to read a procedure's header and gives `cursorAt`, `walk` and `walkTo`). `pages.ts` presses CLR, ENT or CRSR
-  (`press`) and reads the scratchpad and the page's name (`scratchpad`, `pageId`); `navigation.ts` reads the active
+  (`press`), covers a page with another one and uncovers it (`COVERS`, `pressKeys`) and reads the scratchpad and the page's name (`scratchpad`, `pageId`); `navigation.ts` reads the active
   waypoint's ident (`activeIdent`). `geo.ts` computes the expected radials, distances and positions of INT 2 and USR 2
   and of the flight plan pages (`positionOf`, `simNm`) independently of the unit's code. `nearest.ts` shows a waypoint of any rank of a type's nearest list
   (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests. `approaches.ts` has the approach

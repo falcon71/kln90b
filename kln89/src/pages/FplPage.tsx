@@ -443,6 +443,25 @@ export abstract class FplPage extends FourLinePage {
         }
     }
 
+    /**
+     * MSG and NRST leave the cursor on its field, so that the page comes back with nothing changed (the trainer,
+     * 2026-12-28; #665), but `Delete FPL?`, which they drop with the cursor off (the trainer for MSG; #648)
+     */
+    public override keepsCursorWhenCovered(): boolean {
+        return !this.children.get('header').question;
+    }
+
+    /**
+     * Shown again after another page covered it (MSG, NRST, D->, ALT) with the cursor off, the page is as newly opened: FPL 0
+     * on the active leg, a numbered plan at its start; with the cursor on nothing changes, the view once the cursor is
+     * off neither (the trainer, 2026-12-28; #665). CRSR on the message page counts by the state it leaves the cursor in
+     */
+    public override uncovered(): void {
+        if (!this.isCursorActive()) {
+            this.children.get('list').dropKeptView();
+        }
+    }
+
     render(): VNode {
         return (
             <pre>

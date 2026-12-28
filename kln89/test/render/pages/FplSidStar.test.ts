@@ -6,7 +6,7 @@ import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, loseFix, mainPage, poweredUnit, press, pageId, scratchpad} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, loseFix, mainPage, poweredUnit, press, pageId, scratchpad} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {
@@ -297,6 +297,26 @@ describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s
         expect(cursorAt(unit)).toBe('3');
         expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ADAME'), fplRow(' ', 2, 'BAE', '----'), fplRow(' ', 3, 'KMKE', '----'), blankEndRow(4)]);
         expect(messages(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, "The cursor under covering pages", 5; read for a STAR, the SID and the approach by the same rule
+    it.each(COVERS)('DELETE ...? stays under $name, the cursor on it, and CLR then gives CHANGE ...? (#665)', async ({cover}) => {
+        const {unit, props} = await threeUnit();
+        const before = plan(props);
+        await press(unit, 'crsr');
+        for (const type of ['SID?', 'STAR?', 'APPR?']) {
+            await walkTo(unit, `CHANGE ${type}`);
+            await press(unit, 'clr');
+            const rows = pageRows(unit);
+            expect(cursorAt(unit)).toBe(`DELETE ${type}`);
+            await cover(unit);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+            expect([cursorAt(unit), pageRows(unit)]).toEqual([`DELETE ${type}`, rows]);
+            await press(unit, 'clr');
+            expect(cursorAt(unit)).toBe(`CHANGE ${type}`);
+        }
+        expect(plan(props)).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 

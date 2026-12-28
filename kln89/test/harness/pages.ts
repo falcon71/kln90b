@@ -22,6 +22,29 @@ import {DistanceEditor} from '../../src/controls/editors/DistanceEditor';
 // Pages for the tests of the page area, outside the page tree. A file of .ts without JSX: the pages build their
 // elements with FSComponent.buildComponent, as the JSX of the units compiles to
 
+/** Presses the keys in turn, a display tick after each, the last one included */
+export function pressKeys(...names: ('msg' | 'nrst' | 'directTo' | 'clr' | 'crsr')[]): (unit: HeadlessUnit) => Promise<void> {
+    return async unit => {
+        for (const name of names) {
+            unit.panel[name]();
+            await unit.ticks();
+        }
+    };
+}
+
+/**
+ * The keys that cover a page of the page tree with another one and uncover it again, to the first display tick that shows
+ * it. For D-> the Direct To page needs a default, which the first CLR blanks and the second one leaves the page with
+ */
+export const COVERS: readonly { name: string, cover: (unit: HeadlessUnit) => Promise<void> }[] = [
+    {name: 'MSG MSG', cover: pressKeys('msg', 'msg')},
+    {name: 'NRST NRST', cover: pressKeys('nrst', 'nrst')},
+    {name: 'NRST CLR', cover: pressKeys('nrst', 'clr')},
+    {name: 'D-> CLR CLR', cover: pressKeys('directTo', 'clr', 'clr')},
+    {name: 'D-> MSG MSG', cover: pressKeys('directTo', 'msg', 'msg')},
+    {name: 'D-> NRST NRST', cover: pressKeys('directTo', 'nrst', 'nrst')},
+];
+
 /** The time from a power-on by the knob to the Self Test page, in ms: the end of the start-up (StartupTiming.ts) */
 export const START_UP_MS = 24340;
 
@@ -292,6 +315,8 @@ export class ScanTestPage extends FourLinePage {
     public readonly knob: string[] = [];
     /** For each call of shownAgain, the number of scans the page had taken before it */
     public readonly shownAgainAt: number[] = [];
+    /** For each call of uncovered, the number of scans the page had taken before it */
+    public readonly uncoveredAt: number[] = [];
 
     constructor(props: PageProps) {
         super(props);
@@ -309,6 +334,10 @@ export class ScanTestPage extends FourLinePage {
 
     public override shownAgain(): void {
         this.shownAgainAt.push(this.scans.length);
+    }
+
+    public override uncovered(): void {
+        this.uncoveredAt.push(this.scans.length);
     }
 
     /** Scans with the cursor off; with the cursor on it refuses, as a page without a scan of its own there */

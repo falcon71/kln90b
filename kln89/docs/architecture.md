@@ -1352,7 +1352,8 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
   page ticks it, and the column renders it; `scanPulled()` and `scanPushed()`, told when the inner knob is pulled out or
   pushed in (`EVT_SCAN`, after the core has set `props.hardware.isScanPulled`), with the cursor off or on, only to the
   page on top and not under a full-screen page; and `shownAgain()`, told when a pop leaves the page on top again
-  (below).
+  (below). `uncovered()` is told at the same moments and also when the message page over the page closes: with it a
+  flight plan page whose cursor is off shows as newly opened (UI 9; #665).
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
   The start-up pages are the full-screen pages so far (UI 7), the Duplicate Waypoint page of the start-up (UI 10) and
   the message page (UI 13).
@@ -1370,6 +1371,8 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
       records the page it leaves on top, and that page's `shownAgain()` is called at the start of the next event or
       display tick, whichever comes first, if it is still on top and no full-screen page covers it
       (`tellUncoveredPage`): so a pulled knob that closes the Direct To page tells NAV 4 before the knob acts on it.
+      The page is told `uncovered()` then too, and also when the last full-screen page over it closes, where
+      `shownAgain()` is not called.
     - an **overlay stack** (`OverlayStack`) of `FullScreenPage`s, with `pushOverlayPage`, `popOverlayPage` and
       `getOverlayPage`. While a full-screen page shows, the status column, the divider, the page area and the page bar
       are hidden, not covered. A pushed or popped overlay shows from the next tick.
@@ -1447,9 +1450,9 @@ and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), APT 7 (`Apt7Page`) a
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
-| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, then the menu pushed; over the menu, whose cursor is always on, the menu popped |
+| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, unless the page keeps it (as MSG), then the menu pushed; over the menu, whose cursor is always on, the menu popped |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9); on the Direct To page (its cursor off) `toggleActivate()`: `DIRECT TO:` and `ACTIVATE:` in OBS mode, nothing in Leg mode | An open entry of the field closed, the cursor kept (by the field's `closeEntry()` where it has one: the FPL list keeps the row, whose waypoint is the default), then the Direct To page pushed; on the Direct To page `toggleActivate()` |
-| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor off as by CRSR, unless the page keeps it (`keepsCursorUnderMessagePage()`: the ALT pages), then the message page pushed |
+| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor off as by CRSR, unless the page keeps it (`keepsCursorWhenCovered()`: the ALT pages, and the flight plan pages but on `Delete FPL?`, the trainer, 2026-12-28, #665; an open entry closed first), then the message page pushed |
 | OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()` | The same, from a page field too; an open entry closed first |
 | ALT | `altPressed(page)`: ALT 1, ALT 2, back (UI 14) | An open entry closed first, the cursor kept, then as with the cursor off |
 | The GPS APR switch (`EVT_APPR_ARM`) | `approachArmPressed()`, before any page or overlay is asked: the mode controller's `armApproachPressed()` (Core 13), the page, its cursor and an open entry left as they are; over the message page the same, the message page staying open; over another full-screen page (the start-up pages) nothing (calls of the design of session 19a, section 5) | The same |
@@ -1463,8 +1466,9 @@ do nothing during the start-up pages.
 
 The message page (`pages/MessagePage.tsx`, design of session 8b, section 7.3) has rules of its own
 (`MainPage.onMessagePageEvent`): MSG shows its next page and pops it after the last; the knobs, pushed or pulled, pop it
-and go on to the page beneath; CRSR pops it and turns the cursor on beneath, or off beneath on a page that kept it
-(the ALT pages); D->, NRST, OBS and ALT pop it and act on the page beneath (OBS so puts the cursor on the course
+and go on to the page beneath, to a cursor kept there too (the trainer, 2026-12-28, over FPL 0); CRSR pops it and turns
+the cursor on beneath, or off beneath on a page that kept it (the ALT and the flight plan pages), and the page is told
+that it shows again after that, so that a flight plan page goes by the cursor's state after the key (the trainer; #665); D->, NRST, OBS and ALT pop it and act on the page beneath (OBS so puts the cursor on the course
 there, the trainer; ALT, MSG, ALT gives ALT 2, the trainer); CLR and ENT do nothing. It lists the messages of
 the moment it was pushed, newest first and whole, four rows a page (`packMessages`), and marks a page's messages read in
 the display tick that first shows the page.
@@ -2148,6 +2152,14 @@ cells):
   front of the active waypoint, which gives it another number, but not one behind it, and the alert's end as its start, a turn
   without an alert before it included (#659). So a change under the cursor shows when the cursor goes off, wherever it
   scrolled meanwhile, and one that is undone before that leaves no trace, as an alert that starts and ends then.
+  **After another page covered it** (MSG, NRST, D->, ALT), a flight plan page with its cursor off shows the view of a
+  page newly opened, FPL 0 on the active leg and a numbered plan at its start, in the first tick that shows it
+  (`FplPage.uncovered`, the list's `dropKeptView`); with its cursor on, the rows, the cursor and the kept view stay, also
+  under MSG and NRST, which turn the cursor of other pages off (`keepsCursorWhenCovered`; the trainer, 2026-12-28; #665).
+  CRSR on the message page counts by the state it leaves the cursor in: turned off, the view is set anew; turned on, the
+  scrolled rows stay. An entry open under a covering page and `Del XXXXX ?` are closed, the cursor on their row (read for
+  MSG, NRST and D->), while `DELETE APPR?`, `DELETE SID?` and `DELETE STAR?` stay with the cursor on them (read for the
+  STAR's), and `Delete FPL?` is dropped with the cursor off (#648).
   Cell 7
   of FPL 0's rows has `leg-from` and `leg-to` on the active leg while the navigation is valid
   (`nav.distToActive !== null`), with `leg-bar` on a procedure's header between them (`headerSymbol`; the trainer,
@@ -2883,7 +2895,8 @@ of 2026-12-06. The lists themselves are in Core 11.
 - **The NRST menu** (`pages/NearestMenuPage.tsx`, 3-26): `NEAREST` and the choices `APT?` to `CTR?`, three to a row, a
   page of the page area that `MainPage` pushes on NRST over any page of the frame, a pushed page included; NRST over
   the menu, or CLR, pops it, and the page before shows with its cursor off. A cursor that was on in the page below is
-  turned off first as by CRSR, which cancels an entry in progress. The cursor is on from the start, on `APT?` every
+  turned off first as by CRSR, which cancels an entry in progress; a flight plan page keeps it
+  (`keepsCursorWhenCovered`; #665). The cursor is on from the start, on `APT?` every
   time, so the status column shows `*CRSR*` and `Ent` flashes; no page bar. Each choice is a `MenuChoice`, a `Button`
   with the data field's look whose ENT keeps the cursor. The outer knob walks the choices in reading order and stops
   at `APT?` and `CTR?`; the inner knob, pushed or pulled, and CRSR do nothing and are taken, so that `MainPage` never
@@ -3106,7 +3119,7 @@ the cursor is off, the active waypoint's ident in row 1, and the mode field's st
   rules, so that the ALT pages never stack; otherwise an open entry beneath is closed with its old value
   (`closeOpenEntry`, as D->) and ALT 1 is pushed. Over the message page `onMessagePageEvent` closes it first, so that
   ALT, MSG, ALT gives ALT 2. The ALT pages are told apart by class for the cycle; MSG asks page predicates
-  (`closesForMessagePage` false and `keepsCursorUnderMessagePage` true on the ALT pages, UI 2).
+  (`closesForMessagePage` false and `keepsCursorWhenCovered` true on the ALT pages, UI 2).
 - **The keys on an ALT page:** each opens with the cursor on (`openWithCursor`: ALT 1 on the barometer, ALT 2 on the
   selected altitude, whatever it was before); CRSR from off lands on the first own field. With the cursor off the
   pushed inner knob swaps ALT 1 and ALT 2 with the cursor off; the outer knob and the pulled inner knob are not
@@ -3436,8 +3449,8 @@ classes are tested in `klncore`.
       that has the cursor. `NAV1_EMPTY`, the page area of NAV 1 with nothing active, which a power-on shows first
       without a last active airport,
       and `nav1Frame(groundspeed)`, the whole screen of it.
-    - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage` (it also records the pull and the push and
-      `shownAgain`), `NoFieldTestPage`, `ScreensTestPage`, `StatusRowTestPage`, `StatusFieldTestPage` (a field lent to
+    - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage` (it also records the pull and the push,
+      `shownAgain` and `uncovered`), `NoFieldTestPage`, `ScreensTestPage`, `StatusRowTestPage`, `StatusFieldTestPage` (a field lent to
       status row 3), `MapGridTestPage` (text on the shifted grid only), `ActiveWaypointTestPage` (a page that shows the active waypoint, as NAV 1), `NoBarTestPage`,
       `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`, `CursorOnCyclicTestPage` (a cyclic field
       with the cursor before the first render), `EditorsTestPage` (every editor and the zone select on one

@@ -1707,7 +1707,7 @@ descent to a waypoint of FPL 0 with an offset and of the alert's tones. Against 
   ALT 1, ALT 2, SET 9 and the Self Test page's barometer are one new control, `controls/selects/StepField.tsx`, whose
   page owns the rule, and the barometer's rule is `stepBaro` of `data/UnitFormat.ts` (no `BaroField`); `MainPage`
   tells the ALT pages apart by class for the cycle and asks page predicates for MSG
-  (`FourLinePage.closesForMessagePage`, `keepsCursorUnderMessagePage`); the ESA is computed in the calculation tick
+  (`FourLinePage.closesForMessagePage`, `keepsCursorWhenCovered`); the ESA is computed in the calculation tick
   for two ticks after ALT 1's display tick last asked; the lamp's bound is `TONE_BOUND_MS` (3000 ms, ruling R9) in the
   generator; the metric MSA and ESA rounded up to 10 m, the advisory altitude to 10 m, the value right-aligned before
   `m`.
@@ -1716,7 +1716,7 @@ descent to a waypoint of FPL 0 with an offset and of the alert's tones. Against 
   `test/harness/boot.ts` gained `HeadlessUnit.props()` for the KLN 89's `recordSounds(unit)`; `data/UnitFormat.ts`
   gained `baroUnit()` and `stepBaro`; `StepField`'s width may be a function (the barometer has five cells in inHg,
   four in mB and hP); `Vnav` gained `shownRate()`, the unrounded rate behind the shown one, so that a metric vertical
-  speed never stalls; `FourLinePage.keepsCursorUnderMessagePage` took the place of a class check in `MainPage`;
+  speed never stalls; `FourLinePage.keepsCursorWhenCovered` took the place of a class check in `MainPage`;
   `AltPage.tsx` exports `splitCountdown` and `shownAdvisory` for NAV 1's line 4; `Altitude Fail` went into
   `data/ModeMessages.ts`, one of the plan's two choices; `AltitudeMinimums` takes the receiver as `{coords,
   isValid()}`, so that its unit test can take the fix away.
@@ -3076,7 +3076,8 @@ says otherwise: the Direct To kept over a power-off shorter than 5 minutes, the 
 show because it does not model the time off; the page bar of the page beneath kept while the message page lists a
 message, and none with `No Message` or over a page without a bar; NRST on the message page closes it and shows the
 NRST menu over the page beneath, ENT does nothing, the pulled inner knob closes it and acts on the page beneath as the
-pushed one does, and CRSR over an approval ends the approval; MSG with the cursor on turns it off first, as NRST does;
+pushed one does, and CRSR over an approval ends the approval; MSG with the cursor on turns it off first, as NRST does
+(but a flight plan page keeps it under both, the trainer, 2026-12-28, #665, which keeps it on the other pages too, #668);
 MSG drops the NRST menu as it drops the Direct To page, and an approval, a creation or a Duplicate Waypoint page stays
 beneath the message page and comes back after it; a page of the message page counts as read in the display tick that
 first shows it, and the `M` goes off in the tick that leaves the page; a message of more than four lines stands alone

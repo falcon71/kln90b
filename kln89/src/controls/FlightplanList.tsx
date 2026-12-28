@@ -164,6 +164,10 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   waypoint alert that goes on or off (#659). So a change that is undone while the cursor is on leaves no trace (read in
  *   the trainer for the alert only), and a scroll or an edit behind the active waypoint ends nothing. The rule is an
  *   interpretation of the trainer's runs.
+ * - **Another page over the plan page** (MSG, NRST, D->, ALT; the trainer, 2026-12-28; #665): with the cursor off, the page
+ *   that shows again has the view of a page newly shown, on a numbered plan too; with the cursor on, the rows, the cursor and
+ *   the kept view stay (FplPage.uncovered). An open entry and `Del XXXXX ?` are closed, the cursor on their row, while
+ *   `DELETE APPR?`, `DELETE SID?` and `DELETE STAR?` stay (the trainer, 2026-12-28; read for a STAR's).
  * - **`Delete FPL?`** (the trainer, 2026-12-28; #648): under the page's question the rows start at the plan's first item,
  *   also with a leg active or a Direct To to waypoint 1, and a scrolled view is given up: once the question is gone, the
  *   view is the one of a page newly shown.
@@ -229,8 +233,8 @@ export class FlightplanList implements MultiStopField {
     private leadingEmpty = false;
     /**
      * Whether the view stays as it is with the cursor off: from the cursor coming onto the list until FPL 0, with the cursor
-     * off, differs from `seen` or the page asks `Delete FPL?`. While it is false, the page shows the automatic view as soon
-     * as the cursor is off
+     * off, differs from `seen`, the page asks `Delete FPL?` or it shows again after another page (dropKeptView). While it is
+     * false, the page shows the automatic view as soon as the cursor is off
      */
     private viewKept = false;
     /**
@@ -308,8 +312,16 @@ export class FlightplanList implements MultiStopField {
     public setDeleteQuestion(asked: boolean): void {
         this.deleteQuestion = asked;
         if (asked) {
-            this.viewKept = false;
+            this.dropKeptView();
         }
+    }
+
+    /**
+     * The view is the automatic one again while the cursor is off the list: under `Delete FPL?`, and when the page shows
+     * again with its cursor off after another page covered it (FplPage.uncovered; the trainer, 2026-12-28; #665)
+     */
+    public dropKeptView(): void {
+        this.viewKept = false;
     }
 
     /** The list rows: 3 under a header, 4 without one */
@@ -1178,7 +1190,8 @@ export class FlightplanList implements MultiStopField {
     /**
      * D-> during an open entry or the delete question (MainPage.directToPressed): the entry row drops and the question
      * goes, and the cursor stays on its stop, so that the Direct To page offers the waypoint of that row (3-33, rule 1)
-     * and the list shows it under the cursor again once the page closes. After an entry that is the waypoint the entry
+     * and the list shows it under the cursor again once the page closes. NRST and MSG close them the same way
+     * (MainPage.coverPage; the trainer, 2026-12-28, for all three keys). A procedure's `DELETE ...?` is no entry and stays. After an entry that is the waypoint the entry
      * stood in front of, or the blank end position after an append, as when an entry ends without a waypoint (#310)
      */
     public closeEntry(): void {

@@ -340,8 +340,8 @@ and [font.md](font.md) the display's.
     - **Messages.** MSG pushes `MessagePage` on the overlay stack (`MainPage.messagePressed`), dropping first a pushed
       page that MSG drops (`FourLinePage.closesForMessagePage`, by default `closesForNearestMenu`: the Direct To page,
       the NRST menu and its pages; not the ALT pages, which stay beneath it). It turns the cursor of the page beneath
-      off first, unless the page keeps it (`keepsCursorUnderMessagePage`: the ALT pages, whose CRSR on the message page
-      then turns it off). It lists the
+      off first, as NRST does, unless the page keeps it (`keepsCursorWhenCovered`: the ALT pages and the flight plan
+      pages, whose CRSR on the message page then turns it off). It lists the
       messages of the moment, newest first and whole, four rows a page, marks a page's messages read in the display
       tick that first shows it, keeps the page bar of the page beneath while it lists one (`keepsPageBar`), and has
       key rules of its own (`MainPage.onMessagePageEvent`; OBS, D-> and NRST close it and act on the page beneath). A
@@ -480,7 +480,10 @@ and [font.md](font.md) the display's.
       `Delete FPL?`) and the list are multi-stop fields (`MultiStopField`) that the page's `FplCursorController` walks
       stop by stop. FPL 0 follows the active leg with the cursor off; the cursor coming onto the list keeps the view, also
       when it goes off, until the active leg, the number of the active waypoint (`getFplPageActiveIdx`, #633), the
-      Direct To or the waypoint alert differs from when the page last showed with the cursor off (#651, #659). The list owns one `WaypointEditor` and draws its entry in the row; a full plan
+      Direct To or the waypoint alert differs from when the page last showed with the cursor off (#651, #659). A flight
+      plan page that shows again after another page covered it is as newly opened when its cursor is off, and unchanged when
+      it is on (`FourLinePage.uncovered`, which `MainPage` tells for a pushed page and for the message page, after a CRSR
+      that closes it; #665). The list owns one `WaypointEditor` and draws its entry in the row; a full plan
       pushes `FplMakeRoomPage` or refuses with `Fpl Is` / ` Full `, and a SID or STAR fly-over fix pushes
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
       (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode

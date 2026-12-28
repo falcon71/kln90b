@@ -230,12 +230,13 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
-     * Whether the page keeps its cursor on beneath the message page (MainPage.messagePressed), so that it comes back with
-     * its cursor on its field; CRSR on the message page then turns it off (MainPage.onMessagePageEvent). False by
-     * default: MSG turns the cursor off as CRSR does. The ALT pages say yes (the KLN 89 trainer, 2026-12-09,
-     * report-session-14-alt.md, section A5)
+     * Whether the page keeps its cursor on beneath the message page and beneath the NRST menu (MainPage.messagePressed,
+     * nearestPressed), so that it comes back with its cursor on its field; CRSR on the message page then turns it off
+     * (MainPage.onMessagePageEvent). False by default: MSG and NRST turn the cursor off as CRSR does, which the trainer
+     * does on no page it was asked on (#668). The ALT pages say yes (the KLN 89 trainer, 2026-12-09, report-session-14-alt.md, section A5; NRST drops them), and so do the flight
+     * plan pages (the trainer, 2026-12-28; #665)
      */
-    public keepsCursorUnderMessagePage(): boolean {
+    public keepsCursorWhenCovered(): boolean {
         return false;
     }
 
@@ -308,6 +309,14 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
      * its scan field back on the active waypoint; the KLN 89 trainer, 2026-12-08, section 9)
      */
     public shownAgain(): void {
+    }
+
+    /**
+     * This page shows again after another one covered it, a page pushed over it (told before shownAgain) or a full-screen
+     * page (the message page): told at the moments of shownAgain, by its rules. The default does nothing (the flight plan
+     * pages show as newly opened with the cursor off; #665)
+     */
+    public uncovered(): void {
     }
 
     /**

@@ -3,7 +3,7 @@ import {Facility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../../harness/boot';
-import {flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit, pressKeys} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {
@@ -553,7 +553,7 @@ async function cursorOnLabel(unit: HeadlessUnit): Promise<void> {
 /**
  * A header on the top row under the cursor, as the cells it underlines read: `Use?`, `Use? Inverted?`, `Copy FPL 0?`
  */
-const {cursorAt, walk} = flightplanCursor((row, mask, line) => {
+const {cursorAt, walk, walkTo} = flightplanCursor((row, mask, line) => {
     const header = /^[UB]+/.exec(mask);
     return line === 0 && header !== null && !/[UB]/.test(mask.substring(header[0].length)) ? row.substring(0, header[0].length) : null;
 });
@@ -2421,7 +2421,8 @@ describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)'
         expect(unit.errors).toEqual([]);
     });
 
-    it('D-> during an entry in front of waypoint 5: the entry drops, the default is waypoint 5 and the cursor stays on it (a call)', async () => {
+    //The entry closed with the cursor on its row: the trainer, 2026-12-28 ("The cursor under covering pages", 1); the default is a call
+    it('D-> during an entry in front of waypoint 5: the entry drops, the default is waypoint 5 and the cursor stays on it', async () => {
         const {unit, props} = await planUnit(0, EIGHT);
         await showFpl(unit, 0);
         await cursorOnWaypoint(unit, 5);
@@ -3528,5 +3529,265 @@ describe.each([
         await crsr(unit);
         expect(cursorAt(unit)).toBeNull();
         expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+});
+
+// The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the course field", A
+describe('a flight plan page shown again after a page that covered it (#665)', () => {
+    /** FPL `idx` with the first `count` waypoints of TWENTY, scrolled to its end, the cursor on the last stop */
+    async function scrolled(idx: number, count: number): Promise<{ unit: HeadlessUnit, props: PageProps, rows: string[], stop: string }> {
+        const {unit, props} = await planUnit(idx, TWENTY.slice(0, count));
+        if (idx !== 0) {
+            directTo(props, HOME, wpt('KLO')); //So that D-> has a default, which the first CLR blanks, and OBS a course
+        }
+        await showFpl(unit, idx);
+        unit.panel.crsr();
+        await unit.ticks();
+        const stop = String(Math.min(count + 1, 20));
+        await walkTo(unit, stop);
+        const rows = numbers(unit);
+        expect(rows[1]).toBe(String(Number(stop) - 2)); //Precondition: scrolled to the end
+        return {unit, props, rows, stop};
+    }
+
+    async function crsr(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+
+    it.each(COVERS)('with the cursor off, $name shows FPL 0 on the active leg, in the first tick', async ({cover}) => {
+        const {unit, props, rows} = await scrolled(0, 20);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await crsr(unit);
+        await cursorOnLabel(unit);
+        await walkTo(unit, '20');
+        await crsr(unit);
+        await unit.ticks(CALCULATION);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]); //Precondition: the scroll is kept with the cursor off
+        await cover(unit);
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['2', '3', '4', '20']]);
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('with the cursor off, $name shows a numbered plan from its start', async ({cover}) => {
+        const {unit, rows} = await scrolled(1, 5);
+        await crsr(unit);
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(rows);
+        await cover(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['', '1', '2', '5']]);
+        expect(pageRows(unit)[0]).toBe('Use? Inverted?  ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([0, 1].flatMap(idx => COVERS.map(c => ({...c, idx}))))('with the cursor on, $name leaves the rows and the cursor of FPL $idx as they were, and so the view once the cursor is off', async ({cover, idx}) => {
+        const {unit, rows, stop} = await scrolled(idx, 7);
+        await cover(unit);
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([stop, rows]);
+        await crsr(unit);
+        await unit.ticks(CALCULATION);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The outer knob on ALT and on the Direct To page with their cursor off
+    it.each([
+        {name: 'ALT, CRSR', cover: async (unit: HeadlessUnit): Promise<void> => {
+            unit.panel.alt();
+            await unit.ticks();
+            await crsr(unit);
+        }},
+        {name: 'D->, CRSR', cover: pressKeys('directTo', 'crsr')},
+    ])('$name, then the outer knob: with the cursor on beneath the click uncovers the page and acts on its cursor', async ({cover}) => {
+        for (const [direction, stop, numberOnTop] of [[1, '8', '5'], [-1, '7', '5']] as const) {
+            const {unit, rows} = await scrolled(0, 7);
+            expect(rows[0]).toBe(numberOnTop);
+            await cover(unit);
+            unit.panel.outer(direction);
+            await unit.ticks();
+            expect(mainPage(unit).getOverlayPage()).toBeNull();
+            expect([cursorAt(unit), numbers(unit)]).toEqual([stop, rows]);
+        }
+    });
+
+    it('ALT ALT ALT with the cursor off shows FPL 0 on the active leg, with the cursor on the same rows', async () => {
+        const {unit, rows, stop} = await scrolled(0, 7);
+        for (const [cursor, expected] of [[stop, rows], [null, ['1', '2', '3', '7']]] as const) {
+            for (let i = 0; i < 3; i++) {
+                unit.panel.alt();
+                await unit.ticks();
+            }
+            expect([cursorAt(unit), numbers(unit)]).toEqual([cursor, expected]);
+            if (cursor !== null) {
+                await crsr(unit);
+                expect(numbers(unit)).toEqual(rows);
+            }
+        }
+    });
+
+    //"The cursor under covering pages", 6. The rows of an entry are those of the same click without the message page
+    describe('a knob on the message page over FPL 0 with the cursor on closes it and acts on the plan', () => {
+        const CLICKS = [
+            {click: 'outer left', turn: (unit: HeadlessUnit) => unit.panel.outer(-1)},
+            {click: 'outer right', turn: (unit: HeadlessUnit) => unit.panel.outer(1)},
+            {click: 'inner right', turn: (unit: HeadlessUnit) => unit.panel.inner(1)},
+            {click: 'inner left', turn: (unit: HeadlessUnit) => unit.panel.inner(-1)},
+        ];
+        const EXPECTED: Record<string, Record<string, [string, string[]]>> = {
+            '8': {
+                'outer left': ['7', ['5', '6', '7', '8']],
+                'outer right': ['8', ['5', '6', '7', '8']],
+                'inner right': ['8', ['5', '6', '7', '8']],
+                'inner left': ['8', ['5', '6', '7', '8']],
+            },
+            '5': {
+                'outer left': ['4', ['4', '5', '6', '7']],
+                'outer right': ['label', ['5', '6', '7', '8']],
+                'inner right': ['5', ['5', '6', '7', '8']],
+                'inner left': ['5', ['5', '6', '7', '8']],
+            },
+        };
+
+        async function cursorOn(stop: string): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const {unit, props} = await scrolled(0, 7);
+            await walkTo(unit, stop, -1);
+            expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+            return {unit, props};
+        }
+
+        it.each(['8', '5'].flatMap(stop => CLICKS.map(c => ({...c, stop}))))('$click, the cursor on $stop', async ({click, turn, stop}) => {
+            const {unit} = await cursorOn(stop);
+            unit.panel.msg();
+            await unit.ticks();
+            expect(mainPage(unit).getOverlayPage()).not.toBeNull();
+            turn(unit);
+            await unit.ticks();
+            expect(mainPage(unit).getOverlayPage()).toBeNull();
+            const [at, rows] = EXPECTED[stop][click];
+            expect(numbers(unit)).toEqual(rows);
+            if (click.startsWith('outer')) {
+                expect(cursorAt(unit)).toBe(at);
+                return;
+            }
+            //The entry's character of SET 5 (A) with its fill-in, or the one before it, in the row of the cursor
+            const line = rows.indexOf(at);
+            expect(pageRows(unit)[line].substring(4, 5)).toBe(click === 'inner right' ? 'A' : '9');
+            const plain = await cursorOn(stop);
+            turn(plain.unit);
+            await plain.unit.ticks();
+            expect(pageRows(unit)).toEqual(pageRows(plain.unit));
+        });
+
+        it.each(['8', '5'])('CLR and ENT do nothing, the cursor on %s: the page stays, and MSG brings FPL 0 back unchanged', async stop => {
+            const {unit, props} = await cursorOn(stop);
+            const plan = idents(props, 0);
+            const rows = pageRows(unit);
+            unit.panel.msg();
+            await unit.ticks();
+            const screen = unit.screen.text();
+            await clr(unit);
+            expect(unit.screen.text()).toEqual(screen);
+            await ent(unit);
+            expect(unit.screen.text()).toEqual(screen);
+            unit.panel.msg();
+            await unit.ticks();
+            expect([cursorAt(unit), pageRows(unit), idents(props, 0)]).toEqual([stop, rows, plan]);
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    //"The cursor under covering pages", 2, read on FPL 0: the cursor's state after the key decides
+    it.each([
+        {idx: 0, rows: ['1', '2', '3', '7'], next: 'label'},
+        {idx: 1, rows: ['', '1', '2', '7'], next: 'Use?'},
+    ])('CRSR on the message page over a scrolled FPL $idx with the cursor on turns it off and shows the view of a page newly opened', async ({idx, rows, next}) => {
+        const {unit} = await scrolled(idx, 7);
+        await pressKeys('msg', 'crsr')(unit);
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([next, rows]);
+    });
+
+    it.each([{idx: 0, cursor: 'label'}, {idx: 1, cursor: 'Use?'}])('CRSR on the message page over a scrolled FPL $idx with the cursor off turns it on over the scrolled rows', async ({idx, cursor}) => {
+        const {unit, rows} = await scrolled(idx, 7);
+        await crsr(unit);
+        await pressKeys('msg', 'crsr')(unit);
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect([cursorAt(unit), numbers(unit)]).toEqual([cursor, rows]);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]);
+    });
+
+    //Not read: by CRSR's rule. On FPL 0 the change to OBS mode itself ends the scrolled view (#651)
+    it.each([
+        {idx: 0, rows: ['1', '2', '3', '7']},
+        {idx: 1, rows: ['', '6', '7', '8']},
+    ])('OBS on the message page over a scrolled FPL $idx with the cursor off puts the cursor on the course', async ({idx, rows}) => {
+        const {unit} = await scrolled(idx, 7);
+        await crsr(unit);
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.obs();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', rows]);
+    });
+
+    //D.3 of the report for MSG
+    it.each(COVERS.filter(c => !c.name.startsWith('D->')))('$name drops `Delete FPL?` with the cursor off and shows the active leg (#648)', async ({cover}) => {
+        const {unit} = await scrolled(0, 7);
+        await crsr(unit);
+        await clr(unit);
+        expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
+        await cover(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['1', '2', '3', '7']]);
+    });
+
+    //"The cursor under covering pages", 1
+    it.each(COVERS)('$name closes an entry open under it, the cursor on the row it stood in front of', async ({cover}) => {
+        const {unit, props, rows, stop} = await scrolled(0, 7);
+        const before = idents(props, 0);
+        await walk(unit, -1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['5', '6', '7', '8']);
+        expect(pageRows(unit)[3]).not.toBe(blankEndRow(8));
+        await cover(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['7', rows]);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(Number(stop)));
+        expect(idents(props, 0)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('$name drops `Del XXXXX ?` under it, the cursor on its row and nothing deleted', async ({cover}) => {
+        const {unit, props} = await scrolled(0, 7);
+        const before = idents(props, 0);
+        await walk(unit, -1);
+        const rows = pageRows(unit);
+        await clr(unit);
+        expect(pageRows(unit)[2]).toContain('Del ');
+        await cover(unit);
+        expect([cursorAt(unit), pageRows(unit)]).toEqual(['7', rows]);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a page pushed by an entry of its own, dropped with CLR, moves no row', async () => {
+        const {unit, rows, stop} = await scrolled(0, 7);
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await clr(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([stop, rows]);
     });
 });

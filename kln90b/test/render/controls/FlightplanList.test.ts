@@ -181,6 +181,41 @@ describe('FlightplanList, the view on the active leg with the cursor off (4-8)',
     });
 });
 
+describe('FlightplanList, the MSG page over a scrolled page and closed again (#665)', () => {
+    /** MSG until the page beneath shows again */
+    async function throughMessages(unit: HeadlessUnit): Promise<void> {
+        const page = left();
+        for (let i = 0; i < 6; i++) {
+            await unit.panel.msg();
+            if ((unit.props.pageManager.getCurrentPage() as MainPage).getOverlayPage() === null) {
+                return;
+            }
+            expect(left()).not.toEqual(page); // Precondition: the MSG page covers it
+        }
+        throw new Error('The MSG page did not close');
+    }
+
+    // The KLN 89 trainer, 2026-12-28. This unit's MSG page never turned the cursor beneath off
+    it.each([
+        {plan: 'FPL 0', clicks: 12, top: ' 8:FB07   ', open: async () => {
+            const unit = await fpl0OnLine12();
+            await unit.panel.cursor('L');
+            return unit;
+        }},
+        {plan: 'a numbered plan', clicks: 10, top: ' 4:FX4AA  ', open: () => fpl4(eight())},
+    ])('leaves the rows and the cursor of $plan as they were with the cursor on', async ({open, clicks, top}) => {
+        const unit = await open();
+        await unit.panel.outer('L', clicks); // The blank position at the end
+        const [rows, focused] = [left(), unit.panel.focused('L')];
+        expect(rows[0].slice(1)).toBe(top); // Precondition: scrolled
+
+        await throughMessages(unit);
+
+        expect(left()).toEqual(rows);
+        expect(unit.panel.focused('L')).toEqual(focused);
+    });
+});
+
 describe('FlightplanList, the cursor row while the page scrolls (characterization)', () => {
     // Going down the plan the cursor moves down the page to the row above the last waypoint (row 4, counted from 0) and
     // stays there while the page scrolls under it

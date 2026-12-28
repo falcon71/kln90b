@@ -87,7 +87,7 @@ export abstract class AltPage extends FourLinePage {
     }
 
     /** MSG leaves the cursor on, so that the second MSG returns to the page with its cursor on its field (A5) */
-    public override keepsCursorUnderMessagePage(): boolean {
+    public override keepsCursorWhenCovered(): boolean {
         return true;
     }
 

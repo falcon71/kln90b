@@ -179,4 +179,45 @@ describe('MainPage and a page shown again (FourLinePage.shownAgain; design of se
         expect(base.shownAgainAt).toEqual([0, 0, 0]);
         expect(unit.errors).toEqual([]);
     });
+
+    it('tells it of every page that covered it by `uncovered`, a full-screen page too, once and before the next event acts on it (#665)', async () => {
+        const {unit, props, main} = await poweredMainPage();
+        const base = new ScanTestPage(props);
+        await showTestPage(unit, base);
+        expect(base.uncoveredAt).toEqual([]);
+
+        // A full-screen page closed over another one uncovers nothing yet
+        await showOverlayTestPage(unit, new FullScreenTestPage(props));
+        await showOverlayTestPage(unit, new FullScreenTestPage(props));
+        main.popOverlayPage();
+        await unit.ticks();
+        expect(base.uncoveredAt).toEqual([]);
+        main.popOverlayPage();
+        await unit.ticks(2);
+        expect(base.uncoveredAt).toEqual([0]);
+        expect(base.shownAgainAt).toEqual([]);
+
+        // MSG over the Direct To page: one covering, told once at its end
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.msg();
+        await unit.ticks();
+        expect(base.uncoveredAt).toEqual([0]);
+        unit.panel.msg();
+        await unit.ticks(2);
+        expect(main.getPage()).toBe(base);
+        expect(base.uncoveredAt).toEqual([0, 0]);
+        expect(base.shownAgainAt).toEqual([]);
+
+        // The knob that closes the message page: told before it acts on the base
+        unit.panel.pullScan();
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.inner(1);
+        expect(base.scans).toEqual([1]);
+        expect(base.uncoveredAt).toEqual([0, 0, 0]);
+        await unit.ticks(2);
+        expect(base.uncoveredAt).toEqual([0, 0, 0]);
+        expect(unit.errors).toEqual([]);
+    });
 });
