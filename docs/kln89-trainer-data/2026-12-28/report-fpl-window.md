@@ -409,3 +409,70 @@ O5 to O7; the two runs were identical in every reading; high. OBS mode, the curs
 - **Leg mode:** the cursor comes to `Leg` only by walking up, and every step up scrolls to that row, so the page is at its top by then: `1:BAE / 2:OSH / 3:C29 / 7:GRB`, clockwise `[1:BAE]` (2 runs). No way was found to have the cursor on `Leg` over a scrolled page: CRSR lands on the label, and the OBS key with the cursor on the course turns the cursor off. So Leg mode says nothing for or against the rule.
 - **The reading of 2026-12-08 does not contradict this.** Its table says "row 1 (empty plan and a plan)". The plan was `A C29 BJB`, three waypoints, which fit on the page with the blank row; the screenshots `q14-fplp-obs-1.png` and `q14-fplp-or-1.png` show `1:A / 2:C29 / 3:BJB / 4:_____` before and after the click. The page was at its top, where the top row and row 1 are the same.
   The record's sentence "goes to the field that follows `Leg` in Leg mode (... FPL 0 row 1)" is a generalization from that.
+
+## The cursor under covering pages
+
+Plan `1:BAE 2:OSH 3:C29 4:FAH 5:STE 6:AUW 7:GRB`, leg 1-2 active. The cursor's field in memory was read with every screen and agreed. All high; 2 identical runs except where noted.
+
+1. **An open entry and the delete question on FPL 0: closed, with the cursor still on the row**
+
+   | open | covered by | afterwards |
+   |---|---|---|
+   | `1:BAE / 2:OSH / [3:AF] / 8:GRB` (two characters typed) | MSG MSG; NRST NRST; NRST CLR; D-> CLR CLR | `1:BAE / 2:OSH / [3:C29] / 7:GRB`, the leg symbols back |
+   | `4:FAH / 5:STE / [6:AF] / 8:GRB` (page scrolled) | the same four | `4:FAH / 5:STE / [6:AUW] / 7:GRB`, the page still scrolled |
+   | `4:FAH / 5:STE / [Del AUW ?] / 7:GRB` | the same four | `4:FAH / 5:STE / [6:AUW] / 7:GRB`; nothing deleted, the question gone |
+
+   An inner click afterwards opens a new entry (`[6:ADAME]`), so the old one is really gone and nothing of it is kept.
+2. **CRSR on the message page over FPL 0: it closes the message page and acts on the cursor of the page beneath** (3 runs)
+
+   | beneath | MSG, then CRSR |
+   |---|---|
+   | cursor ON, `5:STE / 6:AUW / 7:GRB / [8:_____]` | FPL 0 with the cursor **OFF** and the view anew: `1:BAE / 2:OSH / 3:C29 / 7:GRB` |
+   | cursor OFF, `5:STE / 6:AUW / 7:GRB / 8:_____` | FPL 0 with the cursor **ON, on the label**, and the SCROLLED rows: `5:STE [>Dis] / 6:AUW / 7:GRB / 8:_____` |
+
+   - The rows are the opposite of what MSG MSG gives (cursor on: scrolled rows kept; cursor off: view anew). So the page is drawn by the cursor state it has AFTER the key: uncovered with the cursor off it is set anew, uncovered with the cursor on it is not.
+   - A second CRSR is an ordinary one on FPL 0: `1:BAE [>Dis] / 2:OSH / 3:C29 / 7:GRB`.
+3. **Other pages with the cursor on, under MSG MSG and under NRST NRST: the cursor is on afterwards, on the same field, everywhere**
+
+   | page, field | runs |
+   |---|---|
+   | NAV 1 line 2; NAV 2 `>PRESENT POSN`; APT 1 ident, second character; VOR 1 ident; SET 2 date; SET 5 `Entry:`; CAL 1, second stop; CAL 3 `Time`; OTH 2 first satellite row; OTH 3 `ETA:` | 2 each per cover |
+   | APT 8 list of KAUW, the second approach | 1 per cover |
+
+   Half typed:
+   - APT 1, ident `12` typed over `02C`: afterwards the cursor on the same (second) character, the ident `10C` with its data. That is the last airport the unit had found while typing, not the one before the entry. Same under MSG MSG, NRST NRST, NRST CLR and D-> CLR CLR.
+   - SET 1, latitude `N 1_...` typed: afterwards the old `N 43°30.00'`, the cursor on the latitude (2 runs, MSG MSG).
+4. **The OBS key, OBS mode to Leg mode**
+
+   | cursor on | course not readable | course readable (memory flag) |
+   |---|---|---|
+   | FPL 0, row 1, row 3 or the label (page at its top) | cursor **OFF** | cursor **stays on** the row or label |
+   | FPL 0, row 7: `4:FAH / 5:STE / 6:AUW / [7:GRB]` | cursor **OFF**, view anew `1:BAE / 2:OSH / 3:C29 / 7:GRB` | cursor **stays on** `[7:GRB]`, rows stay |
+   | NAV 1 line 2 | stays on | stays on |
+
+   The unreadable column repeats the record of 2026-12-08 (4 of 4 there).
+
+### `DELETE STAR?` under a cover, and the knobs on the message page
+
+2 identical runs each; high.
+
+5. **`DELETE STAR?` STAYS** (plan `BAE OSH SL1-STAR 3-8 9:KAUW`), unlike the delete question of a waypoint, which is gone after every cover (point 1).
+
+   | before | covered by | afterwards |
+   |---|---|---|
+   | `[DELETE STAR?] / 3.AAL1 / 4.BBL1 / 9:KAUW` (header on the top row) | MSG MSG; NRST NRST; NRST CLR; D-> CLR CLR | the same rows, `[DELETE STAR?]`, the cursor on it |
+   | `1:BAE / 2:OSH / [DELETE STAR?] / 9:KAUW` (header in the third row) | the same four | the same rows, `[DELETE STAR?]`, the cursor on it |
+
+   CLR afterwards gives `[CHANGE STAR?]`, so it is the live field and not a stale picture. The D-> page offered `OSH`, not a STAR waypoint. ENT was not pressed.
+6. **A knob click on the message page over FPL 0 closes it AND acts on the page beneath, with the same click** (cursor ON beneath, page scrolled)
+
+   | click | beneath `5:STE / 6:AUW / 7:GRB / [8:_____]` | beneath `[5:STE] / 6:AUW / 7:GRB / 8:_____` |
+   |---|---|---|
+   | outer left | `5 / 6 / [7:GRB] / 8:_____` | `[4:FAH] / 5 / 6 / 7:GRB` |
+   | outer right | `5 / 6 / 7 / [8:_____]` (already the last stop; the page is closed all the same) | `5:STE [>Dis] / 6 / 7 / 8:_____` |
+   | inner right | an entry open: `5 / 6 / 7 / [8:ADAME]` | `[5:ADAME] / 6:STE / 7:AUW / 8:GRB` |
+   | inner left | an entry open: `5 / 6 / 7 / [8:91C]` | `[5:91C] / 6:STE / 7:AUW / 8:GRB` |
+   | CLR, ENT | nothing: the message page stays, and MSG brings the page back unchanged | the same |
+
+   - Cursor OFF beneath: outer left NAV 1, outer right CAL 1, inner right FPL 1: the click turns the page from FPL 0.
+   - Messages: the first MSG of a run showed two messages (`*User Data Lost`, `*User Data Base Lost`) on ONE page; the outer left click on it closed it at once. In all later cases the page read `No Message`. More messages than fit on one page were not brought about, so whether a knob click then pages through them is not known.

@@ -3321,7 +3321,8 @@ cell 7 read as character codes of the text buffer and the flashing from its attr
 **2026-12-28, covering pages and the course field (#661, #665, #667)** (an agent check on the local KLN 89 trainer with hidden instances; text
 and cursor read from the text buffer and the unit's memory. The trainer never has a readable course: the two routines that answer for it were
 led to a flag and a course of our own in memory, so that the real unit answers them that way is an inference. The rows and the run counts are
-in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the course field".)
+in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering pages, and the course field" and "The cursor under covering
+pages".)
 - **A covered flight plan page is drawn anew when its cursor was off, and loses nothing when it was on** (high), FPL 0 and a numbered plan:
   off, FPL 0 comes back on the active leg and a numbered plan on its first rows; on, the same rows with the cursor on the same field.
 - **The course keeps the cursor when it becomes readable** (high): nothing moves, the inner knob does nothing (2 runs), and the outer knob goes to
@@ -3332,4 +3333,11 @@ in [the report](kln89-trainer-data/2026-12-28/report-fpl-window.md), "Covering p
   taken for a trainer defect. CLR, ENT and the inner knob there were not tried. No way was found to have the cursor on `Leg` over a scrolled page.
 - By-catch: right after the OBS key put the cursor on the course over FPL 0, the first outer click does nothing (5 of 5 runs); after CRSR it
   works. Taken for a trainer defect.
-- Outcome: #661 and #665 confirmed. #667 filed.
+- **MSG and NRST leave the cursor on its field, on every page tried** (high), not only on the flight plan pages. On FPL 0 an open entry and
+  `Del XXXXX ?` are closed, the cursor on their row, under D-> too; `DELETE STAR?` stays and is live.
+- **CRSR on the message page closes it and turns the cursor beneath off or on, and FPL 0 goes by the state after the key** (high, 3 runs): off, it is
+  drawn anew; on, the scrolled rows stay with the cursor on the label. The outer and the inner knob close the message page and act on
+  the plan's cursor with the same click; CLR and ENT do nothing there (high).
+- **The OBS key back to Leg mode with a readable course leaves the cursor on its row of FPL 0** and the rows as they are, where it goes off with a
+  course that is not readable (high).
+- Outcome: #661 and #665 confirmed. #667 to #669 filed.
