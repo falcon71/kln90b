@@ -14,8 +14,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   pages outside the page tree (`pages.ts`). `poweredUnit()` boots a unit with the engine running, so that it shows the
   frame at NAV 1 without the start-up, **with the receiver's fix** (position `HOME`, an almanac stored);
   `poweredUnitWithoutFix()` is the same without a fix, and `loseFix(props)` takes the fix away; `startedUnit()` powers
-  one on by the knob, with a position and an almanac stored, and runs the start-up to the Self Test page, where the
-  receiver searches; `powerCycleToFrame(unit, offMs)` turns a unit off for a time and on and closes the start-up pages
+  one on by the knob, with a position and an almanac stored, and runs the start-up to the Self Test page (the
+  receiver still searches there only with `fastGps: false`; on the default, Fast, every power-on is a hot start); `powerCycleToFrame(unit, offMs)` turns a unit off for a time and on and closes the start-up pages
   with ENT, so that the frame shows at its first page. A boot waits until it is done unless the test opts out
   (`waitForBoot: false`, with `HeadlessUnit.booted`), for a restore a `GatedFacilityClient` holds back. A boot given
   `routeManager`, the core's `FakeRouteManager` (`klncore/testing/efb.ts`, with `efbRoute`, which builds a route),

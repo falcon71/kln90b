@@ -61,7 +61,7 @@ function deferSearches(props: PageProps): { searches: Deferred[], calls: number[
  * start-up to the Initialization page. A test that defers the searches does so in beforeEnt
  */
 async function initializationUnit(options: BootOptions = {}, beforeEnt: (props: PageProps) => void = () => undefined): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const {unit, props} = await startedUnit({storage: STORAGE, facilities: [KMRJ], ...options});
+    const {unit, props} = await startedUnit({fastGps: false, storage: STORAGE, facilities: [KMRJ], ...options});
     coreSimEnv().magvar = () => 12;
     beforeEnt(props);
     unit.panel.ent();
@@ -142,7 +142,7 @@ describe('the Initialization page', () => {
     });
 
     it('leaves the reference blank at the default position 0\u00B0 0\u00B0, far from the airport', async () => {
-        // Default settings: no stored position and no almanac
+        // A receiver without a memory: no stored position and no almanac
         const {unit} = await initializationUnit({position: undefined, almanac: false, storage: {[KEY + 'clockOffset']: CLOCK_OFFSET}});
         await unit.ticks(2);
         expect(unit.screen.text().slice(1)).toEqual([

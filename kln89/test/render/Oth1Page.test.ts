@@ -101,8 +101,8 @@ describe('OTH 1', () => {
         expect(page(unit)[3]).toBe(' Error -----km  ');
     });
 
-    it('reads INIT and dashes in a unit on default settings', async () => {
-        const {unit, props} = await startedUnit({position: undefined, almanac: false});
+    it('reads INIT and dashes with an empty receiver memory and Real acquisition', async () => {
+        const {unit, props} = await startedUnit({fastGps: false, position: undefined, almanac: false});
         expect(props.gps.isValid()).toBe(false);
         mainPage(unit).popOverlayPage();
         unit.panel.outer(4);
@@ -144,7 +144,7 @@ describe('OTH 1', () => {
     });
 
     it('shows the state of the receiver as it goes from the search to the fix', async () => {
-        const {unit, props} = await startedUnit();
+        const {unit, props} = await startedUnit({fastGps: false});
         mainPage(unit).popOverlayPage();
         unit.panel.outer(4);
         const seen = new Set<string>();

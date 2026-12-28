@@ -42,7 +42,7 @@ describe('the power knob', () => {
 
     it('starts the start-up when it is turned on: the screen stays dark, and the frame at NAV 1 follows the start-up pages', async () => {
         // The start-up itself is held in PowerOn.test.ts
-        const unit = await bootUnit();
+        const unit = await bootUnit({fastGps: false});
         unit.panel.power();
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         expect(unit.screen.pageBarColumn()).toBeNull();

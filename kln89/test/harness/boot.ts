@@ -70,7 +70,7 @@ export interface BootOptions {
      * settings
      */
     almanac?: boolean;
-    /** The stored fictitious setting fastGpsAcquisition, unless the storage holds one. Default false */
+    /** The stored fictitious setting fastGpsAcquisition, unless the storage holds one. Default none: the setting's default true */
     fastGps?: boolean;
     /**
      * Navigates on the simulated receiver (SimulatedMeasurement) instead of the exact sim position. Its errors draw from

@@ -500,7 +500,7 @@ describe('the storage of the KLN 89', () => {
             ...KLN90B_STORAGE,
             'TEST.profile_1.lastAlmanacDownload': 1700000000000,
             'TEST.profile_1.lastEphemeris': '3:1700000000000',
-            'TEST.profile_1.fastGpsAcquisition': true,
+            'TEST.profile_1.fastGpsAcquisition': false,
             'TEST.profile_1.clockOffset': 12345,
             'TEST.profile_1.lastLatitude': 10,
             'TEST.profile_1.lastLongitude': 20,
@@ -516,8 +516,8 @@ describe('the storage of the KLN 89', () => {
         await unit.ticks();
         const gps = props!.gps;
         expect(gps.isValid()).toBe(true);
-        expect(props!.userSettings.getSetting('fastGpsAcquisition').get()).toBe(false);
-        props!.userSettings.getSetting('fastGpsAcquisition').set(true);
+        expect(props!.userSettings.getSetting('fastGpsAcquisition').get()).toBe(true);
+        props!.userSettings.getSetting('fastGpsAcquisition').set(false);
         const inUse = gps.gpsSatComputer.getSatellites()
             .filter(sat => sat.state.get() === GPSSatelliteState.InUse || sat.state.get() === GPSSatelliteState.InUseDiffApplied)
             .map(sat => sat.prn);
@@ -535,7 +535,7 @@ describe('the storage of the KLN 89', () => {
             return prn;
         });
         expect(ephemerisPrns).toEqual(expect.arrayContaining(inUse));
-        expect(storage['KLN89.TEST.profile_1.fastGpsAcquisition']).toBe(true);
+        expect(storage['KLN89.TEST.profile_1.fastGpsAcquisition']).toBe(false);
         for (const key of Object.keys(storage).filter(key => !(key in kln90bReceiver))) {
             expect(key).toMatch(/^KLN89\./);
         }

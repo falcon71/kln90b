@@ -21,7 +21,7 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('distanceUnit').get()).toBe('nm');
         expect(settings.getSetting('lastAlmanacDownload').get()).toBe(0);
         expect(settings.getSetting('lastEphemeris').get()).toBe('');
-        expect(settings.getSetting('fastGpsAcquisition').get()).toBe(false);
+        expect(settings.getSetting('fastGpsAcquisition').get()).toBe(true);
         expect(settings.getSetting('defaultFirstCharacter').get()).toBe('A');
         expect(settings.getSetting('lastVor').get()).toBe('');
         expect(settings.getSetting('lastNdb').get()).toBe('');

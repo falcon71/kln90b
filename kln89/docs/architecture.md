@@ -284,7 +284,7 @@ tone generator (Core 16).
   | `lastLatitude`, `lastLongitude` (core) | 0, 0 | The last position in degrees, north and east positive, the receiver's starting position (Core 12) |
   | `lastAlmanacDownload` (core) | 0 | The time of the receiver's last almanac, 0 for none (Core 12) |
   | `lastEphemeris` (core) | `""` | The receiver's stored ephemeris record (Core 12) |
-  | `fastGpsAcquisition` (core) | false | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
+  | `fastGpsAcquisition` (core) | true | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
   | `lastApt`, `lastVor`, `lastNdb`, `lastInt`, `lastUsr` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
@@ -798,10 +798,11 @@ solution and measurement; this section says how the KLN 89B uses it.
   that power-on resets the receiver and would cancel an acquisition asked before. The forced acquisition is accepted
   without the transition state, and the SDK delays it until the ephemeris is loaded. The KLN 90B calls it from its
   welcome page, which the KLN 89 does not show on this path.
-- **A unit on default settings** has the position 0/0 and no almanac, so its first power-on is an almanac search of many
-  minutes, as on the KLN 90B.
 - **Fast GPS acquisition** is the setting `fastGpsAcquisition`, switched on SET 12 (UI 9): at a power-on the receiver
-  starts from the true state, and a switch to Fast without a fix does so at once (`GPS.startFast`).
+  starts from the true state, and a switch to Fast without a fix does so at once (`GPS.startFast`). Fast is the default,
+  as on the KLN 90B (#640).
+- **A unit on Real without a memory** has the position 0/0 and no almanac, so its power-on is an almanac search of many
+  minutes, as on the KLN 90B.
 - **What the KLN 89 asks of the receiver beyond the KLN 90B:** the pilot's deselection of a satellite (`deselect`,
   `reselect`, `isDeselected`: the satellite keeps its channel and its signal and leaves the solution at the next tick,
   and a power-off forgets it), and a GPS altitude (`gpsAltitudeFt`, with the option `gpsAltitude`: the sim's altitude
@@ -3280,7 +3281,7 @@ classes are tested in `klncore`.
   the sim's position and the stored last position (default none, 0/0), `routeManager`, the core's `FakeRouteManager`
   (`@klncore/testing/efb`, with `efbRoute`, which builds a route) as the EFB's route manager (without it the
   platform's `getRouteManager()` never answers, as in a sim without an EFB; `poweredUnit` and `startedUnit` pass it on), `almanac`, whether a current almanac is stored
-  (default false), `fastGps`, the stored `fastGpsAcquisition`, `simulatedGps`, which opts in to the simulated
+  (default false), `fastGps`, the stored `fastGpsAcquisition` (none by default, so the unit is on Fast; a test of the receiver's search gives false), `simulatedGps`, which opts in to the simulated
   measurement instead of the exact one, and `seed`, the seed of `Math.random` (default 1). The platform of the boot gives a level
   antenna and `mulberry32(7)` for the signals, and `test/setup.ts` installs the core's fake XHR over `kln89/resources`,
   serving the ephemeris generated from the frozen sources. It throws when the boot published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
@@ -3382,7 +3383,7 @@ classes are tested in `klncore`.
       `HOME` (47 N, 8 E) with a stored position there and a current almanac. The tests of the frame use it.
     - `poweredUnitWithoutFix(options)` is a powered unit whose receiver then loses its fix and its memory: the almanac
       and the ephemeris are erased and the search starts again, an almanac search of many minutes. It throws if the fix
-      remains. A test of a page that sets the clock or the position uses it, because a fix replaces both at the next
+      remains. It stores Real acquisition unless the test gives `fastGps`. A test of a page that sets the clock or the position uses it, because a fix replaces both at the next
       calculation tick. `loseFix(props)` takes the fix away from a unit that has one.
     - `startedUnit(options)` boots a unit that is off, powers it on by the knob and advances `START_UP_MS` (24340), the
       end of the start-up: the unit shows the Self Test page. A position and an almanac are stored by default, so the

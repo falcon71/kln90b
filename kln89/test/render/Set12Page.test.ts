@@ -61,11 +61,11 @@ describe('SET 12', () => {
         expect(unit.screen.text()[3].substring(0, 6)).toBe('SET 12');
     });
 
-    it('shows the heading and the acquisition setting, Real by default', async () => {
+    it('shows the heading and the acquisition setting, Fast by default', async () => {
         const {unit} = await set12Unit();
         expect(unit.screen.text()).toEqual([
             '--.-nm|SIM SETTINGS    ',
-            '------|GPS Acq: Real   ',
+            '------|GPS Acq: Fast   ',
             '   Leg|                ',
             'SET 12|                ',
         ]);
@@ -74,28 +74,28 @@ describe('SET 12', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('puts the cursor on the select, in the look of a data field, and walks Real and Fast with the inner knob, wrapping', async () => {
+    it('puts the cursor on the select, in the look of a data field, and walks Fast and Real with the inner knob, wrapping', async () => {
         const {unit} = await set12Unit();
         unit.panel.crsr();
         let looks = await flashLooks(unit);
-        expect(looks.text[1]).toBe('------|GPS Acq: Real   ');
+        expect(looks.text[1]).toBe('------|GPS Acq: Fast   ');
         expect(looks.lit[1]).toBe('................UUUU...');
         expect(looks.dark[1]).toBe('................uuuu...');
         unit.panel.inner(1);
         await unit.ticks();
-        expect(page(unit)[1]).toBe('GPS Acq: Fast   ');
+        expect(page(unit)[1]).toBe('GPS Acq: Real   ');
         unit.panel.inner(1);
         await unit.ticks();
-        expect(page(unit)[1]).toBe('GPS Acq: Real   ');
+        expect(page(unit)[1]).toBe('GPS Acq: Fast   ');
         unit.panel.inner(-1);
         await unit.ticks();
-        expect(page(unit)[1]).toBe('GPS Acq: Fast   ');
+        expect(page(unit)[1]).toBe('GPS Acq: Real   ');
         unit.panel.outer(1);
         unit.panel.outer(-1);
         unit.panel.ent();
         unit.panel.clr();
         looks = await flashLooks(unit);
-        expect(looks.text[1]).toBe('------|GPS Acq: Fast   ');
+        expect(looks.text[1]).toBe('------|GPS Acq: Real   ');
     });
 
     it('saves Fast and starts the search from the true state at once: a fix in under 30 s', async () => {
@@ -121,7 +121,7 @@ describe('SET 12', () => {
     });
 
     it('keeps the setting over a power cycle, and the unit that powers on with it has its fix in under 30 s', async () => {
-        const {unit} = await set12Unit();
+        const {unit} = await set12Unit({fastGps: false});
         unit.panel.crsr();
         unit.panel.inner(1);
         await powerCycleToFrame(unit);
@@ -134,8 +134,13 @@ describe('SET 12', () => {
         expect(await secondsToFix(started.unit, started.props, 30)).not.toBeNull();
     });
 
-    it('has no fix within 30 s in a cold start without the setting', async () => {
+    it('has its fix within 30 s in a cold start on an empty storage, because Fast is the default (#640)', async () => {
         const started = await startedUnit({almanac: false});
+        expect(await secondsToFix(started.unit, started.props, 30)).not.toBeNull();
+    });
+
+    it('has no fix within 30 s in a cold start with Real stored', async () => {
+        const started = await startedUnit({fastGps: false, almanac: false});
         expect(await secondsToFix(started.unit, started.props, 30)).toBeNull();
     });
 

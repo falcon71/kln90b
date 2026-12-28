@@ -127,7 +127,7 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             },
             {
                 name: "fastGpsAcquisition", //The fictitious setting that sets the receiver's memory to the true state at power-on (GPS)
-                defaultValue: false,
+                defaultValue: true, //Fast, as on the KLN 90B: on Real a new unit searches the almanac for many minutes (#640)
             },
             {
                 name: "baroUnit",

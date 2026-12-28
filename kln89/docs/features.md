@@ -26,7 +26,7 @@ position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the 
 base update, as far as `Data Loader Not Ready`), SET 5 (the first character of an ident entry), SET 7 (the airspace
 alert and its vertical buffer), SET 8 (units), SET 10
 (the bus voltage monitor), SET 11 (the display's minimum brightness), SET 12 (the page of fictitious settings, with
-fast GPS acquisition), APT 1
+fast GPS acquisition, on by default), APT 1
 to 6 (the airport, its runways, frequencies and remarks), APT 7 (its SIDs and STARs, below), APT 8 (its approaches,
 below), VOR, NDB and INT 1 and 2, USR 0
 to 3 (the user waypoints: their creation, position, reference and remarks), OTH 4 (the user waypoints, with deletion,

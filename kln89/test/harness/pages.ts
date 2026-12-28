@@ -64,7 +64,10 @@ export function nav1Frame(groundspeed: string): string[] {
     return [`--.-nm|${NAV1_EMPTY[0]}`, `${groundspeed}|${NAV1_EMPTY[1]}`, `   Leg|${NAV1_EMPTY[2]}`, `NAV 1 |${NAV1_EMPTY[3]}`];
 }
 
-/** The receiver's memory of a warm start: the aircraft at HOME, stored there, and a current almanac */
+/**
+ * The receiver's memory of a warm start: the aircraft at HOME, stored there, and a current almanac. The start is warm
+ * only with the stored fastGpsAcquisition at Real; the default, Fast, makes every power-on a hot start
+ */
 const WARM: BootOptions = {position: HOME, almanac: true};
 
 /**
@@ -81,12 +84,12 @@ export async function poweredUnit(options: BootOptions = {}): Promise<{ unit: He
 
 /**
  * A powered unit as poweredUnit gives it, whose receiver then loses its fix and its memory: the almanac and the ephemeris
- * are erased and the search starts again from the stored position, an almanac search of many minutes, as on default
- * settings. For the tests of what a unit without a fix does at the frame. The clock is the receiver's as the fix left
+ * are erased and the search starts again from the stored position, an almanac search of many minutes. The stored
+ * fastGpsAcquisition is Real unless the test gives it, so that a power cycle does not bring the fix back. For the tests of what a unit without a fix does at the frame. The clock is the receiver's as the fix left
  * it, the sim's time: a test that needs another time sets it. Returns before the first calculation tick
  */
 export async function poweredUnitWithoutFix(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await poweredUnit(options);
+    const booted = await poweredUnit({fastGps: false, ...options});
     loseFix(booted.props);
     return booted;
 }

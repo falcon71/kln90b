@@ -11,6 +11,9 @@ afterEach(() => {
     restores.splice(0).forEach(restore => restore());
 });
 
+/** The receiver as the real unit has it: on the default, Fast, every power-on is a hot start from the true state */
+const REAL = {fastGps: false};
+
 /** How long the ephemeris of a late answer takes, in ms */
 const LATE_MS = 5000;
 
@@ -54,7 +57,7 @@ async function secondsToFix(unit: Awaited<ReturnType<typeof startedUnit>>['unit'
 describe('the receiver of the KLN 89B', () => {
     it('has its fix in a unit started with the engine running, before any calculation tick', async () => {
         const tick = vi.spyOn(GPS.prototype, 'tick');
-        const {unit, props} = await poweredUnit();
+        const {unit, props} = await poweredUnit(REAL);
         expect(tick).not.toHaveBeenCalled();
         expect(props.gps.isValid()).toBe(true);
         expect(props.gps.coords.lat).toBeCloseTo(HOME.lat, 6);
@@ -64,7 +67,7 @@ describe('the receiver of the KLN 89B', () => {
 
     it('takes the fix of an engine-running start once a late ephemeris has come, and throws nothing meanwhile', async () => {
         answerEphemerisLate();
-        const {unit, props} = await poweredUnit();
+        const {unit, props} = await poweredUnit(REAL);
         expect(props.gps.isValid()).toBe(false);
         await unit.advance(LATE_MS - 1000);
         expect(props.gps.isValid()).toBe(false);
@@ -74,7 +77,7 @@ describe('the receiver of the KLN 89B', () => {
     });
 
     it('searches while the start-up pages show and has a fix within 300 s, the Self Test page still up', async () => {
-        const {unit, props} = await startedUnit();
+        const {unit, props} = await startedUnit(REAL);
         expect(props.gps.isValid()).toBe(false);
         expect(await secondsToFix(unit, props.gps, 300)).not.toBeNull();
         expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(SelfTestPage);
@@ -82,7 +85,7 @@ describe('the receiver of the KLN 89B', () => {
     });
 
     it('runs its clock on while the unit is off: 600 s off, the clock is 600 s later', async () => {
-        const {unit, props} = await poweredUnit();
+        const {unit, props} = await poweredUnit(REAL);
         const before = props.clock.now().getTimestamp();
         unit.panel.power();
         await unit.advance(600000);
@@ -91,7 +94,7 @@ describe('the receiver of the KLN 89B', () => {
     });
 
     it('stores its clock at a power-on with the time off counted: the stored offset is the clock minus the sim time', async () => {
-        const {unit, props} = await poweredUnit();
+        const {unit, props} = await poweredUnit(REAL);
         unit.panel.power();
         await unit.advance(600000);
         unit.panel.power();
@@ -102,7 +105,7 @@ describe('the receiver of the KLN 89B', () => {
     });
 
     it('has a fix again after a power-off during its acquisition and a power-on', async () => {
-        const {unit, props} = await startedUnit();
+        const {unit, props} = await startedUnit(REAL);
         await unit.advance(10000);
         expect(props.gps.isValid()).toBe(false);
         unit.panel.power();
@@ -114,7 +117,7 @@ describe('the receiver of the KLN 89B', () => {
 
     it('has a fix after a power-off before a late ephemeris came and a power-on by the knob', async () => {
         answerEphemerisLate();
-        const {unit, props} = await poweredUnit();
+        const {unit, props} = await poweredUnit(REAL);
         unit.panel.power();
         await unit.advance(LATE_MS + 1000);
         unit.panel.power();

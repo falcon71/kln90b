@@ -225,7 +225,7 @@ describe('the import of an EFB route (design of session 21, section 6)', () => {
         vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const world = sidStarWorld();
         const manager = new FakeRouteManager();
-        const {unit, props} = await startedUnit({facilities: facilities(world), routeManager: manager});
+        const {unit, props} = await startedUnit({fastGps: false, facilities: facilities(world), routeManager: manager});
         const main = mainPage(unit);
         const selfTest = main.getOverlayPage();
         expect(selfTest).toBeInstanceOf(SelfTestPage);

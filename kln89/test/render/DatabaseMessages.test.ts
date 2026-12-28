@@ -97,7 +97,7 @@ async function readMessages(unit: HeadlessUnit): Promise<void> {
 
 /** A unit at the frame, powered on by the knob without a fix, the start-up pages closed with ENT */
 async function startedToFrame(storage: Record<string, unknown> = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await startedUnit({almanac: false, storage});
+    const booted = await startedUnit({fastGps: false, almanac: false, storage});
     // Self Test, Initialization, Data Base
     for (let page = 0; page < 3; page++) {
         booted.unit.panel.ent();
@@ -132,7 +132,7 @@ describe('Recycle Power to Use (B-5)', () => {
 
     it('takes the side of the date approved on the Initialization page', async () => {
         // The power-on lies after the effective date; the pilot enters 01 MAY 26 on the Initialization page and approves it
-        const {unit, props} = await startedUnit({almanac: false});
+        const {unit, props} = await startedUnit({fastGps: false, almanac: false});
         unit.panel.ent();
         await unit.ticks();
         unit.panel.outer(-6);
@@ -230,7 +230,7 @@ describe('Recycle Power to Use (B-5)', () => {
         // A start by the knob with the clock at 01 MAY 26: the side of the power-on lies before the effective date, and the
         // receiver's fix takes the date to 01 JUN 26, after it. With the clock a month off the sky the search takes
         // minutes, so the test waits for the fix by the second, up to 30 minutes
-        const {unit, props} = await startedUnit({storage: clockAt(Date.UTC(2026, 4, 1, 12))});
+        const {unit, props} = await startedUnit({fastGps: false, storage: clockAt(Date.UTC(2026, 4, 1, 12))});
         for (let page = 0; page < 3; page++) {
             unit.panel.ent();
             await unit.ticks();

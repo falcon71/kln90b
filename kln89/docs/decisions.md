@@ -109,7 +109,8 @@ before you change what the unit does in an area it names,** and add a decision h
   (`Oth6Page.tsx`). A start with the engine running enters the aircraft's fuel as the pilot's fuel on board, because it
   stands for a unit the pilot has set up, and the KLN 89 has no message that asks for it.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
-  in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings.
+  in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings. Fast is its default, as on the KLN 90B (the
+  maintainer, #640): a unit on Real without an almanac searches for many minutes, and a pilot takes it for broken.
 - **The temporary waypoints of an EFB route** (the maintainer, 2026-12-12; design of session 21, sections 3 and 8): a
   lat/lon or point-bearing-distance leg of a route becomes a temporary waypoint (region `XY`), as on the KLN 90B,
   although the guide knows only user waypoints: pilots import many lat/lon waypoints from external planners, and

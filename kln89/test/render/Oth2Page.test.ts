@@ -165,8 +165,8 @@ describe('OTH 2', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('lists the channels of a blind search on default settings, starred with dashes, and survives a minute of ticks', async () => {
-        const {unit, props} = await startedUnit({position: undefined, almanac: false});
+    it('lists the channels of a blind search with an empty receiver memory, starred with dashes, and survives a minute of ticks', async () => {
+        const {unit, props} = await startedUnit({fastGps: false, position: undefined, almanac: false});
         mainPage(unit).popOverlayPage();
         await toOth2(unit);
         expect(props.gps.isValid()).toBe(false);
@@ -199,7 +199,7 @@ describe('OTH 2', () => {
     });
 
     it('stars a satellite predicted during the acquisition and dashes its health and signal', async () => {
-        const {unit, props} = await startedUnit();
+        const {unit, props} = await startedUnit({fastGps: false});
         mainPage(unit).popOverlayPage();
         await toOth2(unit);
         expect(props.gps.isValid()).toBe(false);
@@ -401,7 +401,7 @@ describe('OTH 2', () => {
     });
 
     it('shows Ds for a satellite deselected before the receiver ever tracked it', async () => {
-        const {unit, props} = await startedUnit();
+        const {unit, props} = await startedUnit({fastGps: false});
         mainPage(unit).popOverlayPage();
         await toOth2(unit);
         unit.panel.crsr();
