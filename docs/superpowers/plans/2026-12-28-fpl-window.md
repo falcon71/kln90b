@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The flight plan pages of both units scroll as the KLN 89 trainer does (#644 to #648, #650, #651, #652), on one shared window rule.
+**Goal:** The flight plan pages of both units scroll as the KLN 89 trainer does (#644 to #648, #650, #651, #652), on one shared window rule. Added on 2026-12-28, at the maintainer's request: the KLN 89's view on the active leg and its symbols (#655 to #659, tasks 11 to 15).
 
 **Architecture:** Four pure functions in the core decide the top row and what each row shows, over positions only. The KLN 90B's `FlightplanList` and the KLN 89's `FlightplanView.ts`/`FlightplanList.tsx` call them and keep everything else: which positions exist, stops, label, entries, drawing. The rule comes from the KLN 90B first, without a change of behavior; then one commit per issue.
 
@@ -257,10 +257,62 @@ it('automaticTop: no further than the last waypoint in the bottom row', () => {
 
 **Files:** Modify `kln89/src/controls/FlightplanList.tsx`; Test `kln89/test/render/pages/FplPage.test.ts`
 
-**Interfaces — Produces:** `held` is `{leg, directTo, marked}`, taken when the cursor comes onto the list; the field `marked` goes.
+**Interfaces — Produces:** in place of `held` and `marked`: `private viewKept: boolean` and `private seen: {leg: KLNFlightplanLeg | null, directTo: boolean, marked: boolean}`, one object, updated in place in every display tick.
 
-- [ ] **Step 1: Failing tests:** twenty waypoints, cursor on, `sequenceToNextWaypoint()`, then seven clicks down (`6 7 8 20`), CRSR → `['2', '3', '4', '20']`. And a short view after a deletion without a scroll of the cursor stays when the cursor goes off, the leg unchanged (report A.7).
-- [ ] **Step 2:** Run → the first FAILS with 6 7 8 20.
-- [ ] **Step 3:** Implement: the comparison with the cursor off (`computeView`) is as now, against the state of when the cursor came on; `scrollTo` no longer notes it. #633's tests stay green.
-- [ ] **Step 4:** Docs: the class comment, architecture.md and its brief, the roadmap's call "a view of FPL 0 the cursor scrolled stays until …" (its source is the trainer now, the rule of medium confidence).
-- [ ] **Step 5:** `npm test`, `npm run typecheck`, `npm run build` in the root → all pass (the build into `build/`, `communityDir` unset). Commit: `fixes #651 KLN 89: FPL 0 goes back to the active leg when the cursor goes off after the leg changed`
+The rule: the cursor coming onto the list keeps the view (`viewKept = true`). A change of the active leg, of the Direct To or of the marking (#633) since the last display tick ends that, with the cursor on too (`viewKept = false`), and so does `Delete FPL?`. With the cursor off and the view not kept, the automatic view shows. A numbered plan has no such change. An edit or a scroll of the cursor changes nothing about it.
+
+- [ ] **Step 1: Failing tests:** twenty waypoints, the cursor on, `sequenceToNextWaypoint()` and a tick, then seven clicks down (`6 7 8 20`), CRSR → `['2', '3', '4', '20']` (report "Cursor off and the active leg"). A deletion at the end without a scroll of the cursor before it, the leg unchanged: the short view stays with the cursor off (report A.7). The leg changed with the cursor on, CRSR off and on again, a scroll, CRSR: the scrolled view stays.
+- [ ] **Step 2:** Run → the first and, where the view was not scrolled, the second FAIL.
+- [ ] **Step 3:** Implement. #633's tests and the present tests of a scrolled view stay green; `scrollTo` no longer notes anything, so it and the plain assignment of `reveal` become one.
+- [ ] **Step 4:** Docs: the class comment, architecture.md and its brief, the roadmap's call "a view of FPL 0 the cursor scrolled stays until …" (its source is the trainer now; the rule is of medium confidence).
+- [ ] **Step 5:** `npm test`, typecheck. Commit: `fixes #651 KLN 89: FPL 0 goes back to the active leg when the cursor goes off after the leg changed`
+
+### Task 11: #659, the alert's start gives up a kept view (KLN 89)
+
+**Files:** as Task 10
+
+**Interfaces — Consumes:** `viewKept` and `seen` of Task 10; `nav.waypointAlert`, which is on during a turn too. Produces: `seen.alert: boolean`.
+
+- [ ] **Step 1: Failing tests** (report "Entry and alert on FPL 0", points 2 to 4), with the alert set by flying as "the arrow on FPL 0 flashes during the alert" does, or by a stub where only the edge matters:
+  - Cursor off, scrolled away, a plan leg: at the alert's start the automatic view; the same on a Direct To to a waypoint of the plan.
+  - Cursor on and scrolled away at the alert's start: no row moves; CRSR during the alert → the automatic view.
+  - During the alert the cursor on, a scroll, the cursor off: the scrolled view stays, also when the alert ends without a change of the leg.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement: the alert going on since the last display tick is a change as the leg's; the alert going off is none.
+- [ ] **Step 4:** Docs. Commit: `fixes #659 KLN 89: A scrolled FPL 0 goes back to the active leg when the waypoint alert starts`
+
+### Task 12: #656, the fence as the row in front of the active waypoint (KLN 89)
+
+**Files:** Modify `kln89/src/controls/FlightplanView.ts`; Test `FlightplanView.test.ts`, `FplApproach.test.ts`
+
+- [ ] **Step 1: Failing tests.** Unit, items `[0, 1, HEADER_APP, 2, 3, 4, FENCE, 5, 6, 7, 8, 9]`, a Direct To to 5, 4 rows: top 6 (the limit would allow 8; report "Cell 7 of a header", point 6). With `[…, FENCE, 5, 6, 7]`: 6, the limit's row too. Render: BAE, C29, NDB 23 of KUGN, KUGN and two more en route waypoints, a Direct To to UGh: the fence with the label on the top row, then UGh with the arrow.
+- [ ] **Step 2:** Run → FAIL (5).
+- [ ] **Step 3:** Implement: the anchor is the item in front of the active waypoint's, whatever it is; the special case for a header goes with it.
+- [ ] **Step 4:** Docs. Commit: `fixes #656 KLN 89: FPL 0 starts at *NO WPT SEQ when the waypoint behind it is active`
+
+### Task 13: #657, an open entry removes the leg symbols (KLN 89)
+
+**Files:** Modify `kln89/src/controls/FlightplanList.tsx`; Test `FplPage.test.ts`, `FplSidStar.test.ts`
+
+- [ ] **Step 1: Failing tests:** cell 7 of every row blank while an entry is open, and as before after CLR: a plan leg with an entry in front of a waypoint and with an append; a Direct To to a waypoint of the plan (the arrow goes too); an entry in front of a STAR's header with the leg into the STAR active. The delete question changes no symbol (no reading; as today).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement in `symbol`, which the header's symbol asks too.
+- [ ] **Step 4:** Docs. Commit: `fixes #657 KLN 89: FPL 0 shows no leg symbol while a waypoint entry is open`
+
+### Task 14: #655, the middle piece of the leg symbol on a procedure's header (KLN 89)
+
+**Files:** Modify `kln89/src/data/Format.ts` (`LEG_BAR = '\u2502'`, the glyph `leg-bar`), `kln89/src/controls/FlightplanList.tsx`; Test `FplSidStar.test.ts`, `FplApproach.test.ts`; `kln89/font/matrix.glyphs` (the glyph's evidence: the trainer, 2026-12-28) and `docs/font.md` where they name its source
+
+- [ ] **Step 1: Failing tests** (report "Cell 7 of a header", points 1 to 5): the leg from the en route waypoint into the STAR's first one: from, middle, to on three rows; the header on the top row with the from waypoint out of view: the middle piece; the header with the cursor, `CHANGE STAR?` and `DELETE STAR?`: the middle piece; a Direct To to that waypoint: blank; the navigation flagged: blank; a STAR with an approach behind it and the leg between them: the approach's header has it, the STAR's none.
+- [ ] **Step 2:** Run → FAIL. The tests of #239 that expect `LEG_FROM` on the header change by the same readings.
+- [ ] **Step 3:** Implement: `headerSymbol` no longer looks at the rows shown. The prompt's cells do not take cell 7.
+- [ ] **Step 4:** Docs, `npm run font:sheet` when the glyph file changed. Commit: `fixes #655 KLN 89: A procedure's header between the waypoints of the active leg shows the middle piece of the leg symbol`
+
+### Task 15: #658, the to symbol flashes during the alert (KLN 89)
+
+**Files:** Modify `kln89/src/controls/FlightplanList.tsx`; Test `FplPage.test.ts`
+
+- [ ] **Step 1: Failing tests:** on a plan leg during the alert cell 7 of the to waypoint's row is dark on the dark tick; the from symbol, the middle piece and the other rows stay lit; with the cursor on that very row too; without the alert nothing flashes. The test "the leg symbols never flash" states the old call and changes (report "Cell 7 of a header", point 7, and "Entry and alert on FPL 0", point 5).
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement: `symbolFlashes` for `ACTIVE_ARROW` and `LEG_TO`.
+- [ ] **Step 4:** Docs, and the roadmap's call "the leg symbols stay lit". `npm test`, `npm run typecheck`, `npm run build` in the root → all pass (the build into `build/`, `communityDir` unset). Commit: `fixes #658 KLN 89: The symbol of the to waypoint on FPL 0 flashes during the waypoint alert`

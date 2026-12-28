@@ -55,10 +55,18 @@ and under `Delete FPL?`, row 6 on the KLN 90B.
 - **#650:** the automatic view of FPL 0 scrolls no further down than what puts the last waypoint in the bottom row. A header that starts the plan stays on the
   top row (#634).
 - **#651:** the cursor going off keeps the view, unless the active leg, the Direct To or the marking of the active row (#633) changed since the cursor came on. Then the
-  automatic view shows. This replaces the comparison with the moment of the scroll.
+  automatic view shows. This replaces the comparison with the moment of the scroll: the cursor coming on keeps the view, and such a change ends that, noticed in the display ticks.
 
 ### 3.6 The last waypoint behind which only `*NO WPT SEQ` stands (#652, KLN 90B only)
 - The last waypoint is pinned in the bottom row, not the fence.
+
+### 3.7 The symbols in cell 7 and the view on the active leg (KLN 89 only; added on 2026-12-28 at the maintainer's request)
+- **#656:** the row in front of the active waypoint takes the top row, whatever it is: a waypoint, a header or `*NO WPT SEQ`.
+- **#659:** the start of the waypoint alert counts as a change of the active leg in 3.5: with the cursor off the automatic view shows at once, with the cursor on when it goes off. A scroll during the alert stays until the next change. The end of the alert
+  changes nothing by itself.
+- **#657:** while an entry is open, no row has a symbol in cell 7; the arrow of a Direct To goes too.
+- **#655:** a procedure's header has the middle piece of the leg symbol while the leg into the procedure's first waypoint is active, with the cursor on it and on the top row too.
+- **#658:** during the alert the symbol of the to waypoint flashes, as the arrow of a Direct To does. The from symbol and the middle piece stay lit.
 
 ## 4. The shared core
 
@@ -103,6 +111,11 @@ One per issue, each with its tests, docs and `it.fails` pins turned into tests. 
 8. #644, KLN 89.
 9. #648, KLN 89.
 10. #651, KLN 89.
+11. #659, KLN 89.
+12. #656, KLN 89.
+13. #657, KLN 89.
+14. #655, KLN 89.
+15. #658, KLN 89.
 
 ## 7. Tests
 
