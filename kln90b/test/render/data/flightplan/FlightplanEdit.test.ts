@@ -284,6 +284,23 @@ describe('adding a waypoint to a full FPL 0', () => {
         expect(fplIdents(unit)).toHaveLength(30);
     });
 
+    // The page keeps its top row over the deletion (the KLN 89 trainer, 2026-12-28, #647), so the entry of the 30th
+    // waypoint stands one row up and the next blank position under it: FPL 0 always has one (C-1, #646)
+    it('keeps the page and shows the next blank position when ENT makes room for an entry at the end (#646)', async () => {
+        const unit = await bootFull(100);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 40);
+        expect(leftRows()).toEqual([' 26:FA25', ' 27:FA26', ' 28:FA27', ' 29:FA28', ' 30:FA29', ' 31:']); // Precondition
+
+        await unit.panel.inner('L', 1);
+        await unit.panel.ent();
+
+        expect(leftRows()).toEqual([' 26:FA26', ' 27:FA27', ' 28:FA28', ' 29:FA29', ' 30:A', ' 31:']);
+        expect(unit.panel.focused('L').row).toBe(4);
+        expect(unit.errors).toEqual([]);
+    });
+
     // The PC keyboard is the simulator's own input. A typed key opens an insert row as the inner knob does, so it asks
     // the same, and the key is typed once room is made
     it('asks before a key typed on the PC keyboard adds a waypoint (characterization, #380)', async () => {

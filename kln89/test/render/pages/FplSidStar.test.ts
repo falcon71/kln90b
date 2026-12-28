@@ -1443,6 +1443,94 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         expect(unit.errors).toEqual([]);
     });
 
+    /**
+     * FPL 0 of `count` en route waypoints, the STAR and its airport KMKE, scrolled to its end, and the STAR's CAPPY deleted,
+     * so that the page is short: BUKKI, KMKE under the cursor, the blank end and an empty row
+     */
+    async function shortUnit(count: number) {
+        const u = await roomUnit([...TWENTY.slice(0, count).map(ident => testFacility(ident)), sidStarWorld().kmke], count, legs => legs);
+        await press(u.unit, 'crsr');
+        await walkTo(u.unit, String(count + 7));
+        await walkTo(u.unit, String(count + 5), -1);
+        await press(u.unit, 'clr');
+        await press(u.unit, 'ent');
+        const heads = () => pageRows(u.unit).map(row => row.substring(0, 9));
+        const number = (n: number) => String(n).padStart(3);
+        expect(heads()).toEqual([`${number(count + 4)}.BUKKI`, `${number(count + 5)}:KMKE `, `${number(count + 6)}:_____`, ' '.repeat(9)]);
+        return {...u, heads};
+    }
+
+    //The report of 2026-12-28, B.1, with the test world's STAR
+    it('no blank row once the entry is the 20th en route waypoint; CLR brings it back (#646)', async () => {
+        const {unit, heads} = await shortUnit(18);
+        const before = heads();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads()).toEqual([' 22.BUKKI', ' 23:ADAME', ' 24:KMKE ', ' '.repeat(9)]);
+        await press(unit, 'clr');
+        expect(heads()).toEqual(before);
+
+        unit.panel.inner(1);
+        await unit.ticks();
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        const approved = [' 22.BUKKI', ' 23:ADAME', ' 24:KMKE ', ' '.repeat(9)];
+        expect(heads()).toEqual(approved);
+        expect(cursorAt(unit)).toBe('24');
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(heads()).toEqual(approved);
+        expect(cursorAt(unit)).toBe('24');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the blank row shows while the entry is the 19th en route waypoint (#646)', async () => {
+        const {unit, heads} = await shortUnit(17);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads()).toEqual([' 21.BUKKI', ' 22:ADAME', ' 23:KMKE ', ' 24:_____']);
+    });
+
+    //Not read in the trainer: a leg of the STAR does not count among the 20 (#221), so room for an en route one is left
+    it('the blank row shows at 19 en route under an entry of the STAR\'s leg (#646)', async () => {
+        const {unit, heads} = await shortUnit(18);
+        await walkTo(unit, '22', -1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads()).toEqual([' 22.ADAME', ' 23.BUKKI', ' 24:KMKE ', ' 25:_____']);
+    });
+
+    //Not read in the trainer: the 35 of FPL 0 count an entry of a procedure's leg too (#221). The STAR's only waypoint takes
+    //its header with it, which leaves a short page with 34 waypoints: `1:KUGN [KENOS3 32 legs] 34:KMKE`
+    it('no blank row while the entry of a SID\'s leg is the 35th waypoint; CLR brings it back (#646)', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kugn, world.kmke]);
+        const star = await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null);
+        const sid = await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR');
+        insertLegs(props, 1, [...Array.from({length: 32}, (_, i) => ({...sid[i % sid.length]})), star[0]]);
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '35');
+        await walkTo(unit, '34', -1);
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 34, enRoute: 2});
+        const heads = () => pageRows(unit).map(row => row.substring(0, 9));
+        const short = [' 33.LEESR', ' 34:KMKE ', ' 35:_____', ' '.repeat(9)];
+        expect(heads()).toEqual(short);
+
+        await walkTo(unit, '33', -1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads()).toEqual([' 33.ADAME', ' 34.LEESR', ' 35:KMKE ', ' '.repeat(9)]);
+        await press(unit, 'clr');
+        expect(heads()).toEqual(short);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('at 20 en route a key does the same as the inner knob: the room question in front of the header, the entry at once on a STAR row', async () => {
         const {unit} = await twentyUnit();
         unit.panel.keyboard();

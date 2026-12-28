@@ -2498,7 +2498,15 @@ export class Set3Page extends SixLineHalfPage {
   there). A plan without waypoints shows from its start. Only the view on the active leg (`tick`) goes no further down
   than what puts the last waypoint in the last row (`automaticTop`).
 - The row pinned to the bottom is that of the plan's last waypoint (4-8). The `*NO WPT SEQ` fence behind a MAP that ends
-  the plan and the blank row are no waypoints (#652).
+  the plan and the blank row are no waypoints (#652). An open entry right in front of the last waypoint takes its place
+  there, so that opening an entry scrolls nothing (#646). The reference waypoint of the REF page is left out of that
+  (`isRefEntry()`): its row mostly opens off the page, which scrolls to it, and the last waypoint stays under it, so that
+  it is on the page while it waits and once it is approved.
+- An append is typed into the blank row itself, without a rebuild. `NextBlankRow`, the last child, shows the blank
+  position behind it while that entry is open (figures 4-4 to 4-6, #646). It is for the display only: no field and no
+  `ListItem`, so neither the cursor nor the D/T pages see it, and `planWindow` counts it only while it shows. On a
+  numbered plan an open entry counts among the 30 waypoints: `createLeg` drops the blank row when the entry fills the
+  plan.
 
 ### Recipe: add a new page (as the existing code does it)
 

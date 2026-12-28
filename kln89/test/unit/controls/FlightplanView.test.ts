@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {
-    autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType,
+    autoTop, BLANK_END as B, EMPTY_ROW as E, ENTRY_ROW as N, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType,
     isHeader, planWindow, viewRows,
 } from '../../../src/controls/FlightplanView';
 import {scrollToCursor} from '@klncore/data/flightplan/PlanWindow';
@@ -107,6 +107,21 @@ describe('planWindow', () => {
         expect(planWindow(legs(5), 4, true, false)).toEqual({rows: 4, length: 6, last: 4});
         expect(planWindow([H, 0, 1, 2, F, 3], 3, true, false)).toEqual({rows: 3, length: 8, last: 6});
         expect(planWindow([], 4, true, false)).toEqual({rows: 4, length: 1, last: -1});
+    });
+
+    //The report of 2026-12-28, C.3 and B.3: only the entry right in front of the last waypoint takes the bottom row from it
+    it('gives the bottom row to an open entry right in front of the last waypoint (#646)', () => {
+        expect(planWindow([0, 1, 2, 3, N, 4], 4, true, false).last).toBe(4);
+        expect(viewRows([0, 1, 2, 3, N, 4], 4, 1, true, false)).toEqual([1, 2, 3, N]);
+        expect(toStop(1, 4, 4, [0, 1, 2, 3, N, 4], true, false)).toBe(1);
+
+        expect(viewRows([0, 1, 2, N, 3, 4], 4, 1, true, false)).toEqual([1, 2, N, 4]);
+        expect(viewRows([0, 1, 2, 3, N], 4, 1, true, false)).toEqual([1, 2, 3, N]);
+        expect(planWindow([0, 1, 2, 3, N], 4, true, false).last).toBe(3);
+        //An en route entry in front of the header: the header is between it and the last waypoint
+        expect(planWindow([0, 1, N, HT, 2], 4, true, false).last).toBe(4);
+        //After the header, with the empty row that S starts with
+        expect(planWindow([HT, N, 0], 4, true, false)).toEqual({rows: 4, length: 5, last: 2});
     });
 });
 

@@ -204,6 +204,35 @@ describe('REF page', () => {
     });
 });
 
+describe('REF page beside a flight plan that is longer than its page', () => {
+    // 5-21 and 5-22: the left page shows where the reference waypoint goes. Its row opens below the page, so the page scrolls
+    // to it, and it keeps the last waypoint under it while it waits for the approval, unlike an entry the pilot types in the
+    // bottom row (#646). Without that the approval, which scrolls nothing, would leave the new waypoint off the page
+    it('shows the reference waypoint in front of the last waypoint, waiting and approved (5-22, #646)', async () => {
+        const legs = Array.from({length: 8}, (_, i) => intersection(`FX${i + 1}AA`, 47 + i * 0.1, 8));
+        const txk = vor('TXK', 47.65, 8.2); // beside the leg FX7AA to FX8AA
+        const unit = await bootUnit({facilities: [...legs, txk], position: {lat: 46.5, lon: 8}, storage: savedFlightplan(4, legs)});
+        await settle(unit);
+        await unit.panel.selectPage('L', 'FPL 4');
+        await unit.panel.selectPage('R', 'REF');
+        expect(Screen.read().rows('L').slice(0, 2)).toEqual(['USE? INVRT?', '  1:FX1AA  ']); // Precondition: from its top
+
+        await enterReference(unit, 'TXK');
+
+        const rows = ['  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:TXKA   ', '  9:FX8AA  '];
+        expect(Screen.read().status().right).toBe('SUP'); // Precondition: it waits for its approval
+        expect(fplIdents(unit, 4)).toHaveLength(8);
+        expect(Screen.read().rows('L')).toEqual(rows);
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit, 4)).toEqual(['FX1AA', 'FX2AA', 'FX3AA', 'FX4AA', 'FX5AA', 'FX6AA', 'FX7AA', 'TXKA', 'FX8AA']);
+        expect(Screen.read().rows('L')).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('REF page, the radial of the reference waypoint', () => {
     // 5-22, figure 5-85, with figure 5-81 (the chart's 330 degree radial from TXK): RAD is the radial of the reference
     // waypoint from the waypoint used to create it. Radials are magnetic, with the variation of the reference VOR itself:

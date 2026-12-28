@@ -234,7 +234,8 @@ describe('waypoint type page (characterization)', () => {
         expect(Screen.read().rows('L')[0]).toBe(' ALTITUDE  ');
         unit.send(EVT_ALT); // closes the ALT page
         await vi.advanceTimersByTimeAsync(500);
-        expect(Screen.read().rows('L')).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:DFAAA  ', '           ', '           ', '           ']);
+        // The blank position 3 under the entry that waits for its approval: figure 4-6 (#646)
+        expect(Screen.read().rows('L')).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:DFAAA  ', '  3:       ', '           ', '           ']);
         expect(Screen.read().status().right).toBe('INT'); // the waypoint page of DFAAA
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(500);

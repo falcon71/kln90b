@@ -3677,8 +3677,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
     - An approach standing for a STAR's airport (G1) gives the core's `roomSteps` no airport to keep, so in an unusual
       plan the room could take approach legs in front of the STAR's place, and the load then inserts at the start;
       unreachable with the trainer's data, no test.
-    - FPL 0's blank end judged by the open entry's type (`blankEndShown`) cannot be told from the en route rule: the
-      entry pushes the blank end out of the window whenever they differ.
     - In the flight, `directToFlightplanIndex` one too high survives, because the core repairs the index later; a STAR
       loaded in front of an approach already in FPL 0 is held by the render tests (`SidStarLoad.test.ts`), not flown.
 - Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in

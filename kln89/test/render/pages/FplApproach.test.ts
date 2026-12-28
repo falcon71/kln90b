@@ -417,9 +417,11 @@ describe('FPL 0 with en route waypoints around the approach (report sections 2 a
         const {unit, props} = await enRouteUnit();
         await press(unit, 'crsr');
         await walkTo(unit, '7');
+        expect(pageRows(unit).slice(2)).toEqual([appRow(' ', 6, 'UGh', '----'), fplRow(' ', 7, 'KUGN', '----')]);
         unit.panel.inner(1);
         await unit.ticks();
-        expect(pageRows(unit).slice(2)).toEqual([fplRow(' ', 7, 'ADAME', '----'), fplRow(' ', 8, 'KUGN', '----')]);
+        //KUGN in the bottom row goes out of view (the trainer, 2026-12-28, report-fpl-window.md, C.3; #646)
+        expect(pageRows(unit).slice(2)).toEqual([appRow(' ', 6, 'UGh', '----'), fplRow(' ', 7, 'ADAME', '----')]);
         //CLR drops the entry, the cursor back on KUGN
         await press(unit, 'clr');
         expect(cursorAt(unit)).toBe('7');
@@ -429,7 +431,7 @@ describe('FPL 0 with en route waypoints around the approach (report sections 2 a
         expect(shapes(props)).toEqual(['BAE', 'C29', 'UGi', 'UGf', 'RW23m', 'UGh']);
         expect(cursorAt(unit)).toBe('7');
         //The top row stays (the trainer, 2026-12-28, report-fpl-window.md, A.3; #647)
-        expect(pageRows(unit).slice(1)).toEqual([appRow(' ', 6, 'UGh', '----'), blankEndRow(7), ' '.repeat(16)]);
+        expect(pageRows(unit).slice(2)).toEqual([appRow(' ', 6, 'UGh', '----'), blankEndRow(7)]);
         expect(unit.errors).toEqual([]);
     });
 });

@@ -2630,7 +2630,7 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
     });
 
-    it.fails('an append shows the next blank row under the entry (#646)', async () => {
+    it('an append shows the next blank row under the entry (#646)', async () => {
         const {unit} = await planUnit(0, TWENTY.slice(0, 2));
         await showFpl(unit, 0);
         await cursorOnLabel(unit);
@@ -2638,6 +2638,91 @@ describe('the window of FPL 0 at the end of the plan (the trainer, 2026-12-28)',
         unit.panel.inner(1);
         await unit.ticks();
         expect(heads(unit).slice(2)).toEqual(['  3:ADAME', '  4:_____']);
+    });
+
+    //The report of 2026-12-28, B.2: the header line keeps its text until the approval. CLR was not read there
+    it('an append to an empty numbered plan shows the blank row 2, and CLR brings one blank row back (#646)', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase()});
+        await showFpl(unit, 7);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('1');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe('Copy FPL 0?     ');
+        expect(heads(unit).slice(1)).toEqual(['  1:ADAME', '  2:_____', ' '.repeat(9)]);
+
+        await clr(unit);
+        expect(heads(unit).slice(1)).toEqual(['  1:_____', ' '.repeat(9), ' '.repeat(9)]);
+        expect(cursorAt(unit)).toBe('1');
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, B.1: the entry alone in the bottom row
+    it('the entry of the 20th waypoint stands in the bottom row without a scroll, and no blank row follows it (#646)', async () => {
+        const {unit} = await offPlanUnit(19, 'BAE');
+        await walk(unit, 19);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['20', '17,18,19,20']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(heads(unit)[3]).toBe(' 20:ADAME');
+        await ent(unit);
+        await ent(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['20', '17,18,19,20']);
+        expect(await walk(unit, 1)).toEqual(['20']);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //Not read in the trainer: the top row keeps its index over the deletion (rule 2 of the report of 2026-12-28), and the
+    //waypoint under the cursor moves up above it, so the page goes up to the entry
+    it('the entry after the make-room question is on the page where the question was asked on the top row (#646)', async () => {
+        const {unit} = await offPlanUnit(20, 'BAE');
+        await walk(unit, 7);
+        await walk(unit, -3);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['6', '6,7,8,20']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await ent(unit);
+        expect(heads(unit)).toEqual(['  5:ADAME', '  6:ZZSH ', '  7:KLO  ', ' 20:ADAME']);
+        expect((await flashLooks(unit)).lit[0].substring(7)).toBe(ENTRY_LIT);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, C.3
+    it('an entry in front of the last waypoint in the bottom row is drawn there, and nothing scrolls (#646)', async () => {
+        const unit = await fiveUnit();
+        await walk(unit, 4);
+        const before = heads(unit);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '5']);
+
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit)).toEqual([...before.slice(0, 3), '  5:ADAME']);
+        await clr(unit);
+        expect(heads(unit)).toEqual(before);
+        expect(cursorAt(unit)).toBe('5');
+
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        await ent(unit);
+        expect(heads(unit)).toEqual([before[1], before[2], '  5:ADAME', '  6:ZZTF ']);
+        expect(cursorAt(unit)).toBe('6');
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The report of 2026-12-28, C.3, read on a numbered plan too
+    it('an entry in front of the last waypoint of a numbered plan does not scroll under the header (#646)', async () => {
+        const {unit} = await numberedScrolled();
+        await walk(unit, -4);
+        await walk(unit, 3);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['5', ',3,4,5']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit).slice(1)).toEqual(['  3:ZNEAR', '  4:ZZAA ', '  5:ADAME']);
     });
 
     //The report of 2026-12-28, A.3

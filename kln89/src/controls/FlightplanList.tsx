@@ -6,7 +6,7 @@ import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomS
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
+import {autoTop, BLANK_END, EMPTY_ROW, ENTRY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, planWindow, viewRows} from "./FlightplanView";
 import {keptTop, PlanWindow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
@@ -51,8 +51,6 @@ export interface FlightplanListOptions {
 const LINES = 4;
 /** The stop of the column's label among the stops of the rows, which are positions in the sequence (0 and up) */
 const LABEL = -1;
-/** A position of the sequence: the row of an open entry, in front of the waypoint it is inserted before (4-5) */
-const ENTRY_ROW = -3;
 /** The value of the entry row and of the rows after it while the entry is open (4-4 figures) */
 const ENTRY_DASHES = '----'.padStart(5, ' ');
 /** The refusal of a full FPL 0 whose waypoint 1 is in use (C-1; the trainer, 2026-12-07, Q1 a and b) */
@@ -85,13 +83,9 @@ type LegTemplate = Pick<KLNFlightplanLeg, 'type' | 'procedure' | 'parentFacility
 /** The template of an en route entry */
 const EN_ROUTE: LegTemplate = {type: KLNLegType.USER};
 
-/**
- * An open entry: the plan index the waypoint goes to, whether that is the blank end position, and what its leg takes
- * from the row it stands in front of
- */
+/** An open entry: the plan index the waypoint goes to, and what its leg takes from the row it stands in front of */
 interface Entry {
     readonly at: number;
-    readonly append: boolean;
     readonly template: LegTemplate;
 }
 
@@ -160,10 +154,12 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   or a waypoint row opens an entry row there, the rows after it one number on and dashed while it is open; its ident
  *   field is one WaypointEditor of the list, with the fill-in, the approval, the Duplicate Waypoint page and the creation
  *   of a user waypoint, which the row draws (FlightplanRow). The view does not jump (#319). An entry that ends without a
- *   waypoint drops its row, the cursor on the row it stood in front of (#310). A full plan answers the first input first
- *   (startEntry, design 7.7). After the second ENT a fix that a SID or STAR flies over asks how it is flown
- *   (WaypointTypePage; 4-3, design 8); the waypoint goes in only once it has answered. Every change goes through the
- *   core's Flightplan, so that the engine (#551) and the store follow it.
+ *   waypoint drops its row, the cursor on the row it stood in front of (#310). The blank end shows under an append too, one
+ *   number on, unless the open entry fills the plan. Opening an entry scrolls nothing: in the bottom row it is drawn
+ *   there, also in front of the last waypoint, which is then out of view (the trainer, 2026-12-28; #646). A full plan
+ *   answers the first input first (startEntry, design 7.7). After the second ENT a fix that a SID or STAR flies over asks
+ *   how it is flown (WaypointTypePage; 4-3, design 8); the waypoint goes in only once it has answered. Every change goes
+ *   through the core's Flightplan, so that the engine (#551) and the store follow it.
  * - **Deleting a waypoint** (4-6; design 7.5): CLR on a waypoint row asks `Del XXXXX ?`; ENT deletes, the cursor on the
  *   waypoint that moved up (#242); CLR drops the question, the outer knob drops it and moves on (#317), the inner knob
  *   drops it and opens an entry in front of the waypoint (#317 b).
@@ -357,15 +353,15 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * Whether the blank end position shows: the plan takes another waypoint (4-2; #241), the entry row counted as one of
-     * its type; an entry at the blank end stands in its place
+     * Whether the blank end position shows: the plan takes another waypoint (4-2; #241), an open entry counted as one of
+     * its type, an append too (the trainer, 2026-12-28; #646)
      */
     private blankEndShown(): boolean {
         if (this.entry === null) {
             return this.hasRoom();
         }
         const enRoute = this.entry.template.type === KLNLegType.USER ? 1 : 0;
-        return !this.entry.append && this.options.fpl.fits(1 + enRoute, 1 - enRoute);
+        return this.options.fpl.fits(1 + enRoute, 1 - enRoute);
     }
 
     /** The length of the sequence S: [EMPTY_ROW if leading], the items, [BLANK_END if shown] */
@@ -517,8 +513,9 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * Scrolls the window to the position after an entry opened or an edit, by the rule of the outer knob (topShowing),
-     * without holding the view. A position the window shows stays where it is (#319), unless it is in the bottom row in
-     * front of the last waypoint, which that row holds. After a deletion that is never so: the top row stays (#647)
+     * without holding the view. A position the window shows stays where it is (#319), unless an approved entry leaves the
+     * cursor in the bottom row in front of the last waypoint, which that row holds. An entry opens on the row of the
+     * cursor, so only the one after the make-room question may scroll (#646), and after a deletion the top row stays (#647)
      */
     private reveal(position: number): void {
         this.top = this.topShowing(position);
@@ -868,7 +865,7 @@ export class FlightplanList implements MultiStopField {
 
     /** Opens the entry row at the plan index, with the cursor on it, and gives the editor its first input */
     private openEntry(at: number, template: LegTemplate, first: (editor: WaypointEditor) => void): void {
-        this.entry = {at, append: at === this.options.fpl.getLegs().length, template};
+        this.entry = {at, template};
         this.stop = this.positionOfValue(ENTRY_ROW);
         this.reveal(this.stop);
         first(this.editor);

@@ -1,5 +1,5 @@
 import {AirportFacility, Facility, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
-import {PageProps, UiElement, UIElementChildren} from '../pages/Page';
+import {NO_CHILDREN, PageProps, UiElement, UIElementChildren} from '../pages/Page';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {List} from "./List";
 import {FlightplanListItem} from "./FlightplanListItem";
@@ -339,6 +339,46 @@ class ChangeProcedureListItem implements ListItem {
     }
 }
 
+/**
+ * The blank position behind the one a waypoint is appended on, while that entry is open (figures 4-4 to 4-6; the KLN 89
+ * trainer, 2026-12-28; #646). A row for the display only: no field of the cursor and no list item
+ */
+class NextBlankRow implements UiElement {
+    public readonly children = NO_CHILDREN;
+    private readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly text: string;
+
+    /**
+     * @param blankRow the blank row at the end of the plan, where the append is entered
+     * @param number the number of the position behind it
+     */
+    constructor(private readonly blankRow: FlightplanListItem, number: number) {
+        this.text = ` ${number.toString().padStart(2, " ")}:`; //The cells of a FlightplanListItem: symbol, number, colon
+    }
+
+    public isShown(): boolean {
+        return this.blankRow.isAppendOpen();
+    }
+
+    public render(): VNode {
+        return (<span ref={this.ref}>{this.shownText()}</span>);
+    }
+
+    public tick(blink: boolean): void {
+        if (!TickController.checkRef(this.ref)) {
+            return;
+        }
+        const text = this.shownText();
+        if (this.ref.instance.textContent !== text) {
+            this.ref.instance.textContent = text;
+        }
+    }
+
+    private shownText(): string {
+        return this.isShown() ? this.text : "";
+    }
+}
+
 
 class EditableFlightplan {
 
@@ -473,6 +513,11 @@ class EditableFlightplan {
 
 
         this.legs.splice(idx, 0, {wpt: wpt, leg: leg, origIdx: -1, enterMe: enter, enterKeyboardKey: keyboardKey});
+        if (this.hasTrailingBlank && !this.takesWaypointAfter(this.flightplan.getLegs().length + 1)) {
+            //The open entry fills the plan (#646). The end of the entry syncs the rows with the plan, the blank one too
+            this.legs.pop();
+            this.hasTrailingBlank = false;
+        }
         this.buildList();
     }
 
@@ -589,6 +634,7 @@ class EditableFlightplan {
 
         let enterMethod = () => {
         };
+        let lastRow: FlightplanListItem | undefined;
 
         for (let i = 0; i < this.legs.length; i++) {
             const leg = this.legs[i];
@@ -630,6 +676,7 @@ class EditableFlightplan {
 
             numActiveFields++;
             listItems.push(listItem);
+            lastRow = listItem;
 
             if (leg.enterMe !== undefined) {
                 focusIdx = numActiveFields - 1;
@@ -674,6 +721,9 @@ class EditableFlightplan {
 
 
         }
+        if (this.hasTrailingBlank && this.takesWaypointAfter(this.flightplan.getLegs().length + 1)) {
+            listItems.push(new NextBlankRow(lastRow!, this.legs.length + 1));
+        }
         const children = UIElementChildren.forList(listItems);
         this.listParent?.refresh(children); //Not pretty...
         this.cursorController.refreshChildren(children);
@@ -686,12 +736,19 @@ class EditableFlightplan {
 
     private syncLegsFromFlightplan() {
         this.legs = this.flightplan.getLegs().map((l, idx) => ({wpt: l.wpt, origIdx: idx, leg: l}));
-        //4-4: only a plan of fewer than 30 waypoints takes another one, so a full numbered plan has no blank position
-        //(#241). FPL 0 keeps it: an addition to a full FPL 0 can make room by dropping the first waypoint (C-1)
-        this.hasTrailingBlank = this.flightplan.idx === 0 || this.legs.length < this.flightplan.sizes.enRouteLegs;
+        this.hasTrailingBlank = this.takesWaypointAfter(this.legs.length);
         if (this.hasTrailingBlank) {
             this.legs.push({wpt: null, origIdx: -1});
         }
+    }
+
+    /**
+     * Whether a blank position stands behind the plan with this many waypoints. 4-4: only a plan of fewer than 30
+     * waypoints takes another one, so a full numbered plan has no blank position (#241). FPL 0 keeps it: an addition to a
+     * full FPL 0 can make room by dropping the first waypoint (C-1)
+     */
+    private takesWaypointAfter(numWaypoints: number): boolean {
+        return this.flightplan.idx === 0 || numWaypoints < this.flightplan.sizes.enRouteLegs;
     }
 
     /**
@@ -843,24 +900,34 @@ export class FlightplanList extends List {
 
     protected override getRowChild(row: number): UiElement | null {
         const positions = this.children.getall();
-        const position = positionInRow(row, this.scrollIdx, this.planWindow(positions));
+        //Every child gets its row, the hidden next blank row too, so that it can appear in its tick without a redraw
+        const position = positionInRow(row, this.scrollIdx, this.planWindow(positions, positions.length));
         return position === null ? null : positions[position];
     }
 
-    /** The list as the core's scroll rule sees it: one position per child */
-    private planWindow(positions: UiElement[] = this.children.getall()): PlanWindow {
-        return {rows: this.height, length: positions.length, last: this.lastWaypointChildIdx(positions)};
+    /** The list as the core's scroll rule sees it: one position per child, the next blank row only while it shows */
+    private planWindow(positions: UiElement[] = this.children.getall(), length: number = this.shownLength(positions)): PlanWindow {
+        return {rows: this.height, length: length, last: this.lastWaypointChildIdx(positions)};
+    }
+
+    private shownLength(positions: UiElement[]): number {
+        const end = positions[positions.length - 1];
+        return positions.length - (end instanceof NextBlankRow && !end.isShown() ? 1 : 0);
     }
 
     /**
-     * The index of the child of the plan's last waypoint, -1 without one. The bottom row holds it (4-8). The fence behind
-     * a MAP that ends the plan is no waypoint (#652), nor is the blank row
+     * The index of the child the bottom row holds while it lies further down: the plan's last waypoint (4-8), or the open
+     * entry right in front of it, which is drawn there with the last waypoint out of view (the KLN 89 trainer, 2026-12-28;
+     * #646). Not the reference waypoint of the REF page: the pilot types it on the right, its row opens anywhere in the
+     * plan and mostly off the page, and with the last waypoint kept under it it stays on the page over its approval. -1
+     * without a waypoint. The fence behind a MAP that ends the plan is no waypoint (#652), nor is the blank row
      */
     private lastWaypointChildIdx(positions: UiElement[]): number {
         for (let i = positions.length - 1; i >= 0; i--) {
             const child = positions[i];
             if (child instanceof FlightplanListItem && child.origWptIdx !== -1) {
-                return i;
+                const before = positions[i - 1];
+                return before instanceof FlightplanListItem && before.origWptIdx === -1 && !before.isRefEntry() ? i - 1 : i;
             }
         }
         return -1;

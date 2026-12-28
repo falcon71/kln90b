@@ -5,6 +5,8 @@ import {automaticTop, keptTop, PlanWindow, positionInRow} from "@klncore/data/fl
 export const BLANK_END = -1;
 /** A row with nothing */
 export const EMPTY_ROW = -2;
+/** An item of the plan's rows that is no waypoint: the row of an open entry, in front of the waypoint it is inserted before (4-5) */
+export const ENTRY_ROW = -3;
 /** An item of the plan's rows that is no waypoint: the header in front of an approach's first waypoint (5-7, 5-9) */
 export const HEADER_APP = -4;
 /** An item of the plan's rows that is no waypoint: the fence `*NO WPT SEQ` after the approach's MAP (5-8) */
@@ -55,7 +57,7 @@ export function headerItem(type: KLNLegType): number {
 
 /*
  * The items are the plan's rows in order, before the window: the plan index of each waypoint (0 and up), and the rows
- * that are no waypoint, the headers, FENCE and the list's entry row (negative). The sequence S the window shows is
+ * that are no waypoint, the headers, FENCE and ENTRY_ROW (negative). The sequence S the window shows is
  * [EMPTY_ROW if leading], the items, [BLANK_END if room].
  */
 
@@ -84,11 +86,15 @@ function sequenceAt(position: number, items: readonly number[], leadingEmpty: bo
     return index < items.length ? items[index] : BLANK_END;
 }
 
-/** The position in S of the last waypoint, the last item of 0 and up; -1 without one */
+/**
+ * The position in S the bottom row holds while it lies further down: the last waypoint, the last item of 0 and up, or the
+ * open entry right in front of it, which is drawn in the bottom row with the last waypoint out of view (the trainer,
+ * 2026-12-28; #646); -1 without a waypoint
+ */
 function lastLegPosition(items: readonly number[], leadingEmpty: boolean): number {
     for (let i = items.length - 1; i >= 0; i--) {
         if (items[i] >= 0) {
-            return i + (hasLeadingEmpty(items, leadingEmpty) ? 1 : 0);
+            return i + (hasLeadingEmpty(items, leadingEmpty) ? 1 : 0) - (items[i - 1] === ENTRY_ROW ? 1 : 0);
         }
     }
     return -1;
@@ -103,8 +109,8 @@ export function planWindow(items: readonly number[], rows: number, room: boolean
  * The rows a flight plan page shows (KLN 89 4-4, 4-9, 4-13; the trainer, 2026-12-07, Q3 and Q4, and 2026-12-28): a
  * window of `rows` rows over S, from `top`, held inside S (the core's `keptTop`). The bottom row is the last waypoint while
  * that lies further down; a last waypoint the rows above show already is not shown twice (an approach that ends with its
- * MAP, whose fence follows it; Review Focus 1 of the plan of session 18). Rows behind the end of S are empty, so that a
- * deletion at the end leaves a short page (#647)
+ * MAP, whose fence follows it; Review Focus 1 of the plan of session 18). An open entry in the bottom row is drawn there
+ * (#646). Rows behind the end of S are empty, so that a deletion at the end leaves a short page (#647)
  */
 export function viewRows(items: readonly number[], rows: number, top: number, room: boolean, leadingEmpty: boolean): number[] {
     const window = planWindow(items, rows, room, leadingEmpty);

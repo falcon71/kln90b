@@ -367,6 +367,14 @@ export class FlightplanListItem implements Field, ListItem {
     }
 
     /**
+     * #646: a waypoint is entered on this row, which is not in the plan: its ident is typed, or it waits for its approval.
+     * CLR blanks the row again and leaves only the blank to be confirmed: that is no entry
+     */
+    public isAppendOpen(): boolean {
+        return this.origWptIdx === -1 && !this.waypointEditor.isBlank();
+    }
+
+    /**
      * #291: this row is the reference waypoint of the REF page, whose approval is still pending
      */
     public isAwaitingRefApproval(): boolean {

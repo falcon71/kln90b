@@ -503,6 +503,247 @@ describe('FlightplanList, a deletion made with the page scrolled down (#319)', (
     });
 });
 
+describe('FlightplanList, the page while an entry is open (#646)', () => {
+    const EMPTY = ' '.repeat(11);
+    const list = (unit: HeadlessUnit) =>
+        ((unit.props.pageManager.getCurrentPage() as MainPage).getLeftPage() as FplPage).children.get('wptList');
+    /** Thirty intersections FA00 to FA29 north of the aircraft */
+    const thirty = (): Facility[] => Array.from({length: 30}, (_, i) => intersection(`FA${String(i).padStart(2, '0')}`, 47 + i * 0.05, 8));
+
+    // Figures 4-4 to 4-6: the blank position 2 stands under the open entry of waypoint 1, also while its waypoint page
+    // waits for the approval. The first line of those figures is not what this test is about
+    it('shows the blank position 2 under the entry of the first waypoint (figures 4-4 to 4-7)', async () => {
+        const unit = await bootUnit({facilities: [eight()[0]], position: {lat: 46.5, lon: 8}});
+        await settle(unit);
+        await unit.panel.selectPage('L', 'FPL 7');
+        await unit.panel.cursor('L');
+        expect(left().slice(1)).toEqual(['  1:       ', EMPTY, EMPTY, EMPTY, EMPTY]); // Precondition: figure 4-3
+
+        await unit.panel.inner('L', -1);
+        expect(left()[1]).toBe('  1:9      ');
+        expect(left().slice(2)).toEqual(['  2:       ', EMPTY, EMPTY, EMPTY]);
+
+        await unit.panel.enterIdent('L', 'FX1AA');
+        await unit.panel.ent();
+        expect(Screen.read().rows('R').join()).toContain('FX1AA'); // Precondition: the waypoint page
+        expect(left().slice(1)).toEqual(['  1:FX1AA  ', '  2:       ', EMPTY, EMPTY, EMPTY]);
+
+        await unit.panel.ent();
+        expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:       ', EMPTY, EMPTY, EMPTY]);
+        expect(unit.panel.focused('L')).toEqual({row: 2, col: 4, text: '     '});
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** FPL 4 with two waypoints, the first click of an entry on the blank position 3 */
+    async function appendToTwo(): Promise<HeadlessUnit> {
+        const unit = await fpl4(eight().slice(0, 2), eight());
+        await unit.panel.outer('L', 4); // USE? INVRT?, waypoints 1 and 2, the blank position 3
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:FX2AA  ', '  3:A      ', '  4:       ', EMPTY]);
+        return unit;
+    }
+
+    // The row is for the display only: the cursor has no stop on it and it is no waypoint for the D/T pages
+    it('has no stop for the cursor on the next blank position', async () => {
+        const unit = await appendToTwo();
+        expect(list(unit).getVisibleLegsIndices()).toEqual([-1, 0, 1, -1, -1, -1]);
+        expect(list(unit).getSelectedWaypoint()).toBeNull();
+
+        await unit.panel.outer('L', 8);
+        expect(unit.panel.focused('L').row).toBe(3);
+        await unit.panel.outer('L', -8); // to the first letter
+
+        await unit.panel.enterIdent('L', 'FX3AA');
+        await unit.panel.ent();
+        await unit.panel.outer('L', 2);
+        expect(unit.panel.focused('L').row).toBe(3);
+
+        await unit.panel.ent();
+        await unit.panel.outer('L', 3);
+        expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:FX2AA  ', '  3:FX3AA  ', '  4:       ', EMPTY]);
+        expect(unit.panel.focused('L')).toEqual({row: 4, col: 4, text: '     '});
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Review Focus 4 of the plan of 2026-12-28
+    it.each([['while it is typed', false], ['while the waypoint waits for its approval', true]])(
+        'CLR %s leaves one blank position, under the cursor', async (_name, approval) => {
+            const unit = await appendToTwo();
+            if (approval) {
+                await unit.panel.enterIdent('L', 'FX3AA');
+                await unit.panel.ent();
+                expect(left().slice(3, 5)).toEqual(['  3:FX3AA  ', '  4:       ']); // Precondition
+            }
+
+            await unit.panel.clr();
+
+            expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:FX2AA  ', '  3:       ', EMPTY, EMPTY]);
+            expect(unit.panel.focused('L')).toEqual({row: 3, col: 4, text: '     '});
+            await unit.panel.inner('L', 1);
+            expect(left().slice(3, 5)).toEqual(['  3:A      ', '  4:       ']); // the next entry brings it back
+            expect(unit.errors).toEqual([]);
+        });
+
+    it('drops the next blank position when CRSR gives the entry up', async () => {
+        const unit = await appendToTwo();
+        await unit.panel.cursor('L');
+        expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:FX2AA  ', '  3:       ', EMPTY, EMPTY]);
+    });
+
+    // An entry in front of a waypoint renumbers the blank position and adds no second one (the KLN 89 trainer,
+    // 2026-12-28, the report, B.3)
+    it('shows one blank position while an entry in front of a waypoint is open', async () => {
+        const unit = await fpl4(eight().slice(0, 2));
+        await unit.panel.outer('L', 3);
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:A      ', '  3:FX2AA  ', '  4:       ', EMPTY]);
+    });
+
+    /**
+     * The positions of the list, on the page or not: its rows but the first line. The page itself cannot show a position
+     * 31, because scrolled to its end it has the 30th in the bottom row
+     */
+    const positions = (unit: HeadlessUnit): number => list(unit).children.getall().length - 1;
+
+    // 4-4: a numbered plan takes 30 waypoints, the open entry counted (the KLN 89 trainer, 2026-12-28, the report, B.1)
+    it('has no position 31 while the entry of the 30th waypoint is open', async () => {
+        const unit = await fpl4(thirty().slice(0, 29));
+        await unit.panel.outer('L', 31);
+        expect(left()[5]).toBe(' 30:       '); // Precondition
+        expect(positions(unit)).toBe(30);
+
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:FA27   ', ' 29:FA28   ', ' 30:A      ']);
+        expect(positions(unit)).toBe(30);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('has no position 31 while an entry in front of a waypoint is the 30th, and gets position 30 back without it', async () => {
+        const unit = await fpl4(thirty().slice(0, 29));
+        await unit.panel.outer('L', 31);
+        await unit.panel.outer('L', -2);
+        expect(unit.panel.focused('L').text).toBe('FA27 '); // Precondition
+
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:A      ', ' 29:FA27   ', ' 30:FA28   ']);
+        expect(positions(unit)).toBe(30);
+
+        await unit.panel.cursor('L');
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:FA27   ', ' 29:FA28   ', ' 30:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** Deletes the waypoint in front of the cursor's blank position */
+    async function deleteLast(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.outer('L', -1);
+        await unit.panel.clr();
+        await unit.panel.ent();
+    }
+
+    /** FPL 4 full, scrolled to its end, waypoints 30 and 29 deleted: a short page, the cursor on the blank position 29 */
+    async function shortFpl4(): Promise<HeadlessUnit> {
+        const unit = await fpl4(thirty());
+        await unit.panel.outer('L', 31);
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await deleteLast(unit);
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:FA27   ', ' 29:       ', EMPTY]); // Precondition
+        expect(unit.panel.focused('L').row).toBe(4);
+        return unit;
+    }
+
+    it('shows the blank position 30 while an entry in front of the last waypoint is the 29th', async () => {
+        const unit = await shortFpl4();
+        await unit.panel.outer('L', -1);
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:A      ', ' 29:FA27   ', ' 30:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the blank position 30 under the entry of the 29th waypoint', async () => {
+        const unit = await shortFpl4();
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:FA27   ', ' 29:A      ', ' 30:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // C-1: FPL 0 keeps its blank position when the open entry is the 30th waypoint, since an addition can make room
+    it('shows the blank position 31 of FPL 0 while an entry in front of the last waypoint is the 30th', async () => {
+        const unit = await bootUnit({facilities: thirty(), position: {lat: 47.5, lon: 8}, storage: savedFlightplan(0, thirty())});
+        await settle(unit);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 40);
+        await deleteLast(unit);
+        const rows = (): string[] => left().map(r => r.slice(1));
+        expect(rows()).toEqual(['26:FA25   ', '27:FA26   ', '28:FA27   ', '29:FA28   ', '30:       ', EMPTY.slice(1)]); // Precondition
+
+        await unit.panel.outer('L', -1);
+        await unit.panel.inner('L', 1);
+
+        expect(rows()).toEqual(['26:FA25   ', '27:FA26   ', '28:FA27   ', '29:A      ', '30:FA28   ', '31:       ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The entry is still open while the page on the right offers to create the unknown ident (4-2, #262)
+    it('keeps the next blank position while the creation page of an unknown ident is open', async () => {
+        const unit = await appendToTwo();
+        await unit.panel.enterIdent('L', 'QQQAA');
+        await unit.panel.ent();
+        expect(Screen.read().text()).toContain('USER POS?'); // Precondition: the creation page
+
+        expect(left().slice(2)).toEqual(['  2:FX2AA  ', '  3:QQQAA  ', '  4:       ', EMPTY]);
+    });
+
+    const ROWS_3_TO_8 = ['  3:FX3AA  ', '  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:FX8AA  '];
+
+    /** FPL 4 with the eight waypoints, an entry in front of the last one in the bottom row */
+    async function entryInFrontOfLast(): Promise<HeadlessUnit> {
+        const unit = await fpl4(eight());
+        await unit.panel.outer('L', 9);
+        expect(left()).toEqual(ROWS_3_TO_8); // Precondition
+        expect(unit.panel.focused('L').row).toBe(5);
+
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([...ROWS_3_TO_8.slice(0, 5), '  8:A      ']);
+        expect(unit.panel.focused('L').row).toBe(5);
+        return unit;
+    }
+
+    // The KLN 89 trainer, 2026-12-28 (the report, C.3)
+    it('draws an entry in front of the last waypoint in the bottom row without a scroll', async () => {
+        const unit = await entryInFrontOfLast();
+        await unit.panel.enterIdent('L', 'FX1AA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+
+        expect(left()).toEqual(['  4:FX4AA  ', '  5:FX5AA  ', '  6:FX6AA  ', '  7:FX7AA  ', '  8:FX1AA  ', '  9:FX8AA  ']);
+        expect(unit.panel.focused('L')).toEqual({row: 5, col: 4, text: 'FX8AA'});
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('brings the last waypoint back into the bottom row when CRSR gives that entry up', async () => {
+        const unit = await entryInFrontOfLast();
+        await unit.panel.cursor('L');
+        expect(left()).toEqual(ROWS_3_TO_8);
+    });
+
+    // A full plan has no blank position, so a page scrolled for the entry would be left with an empty row
+    it('keeps the end of a full plan on the page when an entry in front of the 30th waypoint is given up', async () => {
+        const unit = await fpl4(thirty());
+        await unit.panel.outer('L', 31);
+        const rows = [' 25:FA24   ', ' 26:FA25   ', ' 27:FA26   ', ' 28:FA27   ', ' 29:FA28   ', ' 30:FA29   '];
+        expect(left()).toEqual(rows); // Precondition
+        await unit.panel.inner('L', 1);
+        expect(left()).toEqual([...rows.slice(0, 5), ' 30:A      ']);
+
+        await unit.panel.cursor('L');
+
+        expect(left()).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('FlightplanList, after a deletion on a numbered plan', () => {
     async function deleteFx2OfFpl4(): Promise<HeadlessUnit> {
         const unit = await fpl4(eight().slice(0, 4));

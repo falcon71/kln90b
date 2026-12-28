@@ -2125,7 +2125,10 @@ cells):
   (`getFplPageActiveIdx`, #633); the last waypoint stays in the bottom row while it lies further down. The scrolling is the
   core's, shared with the KLN 90B (`@klncore/data/flightplan/PlanWindow`): the cursor goes down to the row above the
   bottom one, the last waypoint and what follows it take the bottom row, so that the cursor goes onto the last waypoint
-  there without a scroll (the trainer, 2026-12-28; #645), and an entry and an edit scroll by the same rule. A deletion
+  there without a scroll (the trainer, 2026-12-28; #645), and an approved entry scrolls by the same rule. Opening an entry
+  scrolls nothing: an entry in the bottom row is drawn there, also in front of the last waypoint, which is then out of
+  view (`planWindow`'s `last` is the entry's position there), and the blank end shows under an append too, unless the
+  open entry fills the plan (`blankEndShown`; the trainer, 2026-12-28; #646). A deletion
   keeps the top row while a row of the plan is left on the page (`keptTop`; the list's `editRows`), so that the rows
   behind the blank end may be empty (the trainer, 2026-12-28; #647). With the cursor off
   FPL 0 follows the active leg (`autoTop`, its from waypoint on top, but no further down than what puts the last waypoint

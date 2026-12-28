@@ -9,7 +9,10 @@ export interface PlanWindow {
     readonly rows: number;
     /** The positions of the plan's list, the blank row at its end included */
     readonly length: number;
-    /** The position the bottom row holds while it lies further down: the last waypoint; -1 without one */
+    /**
+     * The position the bottom row holds while it lies further down: the last waypoint, or an open entry right in front of
+     * it, which the bottom row then shows (the KLN 89 trainer, 2026-12-28); -1 without a waypoint
+     */
     readonly last: number;
 }
 

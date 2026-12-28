@@ -763,7 +763,9 @@ describe('FPL 1 to FPL 25 pages, a full plan', () => {
         expect(unit.panel.focused('L').text).toBe(`${ident} `); // Precondition
         await unit.panel.inner('L', 1); // the insert in front of it
         if (n === 30) {
-            expect(left()[5]).toBe(' 31:FA29   '); // Precondition: FA29 moved down to make room, so an insert is open
+            //Precondition: an insert is open. It is drawn in the bottom row, FA29 out of view (the KLN 89 trainer, 2026-12-28,
+            //the report's C.3; #646)
+            expect(left()[5]).toMatch(/^ 30:(?!FA29)\S/);
         }
         // The new entry takes the number n. It is found by its number and not by its text (the first click gives an A and
         // the first identifier that begins with it, #311)
