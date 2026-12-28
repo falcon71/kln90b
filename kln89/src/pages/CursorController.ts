@@ -35,7 +35,8 @@ export interface Field extends CursorHandler, UiElement {
 
     /**
      * Closes an open entry or question of the field, the cursor staying on the field where it is (D->,
-     * MainPage.directToPressed). A field without it is closed by turning its cursor off and on (setFocused)
+     * MainPage.directToPressed); a flight plan page's `Delete FPL?` takes the cursor off with it (FplHeader). A field
+     * without it is closed by turning its cursor off and on (setFocused)
      */
     closeEntry?(): void;
 }

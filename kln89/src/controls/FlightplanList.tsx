@@ -160,15 +160,17 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   underlined). From the mode field clockwise the cursor comes to the top row, wherever the window is scrolled, and
  *   nothing scrolls (focusFirstShownStop; the trainer, 2026-12-28; #667); the mode field is the stop before the plan's first
  *   row only.
- * - **The cursor keeps the view** (Q2; the trainer, 2026-12-28; #651): the cursor coming onto the list keeps the view of
- *   that moment, scrolled or not, and so it stays when the cursor goes off. FPL 0 remembers what the view on the active leg
- *   rests on, as it was when the page last showed with the cursor off the list (`seen`), and compares it in the display
- *   ticks with the cursor off, never with the cursor on. A difference brings the view that follows the active leg back, also
- *   where the cursor scrolled after the change: another active leg (its instance), another number of the active waypoint,
- *   as an edit in front of it gives it, or no active row any more (#633), a Direct To that starts or ends, and the
- *   waypoint alert that goes on or off (#659). So a change that is undone while the cursor is on leaves no trace (read in
- *   the trainer for the alert only), and a scroll or an edit behind the active waypoint ends nothing. The rule is an
- *   interpretation of the trainer's runs.
+ * - **The cursor keeps the view** (Q2; the trainer, 2026-12-28; #651): while the page's cursor is on, wherever it is, on
+ *   the list, a header, the course or `Leg` (setCursorOn), only the cursor and `Delete FPL?` move the rows, and the view stays
+ *   when the cursor goes off. FPL 0 remembers what the view on the active leg rests on, as it was when the page last
+ *   showed with the cursor off (`seen`), and compares it as the cursor goes off and in the display ticks with the cursor
+ *   off, never with the cursor on. A difference brings the view that follows the active leg back, also where the cursor
+ *   scrolled after the change: another active leg (its instance), another number of the active waypoint, as an edit in
+ *   front of it gives it, or no active row any more (#633), a Direct To in place of a plan leg or the reverse,
+ *   the waypoint alert that goes on or off (#659), and Leg mode in place of OBS mode or the reverse. So a change that is
+ *   undone while the cursor is on leaves no trace (read in the trainer for the alert and the mode), and a scroll or an edit
+ *   behind the active waypoint ends nothing. The rule is an interpretation of the trainer's runs. The OBS key back to Leg
+ *   sets the view anew without a difference too, where it turns the cursor off (Fpl0Page.obsToLeg).
  * - **Another page over the plan page** (MSG, NRST, D->, ALT; the trainer, 2026-12-28; #665): with the cursor off, the page
  *   that shows again has the view of a page newly shown, on a numbered plan too; with the cursor on, the rows, the cursor and
  *   the kept view stay (FplPage.uncovered). An open entry and `Del XXXXX ?` are closed, the cursor on their row, while
@@ -237,21 +239,28 @@ export class FlightplanList implements MultiStopField {
     private top = 0;
     private leadingEmpty = false;
     /**
-     * Whether the view stays as it is with the cursor off: from the cursor coming onto the list until FPL 0, with the cursor
+     * Whether the page's cursor is on, wherever it is (setCursorOn); isFocused says whether it is on the list
+     */
+    private cursorOn = false;
+    /**
+     * Whether the view stays as it is with the cursor off: from the page's cursor coming on until FPL 0, with the cursor
      * off, differs from `seen`, the page asks `Delete FPL?` or it shows again after another page (dropKeptView). While it is
      * false, the page shows the automatic view as soon as the cursor is off
      */
     private viewKept = false;
     /**
-     * What ends a kept view of FPL 0 when it differs, as it was when the page last showed with the cursor off the list,
+     * What ends a kept view of FPL 0 when it differs, as it was when the page last showed with its cursor off,
      * updated in place: the active leg, whether it is a Direct To, and the index of the active waypoint the page marks, -1 for
      * none (getFplPageActiveIdx). An edit in front of the active waypoint changes the index (the trainer, 2026-12-28). It
      * is -1 when a plan shrinks to the target of a Direct To (#633), and when the target of a Direct To is deleted from a plan
      * of any length (the trainer, 2026-12-27, 2 runs, and one without the deletion, which kept the scrolled view). The waypoint
-     * alert, which is on during a turn too, ends the kept view by its start as by its end (the trainer, 2026-12-28; #659)
+     * alert, which is on during a turn too, ends the kept view by its start as by its end (the trainer, 2026-12-28; #659).
+     * A Direct To against a plan leg to the same waypoint counts by itself, and so does the mode, Leg or OBS (the trainer,
+     * 2026-12-28). The trainer tells a third kind from both, what OBS mode leaves behind; to our engine that is a Direct To, so
+     * OBS mode that starts and ends under the cursor during a Direct To makes no difference here
      */
-    private readonly seen: { leg: KLNFlightplanLeg | null, directTo: boolean, activeIdx: number, alert: boolean } =
-        {leg: null, directTo: false, activeIdx: -1, alert: false};
+    private readonly seen: { leg: KLNFlightplanLeg | null, directTo: boolean, activeIdx: number, alert: boolean, obsMode: boolean } =
+        {leg: null, directTo: false, activeIdx: -1, alert: false, obsMode: false};
     /** Whether the page asks `Delete FPL?`, under which the view starts at the plan's first item (setDeleteQuestion) */
     private deleteQuestion = false;
     /** The cursor's stop: LABEL, or a position of the sequence */
@@ -310,23 +319,36 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * While the page asks `Delete FPL?`, the view starts at the plan's first item. Asking gives up a scrolled view at
-     * once, so that it is gone also when the question is dropped again before the next display tick (the trainer,
-     * 2026-12-28; #648)
+     * While the page asks `Delete FPL?`, the view starts at the plan's first item (the trainer, 2026-12-28; #648). The
+     * question comes and goes with the page's cursor, and setCursorOn, called after this, does the rest: the cursor coming on
+     * with the question gives a scrolled view up, and its going off shows the automatic one
      */
     public setDeleteQuestion(asked: boolean): void {
         this.deleteQuestion = asked;
-        if (asked) {
-            this.dropKeptView();
+    }
+
+    /**
+     * The page's cursor went on or off, wherever it is. Coming on it keeps the view there is; as it goes off, the view is
+     * compared at once, so that a change under the cursor is not lost when the cursor is on again before the next display
+     * tick (a call; #651)
+     */
+    public setCursorOn(on: boolean): void {
+        this.cursorOn = on;
+        if (on) {
+            this.viewKept = !this.deleteQuestion;
+        } else {
+            this.computeView();
         }
     }
 
     /**
-     * The view is the automatic one again while the cursor is off the list: under `Delete FPL?`, and when the page shows
-     * again with its cursor off after another page covered it (FplPage.uncovered; the trainer, 2026-12-28; #665)
+     * Gives the kept view up: the automatic one is there at once with the page's cursor off, else when it goes off. For the
+     * page that shows again with its cursor off after another page covered it, where CRSR may follow before the next display
+     * tick (FplPage.uncovered; the trainer, 2026-12-28; #665), and for the OBS key back to Leg (#651)
      */
     public dropKeptView(): void {
         this.viewKept = false;
+        this.computeView();
     }
 
     /** The list rows: 3 under a header, 4 without one */
@@ -699,26 +721,30 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * The view of now, in each display tick and as the cursor comes onto the list: the one there is while the cursor is on
-     * the list and while the view is kept (`viewKept`), else the view with the cursor off (design 7.2)
+     * The view of now, in each display tick and as the cursor goes off: under `Delete FPL?` the plan's start, else the one
+     * there is while the page's cursor is on and while the view is kept (`viewKept`), else the automatic one (design 7.2)
      */
     private computeView(): void {
-        if (this.isFocused) {
-            return; //`seen` keeps the state from before the cursor came on
-        }
-        //A numbered plan has no active leg: its view stays while the page shows (the trainer, Q4)
-        if (this.options.live && this.seenChanged()) {
-            this.viewKept = false;
-        }
-        if (this.viewKept) {
-            return;
-        }
         if (this.deleteQuestion) {
             //No empty row of a Direct To to waypoint 1; a header that starts the plan is on the top row
             this.top = leadingRows(this.items(), false);
             this.leadingEmpty = false;
             return;
         }
+        if (this.cursorOn) {
+            return; //`seen` keeps the state from before the cursor came on
+        }
+        //A numbered plan has no active leg: its view stays while the page shows (the trainer, Q4)
+        if (this.options.live && this.seenChanged()) {
+            this.viewKept = false;
+        }
+        if (!this.viewKept) {
+            this.setAutomaticView();
+        }
+    }
+
+    /** The view the page sets by itself: on the active leg (FPL 0), or at the plan's start (a numbered plan) */
+    private setAutomaticView(): void {
         if (this.options.autoView === 'firstWaypoints') {
             this.top = 0;
             this.leadingEmpty = false;
@@ -730,7 +756,7 @@ export class FlightplanList implements MultiStopField {
         this.leadingEmpty = view.leadingEmpty;
     }
 
-    /** Whether FPL 0 differs from what `seen` holds; updates it. Called with the cursor off the list */
+    /** Whether FPL 0 differs from what `seen` holds; updates it. Called with the page's cursor off */
     private seenChanged(): boolean {
         const seen = this.seen;
         const nav = this.props.memory.nav;
@@ -739,11 +765,14 @@ export class FlightplanList implements MultiStopField {
         const directTo = active.isDctNavigation();
         const activeIdx = active.getFplPageActiveIdx();
         const alert = nav.waypointAlert;
-        const changed = leg !== seen.leg || directTo !== seen.directTo || activeIdx !== seen.activeIdx || alert !== seen.alert;
+        const obsMode = this.props.modeController.isObsModeActive();
+        const changed = leg !== seen.leg || directTo !== seen.directTo || activeIdx !== seen.activeIdx || alert !== seen.alert
+            || obsMode !== seen.obsMode;
         seen.leg = leg;
         seen.directTo = directTo;
         seen.activeIdx = activeIdx;
         seen.alert = alert;
+        seen.obsMode = obsMode;
         return changed;
     }
 
@@ -1217,12 +1246,8 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The cursor comes to the list on its first stop, and nothing scrolls: whoever wants another stop or a scroll asks for it
-     * afterwards (focusTopRow, focusFirstShownStop, focusFirstStop, focusLastStop), and the tick moves it from the label to a header on the top
-     * row. The cursor keeps the view the page would show in the next display tick (computeView), so that a change of the
-     * active leg before the cursor went off is not lost when it was off for less than a tick (a call; #651). It does not keep
-     * the rows of `Delete FPL?`, when OBS or D-> drops the question and the cursor comes from it to the list: they stay
-     * under the cursor, whose row 1 they show, and the automatic view shows once it goes off. The cursor leaving the list
-     * (CRSR) closes an open entry, whose row drops, and the delete question
+     * afterwards (focusTopRow, focusFirstShownStop, focusFirstStop, focusLastStop), and the tick moves it from the label to a
+     * header on the top row. The cursor leaving the list closes an open entry, whose row drops, and the delete question
      */
     setFocused(focused: boolean): void {
         if (!focused) {
@@ -1232,8 +1257,6 @@ export class FlightplanList implements MultiStopField {
             this.editor.setFocused(false);
             this.entry = null;
         } else if (!this.isFocused) {
-            this.computeView();
-            this.viewKept = !this.deleteQuestion;
             this.stop = this.stops()[0];
         }
         this.editor.setFocused(focused);

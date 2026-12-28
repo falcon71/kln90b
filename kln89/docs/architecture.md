@@ -2123,8 +2123,11 @@ cells):
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the
   plan's first item, and a scrolled view is given up (the list's `setDeleteQuestion`; the trainer, 2026-12-28; #648).
-  OBS and D-> drop the question too, and the cursor passes over the list; the rows of the question are not kept then, so
-  the view is the automatic one once the cursor is off the list (#651).
+  D-> and ALT drop the question too, and the cursor goes off with it (`FplHeader.closeEntry`), as MSG and NRST do by
+  turning the cursor off (the trainer, 2026-12-28, for D->, MSG and NRST), so that the page comes back with the automatic
+  view and no cursor. OBS drops it where it puts the cursor on the course, then over that view; with a course read from
+  the indicator or without an active waypoint the question stays. The page tells the list of the question when its cursor goes on or off
+  (`cursorChanged`).
 - **The header** (`FplHeader`, a `MultiStopField`): on a numbered plan `Copy FPL 0?` while it is empty (ENT copies
   FPL 0's en route waypoints, `Flightplan.load`), else the two stops `Use?` and `Use? Inverted?` (ENT copies the plan
   into FPL 0, `load` or `loadInverted`, calls `ModeController.onFpl0Replaced()` and shows FPL 0 with the cursor off);
@@ -2148,15 +2151,18 @@ cells):
   FPL 0 follows the active leg (`autoTop`, the row in front of the active waypoint on top, whether a waypoint, a header or
   the fence `*NO WPT SEQ` (#656), but no further down than what puts the last waypoint in the bottom row and never above a
   header that starts the plan (#650); the trainer, 2026-12-28), computed in every
-  display tick. The cursor coming onto the list keeps the view, scrolled or not (the list's `viewKept`), also once the
-  cursor is off. The list remembers what the automatic view rests on as it was when the page last showed with the cursor
-  off the list (`seen`): the active leg's instance, the index of the active waypoint the page marks (-1 for none, as when
-  the target of a Direct To is deleted; the trainer, 2026-12-27; #633), the Direct To flag and the waypoint alert. It
-  compares them in the display ticks with the cursor off the list and as the cursor comes on, never under the cursor, and a
-  difference brings the automatic view back (the trainer, 2026-12-28, a rule read from its runs; #651): also an edit in
-  front of the active waypoint, which gives it another number, but not one behind it, and the alert's end as its start, a turn
-  without an alert before it included (#659). So a change under the cursor shows when the cursor goes off, wherever it
-  scrolled meanwhile, and one that is undone before that leaves no trace, as an alert that starts and ends then.
+  display tick. **While the page's cursor is on, wherever it is,** on the list, a header, the course or `Leg`, only the cursor
+  and `Delete FPL?` move the rows (the page's cursor controller tells the page, `cursorChanged`, and that the list, `setCursorOn`), and the view, scrolled or
+  not, stays once the cursor is off (`viewKept`). The list remembers what the automatic view rests on as it was when the
+  page last showed with its cursor off (`seen`): the active leg's instance, the index of the active waypoint the page marks
+  (-1 for none, as when the target of a Direct To is deleted; the trainer, 2026-12-27; #633), the Direct To flag, the
+  waypoint alert and the mode, Leg or OBS. It compares them as the cursor goes off and in the display ticks with the cursor
+  off, never with it on, and a difference brings the automatic view back (the trainer, 2026-12-28, a rule read from its runs;
+  #651): also an edit in front of the active waypoint, which gives it another number, but not one behind it; the alert's end
+  as its start, a turn without an alert before it included (#659); and the OBS key, with the cursor off at once, with the
+  cursor going onto the course when it goes off again. The OBS key back to Leg that turns FPL 0's cursor off sets the view
+  anew also without a difference (`Fpl0Page.obsToLeg`; the trainer, 2026-12-28). So a change under the cursor shows when the cursor goes off,
+  wherever it scrolled meanwhile, and one that is undone before that leaves no trace, as an alert that starts and ends then.
   **After another page covered it** (MSG, NRST, D->, ALT), a flight plan page with its cursor off shows the view of a
   page newly opened, FPL 0 on the active leg and a numbered plan at its start, in the first tick that shows it
   (`FplPage.uncovered`, the list's `dropKeptView`); with its cursor on, the rows, the cursor and the kept view stay, also

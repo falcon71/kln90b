@@ -3517,27 +3517,38 @@ describe('the view of FPL 0 when the cursor goes off (#651)', () => {
         expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 1:ZNAMD`);
     });
 
-    //From `Leg` clockwise the top row, without a scroll: the rule of the course (#667), not read for `Leg` over a scrolled page
-    it('goes to the active leg once the cursor is on `Leg`, and stays there when the cursor has come back onto the top row', async () => {
+    //"OBS mode and the kept view", 4; back on the list by the rule of the course (#667), not read for `Leg`
+    it.each([
+        {back: 0, at: 'mode', what: 'on `Leg`'},
+        {back: 1, at: '1', what: 'on `Leg` and back on the list'},
+    ])('no row moves at a sequencing with the cursor $what, and the page goes to the active leg when it goes off', async ({back, at}) => {
         const {unit, props} = await cursorUnit();
-        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
-        await unit.ticks();
         expect(await walk(unit, -2)).toEqual(['1', 'mode']);
-        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
-        expect(await walk(unit, 1)).toEqual(['2']);
-        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        expect(heads(unit).slice(0, 2)).toEqual([`${LEG_FROM} 1:ZCD12`, `${LEG_TO} 2:ZNAMD`]);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks(2 * CALCULATION);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(heads(unit).slice(0, 3)).toEqual(['  1:ZCD12', `${LEG_FROM} 2:ZNAMD`, `${LEG_TO} 3:ZNEAR`]);
+        await walk(unit, back);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([at, '1,2,3,20']);
         await cursorOff(unit);
         expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
     });
 
-    /** Twenty waypoints with leg 10 to 11 active, `Delete FPL?` asked with the cursor off */
-    async function questionUnit(): Promise<HeadlessUnit> {
+    /** Twenty waypoints with leg 10 to 11 active, the page shown with the cursor off */
+    async function tenthLeg(): Promise<HeadlessUnit> {
         const {unit, props} = await planUnit(0, TWENTY);
         for (let i = 0; i < 9; i++) {
             props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
         }
         await showFpl(unit, 0);
         expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
+        return unit;
+    }
+
+    /** `Delete FPL?` asked there */
+    async function questionUnit(): Promise<HeadlessUnit> {
+        const unit = await tenthLeg();
         await clr(unit);
         expect(numbers(unit)).toEqual(['', '1', '2', '20']);
         return unit;
@@ -3550,19 +3561,34 @@ describe('the view of FPL 0 when the cursor goes off (#651)', () => {
         expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
     });
 
-    it('goes to the active leg after D-> under `Delete FPL?`, back on FPL 0 with the cursor on and then off', async () => {
-        const unit = await questionUnit();
+    it.each([
+        {when: 'after a display tick', ticks: 1},
+        {when: 'within one display tick', ticks: 0},
+    ])('goes to the active leg after `Delete FPL?` and D-> $when, which turns the cursor off and offers the active waypoint', async ({ticks}) => {
+        const unit = await tenthLeg();
+        unit.panel.clr();
+        await unit.ticks(ticks);
         unit.panel.directTo();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        for (let i = 0; i < 3 && !(mainPage(unit).getPage() instanceof FplPage); i++) {
-            await clr(unit);
-        }
+        expect(pageRows(unit)[2].trim()).toBe(TWENTY[10]);
+        await clr(unit);
+        await clr(unit);
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        //The cursor is on row 1, in view (a call)
-        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['1', '1,2,3,20']);
-        await cursorOff(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '10,11,12,20']);
+        await cursorOnLabel(unit);
         expect(numbers(unit)).toEqual(['10', '11', '12', '20']);
+    });
+
+    it('follows a sequencing at once after `Delete FPL?` was dropped, the cursor off with it', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await clr(unit, 1);
+        await clr(unit, 1);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '1,2,3,20']);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
     });
 
     it('shows four rows of the active leg after `Delete FPL?` dropped and CRSR within one display tick', async () => {
@@ -3599,8 +3625,205 @@ describe('the view of FPL 0 when the cursor goes off (#651)', () => {
     });
 });
 
+// The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "OBS mode and the kept view"
+describe('the view of FPL 0 and the OBS key (#651)', () => {
+    const SCROLLED = ['5', '6', '7', '8'];
+    const ANEW = ['1', '2', '3', '7'];
+    const ACTIVE = [{active: 'a plan leg', direct: false}, {active: 'a Direct To to a waypoint of the plan', direct: true}];
+
+    async function crsr(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+
+    /** The outer knob clockwise to the blank end, waypoint 8 */
+    async function toTheEnd(unit: HeadlessUnit): Promise<void> {
+        for (let i = 0; i < 12 && cursorAt(unit) !== '8'; i++) {
+            await walk(unit, 1);
+        }
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['8', SCROLLED]);
+    }
+
+    /** Seven waypoints in Leg mode with waypoint 2 active, scrolled to the end, the cursor on the blank end */
+    async function scrolledInLeg(direct: boolean): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+        if (direct) {
+            directTo(props, HOME, wpt('ZNAMD'));
+        }
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(ANEW);
+        await cursorOnLabel(unit);
+        await toTheEnd(unit);
+        return {unit, props};
+    }
+
+    /** The same in OBS mode, whose view showed with the cursor off before the scroll, the cursor off */
+    async function scrolledInObs(direct: boolean): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await scrolledInLeg(direct);
+        await pressObs(unit);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+        await crsr(unit);
+        expect(cursorAt(unit)).toBe('mode');
+        await toTheEnd(unit);
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, SCROLLED]);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        return {unit, props};
+    }
+
+    //Cases 1, 2 and 6; the Direct To with the cursor on was not read. With a Direct To only the mode changes
+    it.each(ACTIVE.flatMap(a => [{...a, cursor: 'off'}, {...a, cursor: 'on'}]))('OBS over a scrolled page with the cursor $cursor, $active: no row moves with the cursor on the course, and the view is set anew when it goes off', async ({direct, cursor}) => {
+        const {unit, props} = await scrolledInLeg(direct);
+        if (cursor === 'off') {
+            await crsr(unit);
+            expect(numbers(unit)).toEqual(SCROLLED);
+        }
+        const active = props.memory.nav.activeWaypoint;
+        const before = [active.getActiveLeg(), active.getActiveFplIdx()];
+        await pressObs(unit);
+        await unit.ticks(CALCULATION);
+        expect([active.getActiveLeg(), active.getActiveFplIdx()]).toEqual(before);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', SCROLLED]);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+    });
+
+    //The control
+    it('in OBS mode a scrolled page stays with the cursor on the course and off again', async () => {
+        const {unit} = await scrolledInObs(false);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', SCROLLED]);
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, SCROLLED]);
+    });
+
+    //Cases 5 and 5b
+    it.each(ACTIVE)('OBS back to Leg over a scrolled page with the cursor off sets the view anew at once, $active before', async ({direct}) => {
+        const {unit, props} = await scrolledInObs(direct);
+        unit.panel.obs();
+        await unit.ticks();
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+    });
+
+    //Case 5c
+    it('OBS back to Leg with the cursor on the course over a scrolled page turns the cursor off and sets the view anew', async () => {
+        const {unit} = await scrolledInObs(false);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', SCROLLED]);
+        unit.panel.obs();
+        await unit.ticks();
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+    });
+
+    /** After OBS and OBS over a plan leg: Leg mode, and the engine flies a Direct To, which OBS mode leaves behind; the cursor off */
+    async function afterObsMode(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await scrolledInLeg(false);
+        await pressObs(unit);
+        await pressObs(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+        expect([props.modeController.isObsModeActive(), props.memory.nav.activeWaypoint.isDctNavigation()]).toEqual([false, true]);
+        return {unit, props};
+    }
+
+    //"OBS OBS, and Delete FPL? under the Direct To page": 11 of 11 runs
+    it.each(['on', 'off'])('OBS and OBS over a scrolled page set the view anew also when nothing differs afterwards, the cursor %s before', async cursor => {
+        const {unit, props} = await afterObsMode();
+        await cursorOnLabel(unit);
+        await toTheEnd(unit);
+        if (cursor === 'off') {
+            await crsr(unit);
+        }
+        const active = props.memory.nav.activeWaypoint;
+        const state = () => [active.getActiveLeg(), active.getActiveFplIdx(), active.isDctNavigation(), props.memory.nav.waypointAlert, props.modeController.isObsModeActive()];
+        const before = state();
+        await pressObs(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', SCROLLED]);
+        await pressObs(unit);
+        expect(state()).toEqual(before);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+    });
+
+    it('OBS back to Leg sets the view anew also when nothing differs and the cursor has gone on from the course to a row', async () => {
+        const {unit} = await afterObsMode();
+        await cursorOnLabel(unit);
+        await toTheEnd(unit);
+        await pressObs(unit);
+        expect(cursorAt(unit)).toBe('mode');
+        await toTheEnd(unit);
+        await pressObs(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ANEW]);
+    });
+
+    it('follows a sequencing at once after OBS back to Leg turned the cursor off', async () => {
+        const {unit, props} = await afterObsMode();
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['2', '3', '4', '7']);
+    });
+
+    //The runs with a readable course, which leave the cursor on its row: from a plan leg the kind of guidance is another one
+    //afterwards, from what OBS mode has left behind before it is the same
+    it.each([
+        {before: 'a plan leg', left: false, rows: ANEW, what: 'the view is set anew'},
+        {before: 'what OBS mode had left behind', left: true, rows: SCROLLED, what: 'no trace'},
+    ])('OBS mode that starts and ends under the cursor, $before before: $what', async ({left, rows}) => {
+        const {unit, props} = left ? await afterObsMode() : await scrolledInLeg(false);
+        if (left) {
+            await cursorOnLabel(unit);
+            await toTheEnd(unit);
+        }
+        props.modeController.setExternalObsMode(true);
+        await unit.ticks(CALCULATION);
+        props.modeController.setExternalObsMode(false);
+        await unit.ticks(CALCULATION);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(['8', SCROLLED]);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]);
+    });
+
+    //A numbered plan has no active leg (A.6)
+    it('a scrolled numbered plan stays through OBS and back', async () => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+        setFlightplan(props, 1, TWENTY.slice(0, 7).map(wpt));
+        await showFpl(unit, 1);
+        await crsr(unit);
+        for (let i = 0; i < 12 && cursorAt(unit) !== '8'; i++) {
+            await walk(unit, 1);
+        }
+        await crsr(unit);
+        const rows = numbers(unit);
+        expect(rows).toEqual(['', '6', '7', '8']);
+        for (const key of [unit.panel.obs, unit.panel.crsr, unit.panel.obs]) {
+            key.call(unit.panel);
+            await unit.ticks(CALCULATION);
+            expect(numbers(unit)).toEqual(rows);
+        }
+        expect(cursorAt(unit)).toBeNull();
+    });
+
+    //Not read in the trainer
+    it.each([{at: 'the course', stop: 'mode'}, {at: 'a row', stop: '7'}])('a scrolled numbered plan stays when OBS back to Leg turns the cursor off from $at', async ({stop}) => {
+        const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
+        setFlightplan(props, 1, TWENTY.slice(0, 7).map(wpt));
+        await showFpl(unit, 1);
+        await crsr(unit);
+        await walkTo(unit, '7');
+        await pressObs(unit);
+        if (stop !== 'mode') {
+            await walkTo(unit, stop);
+        }
+        expect([cursorAt(unit), numbers(unit)]).toEqual([stop, ['', '5', '6', '7']]);
+        await pressObs(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['', '5', '6', '7']]);
+    });
+});
+
 // The report of 2026-12-28 (docs/kln89-trainer-data/2026-12-28/report-fpl-window.md), "Entry and alert on FPL 0", points 2 to 4,
-// and "Kept view, two more cases"
+// "Kept view, two more cases" and "OBS mode and the kept view"
 describe.each([
     {active: 'a plan leg', direct: false},
     {active: 'a Direct To to a waypoint of the plan', direct: true},
@@ -3657,6 +3880,70 @@ describe.each([
         await crsr(unit);
         expect(cursorAt(unit)).toBeNull();
         expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+
+    /** scrolledUnit in OBS mode, whose view showed with the cursor off before the scroll, the cursor off */
+    async function scrolledInObs(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await scrolledUnit();
+        await pressObs(unit);
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '1,2,3,9']);
+        await crsr(unit);
+        for (let i = 0; i < 14 && cursorAt(unit) !== '10'; i++) {
+            await walk(unit, 1);
+        }
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '7,8,9,10']);
+        return {unit, props};
+    }
+
+    //The list hears of the cursor going off by any key
+    it.each([
+        {key: 'OBS back to Leg', off: ['obs', 'obs'] as const},
+        {key: 'a dropped `Delete FPL?`', off: ['clr', 'clr'] as const},
+    ])('a page scrolled after $key turned the cursor off goes back to the active waypoint', async ({off}) => {
+        const {unit, props} = await scrolledUnit();
+        await crsr(unit);
+        for (const key of off) {
+            unit.panel[key]();
+            await unit.ticks(CALCULATION);
+        }
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '1,2,3,9']);
+        await cursorOnLabel(unit);
+        await walkTo(unit, '10');
+        await crsr(unit);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '7,8,9,10']);
+        await setAlert(unit, props, true);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '9']);
+    });
+
+    //"OBS mode and the kept view", 3
+    it('in OBS mode with the cursor on the course no row moves; the page goes to the active waypoint when the cursor goes off during the alert', async () => {
+        const {unit, props} = await scrolledInObs();
+        await crsr(unit);
+        await setAlert(unit, props, true);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['mode', '7,8,9,10']);
+        await crsr(unit);
+        expect([mainPage(unit).getPage().isCursorActive(), numbers(unit).join()]).toEqual([false, '1,2,3,9']);
+    });
+
+    //3b
+    it('in OBS mode an alert that starts and ends with the cursor on the course leaves no trace', async () => {
+        const {unit, props} = await scrolledInObs();
+        await crsr(unit);
+        await setAlert(unit, props, true);
+        await setAlert(unit, props, false);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual(['mode', '7,8,9,10']);
+        await crsr(unit);
+        await unit.ticks(2 * CALCULATION);
+        expect([cursorAt(unit), numbers(unit).join()]).toEqual([null, '7,8,9,10']);
+    });
+
+    //3c
+    it('in OBS mode with the cursor off a scrolled page goes back to the active waypoint', async () => {
+        const {unit, props} = await scrolledInObs();
+        await setAlert(unit, props, true);
+        expect([mainPage(unit).getPage().isCursorActive(), numbers(unit).join()]).toEqual([false, '1,2,3,9']);
     });
 
     //A numbered plan has no active leg (the report, A.6)
@@ -3774,6 +4061,19 @@ describe('a flight plan page shown again after a page that covered it (#665)', (
         await unit.ticks(CALCULATION);
         expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
         expect(unit.errors).toEqual([]);
+    });
+
+    //The page is drawn anew as it is uncovered, before CRSR turns the cursor on
+    it.each([0, 1])('NRST CLR CRSR within one display tick with the cursor off shows FPL %s as newly opened, the cursor on', async idx => {
+        const {unit} = await scrolled(idx, 7);
+        await crsr(unit);
+        unit.panel.nrst();
+        await unit.ticks();
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect([cursorAt(unit), numbers(unit)]).toEqual(idx === 0 ? ['label', ['1', '2', '3', '7']] : ['Use?', ['', '1', '2', '7']]);
     });
 
     it.each(COVERS)('with the cursor off, $name shows a numbered plan from its start', async ({cover}) => {
@@ -3928,11 +4228,11 @@ describe('a flight plan page shown again after a page that covered it (#665)', (
         expect([cursorAt(unit), numbers(unit)]).toEqual([null, rows]);
     });
 
-    //Not read: by CRSR's rule. On FPL 0 the change to OBS mode itself ends the scrolled view (#651)
+    //Not read: by CRSR's rule. The rows stay under the cursor on the course ("OBS mode and the kept view", 1; #651)
     it.each([
-        {idx: 0, rows: ['1', '2', '3', '7']},
+        {idx: 0, rows: ['5', '6', '7', '8']},
         {idx: 1, rows: ['', '6', '7', '8']},
-    ])('OBS on the message page over a scrolled FPL $idx with the cursor off puts the cursor on the course', async ({idx, rows}) => {
+    ])('OBS on the message page over a scrolled FPL $idx with the cursor off puts the cursor on the course over the scrolled rows', async ({idx, rows}) => {
         const {unit} = await scrolled(idx, 7);
         await crsr(unit);
         unit.panel.msg();
@@ -3943,13 +4243,27 @@ describe('a flight plan page shown again after a page that covered it (#665)', (
         expect([cursorAt(unit), numbers(unit)]).toEqual(['mode', rows]);
     });
 
-    //D.3 of the report for MSG
-    it.each(COVERS.filter(c => !c.name.startsWith('D->')))('$name drops `Delete FPL?` with the cursor off and shows the active leg (#648)', async ({cover}) => {
+    //D.3 of the report for MSG, and "OBS OBS, and Delete FPL? under the Direct To page"
+    it.each(COVERS)('$name drops `Delete FPL?` with the cursor off and shows the active leg (#648)', async ({cover}) => {
         const {unit} = await scrolled(0, 7);
         await crsr(unit);
         await clr(unit);
         expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
         await cover(unit);
+        expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['1', '2', '3', '7']]);
+    });
+
+    //By the same rule; not read in the trainer
+    it('ALT ALT ALT drops `Delete FPL?` with the cursor off and shows the active leg (#648)', async () => {
+        const {unit} = await scrolled(0, 7);
+        await crsr(unit);
+        await clr(unit);
+        expect(cursorAt(unit)).toBe('Delete FPL?');
+        for (let i = 0; i < 3; i++) {
+            unit.panel.alt();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
         expect([cursorAt(unit), numbers(unit)]).toEqual([null, ['1', '2', '3', '7']]);
     });
 

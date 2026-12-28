@@ -682,8 +682,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * Closes an entry open in the page with its old value, as CRSR closes it, the cursor staying on its field; a field
-     * with stops of its own keeps its stop (Field.closeEntry: the rows of an FPL list). D-> and OBS (directToPressed,
-     * obsPressed), and NRST and MSG over a page that keeps its cursor (coverPage)
+     * with stops of its own keeps its stop (Field.closeEntry: the rows of an FPL list), and `Delete FPL?` turns the cursor
+     * off (the trainer, 2026-12-28). D->, ALT and OBS (directToPressed, altPressed, cursorToCourse), and NRST and MSG over a
+     * page that keeps its cursor (coverPage)
      */
     private closeOpenEntry(page: FourLinePage): void {
         const cursor = page.cursorController;

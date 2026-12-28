@@ -479,9 +479,11 @@ and [font.md](font.md) the display's.
       `data/flightplan/FplColumn.ts`, the values by the core's `flightplanColumn`); what differs is passed in as
       options, never branched on the plan's index. The header (`FplHeader`: `Use?`, `Use? Inverted?`, `Copy FPL 0?`,
       `Delete FPL?`) and the list are multi-stop fields (`MultiStopField`) that the page's `FplCursorController` walks
-      stop by stop; from the mode field clockwise it comes to FPL 0's top row, without a scroll (#667). FPL 0 follows the active leg with the cursor off; the cursor coming onto the list keeps the view, also
-      when it goes off, until the active leg, the number of the active waypoint (`getFplPageActiveIdx`, #633), the
-      Direct To or the waypoint alert differs from when the page last showed with the cursor off (#651, #659). A flight
+      stop by stop; from the mode field clockwise it comes to FPL 0's top row, without a scroll (#667). FPL 0 follows the active leg with the
+      cursor off; while the page's cursor is on, wherever it is, it keeps the view (`setCursorOn`), also
+      when it goes off, unless the active leg, the number of the active waypoint (`getFplPageActiveIdx`, #633), the
+      Direct To, the waypoint alert or the mode, Leg or OBS, differs from when the page last showed with the cursor off (#651, #659), or the OBS key back to Leg turns the cursor
+      off. `Delete FPL?` goes under every cover, and the cursor with it (#648). A flight
       plan page that shows again after another page covered it is as newly opened when its cursor is off, and unchanged when
       it is on (`FourLinePage.uncovered`, which `MainPage` tells for a pushed page and for the message page, after a CRSR
       that closes it; #665). The list owns one `WaypointEditor` and draws its entry in the row; a full plan

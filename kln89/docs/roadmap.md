@@ -1283,7 +1283,8 @@ the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Agai
   `fpl === activeWaypoint.fpl0`; the view algorithm of `FlightplanView.ts` and the dashes of Dtk (`----`, like every
   choice but the ETE's `--:--`); the navigation flagged as `nav.distToActive === null`; a scrolled view kept until the
   active leg's instance or the Direct To flag changes (from the trainer since 2026-12-28, #651, which compares with
-  the state before the cursor came on and also counts the number of the active waypoint); the editor's `closed`; the make-room click applied after ENT (the
+  the state before the cursor came on and also counts the number of the active waypoint and the
+  mode, Leg or OBS); the editor's `closed`; the make-room click applied after ENT (the
   trainer's "last ident used pending" read as the click that asked); the dropping key consumed on `Delete FPL?` (CLR
   and the knobs drop it and do nothing else, a letter does nothing); the waypoint goes in only after the waypoint type
   page answered; the list's rows settable at run time (`setRows`) for `Delete FPL?` over FPL 0; ACT's row 0, page id
@@ -3099,8 +3100,8 @@ hours), and the flight time is dashed from 100 hours and counts whole calculatio
 
 **No source: the calls of sessions 10 and 11** (design, section 15, the plan and the build). They stay as built until a
 source says otherwise (the view of FPL 0 that the cursor scrolled was one of them until 2026-12-28: the trainer keeps it
-until, with the cursor off, the active leg, the number of the active waypoint, the Direct To or the waypoint alert
-differs from before the cursor came on, #651 and #659; a rule read from its runs): dashes
+until, with the cursor off, the active leg, the number of the active waypoint, the Direct To, the waypoint alert
+or the mode, Leg or OBS, differs from before the cursor came on, #651 and #659; a rule read from its runs): dashes
 beside the active waypoint and after it while the navigation is flagged, and in every row with no leg active (the
 KLN 90B's rule), and `----` for a dashed Dtk; moved waypoints are not detected at the boot (the stored format has no
 position); the scroll and the cursor of a plan page start afresh when the page is shown again; the message order of a

@@ -86,8 +86,9 @@ const INVERTED = ' Inverted?';
  *
  * **`Delete FPL?`** (4-7; design 7.6): CLR with the page's cursor off asks it (`ask`, FplPage.clear), with the cursor on
  * it in row 0; ENT empties the plan and turns the cursor off. CLR, CRSR and the knobs drop it and turn the cursor off;
- * CLR and the knobs do nothing else (a ruling of the plan for 4-7's "any other key"). The cursor leaving it in any other
- * way (D->, NRST, MSG) drops it too.
+ * CLR and the knobs do nothing else (a ruling of the plan for 4-7's "any other key"). D->, ALT, and
+ * OBS where it puts the cursor on the course, drop it and turn the cursor off too (closeEntry), and so do NRST and MSG, as
+ * CRSR does (keepsCursorWhenCovered).
  *
  * A stop that has vanished under the cursor (the plan emptied, the question dropped) counts as the first stop of now,
  * for the look, the outer knob and ENT alike (currentStop).
@@ -220,6 +221,15 @@ export abstract class FplHeader implements MultiStopField {
     private drop(): void {
         this.cursorOff();
         this.question = false;
+    }
+
+    /**
+     * D-> and ALT on the question: it goes, and the page's cursor with it (the trainer, 2026-12-28, for D->; #648). OBS too,
+     * where it then puts the cursor on the course (MainPage.cursorToCourse): not with a course read from the indicator or
+     * without an active waypoint, where the question stays. NRST and MSG turn the cursor off as CRSR does
+     */
+    public closeEntry(): void {
+        this.drop();
     }
 
     /** On the question a knob drops it and does nothing else; on the commands the knobs are the cursor controller's */
@@ -396,23 +406,26 @@ export abstract class FplPage extends FourLinePage {
             header: header(this.fpl, () => this.cursorController.setCursorActive(false)),
             list,
         });
-        this.cursorController = new FplCursorController(this.children);
+        this.cursorController = new FplCursorController(this.children, isActive => this.cursorChanged(isActive));
     }
 
     /** Puts the cursor, which CRSR has just turned on (on the first field's first stop), where the page wants it */
     protected abstract placeCursor(): void;
 
-    /** Gives the list its rows and its view by whether the header asks `Delete FPL?` */
-    private followQuestion(): void {
+    /**
+     * The page's cursor went on or off, by any key and wherever it is: the list keeps its view while it is on (#651). The
+     * header asks `Delete FPL?` as the cursor comes on, and the question goes only with the cursor going off, so the list
+     * gets its rows and its view for the question here, before the header and the list tick
+     */
+    private cursorChanged(isActive: boolean): void {
         const question = this.children.get('header').question;
         const list = this.children.get('list');
         list.setRows(question ? 3 : this.rows);
         list.setDeleteQuestion(question);
+        list.setCursorOn(isActive);
     }
 
     public override cursorPressed(): boolean {
-        //The question may have been dropped since the last display tick, and the cursor coming on keeps the list's view
-        this.followQuestion();
         const wasOn = this.isCursorActive();
         const handled = super.cursorPressed();
         if (!wasOn && this.isCursorActive()) {
@@ -432,8 +445,6 @@ export abstract class FplPage extends FourLinePage {
         }
         const header = this.children.get('header');
         header.ask();
-        //Also here and not only in the tick: the question may be dropped again before the next display tick
-        this.children.get('list').setDeleteQuestion(true);
         this.cursorController.setCursorActive(true);
         //Onto the question also in OBS mode, where the cursor turned on starts on the course (design of session 13, 8.2).
         //Not when it is there already: the cursor leaving the header drops the question
@@ -479,15 +490,6 @@ export abstract class FplPage extends FourLinePage {
                 {this.children.get('list').render()}
             </pre>
         );
-    }
-
-    /**
-     * The list's rows and its view follow the question before the header and the list tick, so that both show it in the
-     * same tick
-     */
-    override tick(blink: boolean): void {
-        super.tick(blink);
-        this.followQuestion();
     }
 }
 
@@ -535,6 +537,17 @@ export class Fpl0Page extends FplPage {
     public override shownWaypoint(): Facility | null {
         const idx = this.shownFplIdx();
         return idx === null ? null : this.fpl.getLegs()[idx].wpt;
+    }
+
+    /**
+     * OBS back to Leg that turns the cursor off sets the view on the active leg anew in any case, also when nothing it
+     * rests on differs (the trainer, 2026-12-28; #651; its reason is not known). A numbered plan was not read and keeps its view
+     */
+    public override obsToLeg(): void {
+        if (this.isCursorActive()) {
+            this.children.get('list').dropKeptView();
+        }
+        super.obsToLeg();
     }
 
     /** The index of the waypoint under the cursor (shownWaypoint), so that the Direct To flies that copy (#493) */
