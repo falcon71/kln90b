@@ -646,6 +646,27 @@ describe('REF page (characterization)', () => {
         `);
     });
 
+    // MSG ends the approval of an ident entered (#694), not that of a reference waypoint, which the unit computed
+    it('keeps the approval of the reference waypoint under the MSG page, and ENT still inserts it (#694)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await enterReference(unit, 'TXK');
+        const before = Screen.read().rows('R');
+        const legs = unit.props.memory.fplPage.flightplans[0].getLegs().length;
+        await unit.panel.msg();
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        for (let presses = 0; mainPage.isMessagePageShown(); presses++) {
+            expect(presses).toBeLessThan(5);
+            await unit.panel.msg();
+        }
+        expect(mainPage.isWaypointConfirmationShown()).toBe(true);
+        expect(Screen.read().rows('R')).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(mainPage.isWaypointConfirmationShown()).toBe(false);
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs().length).toBe(legs + 1);
+        expect(unit.errors).toEqual([]);
+    });
+
     // The left cursor goes off after the approval on FPL 0 as on a numbered plan (figure 5-86 shows that case); #291
     it('turns the left cursor off after the approval on FPL 0 (characterization, #291)', async () => {
         const unit = await bootOnRef('FPL 0');

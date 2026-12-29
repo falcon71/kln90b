@@ -223,9 +223,9 @@ describe('waypoint type page (characterization)', () => {
         expect(fplIdents(unit, 4)).toEqual(['FX1AA']);
     });
 
-    // ALT pushes its page over the flight plan page while the airport loads. The question is not put over it; the approval
-    // still waits on the waypoint page and asks once the plan shows again
-    it('asks nothing over the ALT page pressed while the airport is loading, and asks at the next approval (characterization)', async () => {
+    // ALT pushes its page over the flight plan page while the airport loads. The question is not put over it: ALT ends the
+    // approval (#694), so the plan shows again without the entry, and the waypoint page stays on the right
+    it('asks nothing over the ALT page pressed while the airport is loading, and nothing is inserted afterwards (#694)', async () => {
         const unit = await typeAtEnd('DFAAA');
 
         unit.send(EVT_ENT);
@@ -234,12 +234,14 @@ describe('waypoint type page (characterization)', () => {
         expect(Screen.read().rows('L')[0]).toBe(' ALTITUDE  ');
         unit.send(EVT_ALT); // closes the ALT page
         await vi.advanceTimersByTimeAsync(500);
-        // The blank position 3 under the entry that waits for its approval: figure 4-6 (#646)
-        expect(Screen.read().rows('L')).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:DFAAA  ', '  3:       ', '           ', '           ']);
+        expect(Screen.read().rows('L')).toEqual(['USE? INVRT?', '  1:FX1AA  ', '  2:       ', '           ', '           ', '           ']);
         expect(Screen.read().status().right).toBe('INT'); // the waypoint page of DFAAA
+        expect(Screen.read().rows('R')[0].trim().startsWith('DFAAA')).toBe(true);
+        expect(fplIdents(unit, 4)).toEqual(['FX1AA']);
+        // ENT on the blank position takes the waypoint of the INT page, the alternate entry, and asks as any entry does
+        await unit.panel.ent();
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(500);
-
         expect(Screen.read().rows('L')[1]).toBe('  TYPE WPT ');
         expect(fplIdents(unit, 4)).toEqual(['FX1AA']);
         expect(unit.errors).toEqual([]);

@@ -3435,3 +3435,26 @@ Hidden instances, one run each (high, read from the text buffer). It goes on fro
   with the cursor off, where ENT and CLR do nothing, and it is the APT type's airport.
 - Not read: the third form, USR 3; the bearing line of the L/L form at CLR.
 - Outcome: #692 confirmed. #693 filed for CLR on the forms, #694 for NRST and MSG over the approval.
+
+**2026-12-29, the keys that cover a page of an entry (#694)**
+
+Hidden instances near Wausau, one run each (high, read from the text buffer), the message page without a message.
+- **NRST, MSG, ALT and D-> end the approval of a waypoint and the entry.** After NRST and CLR, MSG twice, ALT three times, or D-> and leaving the Direct To
+  page, the waypoint page shows as a normal page: the page number and the sub-page of the approval (VOR 2; `APT+4`, second sub-page), no reverse video, no
+  `Ent`, no cursor. ENT does nothing there, the inner knob goes on from it, and the outer knob and back shows the same waypoint. So for entries on the
+  Direct To page, on SET 1 and on FPL 1, whose pages do not come back.
+- **On the message page** the inner knob, the outer knob and CRSR act on the waypoint page as on any page; CRSR puts the cursor on its ident. D-> offers the
+  waypoint (`BAE`), as from any waypoint page.
+- **OBS does not end the approval:** with nothing active it shows `No Act` / `Wpt`, and ENT then flies the Direct To, in OBS mode.
+- **The Duplicate Waypoint page goes with its entry at the same four keys** (`BAE` as a VOR and a user waypoint, made for the check): from the Direct To
+  page NAV 1 shows again, from SET 1 that page with its old value and the cursor on the field. With `AUW` active, D-> on it showed a new Direct To page that
+  offered `AUW`, in OBS mode too, with the title `DIRECT TO:`, and ENT kept `AUW` active. With APT 1 of KMSN beneath, the new page
+  offered `KMSN`.
+- **So does the `Used as:` page of the Direct To** (`UG` with KUGN NDB 23 in FPL 0): after NRST and CLR, MSG twice, or ALT three times NAV 1 showed, and D-> showed a
+  new Direct To page. OBS switched the mode and left the page, whose ENT then picked entry 1. CRSR did nothing there. The fly-over question of a flight
+  plan could not be raised (`TRUDO` and `CAPPY` were inserted without it).
+- **The approval of a `Ref` in the R/D form of a new user waypoint** (`BAE` for `ZZB`): the four keys left VOR 1 of `BAE` as a normal page, and the creation was gone.
+- **The creation of a user waypoint gives no clear picture:** its choices came back with the ident `0` while the USR type had no waypoint; with one, NRST and CLR gave
+  the type's waypoint on USR 3 with the cursor on, MSG twice kept the creation of `ZZB`, and the L/L form came back as USR 1 of the type's waypoint after NRST.
+  The runs disagree, so nothing is copied from them.
+- Outcome: #694 confirmed, with ALT and D-> and the `Used as:` page added, and fixed for both units. #696 filed for CRSR on the `Used as:` page.

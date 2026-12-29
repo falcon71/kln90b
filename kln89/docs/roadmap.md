@@ -2415,7 +2415,7 @@ Against the plan and the roadmap's block:
   behavior assertion with them (R3); `If Required Select OBS` comes also before the missed approach's hold, as the
   guide's examples have it 4 NM before the holding point (R4: 5-17 step 10, 5-26 step 17; 5-15's note is about the
   course reversal at the IAF); the use page's keys: CLR, CRSR, NRST and MSG answer nothing and pop it, and D->, OBS and
-  ALT act as over the Duplicate Waypoint page pushed from the Direct To page (R5); the Direct To default that names an
+  ALT act as over the Duplicate Waypoint page pushed from the Direct To page (R5; since #694 both end with the entry); the Direct To default that names an
   approach copy shows its suffix (R6, the trainer); the switch in ACTV before the FAF is #162 (R7); the scale's rise
   past the FAF is #163's rule (R8). A finding of the core at an IAF that is also the FAF would have been pinned and
   filed (R2): there was none, since the core goes from `MKi` straight to the leg `MKf` to `RW01Lm`, as the trainer did
@@ -3066,8 +3066,7 @@ for which no reading exists; no page bar while the Direct To page shows (CRSR th
 off, the trainer record, 2026-12-07); the default
 ident only from a waypoint page of the tree, so that the approval and the creation pages fall back to the active
 waypoint; the approval of the active waypoint draws the arrow and shows the groundspeed in status row 1, as its page
-of the tree does (`WaypointConfirmPage.showsActiveWaypoint`); D-> over an approval page pushes a second Direct To
-page; after OTH 4 deletes the active user waypoint the Direct To keeps flying its position (8b's refusal ends this);
+of the tree does (`WaypointConfirmPage.showsActiveWaypoint`); after OTH 4 deletes the active user waypoint the Direct To keeps flying its position (8b's refusal ends this);
 `Fr` on NAV 1 by the waypoint's own variation, as the bearing line measures it; the ETE `--:--` from 100 hours; the
 bearings of NAV 1 blank-padded below 100 (` 85`), as the waypoint pages'; the look of `FLAG` read from the
 screenshots of the trainer check (the trainer record, session 8a).
@@ -3079,8 +3078,8 @@ message, and none with `No Message` or over a page without a bar; NRST on the me
 NRST menu over the page beneath, ENT does nothing, the pulled inner knob closes it and acts on the page beneath as the
 pushed one does, and CRSR over an approval ends the approval; MSG with the cursor on turns it off first, as NRST does
 (but a flight plan page keeps it under both, the trainer, 2026-12-28, #665, which keeps it on the other pages too, #668);
-MSG drops the NRST menu as it drops the Direct To page, and an approval, a creation or a Duplicate Waypoint page stays
-beneath the message page and comes back after it; a page of the message page counts as read in the display tick that
+MSG drops the NRST menu as it drops the Direct To page, and a creation stays beneath the message page and comes back
+after it (an approval and the Duplicate Waypoint page end, the trainer, 2026-12-29, #694); a page of the message page counts as read in the display tick that
 first shows it, and the `M` goes off in the tick that leaves the page; a message of more than four lines stands alone
 on its page, cut to four rows; the course message compares the raw desired tracks, not the whole degrees shown, the
 power-on disarms it and keeps the last track of a Direct To that survived, so that a Direct To waiting for its fix at
@@ -3366,8 +3365,8 @@ pilot's Direct To in Leg mode (`approachLoaded`, `procedureLoaded` since session
 targeted copy, or a Direct To the load links into the plan (#555), may post by the 5-degree rule, a load before the
 first track with a pilot's Direct To posts at the first fix, and a pilot's own edit that moves a Direct To onto an
 approach copy (#544) arms nothing; the use page's entries without an intermediate fix that has no suffix, `En Route`
-flying the first en route copy of FPL 0, the outer knob stopping at the first entry counter-clockwise, its keys those of R5 (NRST popping it, where the
-Duplicate Waypoint page stays under the menu), no use page for SET 1 (not tried on the trainer), and none for a
+flying the first en route copy of FPL 0, the outer knob stopping at the first entry counter-clockwise, CRSR dropping it (the
+trainer ignores CRSR there, 2026-12-29, #696), no use page for SET 1 (not tried on the trainer), and none for a
 default that names its copy (an ACT page, NAV 4's scan, the active waypoint; the trainer tried FPL 0's row only); the
 fly-over page's title `Used as:`, the program's one string for both pages, where figure 4-6 shows `used as`; a
 five-letter approach ident in the Direct To field keeping its five cells and dropping the suffix; and a blank Direct

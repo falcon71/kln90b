@@ -430,29 +430,20 @@ describe('the NRST menu over a pushed page', () => {
         await unit.ticks();
     }
 
-    it('comes back with CLR to the Duplicate Waypoint page, its cursor on, and the page still answers the entry', async () => {
+    it('ends the entry on the Duplicate Waypoint page: CLR comes back to SET 1 without it (the KLN 89 trainer, 2026-12-29, #694)', async () => {
         const {unit} = await set1Unit(true);
         await openSet1Ident(unit);
         await typeIdent(unit, 'KLO', 0, 16);
         unit.panel.ent();
         await unit.ticks();
-        const duplicates = mainPage(unit).getPage();
-        expect(duplicates).toBeInstanceOf(DuplicateWaypointPage);
-        const rows = pageRows(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
 
         await nrst(unit);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         unit.panel.clr();
         await unit.ticks();
-        expect(mainPage(unit).getPage()).toBe(duplicates);
-        expect(pageRows(unit)).toEqual(rows);
-        //Its CRSR does nothing, so the cursor stays on its first row
-        expect(pageId(unit)).toBe('*CRSR*');
-        expect(await cursorCells(unit)).toEqual(['r1 3-13']);
-
-        unit.panel.ent();
-        await unit.ticks(2);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(unit)[0]).toBe('INIT POS:       ');
         expect(unit.errors).toEqual([]);
     });
 

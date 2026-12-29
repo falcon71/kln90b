@@ -72,6 +72,11 @@ export class DuplicateWaypointPage extends FourLinePage {
         return true;
     }
 
+    /** NRST, MSG, ALT and D-> drop the page, and the field closes with its old value, as at CLR (the trainer, 2026-12-29, #694) */
+    public override endEntry(): void {
+        this.close(null);
+    }
+
     /**
      * CRSR does nothing; the cursor stays on. With the cursor on, MainPage gives the knobs, the pulled inner knob
      * too, to the list, and never pops the page for a knob

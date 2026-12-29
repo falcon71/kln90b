@@ -64,6 +64,11 @@ export abstract class FplPage extends SixLineHalfPage {
         return this.children.get("wptList").getSelectedWaypoint();
     }
 
+    /** Whether the reference waypoint of the REF page waits for its approval (5-21, #291) */
+    public isRefApprovalWaiting(): boolean {
+        return this.children.get("wptList").isRefApprovalWaiting();
+    }
+
     /**
      * 4-5
      */

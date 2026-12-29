@@ -2297,8 +2297,9 @@ cells):
   entry in view. The cursor is on from the start, on entry 1, with the prompt's look and the Ent prompt flashing; the
   outer knob moves one entry and stops at both ends (counter-clockwise a call), the inner knob does nothing; ENT pops
   the page and answers the entry's index, CLR and CRSR pop it and answer null, and so do NRST and MSG, which press CRSR
-  on a page with the cursor on; a page destroyed otherwise (a power-off, a Direct To flown) answers null; D->, OBS and
-  ALT act as over the Duplicate Waypoint page (ruling R5 of session 19a). No page bar and no mode stop.
+  on a page with the cursor on; a page destroyed otherwise (a power-off, a Direct To flown) answers null; D-> and ALT push
+  their page over it, OBS switches the mode (ruling R5 of session 19a). The use page ends with its entry at NRST, MSG, ALT
+  and D-> (`endEntry()`, the trainer, 2026-12-29, #694). No page bar and no mode stop.
 - **`pages/WaypointTypePage.tsx`** (4-3, figure 4-6), over `UsedAsPage`: the waypoint, `Used as:` (the program's title,
   where the figure shows `used as`; a call of the design of session 19a, section 9.2), its number and `1 En Route?`,
   `2 SID/STAR?`; ENT answers (`SID/STAR?` stores the leg with `flyOver`, which the store keeps in its trailer), CLR and
@@ -2851,7 +2852,12 @@ CRSR ends both and makes the page shown the page of the tree, on the same sub-pa
 turns it on there (on APT 7 and APT 8 on the first procedure, with `D Base` / `Expire` while the data base is not
 current; the trainer, 2026-12-29): it builds that page again through the shown view's constructor with the props
 alone, so every class of a view keeps a constructor `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). However the approval ends, the type
-comes back on the page the approval was on (UI 2, #692). The pulled knob does nothing.
+comes back on the page the approval was on (UI 2, #692). NRST, MSG, ALT and D-> end both too, before they act: `MainPage` asks the page shown for
+its `endEntry()`, and the approval leaves the page shown as the page of the tree as CRSR does, but with the cursor off, so
+that it is what shows beneath the page the key opens. The Duplicate Waypoint page and the use page answer `endEntry()` as CLR and go. A Direct
+To page that such a page covered goes with it at each of the keys, so that D-> opens a new one with its default. The approval
+of a `Ref` in the form of a new user waypoint ends the whole creation, as leaving it for a page of the tree does. OBS
+ends none (the trainer, 2026-12-29, #694; `test/render/pages/EntryEndedByKey.test.ts`). The pulled knob does nothing.
 
 **The creation of a user waypoint from an untyped field** (`pages/UserWaypointCreationPage.tsx`; design of session 6,
 section 7) is pushed on the page stack by `MainPage.startUserWaypointCreation` when a `WaypointEditor` with `'creation'`

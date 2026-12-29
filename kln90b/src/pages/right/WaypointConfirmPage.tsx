@@ -122,6 +122,30 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
         return this.parent !== mainPage.getLeftPage();
     }
 
+    /**
+     * True while an entry waits for this approval: its field is on the left page shown or on the right beneath this page. Not
+     * for the question of a deletion (5-20), which has no editor, and not while another page covers the field on the left
+     * (the question of #77)
+     */
+    public endsByKey(): boolean {
+        const props = this.props as WaypointConfirmProps;
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        return props.callingEditor != null && (this.parent === mainPage.getLeftPage() || mainPage.isInRightStack(this.parent));
+    }
+
+    /** True for a field on the right base page, whose entry has nothing on the left */
+    public isForRightBasePage(): boolean {
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        return mainPage.isRightBasePage(this.parent);
+    }
+
+    /** The page shown, for the page of the right tree that takes its place; its waypoint is the type's current one then */
+    public takeShownPage(): WaypointPage<Facility> {
+        const page = this.pageTreeController.currentPage as WaypointPage<Facility>;
+        page.makeCurrent();
+        return page;
+    }
+
     override clear(): boolean {
         if (!this.hasOpenEntry()) {
             return false;

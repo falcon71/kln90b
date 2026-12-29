@@ -406,69 +406,62 @@ describe('the other keys on the use page (ruling R5 of session 19a: the fly-over
         expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
     });
 
-    it('NRST answers nothing and opens the menu; its CLR returns to the Direct To page', async () => {
-        const {unit} = await useUnit();
-        await typedDirectTo(unit, 'UG');
-        unit.panel.nrst();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
-        unit.panel.clr();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        expect(pageRows(unit)[2]).toBe('    _____       ');
-    });
-
-    it('MSG answers nothing: the message page shows, and the second MSG returns to the Direct To page with a blank field', async () => {
+    // The KLN 89 trainer, 2026-12-29 (#694): the page goes with the entry and the Direct To page, as the Duplicate Waypoint page
+    it.each(['nrst', 'msg', 'alt'] as const)('%s ends the entry: the page before the Direct To shows afterwards', async key => {
         const {unit, props} = await useUnit();
         await typedDirectTo(unit, 'UG');
-        unit.panel.msg();
+        expectUsePage(unit);
+        unit.panel[key]();
         await unit.ticks();
-        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(MessagePage);
-        unit.panel.msg();
+        if (key === 'nrst') {
+            expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+            unit.panel.clr();
+        } else if (key === 'msg') {
+            expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(MessagePage);
+            unit.panel.msg();
+        } else {
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
+            unit.panel.alt();
+            unit.panel.alt();
+        }
         await unit.ticks();
         expect(mainPage(unit).getOverlayPage()).toBeNull();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        expect(pageRows(unit)[2]).toBe('    _____       ');
-        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('SET 2 ');
         expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
         expect(unit.errors).toEqual([]);
     });
 
-    it('D->, OBS and ALT act as over the Duplicate Waypoint page: a Direct To page and ALT 1 are pushed over it, OBS keeps its cursor', async () => {
+    it('D-> ends the entry: a new Direct To page, and the page before the first one beneath it (the trainer, 2026-12-29, #694)', async () => {
+        const {unit, props} = await useUnit();
+        props.memory.nav.activeWaypoint.activateFpl0();
+        await unit.ticks(CALC_TICK);
+        await typedDirectTo(unit, 'UG');
+        expectUsePage(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe('    UGh         '); // the active waypoint, not the ident typed
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('SET 2 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('OBS switches the mode, and the page keeps its cursor on entry 1 (the trainer, 2026-12-29)', async () => {
         const {unit, props} = await useUnit();
         await typedDirectTo(unit, 'UG');
         const page = mainPage(unit).getPage();
-        //ALT pushes ALT 1 over the page; ALT twice more returns to it
-        unit.panel.alt();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
-        unit.panel.alt();
-        unit.panel.alt();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBe(page);
-        //OBS switches the mode; the page keeps its cursor on entry 1
         unit.panel.obs();
         await unit.ticks();
         expect(props.modeController.isObsModeActive()).toBe(true);
         expect(mainPage(unit).getPage()).toBe(page);
-        let looks = await flashLooks(unit);
-        expect(looks.lit[1].substring(7)).toBe(CURSOR_LIT);
+        expect((await flashLooks(unit)).lit[1].substring(7)).toBe(CURSOR_LIT);
         unit.panel.obs();
         await unit.ticks();
         expect(props.modeController.isObsModeActive()).toBe(false);
-        //D-> pushes a Direct To page over it; its CLR, CLR returns to the use page, which still waits
-        unit.panel.directTo();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        unit.panel.clr();
-        unit.panel.clr();
-        await unit.ticks();
         expect(mainPage(unit).getPage()).toBe(page);
-        looks = await flashLooks(unit);
-        expect(looks.text.map(row => row.substring(7))).toEqual(UG_PAGE);
-        await chooseAndApprove(unit, 1);
-        expect(active(props)).toEqual({ident: 'UG', fplIdx: 1});
-        expect(unit.errors).toEqual([]);
     });
 
     it('a page destroyed by a power-off answers null', async () => {

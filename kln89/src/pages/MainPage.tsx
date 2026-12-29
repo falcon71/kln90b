@@ -650,11 +650,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu,
      * over a page the menu opened (the SUA, FSS and CTR pages) it gives way to a new menu, so that CLR on that menu returns to the page before the
      * first NRST, over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below is turned
-     * off first as by CRSR, which cancels an entry in progress (coverPage; a flight plan page keeps its cursor); a page
-     * whose CRSR keeps the cursor on (the Duplicate Waypoint page) keeps it. During the start-up pages NRST does nothing:
+     * off first as by CRSR, which cancels an entry in progress (coverPage; a flight plan page keeps its cursor). During the start-up pages NRST does nothing:
      * onOverlayEvent does not take it
      */
     private nearestPressed(page: FourLinePage): boolean {
+        page = this.endEntry(page);
         if (page instanceof NearestMenuPage) {
             this.popPage();
             return true;
@@ -696,6 +696,14 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * D-> does nothing: onOverlayEvent does not take it
      */
     private directToPressed(page: FourLinePage): boolean {
+        const pressedOn = page;
+        page = this.endEntry(page);
+        if (page instanceof DirectToPage && page !== pressedOn) {
+            //The Direct To page of the entry that ended goes too: a new one offers its default, in OBS mode as DIRECT TO:
+            //(the trainer, 2026-12-29, #694)
+            this.popPage(page);
+            page = this.getPage();
+        }
         if (page instanceof DirectToPage) {
             page.toggleActivate();
             return true;
@@ -703,6 +711,16 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.closeOpenEntry(page);
         this.pushPage(new DirectToPage(this.props, this, page));
         return true;
+    }
+
+    /**
+     * NRST, MSG, ALT and D-> end an entry whose approval, Duplicate Waypoint page or use page shows, before they act (the
+     * KLN 89 trainer, 2026-12-29, #694; FourLinePage.endEntry)
+     * @returns the page shown then, on which the key acts
+     */
+    private endEntry(page: FourLinePage): FourLinePage {
+        page.endEntry();
+        return this.getPage();
     }
 
     /**
@@ -815,14 +833,16 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * MSG over a page of the frame (KLN 89 3-17; design of session 8b, sections 7.3 and 7.4): pushes the message page on
      * the overlay stack. A pushed page that MSG drops (closesForMessagePage, by default the pages NRST drops: the pages
      * the NRST menu opened, the Direct To page, the menu itself) is dropped first, so that the second MSG returns to the
-     * page beneath it (the KLN 89 trainer, 2026-12-06, for the Direct To page; a call for the others). Any other pushed
-     * page (an approval, a creation, the Duplicate Waypoint page, the ALT pages) stays beneath the message page. A cursor
+     * page beneath it (the KLN 89 trainer, 2026-12-06, for the Direct To page; a call for the others). An approval, the
+     * Duplicate Waypoint page and the use page end first (endEntry). Any other pushed page (a creation, the ALT pages) stays beneath the
+     * message page. A cursor
      * that is on in the page is turned off first as by CRSR, as NRST does (coverPage; the trainer keeps it on, #668), except on a page that keeps it (keepsCursorWhenCovered: the ALT pages, the trainer,
      * 2026-12-09, A5, and the flight plan pages, the trainer, 2026-12-28, #665, which come back with their cursor on their
      * field).
      * During the start-up pages MSG does nothing: onOverlayEvent does not take it
      */
     public messagePressed(page: FourLinePage): boolean {
+        page = this.endEntry(page);
         if (page.closesForMessagePage()) {
             this.popPage(page);
         } else {
@@ -942,6 +962,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * onOverlayEvent does not take it
      */
     public altPressed(page: FourLinePage): boolean {
+        page = this.endEntry(page);
         if (page instanceof Alt1Page) {
             this.popPage(page);
             this.openAltPage(new Alt2Page(this.props, this));

@@ -480,6 +480,11 @@ class EditableFlightplan {
             .find(c => c instanceof FlightplanListItem && predicate(c)) as FlightplanListItem | undefined;
     }
 
+    /** #291: whether the reference waypoint of the REF page waits for its approval, on whichever row */
+    public isRefApprovalWaiting(): boolean {
+        return this.findRefRow(row => row.isAwaitingRefApproval()) !== undefined;
+    }
+
     /**
      * #291: CLR while the reference waypoint waits for its approval rejects it. The waiting row is not in the plan, so
      * it has no DEL, and the focused row is not necessarily the waiting one.
@@ -803,6 +808,10 @@ export class FlightplanList extends List {
 
     public rejectRefApproval(): boolean {
         return this.editPlan.rejectRefApproval();
+    }
+
+    public isRefApprovalWaiting(): boolean {
+        return this.editPlan.isRefApprovalWaiting();
     }
 
     public load(fpl: Flightplan) {

@@ -27,10 +27,12 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {EnterResult} from "./CursorController";
 import {MessagePage} from "../controls/MessagePage";
 import {DirectToPage} from "./left/DirectToPage";
+import {FplPage} from "./left/FplPage";
 import {Nav1Page} from "./left/Nav1Page";
 import {SixLinePage} from "./FourSegmentPage";
 import {SuperNav1Page} from "./left/SuperNav1Page";
 import {AltPage} from "./left/AltPage";
+import {DuplicateWaypointPage} from "./left/DuplicateWaypointPage";
 import {Nav5Page} from "./left/Nav5Page";
 import {SuperNav5Page} from "./left/SuperNav5Page";
 import {SevenLinePage} from "./OneSegmentPage";
@@ -86,6 +88,10 @@ class PageStack {
      */
     public contains(page: SixLineHalfPage): boolean {
         return this.stack.some(p => p.page === page);
+    }
+
+    public isBasePage(page: SixLineHalfPage): boolean {
+        return this.stack[0].page === page;
     }
 
     /**
@@ -390,6 +396,11 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
      */
     public isInRightStack(page: SixLineHalfPage): boolean {
         return this.rightPageStack.contains(page);
+    }
+
+    /** True if the page is the page of the tree on the right, shown or covered */
+    public isRightBasePage(page: SixLineHalfPage): boolean {
+        return this.rightPageStack.isBasePage(page);
     }
 
     public popRightPage(): SixLineHalfPage {
@@ -723,6 +734,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 if (this.getOverlayPage() instanceof MessagePage) {
                     return this.getOverlayPage()!.msg();
                 } else {
+                    this.endShownEntry();
                     this.pushOverlayPage(new MessagePage(this.props));
                     return true;
                 }
@@ -734,8 +746,11 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 }
                 leftPage = this.getLeftPage();
                 if (leftPage instanceof DirectToPage) {
-                    leftPage.directToPressed();
+                    leftPage.directToPressed(); //The page's own key, also during an approval (5-37)
                 } else {
+                    if (this.endShownEntry() && this.getLeftPage() instanceof DirectToPage) {
+                        this.popLeftPage(); //The page of the entry that ended goes too: a new one offers its default (#694)
+                    }
                     this.pushLeftPage(new DirectToPage(this.props), null);
                 }
                 return true;
@@ -746,6 +761,12 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     this.popOverlayPage();
                 }
                 leftPage = this.getLeftPage();
+                if (this.endShownEntry()) {
+                    if (leftPage instanceof AltPage && this.getLeftPage() !== leftPage) {
+                        return true; //Closed with the entry on NAV 4 beside it
+                    }
+                    leftPage = this.getLeftPage();
+                }
                 if (leftPage instanceof AltPage) {
                     this.popLeftPage();
                 } else {
@@ -765,6 +786,62 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 return true;
         }
         return false;
+    }
+
+    /**
+     * MSG, ALT and D-> end an entry whose approval or Duplicate Waypoint page shows, before they act: the field gets its old
+     * value back, its cursor stays. The waypoint page of an approval stays on the right as a normal page of its type, which
+     * shows the waypoint from now on; the Duplicate Waypoint page goes. The waypoint the Direct To page offers by itself is
+     * no entry, so its approval stays, and D-> on the Direct To page is that page's own key. The approval of a reference
+     * waypoint (5-21) stays too: the unit computed it, and the KLN 89 has no REF page to ask. The guide is silent;
+     * the KLN 89 trainer, 2026-12-29, and the maintainer, 2026-12-29 (#694)
+     * @returns whether there was such an entry
+     */
+    private endShownEntry(): boolean {
+        if (this.getLeftPage() instanceof DuplicateWaypointPage) {
+            this.popLeftPage();
+            this.getLeftPage().getCursorController().dropOpenEntry();
+            return true;
+        }
+        const rightPage = this.getRightPage();
+        if (rightPage instanceof DuplicateWaypointPage) {
+            this.popRightPage();
+            this.getRightPage().getCursorController().dropOpenEntry();
+            return true;
+        }
+        if (!(rightPage instanceof WaypointConfirmPage) || !rightPage.endsByKey()) {
+            return false;
+        }
+        if (this.isApprovalKept()) {
+            return false;
+        }
+        const leftPage = this.getLeftPage();
+        if (leftPage instanceof AltPage) {
+            this.popRightPage();
+            this.popLeftPage(); //The field is on NAV 4 beside it, and the two pages close together
+            if (this.getRightPage() instanceof WaypointConfirmPage) {
+                //ALT leaves only the approvals that stay and the question of a deletion. The one beneath shows again and has
+                //its ENT on the left, so the waypoint page of the entry has no place, and its waypoint is dropped with it
+                return true;
+            }
+        } else if (!rightPage.isForRightBasePage()) {
+            leftPage.getCursorController().dropOpenEntry();
+        }
+        const shown = rightPage.takeShownPage();
+        const subPage = shown.currentPage;
+        while (!this.rightPageStack.isBasePageShown()) {
+            this.popRightPage();
+        }
+        const page = new (shown.constructor as new (props: PageProps) => SixLineHalfPage)(this.props);
+        this.setRightPage(page);
+        page.setCurrentPage(subPage);
+        return true;
+    }
+
+    /** Whether the left page waits for an approval that endShownEntry leaves */
+    private isApprovalKept(): boolean {
+        const leftPage = this.getLeftPage();
+        return (leftPage instanceof DirectToPage && leftPage.isDefaultOffered()) || (leftPage instanceof FplPage && leftPage.isRefApprovalWaiting());
     }
 
     leftPageName(): string {

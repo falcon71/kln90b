@@ -42,9 +42,10 @@ const HIDDEN = 'd-none';
  * - **CLR** pops the page and answers null; **CRSR** does the same, as on the make-room question (FplMakeRoomPage); so
  *   do NRST and MSG, which press CRSR on a page with the cursor on (MainPage). A page destroyed otherwise (a power-off, a
  *   Direct To flown, which closes every pushed page) answers null too, so that no promise is left waiting. D->, OBS and
- *   ALT do what they do over any pushed page without its own rule, as over the Duplicate Waypoint page: D-> pushes a
- *   Direct To page over it, OBS switches the mode and the cursor stays on the entry, ALT pushes ALT 1 over it; the page
- *   stays beneath them and waits.
+ *   ALT do what they do over any pushed page without its own rule: D-> pushes a Direct To page over it, OBS switches the
+ *   mode and the cursor stays on the entry, ALT pushes ALT 1 over it; the page stays beneath them and waits. The use page
+ *   has a rule of its own for NRST, MSG, ALT and D-> (ApproachWaypointUsePage.endEntry); the trainer's data base raises no
+ *   fly-over question, so that one keeps these.
  * - In keyboard mode Enter is ENT and Delete is CLR, as everywhere (KLN89BCore); no other key does anything here.
  */
 export abstract class UsedAsPage extends FourLinePage {
@@ -123,7 +124,7 @@ export abstract class UsedAsPage extends FourLinePage {
     }
 
     /** Answers, then pops the page: the answer first, so that the destroyed page's null comes late */
-    private close(index: number | null): void {
+    protected close(index: number | null): void {
         this.result(index);
         this.mainPage.popPage(this);
     }

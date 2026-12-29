@@ -86,6 +86,8 @@ function viewsOf(facility: Facility, approaches: boolean): readonly View[] {
  *   now as the page of the tree, with the cursor on as CRSR turns it on there: on its ident, on APT 7 and APT 8 on the
  *   first procedure and with their `D Base` / `Expire` (the trainer, 2026-12-29, #691). Both make the waypoint its
  *   type's current one.
+ * - NRST, MSG, ALT and D-> end both as CRSR does, but with the cursor off, before they act: the waypoint page is what
+ *   shows beneath the page they open (endEntry; the trainer, 2026-12-29, #694). OBS leaves the approval as it is.
  * - The pulled inner knob does nothing.
  *
  * However it ends, the type comes back on the page the approval was on, with its own waypoint after ENT and CLR
@@ -246,15 +248,25 @@ export class WaypointConfirmPage extends FourLinePage {
     }
 
     public override cursorPressed(): boolean {
+        const page = this.becomeTreePage();
+        if (page instanceof WaypointPage) {
+            page.cursorPressed();
+        }
+        return true;
+    }
+
+    public override endEntry(): void {
+        this.becomeTreePage();
+    }
+
+    /** Ends the approval and the entry, and the page shown stays as the page of the tree, on its sub-page, the cursor off */
+    private becomeTreePage(): FourLinePage {
         this.end();
         const page = new (this.view.constructor as new (props: PageProps) => FourLinePage)(this.props);
         page.setCurrentPage(this.view.currentPage);
         //Closes this page, and the page it was pushed over
         this.mainPage.setPage(page);
-        if (page instanceof WaypointPage) {
-            page.cursorPressed();
-        }
-        return true;
+        return page;
     }
 
     /** Ends the approval and the entry, and makes the waypoint its type's current one */

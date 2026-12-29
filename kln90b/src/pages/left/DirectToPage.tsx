@@ -73,6 +73,11 @@ export class DirectToPage extends SixLineHalfPage {
         }
     }
 
+    /** True while the page asks for the approval of the waypoint it offers (3-28), with nothing entered */
+    public isDefaultOffered(): boolean {
+        return this.children.get("wpt").isApprovingOwnValue();
+    }
+
     public directToPressed(): void {
         if (!this.props.modeController.isObsModeActive()) {
             return;

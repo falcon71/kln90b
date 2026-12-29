@@ -219,6 +219,14 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
+     * NRST, MSG, ALT or D-> was pressed on the page, before MainPage acts on it: a pushed page of an entry that waits for
+     * the pilot ends the entry and leaves another page in its place, on which the key then acts (the approval of a
+     * waypoint, the Duplicate Waypoint page, the use page of the Direct To; the KLN 89 trainer, 2026-12-29, #694). The default does nothing
+     */
+    public endEntry(): void {
+    }
+
+    /**
      * Whether NRST and MSG drop the page before they open the NRST menu or the message page in its place. NRST: so that
      * CLR on the menu returns to the page before the first NRST (MainPage.nearestPressed). MSG: so that the second MSG
      * returns to the page beneath (MainPage.messagePressed; design of session 8b, section 7.4), through

@@ -406,8 +406,8 @@ and [font.md](font.md) the display's.
       pages per context): for a typed ident through the editor's hook `chooseUse`, after the Duplicate Waypoint page and
       before the approval, whose ENT then flies the chosen copy by its index; for a default from a waypoint page, which
       names no copy, at ENT, flying at once. A fix used once flies the approach's copy without the page; a default that
-      names its copy never asks. CLR on the page returns to the Direct To page with a blank field; CRSR, NRST and MSG
-      answer nothing and pop it; D->, OBS and ALT act as over the Duplicate Waypoint page (ruling R5 of session 19a).
+      names its copy never asks. CLR on the page returns to the Direct To page with a blank field; CRSR
+      answers nothing and pops it; NRST, MSG, ALT and D-> end it with the entry (`endEntry()`, #694), OBS leaves it.
       Every Direct To flown calls `modeController.deactivateApproach()`, which takes
       APR ACTV back to ARM (5-4 step 5, as the KLN 90B's page; ruling R9 of session 18). In OBS mode (`layObsCourse`,
       the KLN 90B's branches) a Direct To lays the course of the direct path at the waypoint (#370, #426), and ACTIVATE

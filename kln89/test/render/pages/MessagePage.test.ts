@@ -5,18 +5,16 @@ import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
-import {SET5_KEY, typeIdent} from '../../harness/identEntry';
+import {SET5_KEY} from '../../harness/identEntry';
 import {CALC_TICK} from '../../harness/nearest';
 import {PageProps} from '../../../src/pages/Page';
+import {Alt1Page} from '../../../src/pages/AltPage';
 import {MessagePage} from '../../../src/pages/MessagePage';
 import {DirectToPage} from '../../../src/pages/DirectToPage';
 import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
 import {Vor1Page} from '../../../src/pages/VorPage';
 import {Cal1Page} from '../../../src/pages/CalTripPage';
-import {Set1Page} from '../../../src/pages/Set1Page';
-import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
-import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
 import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
 import {EVT_SCAN_RIGHT} from '../../../src/HEvents';
 
@@ -424,44 +422,20 @@ describe('MSG over a pushed page (design, section 7.4)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('shows no page bar over the Duplicate Waypoint page, which has none, and the second MSG returns to it', async () => {
+    it('shows no page bar over ALT 1, which has none, and the second MSG returns to it', async () => {
         // A call of the design: the bar kept is the bar of the page beneath, so none where that page has none
         const {unit, props} = await vorUnit();
         await showPage(unit, 'SET', 1);
-        unit.panel.crsr();
+        unit.panel.alt();
         await unit.ticks();
-        await typeIdent(unit, 'KLO', 0, 16);
-        unit.panel.ent();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
         expect(unit.screen.pageBarColumn()).toBeNull();
         post(props, new OneTimeMessage([COURSE]));
         await msg(unit);
         expect(unit.screen.text()).toEqual(COURSE_ROWS);
         expect(unit.screen.pageBarColumn()).toBeNull();
         await msg(unit);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
-        expect(unit.errors).toEqual([]);
-    });
-
-    it('keeps the approval of a waypoint: the second MSG returns to it, and ENT approves', async () => {
-        // A call of the design
-        const {unit} = await vorUnit();
-        await showPage(unit, 'SET', 1);
-        unit.panel.crsr();
-        await unit.ticks();
-        await typeIdent(unit, 'BAE', 0, 16);
-        unit.panel.ent();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
-        await msg(unit);
-        expect(unit.screen.text()).toEqual(NO_MESSAGE);
-        await msg(unit);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
-        unit.panel.ent();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
-        expect(pageRows(unit)[0]).toBe('INIT POS:BAE    ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
         expect(unit.errors).toEqual([]);
     });
 });

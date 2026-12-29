@@ -2038,7 +2038,11 @@ read as V2 whatever `userDataFormat` says.
   page's own `numPages`, then moves to the next or previous class in the group. Going backwards lands on that page's
   *last* sub-page: the tree creates the page and calls its `showLastPage()` (#525). TRI 2, TRI 4 and TRI 6 do not know
   their pages while the search runs, so they remember the request and open the result on its last page.
-- `subPageIndices` remembers the last sub-page per group.
+- `subPageIndices` remembers the page of each group that was viewed last (3-12). On the right a waypoint page shown for
+  approval counts as a view, however the approval ends, and so does the page beneath once it shows again (the KLN 89
+  trainer, 2026-12-29, #692): `MainPage.tellViewedRightPage()` compares the page viewed before every key
+  and tells the right controller (`pageViewed`). A Direct To that puts NAV 1 there in the same key leaves the
+  approval's page as the last one viewed.
 - `createPage(type)` = `new type(this.props)`. **Pages are recreated on every knob step.** Instance state is lost, so
   durable state lives in `props.memory` (`VolatileMemory`: `aptPage`, `vorPage`, `ndbPage`, `intPage`, `supPage`,
   `navPage`, `fplPage`, `dtPage`, `triPage`, ...) or in `userSettings` (the ALT page's ALERT and WARN, #259; what a
@@ -2175,6 +2179,14 @@ read as V2 whatever `userDataFormat` says.
   `DirectToPage.clear` blanks a default or an entry, and on the blank field, with the cursor on, it closes the page
   (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor, but an entry or a question left open there
   is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483).
+- `EVT_MSG`, `EVT_ALT` and `EVT_DCT` first end an entry whose approval or Duplicate Waypoint page shows
+  (`MainPage.endShownEntry()`; the KLN 89 trainer, 2026-12-29, #694): the field gets its old value back and keeps its
+  cursor, the waypoint page becomes the right base page and its waypoint the type's own, and the Duplicate Waypoint page goes.
+  D-> then drops a Direct To page that was beneath and opens a new one. For the waypoint of NAV 4 beside the ALT page both
+  pages close with the approval (one of the three beneath them then shows again in place of the waypoint page), and for
+  the REF of a new user waypoint its creation.
+  Three approvals stay: the one of the waypoint the Direct To page offers by itself, the one of a reference waypoint (5-21),
+  and the question of a deletion (5-20). `EVT_DCT` on the Direct To page ends nothing, it is that page's own key.
 - `EVT_MSG` → push `MessagePage`, or call `MessagePage.msg()` to page through. It pops itself after the last page.
 - `EVT_DCT` → close the MSG page first if it is shown (#335), then push `DirectToPage` left, or `directToPressed()` if
   it is already shown (toggles ACTIVATE in OBS).

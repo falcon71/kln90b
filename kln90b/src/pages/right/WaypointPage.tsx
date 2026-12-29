@@ -227,6 +227,17 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
 
     }
 
+    /**
+     * Makes the waypoint of a page shown for approval the current one of its type, which a new page of the type then shows
+     * (WaypointConfirmPage; #694)
+     */
+    public makeCurrent(): void {
+        const memory = this.getMemory();
+        memory.lastMatch = null;
+        memory.facility = this.facility;
+        memory.ident = this.ident;
+    }
+
     protected abstract getMemory(): WaypointPageState<T>;
 
     /**

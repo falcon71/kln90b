@@ -55,6 +55,8 @@ export class WaypointEditor extends Editor<Facility | null> {
      * @private
      */
     private isAwaitingConfirmation: boolean = false;
+    /** Whether the approval waited for is that of the field's own value (confirmCurrentValue), not of an entry */
+    private approvesOwnValue = false;
     private valueToConfirm: Facility | null = null;
     /**
      * #262: the SUP page that creates the typed ident, from the ENT that brought it up until the waypoint is stored or
@@ -181,14 +183,21 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     /**
+     * True while the approval shown is that of the field's own value, which confirmCurrentValue put up: nothing was entered
+     */
+    public isApprovingOwnValue(): boolean {
+        return this.isAwaitingConfirmation && this.approvesOwnValue;
+    }
+
+    /**
      * Used in the direct to page. This control will immediatly ask for confirmation of the entered value
      */
     public confirmCurrentValue(): Promise<void> {
         if (this.value === null) {
-            return this.confirmValue(null, null);
+            return this.confirmValue(null, null, true);
         } else {
             const editedValue = this.convertFromValue(this.value);
-            return this.confirmValue(editedValue, this.value);
+            return this.confirmValue(editedValue, this.value, true);
         }
 
     }
@@ -430,7 +439,8 @@ export class WaypointEditor extends Editor<Facility | null> {
         return EnterResult.Handled_Move_Focus;
     }
 
-    private async confirmValue(editedValue: Rawvalue | null, value: Facility | null): Promise<void> {
+    private async confirmValue(editedValue: Rawvalue | null, value: Facility | null, isOwnValue: boolean = false): Promise<void> {
+        this.approvesOwnValue = isOwnValue;
         this.isEntered = true; //We still want to steal the cursor
         this.isAwaitingConfirmation = true;
         this.valueToConfirm = value;
