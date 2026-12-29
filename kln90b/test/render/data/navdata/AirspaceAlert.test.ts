@@ -377,6 +377,27 @@ describe('the vertical limits', () => {
         expect(await inside(25000, {minFt: 1000, maxFt: 5000}, {panelXml: noAltitude}))
             .toEqual(['INSIDE SPC USE AIRSPACE R-TEST            REST 1000ft to 5000ft']);
     });
+
+    // The limits show to the nearest 100 ft, as on the KLN 89 (the KLN 89 trainer, 2026-12-29)
+    it.each<[string, AirspaceOptions, string]>([
+        ['both limits below the half', {minFt: 1049, maxFt: 4949}, '1000ft to 4900ft'],
+        ['both limits at the half', {minFt: 1050, maxFt: 4950}, '1100ft to 5000ft'],
+        ['a ceiling alone', {minFt: 3000, minType: BoundaryAltitudeType.AGL, maxFt: 4949}, 'BELOW 4900ft'],
+        ['a floor alone', {minFt: 1050, maxFt: 3000, maxType: BoundaryAltitudeType.AGL}, 'ABOVE 1100ft'],
+        ['a floor just below zero', {minFt: -30, maxFt: 4999}, '0ft to 5000ft'],
+    ])('shows %s to the nearest 100 ft', async (_, limits, line) => {
+        expect(await inside(2000, limits)).toEqual([`INSIDE SPC USE AIRSPACE R-TEST            REST ${line}`]);
+    });
+
+    // The floor of 1060 ft shows as 1100 ft, and the alert still judges 1060 ft, 560 ft with the buffer of 500 ft. A pressure
+    // altitude of 600 ft is an indicated one of 599 ft at 29.92": above 560 ft, but below the 600 ft of the floor shown
+    it.each<[number, boolean]>([
+        [600, true],
+        [500, false],
+    ])('judges the exact floor, not the one shown: at %i ft %s', async (altitudeFt, alerts) => {
+        expect(await inside(altitudeFt, {minFt: 1060, maxFt: 5000}))
+            .toEqual(alerts ? ['INSIDE SPC USE AIRSPACE R-TEST            REST 1100ft to 5000ft'] : []);
+    });
 });
 
 // 3-40: Class B and C (and CTA and TMA, #582, tested below) are stored by their outer boundary as a cylinder, so every
@@ -391,6 +412,16 @@ describe('Class B and C as cylinders (#352)', () => {
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         return sua(unit);
     }
+
+    it('shows the ceiling of a cylinder to the nearest 100 ft', async () => {
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt: 1500,
+            airspaces: [airspace('B-TEST', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 10049})],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE B-TEST            CL B BELOW 10000ft']);
+    });
 
     it('alerts below the floor of a Class B sector and shows only its ceiling (3-40, 3-39, figure 3-126, #352)', async () => {
         expect(await insideOf(BoundaryType.ClassB, 1500)).toEqual(['INSIDE SPC USE AIRSPACE B-TEST            CL B BELOW 10000ft']);

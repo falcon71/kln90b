@@ -1483,7 +1483,9 @@ in `data/navdata/ProcedureTexts.ts`):
   aircraft is inside or above it do not depend on where in the area the aircraft is; its open messages stay meanwhile.
   The message shows the type by the core's texts (`CL B`, `CL C`, `CTA`, `TMA`, `MOA`,
   `REST`, ...) and a TMA or CTA by the words before TMA or CTA (`areaStem`), so that the type does not show twice; the
-  rest of its text, the name's cells and the limits line, is the KLN 90B's own.
+  rest of its text, the name's cells and the limits line, is the KLN 90B's own. The limits line shows each limit to the
+  nearest 100 ft, as the KLN 89's (the KLN 89 trainer, 2026-12-29), because no source of the KLN 90B contradicts it
+  (the maintainer, 2026-12-29); the alert judges the exact limits.
 - AIRSPACE ALERT and INSIDE SPC USE AIRSPACE stay on the MSG page while their condition holds, and reading them does
   not remove them (#412). The warned and the entered areas live on `NavPageState` (`airspaceWarned`,
   `airspaceEntered`), each key mapped to the message posted for it. A power-on ends their messages and clears them

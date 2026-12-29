@@ -29,9 +29,18 @@ export function formatAirspaceName(area: AirspaceArea): string {
 }
 
 /**
+ * A limit as the message shows it, to the nearest 100 ft. The KLN 90B follows the KLN 89 here (the KLN 89 trainer,
+ * 2026-12-29), because no source of its own contradicts it (the maintainer, 2026-12-29). Only the text: the alert judges
+ * the core's exact limits
+ */
+function shownFeet(ft: number): string {
+    return (Math.round(ft / 100) * 100).toString();
+}
+
+/**
  * The limits line of an area, empty when it has none to show: the lower and upper limit in feet, or a cylinder's upper
  * limit alone (#352, figure 3-126; #523: the highest one of its sectors; #582: a TMA or CTA too). A limit above ground is
- * not shown (3-39).
+ * not shown (3-39). Each limit shows to the nearest 100 ft (shownFeet).
  */
 function formatAirspaceLimits(area: AirspaceArea): string {
     let lowLimit: number | null;
@@ -46,11 +55,11 @@ function formatAirspaceLimits(area: AirspaceArea): string {
     }
 
     if (lowLimit !== null && highLimit !== null) {
-        return `${lowLimit.toString()}ft to ${highLimit.toString()}ft`;
+        return `${shownFeet(lowLimit)}ft to ${shownFeet(highLimit)}ft`;
     } else if (lowLimit !== null) {
-        return `ABOVE ${lowLimit.toString()}ft`;
+        return `ABOVE ${shownFeet(lowLimit)}ft`;
     } else if (highLimit !== null) {
-        return `BELOW ${highLimit.toString()}ft`;
+        return `BELOW ${shownFeet(highLimit)}ft`;
     }
     return "";
 }
