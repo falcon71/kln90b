@@ -3,7 +3,7 @@
 Date: 2026-12-29. Branch: `fast-xtk-and-cdi-scale-643`, forked from `kln89`. Both units, almost all of it in `klncore`. Size: a project.
 Status: approved by the maintainer on 2026-12-29.
 
-Marks: **[M]** decided by the maintainer. **[call]** a call of this design that the maintainer agreed to on 2026-12-29. **[new]** a call in section 7 that came later, approved with the design.
+Marks: **[M]** decided by the maintainer. **[call]** a call of this design that the maintainer agreed to on 2026-12-29. **[new]** a call in section 7 that came later.
 Everything else is evidence or follows from it.
 
 ## 1. Intent
@@ -213,7 +213,12 @@ Right is positive here; the LVar stays positive to the left. `V` is the ground s
   It does not wait for the DTK, whose switch keeps its own roll-in. Both ends are judged anew in each calculation, so an edit that takes the turn away takes its bank too. A turn that is not anticipated has none.
 - **On a DME arc** the arc's bank counts for the whole leg. After a turn onto an arc it takes over where the turn's bank goes off **[new]**.
 - **The path** is the one the XTK is measured to, also during the roll-in before a turn. Two exceptions stay from 2026-10-19 **[new]**: in a turn of no size, and more than one radius from the turn's circle, the unit steers on the next leg.
-- **The heading** stays an on/off condition (installation manual 2-69, #143) **[new]**. In the program a heading also carries the drift from one calculation to the next. That was only read, and our track is up to date in every calculation.
+- **The heading** is needed for any command (installation manual 2-69, #143), and it bridges the last second **[M]** (read and flown in some thousand calculations, 2026-12-29). `V·sin(e)` in the formula is not taken from the present track but from the one of the
+  calculation before, turned by what the heading has changed since: `V₁·sin(track₁ − course) + V·sin(heading − heading₁)`, with the index 1 for the calculation before and the present course. Nothing adds up over time, so a constant drift angle cancels, and
+  so does the kind of north. This is probably meant for the delay of a receiver's velocity. It changes the wanted bank by some tenths of a degree at most.
+  Whether the track is more than 90 degrees off the course is judged by the present track; which way to turn then, by this value.
+- **The calculation before** is remembered in every calculation, and without one the present track counts. The program remembers it only while it steers with a heading, so its first calculation after a gap uses old values for a second **[new]**.
+  A heading that jumps, as a gyro that is corrected, gives one calculation with a wrong bank, as in the program; the limiter leaves little of it.
 
 ### 7.3 Ten times a second: the limiter
 A fast task of the KLN 90B, after the core's, moves the command toward the wanted bank and writes the LVar:
