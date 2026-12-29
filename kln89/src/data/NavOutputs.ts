@@ -321,8 +321,9 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * since session 19a
      * @param isSelfTestActive GPS APPROACH MODE is 3 during the self test, both approach lamps on, and FCS LOC ENG off
      * @param writeObs false while an external LEG/OBS switch sets the sim's OBS state
+     * @param chosenScale the step of the CDI scale the mode or the pilot has chosen: FCS LOC ENG is on while it is 0.3
      */
-    public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void {
+    public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean, chosenScale: NauticalMiles): void {
         const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
         const approachLamps = this.interconnect.gps(this.interconnect.approachLamps);
         //Real unit: K:GPS_OBS_ON / K:GPS_OBS_OFF is RS-232 OUT item t GPS discretes, character d: leg, Direct To, OBS, or
@@ -371,10 +372,11 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         rs232.write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, approachActive);
         approachLamps.write('GPS APPROACH MODE', SimVarValueType.Enum, isSelfTestActive ? 3 : approachMode);
         //Real unit: FCS LOC ENG, P892-17, active while the CDI scale is 0.3 NM and already during its change from 1.0
-        //(IM 2-7): approach active, in which the scale falls to 0.3 at the FAF and stays there. A
+        //(IM 2-7). The trainer has it on while 0.3 is the chosen step (2026-12-29): from the first moment of approach active,
+        //also when the pilot chose 0.3 in another mode, and off when the ramp out begins. A
         //pin, not a GPS SimVar, so written whatever Output.WriteGPSSimVars says. 0 during the self test is a call of the
         //design (session 19a, section 6): no source names a self-test value for it
-        this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && mode === NavMode.APR_LEG);
+        this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && chosenScale === 0.3);
     }
 
     public setAnnunTest(_lightOn: boolean): void {

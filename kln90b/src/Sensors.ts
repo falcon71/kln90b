@@ -532,8 +532,9 @@ export class SensorsOut {
      * @param isSelfTestActive For selftest, we set GPS APPROACH MODE to 3, to signal that ARM AND APPR lights should
      * both light up on external annunciators. 3 is not used during normal operation
      * @param writeObs GPS OBS ACTIVE will become readonly when an external mode switch is installed
+     * @param _chosenScale for a unit with an output that tells of the 0.3 NM scale; this one has none
      */
-    public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean) {
+    public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean, _chosenScale: NauticalMiles) {
         const gpsNavData = this.interconnect.gps(this.interconnect.navData);
         const gpsApproachLamps = this.interconnect.gps(this.interconnect.approachLamps);
 

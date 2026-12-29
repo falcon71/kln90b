@@ -145,8 +145,8 @@ export class RecordingNavOutputs implements NavOutputs {
         this.record('setPrevWpt', [wpt]);
     }
 
-    setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void {
-        this.record('setMode', [mode, isSelfTestActive, writeObs]);
+    setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean, chosenScale: NauticalMiles): void {
+        this.record('setMode', [mode, isSelfTestActive, writeObs, chosenScale]);
     }
 
     setAnnunTest(lightOn: boolean): void {

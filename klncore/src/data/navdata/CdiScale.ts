@@ -7,6 +7,9 @@ export type ScaleStep = 5 | 1 | 0.3;
 const POWER_ON_STEP: ScaleStep = 5;
 const APPROACH_ACTIVE_STEP: ScaleStep = 0.3;
 
+/** The steps in the order of the knob to the tighter side; it wraps around (KLN 90B 5-38, KLN 89 4-41) */
+const WHEEL: readonly ScaleStep[] = [5, 1, 0.3];
+
 /** KLN 90B 6-1, 6-3, KLN 89 5-2, 5-3: the scale changes over 30 seconds; the KLN 89 trainer ramps so in either direction */
 const RAMP_TIME: Seconds = 30;
 
@@ -41,7 +44,8 @@ function activeLaw(distToFaf: NauticalMiles | null): NauticalMiles {
  * - **The unit's step** is the widest scale the mode allows, which ModeController sets. When it changes, the scale goes there by itself: in a
  *   ramp of 30 s, or in approach active by a law of the distance to the FAF.
  * - **The chosen step** is the target of the last such change, or what the pilot has set since. A step the pilot set during a change is **held**,
- *   and the change runs on behind it. The trainer's quirk that a reversed ramp jumps is left out (the maintainer, 2026-12-29).
+ *   and the change runs on behind it, until a click to a wider step goes back to it (#660). The trainer's quirk that a reversed ramp jumps is
+ *   left out (the maintainer, 2026-12-29).
  *
  * The state of the scale is part of NavState, which resets it in place at a power-on.
  */
@@ -55,6 +59,15 @@ export class CdiScale {
     private lawScale: NauticalMiles = APPROACH_ACTIVE_STEP;
     private lawHasFaf: boolean = false;
     private lawIsNew: boolean = false;
+    private latchedScale: NauticalMiles = POWER_ON_STEP;
+
+    /**
+     * The value of the scale field, NM: the scale in use, also during a change, as of the last calculation or click (the KLN 89 trainer,
+     * 2026-12-29: once a second)
+     */
+    public get shown(): NauticalMiles {
+        return this.latchedScale;
+    }
 
     /** The scale in use, NM: the chosen step while it is held or settled, else the value of the change now */
     public get inUse(): NauticalMiles {
@@ -155,12 +168,35 @@ export class CdiScale {
     }
 
     /**
-     * Sets a step at once and holds it while a change is under way, for the scale fields of the units with the choices of CdiScaleChoices. The
-     * unit's own rule of the knob, with the way back to the change, is #660
+     * One click of the knob on the scale field (#660), the rule of the KLN 89 trainer's program, 2026-12-29. It moves one position from the
+     * chosen step, or from one position wider while the scale narrows to it by itself, so that the step the change goes to can be set.
+     *
+     * - The chosen step or a tighter one is set at once and held off the change. In the ramp up from 0.3 to 5 a click so gives 1 at once, also
+     *   while the scale in use is still tighter than that.
+     * - A wider one, whichever, goes back to the change where that is by now. Without a change it is set, but never wider than the unit's step.
      */
-    public setStep(step: ScaleStep): void {
-        this.isHeld = !this.settled;
-        this.chosen = step;
+    public click(tighter: boolean): void {
+        const isChanging = !this.settled;
+        let position = WHEEL.indexOf(this.chosen);
+        if (this.inUse > this.chosen) { //Only in a change that narrows: a held or settled scale is the chosen step
+            position--;
+        }
+        const target = WHEEL[(position + (tighter ? 1 : -1) + WHEEL.length) % WHEEL.length];
+        if (target <= this.chosen) {
+            this.chosen = target;
+            this.isHeld = isChanging;
+        } else if (isChanging) {
+            this.chosen = this.unitStep;
+            this.isHeld = false;
+        } else {
+            this.chosen = target < this.unitStep ? target : this.unitStep;
+        }
+        this.latchShown();
+    }
+
+    /** Takes over the scale in use for the scale field, at the end of each calculation */
+    public latchShown(): void {
+        this.latchedScale = this.inUse;
     }
 
     /** A power-up starts at 5 NM (the KLN 89 trainer, 2026-12-29); a NAV flag changes neither the scale nor the chosen step (#159) */
@@ -172,5 +208,6 @@ export class CdiScale {
         this.lawScale = APPROACH_ACTIVE_STEP;
         this.lawHasFaf = false;
         this.lawIsNew = false;
+        this.latchedScale = POWER_ON_STEP;
     }
 }

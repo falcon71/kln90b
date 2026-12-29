@@ -1036,7 +1036,7 @@ export class NavCalculator implements CalcTickable {
         this.sensors.out.setPrevWpt(nav.activeWaypoint.getFromWpt());
         this.sensors.out.setNextWpt(nav.activeWaypoint.getActiveWpt());
 
-        this.sensors.out.setMode(nav.navmode, nav.isSelfTestActive, !this.planeSettings.input.externalSwitches.legObsSwitchInstalled);
+        this.sensors.out.setMode(nav.navmode, nav.isSelfTestActive, !this.planeSettings.input.externalSwitches.legObsSwitchInstalled, nav.cdiScale.chosenStep);
         this.sensors.out.setAnnunTest(nav.isSelfTestActive);
     }
 

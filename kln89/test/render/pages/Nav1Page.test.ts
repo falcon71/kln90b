@@ -207,14 +207,17 @@ describe('NAV 1, line 1 with an approach waypoint active (design of session 18, 
     });
 });
 
-describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; design of session 19a, section 10)', () => {
+// The rules are those of the design of 2026-12-29 (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 5.4 and 5.5; the
+// trainer, 2026-12-29): the field shows the scale in use, and the knob leaves a change and goes back to it (#660). They replace session 19a's
+// list of the scales of a mode, whose field showed the step of a ramp (#160)
+describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; #660)', () => {
     /**
-     * NAV 1 of a unit with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN`, the aircraft `nm` south of KUGN, the FAF UGf active by a
+     * NAV 1 of a unit with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN`, the aircraft `nm` south of `of`, by default KUGN, the FAF UGf active by a
      * Direct To and a calculation tick for the controller, the cursor on line 2 and line 2 on the CDI scale
      */
-    async function scaleUnit(nm: number): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    async function scaleUnit(nm: number, of: 'kugn' | 'ug' = 'kugn'): Promise<{ unit: HeadlessUnit, props: PageProps }> {
         const world = approachWorld();
-        const at = destination(world.kugn, 180, nm);
+        const at = destination(world[of], 180, nm);
         const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: at});
         setFlightplan(props, 0, [world.bae, world.kugn]);
         await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
@@ -225,6 +228,25 @@ describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; design of sess
         unit.panel.clr();
         await unit.ticks();
         expect(page(unit)[1]).toMatch(/^>CDI Scale:/);
+        return {unit, props};
+    }
+
+    /** ACTV `nm` before the FAF, set by the test (the controller keeps it), at rest, and the 5 s to the law over */
+    async function active(nm: number): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await scaleUnit(nm, 'ug');
+        props.memory.nav.navmode = NavMode.APR_LEG;
+        await unit.ticks(7 * CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
+        return {unit, props};
+    }
+
+    /** ACTV with the leg to the MAP active, past the FAF */
+    async function activePastFaf(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await active(1.6);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 3);
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
+        expect([props.memory.nav.xtkScale, props.memory.nav.cdiScale.settled]).toEqual([0.3, true]);
         return {unit, props};
     }
 
@@ -239,42 +261,171 @@ describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; design of sess
         return shown;
     }
 
-    it('armed by the switch beyond 30 NM it keeps 5.0, and once left 5.0 cannot be chosen again (the core\'s selectableScales, #160)', async () => {
+    // Before the design 5.0 was gone once the pilot had left it (#160); the trainer's program allows 5 NM in ARM beyond 30 NM
+    it('armed by the switch beyond 30 NM it keeps 5.0, which the knob can choose again', async () => {
         const {unit, props} = await scaleUnit(40);
         unit.panel.apprArm();
         await unit.ticks(CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
         expect(page(unit)[1]).toBe('>CDI Scale:5.0nm');
         expect(await clicks(unit, [1, 1, 1, -1, -1])).toEqual([
-            '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm',
+            '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:5.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm',
         ]);
         expect(props.memory.nav.xtkScale).toBe(1);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
     });
 
-    it('armed within 30 NM the knob steps only 1.0 and .30 (4-41); 1.0 shows through the ramp (the core\'s shownScale, #160)', async () => {
+    it('armed within 30 NM it shows the ramp to 1.0, a new value once a second', async () => {
         const {unit, props} = await scaleUnit(20);
-        await unit.ticks(5 * CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
-        expect(props.memory.nav.xtkScale).toBeGreaterThan(1); // The precondition: the ramp from 5.0 is under way
-        expect(props.memory.nav.xtkScale).toBeLessThan(5);
-        expect(page(unit)[1]).toBe('>CDI Scale:1.0nm');
-        expect(await clicks(unit, [1, 1, -1, -1])).toEqual([
-            '>CDI Scale:.30nm', '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm',
+        const shown: { line: string, ticks: number }[] = [];
+        for (let i = 0; i < 6 * CALC_TICK; i++) {
+            await unit.ticks();
+            const line = page(unit)[1];
+            if (shown.length > 0 && shown[shown.length - 1].line === line) {
+                shown[shown.length - 1].ticks++;
+            } else {
+                shown.push({line, ticks: 1});
+            }
+        }
+        const from = shown.findIndex(s => s.line === '>CDI Scale:4.7nm');
+        // 2, 3 and 4 s into the ramp of 4 NM in 30 s: 4.73, 4.60, 4.47
+        expect(shown.slice(from, from + 3)).toEqual([
+            {line: '>CDI Scale:4.7nm', ticks: CALC_TICK}, {line: '>CDI Scale:4.6nm', ticks: CALC_TICK}, {line: '>CDI Scale:4.5nm', ticks: CALC_TICK},
         ]);
-        expect(props.memory.nav.xtkScale).toBe(1);
     });
 
-    it('active it shows .30, and the knob keeps .30 (4-41)', async () => {
-        // 20 NM south of KUGN, far more than 2 NM from the FAF: ACTV set by the test holds and nothing ramps
+    // Once a second, whatever moves the scale between two calculations (5.5)
+    it('shows the scale of the last calculation while the scale runs on', async () => {
+        const {unit, props} = await scaleUnit(20);
+        const before = page(unit)[1];
+        for (let i = 0; i < 2 * CALC_TICK && page(unit)[1] === before; i++) {
+            await unit.ticks();
+        }
+        const line = page(unit)[1];
+        expect(line).not.toBe(before); // The precondition: a calculation was made with this drawing
+
+        props.memory.nav.cdiScale.advance(0.9);
+        await unit.ticks();
+
+        expect(page(unit)[1]).toBe(line);
+    });
+
+    it('in the ramp to 1.0 a click clockwise sets 1.0, and one counter-clockwise goes back to the ramp', async () => {
+        const {unit, props} = await scaleUnit(20);
+        for (let i = 0; i < 6 * CALC_TICK && page(unit)[1] !== '>CDI Scale:4.6nm'; i++) {
+            await unit.ticks();
+        }
+        expect(page(unit)[1]).toBe('>CDI Scale:4.6nm'); // 3 s into the ramp
+        expect(await clicks(unit, [1])).toEqual(['>CDI Scale:1.0nm']);
+        await unit.ticks(5 * CALC_TICK);
+        expect(page(unit)[1]).toBe('>CDI Scale:1.0nm');
+        expect(props.memory.nav.xtkScale).toBe(1);
+        expect(await clicks(unit, [-1])).toEqual(['>CDI Scale:3.9nm']); // 8 s into it: 5 - 4 x 8 / 30
+        expect(await clicks(unit, [-1])).toEqual(['>CDI Scale:.30nm']); // The colon stays outside ACTV
+        await unit.ticks(30 * CALC_TICK);
+        expect(await clicks(unit, [1, 1, -1, -1])).toEqual([
+            '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm', '>CDI Scale:1.0nm', // Settled: nothing wider than 1.0 (4-41)
+        ]);
+    });
+
+    it.each([
+        [1.6, '>CDI Scale:.86nm'], // 0.30 + 0.35 x 1.6
+        [1.914, '>CDI Scale:.97nm'], // The trainer's reading of 0.97
+        [2, '>CDI Scale:1.0nm'],
+        [0.01, '>CDI Scale:.30nm'], // 0.3035: not settled yet, so with the colon
+    ])('active %d NM before the FAF it shows the scale of the distance, below 1 with two decimals', async (nm, line) => {
+        const {unit} = await active(nm);
+        expect(page(unit)[1]).toBe(line);
+    });
+
+    // The format changes at 1.0 of the unit shown, taken on two decimals: the design gives one decimal from 1.0 on (5.5)
+    it.each([
+        [0.97, '>CDI Scale:1.8km'], // 1.796 km: 1.0 or not is decided in km, not in NM
+        [0.53, '>CDI Scale:.98km'], // 0.982 km, which one decimal would round to 1.0
+        [0.5385, '>CDI Scale:1.0km'], // 0.997 km, which two decimals round to 1.00
+    ])('in km a scale of %d NM in ACTV reads by its value in km', async (scale, line) => {
+        const {unit, props} = await active((scale - 0.3) / 0.35);
+        expect(props.memory.nav.xtkScale).toBeCloseTo(scale, 4); // The precondition
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(line);
+    });
+
+    it('active before the FAF a click clockwise gives .30 without the colon, and the next click the scale of the distance', async () => {
+        const {unit, props} = await active(1.6);
+        const LAW = '>CDI Scale:.86nm';
+        const HELD = '>CDI Scale .30nm';
+        expect(await clicks(unit, [1])).toEqual([HELD]);
+        await unit.ticks(10 * CALC_TICK);
+        expect(page(unit)[1]).toBe(HELD); // Until the next click
+        expect(props.memory.nav.xtkScale).toBe(0.3);
+        expect(await clicks(unit, [-1, 1, 1, -1])).toEqual([LAW, HELD, LAW, LAW]);
+        expect(props.memory.nav.xtkScale).toBeCloseTo(0.86, 3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('active past the FAF it shows .30 without the colon, and the knob keeps .30 (4-41)', async () => {
+        const {unit, props} = await activePastFaf();
+        const line = '>CDI Scale .30nm';
+        expect(page(unit)[1]).toBe(line);
+        expect(await clicks(unit, [1, 1, -1, -1])).toEqual([line, line, line, line]);
+        expect(props.memory.nav.xtkScale).toBe(0.3);
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('>CDI Scale .56km');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('back in ARM by the switch it shows the ramp to 1.0 from the next calculation on, with the colon', async () => {
         const {unit, props} = await scaleUnit(20);
         props.memory.nav.navmode = NavMode.APR_LEG;
-        props.memory.nav.cdiScale.setStep(0.3);
         await unit.ticks(CALC_TICK);
-        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
-        expect(page(unit)[1]).toBe('>CDI Scale:.30nm');
-        expect(await clicks(unit, [1, 1, -1])).toEqual(['>CDI Scale:.30nm', '>CDI Scale:.30nm', '>CDI Scale:.30nm']);
-        expect(props.memory.nav.xtkScale).toBe(0.3);
+        expect(await clicks(unit, [1])).toEqual(['>CDI Scale .30nm']);
+        unit.panel.apprArm();
+        await unit.ticks(3 * CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(page(unit)[1]).toBe('>CDI Scale:.37nm'); // 0.30 + 0.70 x 3 / 30
+    });
+
+    // The mode changes with a key or a calculation, and the page is drawn with the next display tick
+    it('a click right after a mode change sets nothing wider than the new mode allows', async () => {
+        for (const step of [1, -1]) {
+            const {unit, props} = await scaleUnit(20);
+            const nav = props.memory.nav;
+            unit.panel.apprArm(); // Disarmed: the ramp to 5.0
+            unit.panel.inner(1);
+            await unit.ticks(31 * CALC_TICK);
+            expect([nav.navmode, nav.xtkScale, nav.cdiScale.settled]).toEqual([NavMode.ENR_LEG, 1, true]); // 1.0 chosen en route
+
+            unit.panel.apprArm();
+            unit.panel.inner(step);
+
+            expect(nav.navmode).toBe(NavMode.ARM_LEG);
+            expect(nav.xtkScale).toBe(step === 1 ? 0.3 : 1);
+            await unit.ticks(2 * CALC_TICK);
+            expect(nav.xtkScale).toBe(step === 1 ? 0.3 : 1);
+            expect(unit.errors).toEqual([]);
+        }
+    });
+
+    it('a click between the calculation that activates past the FAF and the next drawing leaves .30', async () => {
+        for (const step of [1, -1]) {
+            const {unit, props} = await scaleUnit(20);
+            const nav = props.memory.nav;
+            await unit.ticks(31 * CALC_TICK);
+            expect(page(unit)[1]).toBe('>CDI Scale:1.0nm');
+            nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 3);
+            nav.navmode = NavMode.APR_LEG;
+            props.modeController.tick();
+
+            unit.panel.inner(step);
+
+            expect(nav.cdiScale.chosenStep).toBe(0.3);
+            await unit.ticks(6 * CALC_TICK);
+            expect([nav.navmode, nav.xtkScale]).toEqual([NavMode.APR_LEG, 0.3]);
+            expect(page(unit)[1]).toBe('>CDI Scale .30nm');
+        }
     });
 });
 

@@ -523,6 +523,7 @@ export class ModeController implements CalcTickable {
         //This tick may have left APR or ARM itself
         this.clearIntegrityStateOfOtherModes();
         this.updateScale();
+        this.navState.cdiScale.latchShown(); //The scale field follows once a second, with the scale of this calculation
     }
 
     /**

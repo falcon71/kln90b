@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {CdiScale} from "../../../../src/data/navdata/CdiScale";
 
-// The rules of the CDI scale (the design of 2026-12-29 for #643, #660, #670, #671 and #702, sections 5.1 to 5.3; the KLN 89 trainer,
+// The rules of the CDI scale (the design of 2026-12-29 for #643, #660, #670, #671 and #702, sections 5.1 to 5.6; the KLN 89 trainer,
 // 2026-12-29, docs/kln89-trainer-record.md). Every expected number is worked out by hand from the rule or was read in the trainer
 
 /** Runs the scale on in the steps of a tenth of a second the trainer moves it in */
@@ -97,7 +97,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
 
     it("stays at 1 chosen en route when the unit arms", () => {
         const scale = new CdiScale();
-        scale.setStep(1);
+        scale.click(true);
 
         scale.setUnitStep(1);
 
@@ -109,7 +109,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
 
     it("stays at 0.3 chosen en route when the unit arms", () => {
         const scale = new CdiScale();
-        scale.setStep(0.3);
+        scale.click(false);
 
         scale.setUnitStep(1);
 
@@ -119,7 +119,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
 
     it("stays at 0.3 chosen in arm when the unit goes en route", () => {
         const scale = armed();
-        scale.setStep(0.3);
+        scale.click(true);
 
         scale.setUnitStep(5);
 
@@ -135,7 +135,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
         const scale = new CdiScale();
         scale.setUnitStep(1);
         run(scale, 10);
-        scale.setStep(0.3);
+        scale.click(false);
         expect(scale.held).toBe(true);
 
         scale.setUnitStep(5);
@@ -155,7 +155,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
         const scale = armed();
         scale.setUnitStep(5);
         run(scale, 10);
-        scale.setStep(1);
+        scale.click(true);
         expect(scale.held).toBe(true);
 
         scale.setUnitStep(1);
@@ -172,7 +172,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
         const scale = new CdiScale();
         scale.setUnitStep(1);
         run(scale, 10);
-        scale.setStep(1);
+        scale.click(true);
         expect(scale.inUse).toBe(1);
         expect(scale.held).toBe(true);
 
@@ -202,7 +202,7 @@ describe("CdiScale: the unit's step changes (5.2)", () => {
         scale.setUnitStep(1);
         run(scale, 10);
 
-        scale.setStep(0.3);
+        scale.click(false);
 
         expect(scale.settled).toBe(false);
         run(scale, 19.9);
@@ -367,7 +367,7 @@ describe("CdiScale: approach active (5.3)", () => {
 
     it("0.3 chosen in arm stays 0.30, held before the law", () => {
         const scale = armed();
-        scale.setStep(0.3);
+        scale.click(true);
         scale.setUnitStep(0.3);
 
         scale.updateLaw(1.5, 119);
@@ -399,6 +399,253 @@ describe("CdiScale: approach active (5.3)", () => {
     });
 });
 
+/** The value of a change in a straight line of 30 s, worked out here and not by the class */
+function ramp(from: number, to: number, seconds: number): number {
+    return from + (to - from) * seconds / 30;
+}
+
+/** Out of approach active at 4 NM, where the law was 0.30 + 0.35 x 4 = 1.7: the ramp down to 1 in arm */
+function outOfActiveAt4Nm(): CdiScale {
+    const scale = activePastFaf();
+    scale.updateLaw(4, 119);
+    scale.setUnitStep(1);
+    return scale;
+}
+
+/** 0.30 in approach active, and the approach deleted: the ramp up to 5 en route */
+function upFrom030To5(): CdiScale {
+    const scale = activePastFaf();
+    scale.setUnitStep(5);
+    return scale;
+}
+
+/** The knob to the tighter (T) or the wider (W) side, click by click with a second between them, and the scale in use after each */
+function clicks(scale: CdiScale, knob: string): number[] {
+    return knob.split(' ').map((side, i) => {
+        if (i > 0) {
+            run(scale, 1);
+        }
+        scale.click(side === 'T');
+        return scale.inUse;
+    });
+}
+
+function expectClicks(scale: CdiScale, knob: string, expected: number[]): void {
+    const inUse = clicks(scale, knob);
+    expect(inUse.map(value => Number(value.toFixed(6)))).toEqual(expected.map(value => Number(value.toFixed(6))));
+}
+
+// 5.4: the trainer's program has one rule for all of them, and most sequences were flown there (2026-12-29, docs/kln89-trainer-data/2026-12-29/
+// report-643-scale.md, section 4 and round three). KLN 90B 5-38, KLN 89 4-41 describe the knob without a running change only
+describe("CdiScale: the knob (5.4, #660)", () => {
+    it("in the ramp from 5 to 1: T sets 1, W goes back to the ramp", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(1);
+        run(scale, 3);
+
+        expectClicks(scale, "T W", [1, ramp(5, 1, 4)]);
+        expect(scale.held).toBe(false);
+    });
+
+    it("in the ramp from 5 to 1: W wraps around to 0.3", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(1);
+        run(scale, 3);
+
+        expectClicks(scale, "W", [0.3]);
+        expect(scale.held).toBe(true);
+    });
+
+    it.each<[string, (t: (seconds: number) => number) => number[]]>([
+        ["T T T T T", at => [1, 0.3, at(2), 1, 0.3]],
+        ["W W W W W", at => [0.3, at(1), 0.3, at(3), 0.3]],
+        ["T W W T", at => [1, at(1), 0.3, at(3)]],
+    ])("in the ramp from 1.7 down to 1, out of approach active at 4 NM: %s", (knob, expected) => {
+        const scale = outOfActiveAt4Nm();
+        run(scale, 4);
+
+        expectClicks(scale, knob, expected(seconds => ramp(1.7, 1, 4 + seconds)));
+    });
+
+    // 1 is set at once although the scale in use is tighter: the unit's behavior
+    it("in the ramp from 0.3 up to 5, at 0.63: T W T W", () => {
+        const scale = upFrom030To5();
+        run(scale, 2.1);
+        expect(scale.inUse).toBeCloseTo(0.629, 3); // Precondition
+
+        expectClicks(scale, "T W T W", [1, ramp(0.3, 5, 3.1), 1, ramp(0.3, 5, 5.1)]);
+    });
+
+    it.each<[string, (t: (seconds: number) => number) => number[]]>([
+        ["T T T T T", at => [1, 0.3, at(2), 1, 0.3]],
+        ["W W W W W", at => [0.3, at(1), 0.3, at(3), 0.3]],
+    ])("in the ramp from 0.3 up to 5, at 2.0: %s", (knob, expected) => {
+        const scale = upFrom030To5();
+        run(scale, 11);
+        expect(scale.inUse).toBeCloseTo(2.023, 3); // Precondition
+
+        expectClicks(scale, knob, expected(seconds => ramp(0.3, 5, 11 + seconds)));
+    });
+
+    it.each<[string, (t: (seconds: number) => number) => number[]]>([
+        ["T T T T", at => [0.3, at(1), 0.3, at(3)]],
+        ["W W T W", at => [at(0), at(1), 0.3, at(3)]],
+    ])("in the ramp from 0.3 up to 1, where 1 cannot be set: %s", (knob, expected) => {
+        const scale = activePastFaf();
+        scale.setUnitStep(1);
+        run(scale, 4);
+
+        expectClicks(scale, knob, expected(seconds => ramp(0.3, 1, 4 + seconds)));
+    });
+
+    it.each<[string, number[]]>([
+        ["T W", [0.3, 0.825]],
+        ["T T", [0.3, 0.825]],
+        ["W", [0.825]],
+    ])("in approach active under the law, 1.5 NM before the FAF: %s", (knob, expected) => {
+        const scale = activePastFaf();
+        scale.updateLaw(1.5, 119);
+
+        expectClicks(scale, knob, expected);
+    });
+
+    // The click after the 0.3 gives the law of now, not the scale the click left
+    it("the law goes on behind the 0.3 of the knob", () => {
+        const scale = activePastFaf();
+        scale.updateLaw(1.5, 119);
+        scale.click(true);
+        scale.updateLaw(1, 119);
+        expect(scale.inUse).toBe(0.3);
+
+        scale.click(false);
+
+        expect(scale.inUse).toBeCloseTo(0.65, 6);
+    });
+
+    // [call] of the design: flown only for a 0.3 chosen in approach active
+    it.each([true, false])("a 0.3 chosen in arm gives way to the law at the first click, tighter: %s", tighter => {
+        const scale = armed();
+        scale.click(true);
+        scale.setUnitStep(0.3);
+        scale.updateLaw(1.5, 119);
+        run(scale, 6);
+        scale.updateLaw(1.5, 119);
+        expect(scale.inUse).toBe(0.3); // Precondition
+
+        scale.click(tighter);
+
+        expect(scale.inUse).toBeCloseTo(0.825, 6);
+    });
+
+    it("in the 5 s line: T sets 0.3, and the next click goes back to the line", () => {
+        const scale = armed();
+        scale.setUnitStep(0.3);
+        scale.updateLaw(0.96, 119); // The line from 1 to 0.578
+        run(scale, 1);
+
+        expectClicks(scale, "T W", [0.3, 1 - (1 - 0.578153) * 2 / 5]);
+    });
+
+    it("in the 5 s line with the FAF sequenced meanwhile: W changes nothing, T sets 0.3, which stays after the line", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(0.3);
+        scale.updateLaw(0.1, 119); // The line from 5 to 0.3
+        run(scale, 2);
+        scale.updateLaw(null, 119);
+
+        expectClicks(scale, "W T", [5 - 4.7 * 2 / 5, 0.3]);
+        run(scale, 5);
+        scale.updateLaw(null, 119);
+        expect(scale.inUse).toBe(0.3);
+    });
+
+    it.each<[string, () => CdiScale, string, number[]]>([
+        ["en route at 5", () => new CdiScale(), "T T T", [1, 0.3, 5]],
+        ["en route at 5", () => new CdiScale(), "W W W", [0.3, 1, 5]],
+        ["in arm at 1", armed, "T T", [0.3, 1]],
+        ["in arm at 1", armed, "W W", [1, 1]],
+        ["in approach active past the FAF", activePastFaf, "T W", [0.3, 0.3]],
+    ])("settled %s: %s %s", (_state, inState, knob, expected) => {
+        const scale = inState();
+        expect(scale.settled).toBe(true); // Precondition
+
+        expectClicks(scale, knob, expected);
+        expect(scale.settled).toBe(true);
+    });
+
+    it("1 held in the ramp from 5 to 1 is settled when the ramp is over", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(1);
+        run(scale, 3);
+        scale.click(true);
+        expect(scale.held).toBe(true);
+
+        run(scale, 30);
+
+        expect(scale.inUse).toBe(1);
+        expect(scale.held).toBe(false);
+        expect(scale.settled).toBe(true);
+    });
+
+    // A click in the second of a mode change: the wheel ends at the new step, whatever the field still shows
+    it.each<[string, () => CdiScale, 1 | 0.3]>([
+        ["1 chosen en route, now arm", () => new CdiScale(), 1],
+        ["1 in arm, now approach active past the FAF", armed, 0.3],
+    ])("never sets a step wider than the unit's: %s", (_state, inState, step) => {
+        for (const knob of ["T", "W", "T T", "W W", "T W", "W T", "T T T", "W W W"]) {
+            const scale = inState();
+            if (scale.inUse === 5) {
+                scale.click(true);
+            }
+            expect(scale.inUse).toBe(1); // Precondition
+            scale.setUnitStep(step);
+            scale.updateLaw(null, 119);
+
+            for (const side of knob.split(' ')) {
+                scale.click(side === 'T');
+                expect(scale.chosenStep, knob).toBeLessThanOrEqual(step);
+                expect(scale.inUse, knob).toBeLessThanOrEqual(1); // The 5 s line of approach active starts at 1
+            }
+        }
+    });
+});
+
+describe("CdiScale: the value of the field (5.5)", () => {
+    it("starts at 5", () => {
+        expect(new CdiScale().shown).toBe(5);
+    });
+
+    it("is the scale in use of the last latchShown", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(1);
+        run(scale, 3);
+        expect(scale.shown).toBe(5);
+
+        scale.latchShown();
+
+        expect(scale.shown).toBeCloseTo(4.6, 6);
+        run(scale, 0.9);
+        expect(scale.shown).toBeCloseTo(4.6, 6);
+    });
+
+    it("follows a click at once, also one that goes back to the ramp or changes nothing", () => {
+        const scale = new CdiScale();
+        scale.setUnitStep(1);
+        run(scale, 3);
+        scale.click(true);
+        expect(scale.shown).toBe(1);
+        run(scale, 1);
+
+        scale.click(false);
+        expect(scale.shown).toBeCloseTo(5 - 4 * 4 / 30, 6);
+
+        const law = activePastFaf();
+        law.updateLaw(1.5, 119);
+        law.click(false);
+        expect(law.shown).toBeCloseTo(0.825, 6);
+    });
+});
+
 describe("CdiScale: a power-on (5.6)", () => {
     it.each<[string, () => CdiScale]>([
         ["during a ramp", () => {
@@ -411,7 +658,7 @@ describe("CdiScale: a power-on (5.6)", () => {
             const scale = new CdiScale();
             scale.setUnitStep(1);
             run(scale, 10);
-            scale.setStep(0.3);
+            scale.click(false);
             return scale;
         }],
         ["before the first law of approach active", () => {
@@ -433,10 +680,12 @@ describe("CdiScale: a power-on (5.6)", () => {
         }],
     ])("is at 5 NM and settled, %s", (_state, inState) => {
         const scale = inState();
+        scale.latchShown();
 
         scale.resetForPowerOn();
 
         expect(scale.inUse).toBe(5);
+        expect(scale.shown).toBe(5);
         expect(scale.settled).toBe(true);
         expect(scale.chosenStep).toBe(5);
         expect(scale.held).toBe(false);

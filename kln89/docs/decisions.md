@@ -147,4 +147,9 @@ before you change what the unit does in an area it names,** and add a decision h
   `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 5): the guide does not say how the scale
   goes back to 1.0 or 5.0. Left out is the trainer's quirk that a ramp turned around jumps, because the new ramp keeps
   the counter of the old one. Approach active still ends when no missed approach point lies ahead, a rule the trainer
-  does not have; the scale then ramps to 1.0 (#671).
+  does not have; the scale then ramps to 1.0 (#671). **So a tighter click in approach active still jumps to 0.30** (#660):
+  that is what the unit does, and the next click brings the scale of the distance back. Beyond 30 NM in approach arm 5.0
+  can be chosen again after the pilot left it (before, #160 ruled it out): the trainer's program allows it there (read,
+  2026-12-29, not flown). The guides' notes (KLN 89 4-41, KLN 90B 5-38) forbid only a scale less sensitive than the one the
+  unit has chosen, and that is 5 NM there. A state of the trainer in which no click does
+  anything, after approach active came back without its 5 s, is taken for a leftover and left out.

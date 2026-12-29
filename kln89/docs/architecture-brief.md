@@ -214,8 +214,9 @@ and [font.md](font.md) the display's.
   valid with neither, by the real unit's band of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last
   of the engine's calls in a calculation), which a DME arc does not have: there it is the engine's TO/FROM;
   `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
-  writes them, `GPS APPROACH MODE` 1 in ARM, 2 in ACTV and 3 during the self test; `L:KLN90B_FcsLocEng` is true in ACTV
-  only, false during the self test (a call) and at every power change. In OBS mode `GPS OBS VALUE` and `GPS WP DESIRED
+  writes them, `GPS APPROACH MODE` 1 in ARM, 2 in ACTV and 3 during the self test; `L:KLN90B_FcsLocEng` is true while
+  0.3 NM is the chosen step of the CDI scale, which ACTV chooses from its first moment and the pilot can choose in any
+  mode, and false during the self test (a call) and at every power change. In OBS mode `GPS OBS VALUE` and `GPS WP DESIRED
   TRACK` carry the OBS course, written at the press and at each click of the course, and the TO/FROM band is taken from
   it (`test/flight/ObsMode.test.ts`). Not written: `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and
   a brightness LVar. The WPT and MSG lamps are written by the status column's display tick (UI, below). **The altitude
@@ -421,9 +422,9 @@ and [font.md](font.md) the display's.
       scale; `To`, `Fr` and the VNAV line: `Vnv Off`, `Vnv Armed`, the countdown `Vnv  9:17` and the advisory altitude
       `Vnv  4500`, from `props.vnav`), DTK and TK and the ETE; the choices live in the volatile memory. The CDI scale
       shows in the unit of SET 8 (`5.0nm`, `1.0nm`, `.30nm`, `9.3km`, `1.9km`, `.56km`), and the inner knob, pushed or
-      pulled, steps it through the core's `selectableScales` (`klncore/src/data/navdata/CdiScaleChoices.ts`) into
-      `memory.nav.cdiScale` (4-40, 4-41), a list the core shortens in ARM and ACTV, where the unit sets the scale and
-      no less sensitive one can be chosen, and shows the scale of a ramp by `shownScale`. Line 3 shows only `TK` in OBS
+      pulled, steps it by the core's `CdiScale.click` (`memory.nav.cdiScale`; 4-40, 4-41), which allows nothing less
+      sensitive than the mode's scale and goes back to a change under way (#660). It shows the scale in use, also of a ramp
+      (`4.6nm`, `.97nm`), by `cdiScale.shown`, and loses its colon at `.30nm` in ACTV. Line 3 shows only `TK` in OBS
       mode (figure 4-120); the DTK flashes while the
       course read from the indicator is more than 10 degrees off it (5-12; `data/DesiredTrack.ts`, which NAV 4's row 3
       shares). `controls/displays/DeviationIndicator.tsx` draws the indicator in eleven cells from glyphs the font tool

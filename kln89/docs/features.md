@@ -58,7 +58,7 @@ one. Bearings are magnetic by the unit's own model, or by the pilot's variation 
 The unit navigates: D-> pushes the Direct To page over any page of the frame, with the waypoint the page shows, else
 the active waypoint, as its default; ENT flies a Direct To from the present position by the KLN 90B's navigation
 engine, which is in the core, cancels it from a blank field, or recenters it. NAV 1's CDI scale is a choice of 5.0,
-1.0 and 0.3 NM in the unit of SET 8. The status column shows the distance to
+1.0 and 0.3 NM in the unit of SET 8, and shows the scale in use while the unit changes it. The status column shows the distance to
 the active waypoint and its ident, or the groundspeed on a page that shows the active waypoint (NAV 1, and a waypoint
 page of it, which marks it with the active arrow); before the waypoint the ident or the arrow flashes as the waypoint
 alert. The unit writes the sim's GPS SimVars, by which an autopilot can fly the Direct To. A Direct To survives a
@@ -98,9 +98,10 @@ trainer: a ramp of 30 s into and out of ARM, and in ACTV a scale that follows th
 unit does not sequence past the missed approach point. The external GPS APR switch arms the approach of FPL 0 at any
 distance, disarms it in ARM and returns ACTV to ARM, and shows `No Apr` / `In Fpl` without an approach; D->, OBS and the
 approach's deletion cancel the modes as the guide says. The aircraft sees ARM and ACTV on the approach lamps and the
-final approach on the FCS LOC ENG output. The unit lists the approach's reminders and the messages of its integrity
+0.3 NM scale, chosen by ACTV or by the pilot, on the FCS LOC ENG output. The unit lists the approach's reminders and the messages of its integrity
 (below), judges OTH 1's `DEGRD` by the alert limit of the mode, and NAV 1's CDI scale follows the mode, which allows no
-less sensitive scale in ARM and ACTV (4-41). While an approach's waypoint is active the navigation takes the
+less sensitive scale in ARM and ACTV (4-41); the knob can set a more sensitive one during a change, and goes back to the
+change (#660). While an approach's waypoint is active the navigation takes the
 approach's own variation (below). **NAV 4 draws the approach** as the trainer does (5-13 to 5-25): the arc solid from
 its entry to its end fix and, where the entry is not the published start, dashed back to that, no line from the missed
 approach point on, a Direct To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down

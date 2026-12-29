@@ -68,7 +68,7 @@ default prefix.
 | `L:KLN90B_Rs232OutputTransmitted` | bool | True while the unit transmits on its RS-232 output |
 | `L:KLN90B_AltAlert` | bool | The altitude alert output (P891-19 ALT ALERT), for a lamp or a Sonalert: true from the first tone of the alert to the end of the last, and while the Self Test page shows. False while the unit is off, and always without `Output.AltitudeAlertEnabled` |
 | `L:KLN90B_AlertVolume` | number | The volume of SET 9, 0 to 99, for the level of the tones (P892-15 and P892-16 ALT ALERT AUDIO) |
-| `L:KLN90B_FcsLocEng` | bool | The FCS LOC ENG output (P892-17, IM 2-7) for a flight control system: true while the approach is active, the CDI scale on its way to 0.3 NM or there. False en route, in approach arm, during the self test and while the unit is off. The KLN 90B has no such LVar |
+| `L:KLN90B_FcsLocEng` | bool | The FCS LOC ENG output (P892-17, IM 2-7) for a flight control system: true while 0.3 NM is the chosen CDI scale. Approach active chooses it from its first moment, the scale still on its way there, and the pilot can choose it in any mode. False with 1.0 or 5.0 NM chosen, so also from the start of the way back out, during the self test and while the unit is off. The KLN 90B has no such LVar |
 
 **The altitude alert's tones** are the sound `kln_short_beep`, which the aircraft must declare in the `AvionicSounds`
 section of its `sound.xml` (the KLN 90B's sound; its `kln_long_beep`, for the KLN 90B's height above airport alert, is
@@ -221,7 +221,8 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 
 The approach modes run by the core's rules: with an approach in FPL 0 the unit arms within 30 NM of its airport and
 activates 2 NM before the final approach fix, so `GPS APPROACH MODE` is 1 or 2 there and `GPS IS APPROACH ACTIVE`
-follows; without one it is 0, and 3 during the self test. `L:KLN90B_FcsLocEng` is true in approach active only.
+follows; without one it is 0, and 3 during the self test. `L:KLN90B_FcsLocEng` is true in approach active, and in
+the other modes while the pilot has chosen the scale of 0.3 NM.
 
 **The GPS APR switch** (`KLN90B_ApprArm_Push`; 5-2, 5-3) is an external switch: en route it arms the approach of FPL 0
 at any distance, the CDI scale changing to 1.0 NM only within 30 NM of the airport; in approach arm it disarms back

@@ -362,7 +362,7 @@ describe('the navigation engine of the KLN 89B', () => {
         directTo(props, HOME, zzsh());
         await unit.ticks(4);
         nav.navmode = NavMode.ENR_OBS;
-        nav.cdiScale.setStep(1);
+        nav.cdiScale.click(true);
         expect(nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('ZZSH');
 
         await powerCycleToFrame(unit, 6 * 60 * 1000);

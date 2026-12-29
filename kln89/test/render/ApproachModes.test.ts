@@ -107,8 +107,8 @@ describe('the GPS APR switch (5-2, 5-3; design of session 19a, section 5)', () =
         const {unit, props, at} = await approachUnit(20);
         await fafActive(unit, props, at);
         props.memory.nav.navmode = NavMode.APR_LEG;
-        props.memory.nav.cdiScale.setStep(0.3);
         await unit.ticks(SECOND);
+        props.memory.nav.cdiScale.click(true); // 0.3
         expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG); // The precondition: ACTV holds with the MAP ahead
         unit.panel.apprArm();
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
@@ -280,7 +280,7 @@ describe('the CDI scale over the start-up (5.6 of the design of 2026-12-29)', ()
         await fafActive(unit, props, at);
         nav.navmode = NavMode.APR_LEG;
         await unit.ticks(10 * SECOND);
-        nav.cdiScale.setStep(0.3); // Held before the law, so that the power-on has all of it to forget
+        nav.cdiScale.click(true); // 0.3, held before the law, so that the power-on has all of it to forget
         expect(nav.cdiScale.held).toBe(true);
 
         unit.panel.power();
@@ -342,6 +342,51 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         await mode(unit, props, NavMode.ARM_LEG);
         expect(written(DEFAULT_LVARS.FCS_LOC_ENG)).toBe(0);
         expect(coreSimEnv().sim.writeCount('GPS APPROACH MODE')).toBe(0);
+    });
+
+    // The design of 2026-12-29, 5.5: the output follows the chosen step, not the mode (flown in the trainer, 2026-12-29; it fits IM 2-7)
+    describe('FCS LOC ENG is on while 0.3 is the chosen step (#660)', () => {
+        const locEng = () => written(DEFAULT_LVARS.FCS_LOC_ENG);
+
+        it('with 0.3 chosen en route, and off at the next click', async () => {
+            const {unit, props} = await approachUnit(40);
+            props.memory.nav.cdiScale.click(true); // 1
+            await unit.ticks(SECOND);
+            expect(locEng()).toBe(0);
+            props.memory.nav.cdiScale.click(true); // 0.3
+            await unit.ticks(SECOND);
+            expect([props.memory.nav.navmode, locEng()]).toEqual([NavMode.ENR_LEG, 1]);
+            props.memory.nav.cdiScale.click(true); // 5
+            await unit.ticks(SECOND);
+            expect(locEng()).toBe(0);
+        });
+
+        it('from the first second of ACTV, the scale still wide, to the first second of the ramp out', async () => {
+            const {unit, props, at} = await approachUnit(20);
+            const nav = props.memory.nav;
+            await fafActive(unit, props, at);
+            await unit.ticks(31 * SECOND);
+            expect([nav.xtkScale, locEng()]).toEqual([1, 0]); // The precondition: settled in ARM
+            await mode(unit, props, NavMode.APR_LEG);
+            expect(nav.xtkScale).toBeGreaterThanOrEqual(1);
+            expect(locEng()).toBe(1);
+
+            nav.cdiScale.click(true);
+            await unit.ticks(SECOND);
+            expect([nav.xtkScale, locEng()]).toEqual([0.3, 1]);
+            unit.panel.apprArm();
+            await unit.ticks(SECOND);
+            expect(nav.xtkScale).toBeLessThan(0.35);
+            expect([nav.navmode, locEng()]).toEqual([NavMode.ARM_LEG, 0]);
+        });
+
+        it('off in the self test, whatever the step', async () => {
+            const {props} = await approachUnit(40);
+            props.outputs.setMode(NavMode.APR_LEG, false, true, 0.3);
+            expect(locEng()).toBe(1); // The precondition
+            props.outputs.setMode(NavMode.APR_LEG, true, true, 0.3);
+            expect(locEng()).toBe(0);
+        });
     });
 
     it('FCS LOC ENG and the lamps start off after a power cycle', async () => {

@@ -888,8 +888,9 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   these changes it ramps to the new mode's 5.0 or 1.0 in 30 s from where it is, also when no MAP lies ahead in ACTV
   (#671). A new step the pilot chose already stays, and so does a tighter one than both, as 0.3 at a disarm. In ACTV the
   scale is 0.30 + 0.35 x the distance to the FAF in NM, which a wider scale reaches in 5 s. The self test sets it to
-  5.0 at once, whatever ran before. NAV 1's scale shows the mode's
-  (`shownScale`), and `GPS APPROACH MODE` and FCS LOC ENG follow the mode (Core 14). The engine asks the variation of
+  5.0 at once, whatever ran before. NAV 1 shows the scale in use (`cdiScale.shown`), and its knob takes the scale off a
+  change and gives it back (`cdiScale.click`, #660; UI 9). `GPS APPROACH MODE` follows the mode, and FCS LOC ENG the
+  chosen step of the scale (Core 14). The engine asks the variation of
   the navigation by `getNavigationMagvar`, the approach's while an approach waypoint is active (Core 11).
   `test/flight/Approach.test.ts` flies the arming, the activation, the missed approach, the cancels and the integrity
   cases.
@@ -963,8 +964,9 @@ lists them for aircraft developers.
   start of the turn off it, and false in OBS mode, in the self test and while flagged. The flights of `DmeArc.test.ts`
   hold TO along the KAUW arc.
 - **FCS LOC ENG** (P892-17, IM 2-7; design of session 19a, section 6): `setMode` writes `L:KLN90B_FcsLocEng` on
-  `fcsLocEng`, true in approach active, in which the scale falls to 0.3 NM at the FAF and stays
-  there; IM 2-7 has the output on already while the scale changes from 1.0 NM. False otherwise and during the self test
+  `fcsLocEng`, true while 0.3 NM is the chosen step of the CDI scale (`chosenScale`, the engine's `cdiScale.chosenStep`;
+  the trainer, 2026-12-29): from the first moment of approach active, also when the pilot chose 0.3 NM in another mode,
+  and off when the ramp out begins; IM 2-7 has the output on already while the scale changes from 1.0 NM. False otherwise and during the self test
   (a call: no source names a test value); a pin, so not through `gps()`. The aircraft-interface document has its row.
 - **The RMI bearing:** `setWpBearing` writes `bearingToActive`, magnetic with the variation of the navigation (the
   aircraft's, or the approach's while an approach waypoint is active), to
@@ -1001,8 +1003,8 @@ lists them for aircraft developers.
   `Navigation.test.ts` (the outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
   and port, the alert lamp in the self test), `AltitudeAlert.test.ts` (the volume LVar, the tones and the alert lamp),
   `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
-  `ApproachModes.test.ts` (the GPS APR switch, `No Apr` / `In Fpl`, `GPS APPROACH MODE` and FCS LOC ENG against the
-  mode, the self test, the null state and `Output.WriteGPSSimVars`), and the flight tests `DirectTo.test.ts` (TO before
+  `ApproachModes.test.ts` (the GPS APR switch, `No Apr` / `In Fpl`, `GPS APPROACH MODE` against the mode and FCS LOC ENG
+  against the chosen scale, the self test, the null state and `Output.WriteGPSSimVars`), and the flight tests `DirectTo.test.ts` (TO before
   the waypoint, the RMI bearing, the WPT lamp, FROM past it), `ObsMode.test.ts` (the outputs and the band in OBS mode)
   and `Approach.test.ts` (the lamps and FCS LOC ENG every second of an approach).
 
@@ -1866,12 +1868,13 @@ the one shown, wrapping; the cursor stays.
   13, the bar on the side to fly toward, by `xtkToActive` and `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with
   the cross track in the unit of SET 8 (`formatFly`: two decimals below 10, one below 100, whole numbers from 100,
   clamped at 9999, the thresholds on the rounded value), and the CDI scale (4-40, 4-41; design of session 13, section
-  9), `CDI Scale:` with `shownScale` of the core's `CdiScaleChoices.ts` in the unit of SET 8 (`5.0nm`, `1.0nm`, `.30nm`,
-  `9.3km`, `1.9km`, `.56km`), whose inner knob, pushed or pulled, steps `memory.nav.cdiScale` through `selectableScales`
-  to the next smaller clockwise, wrapping both ways (`stepScale`; the other two choices take no knob). The list is the
-  mode's, taken at the click: in ARM within 30 NM and in ACTV the core leaves out the scales less sensitive than the
-  mode's (4-41), and the scale shown during a ramp is `shownScale`; no list of the scales the pilot saw is kept (a call
-  of the design of session 19a, section 10; the KLN 90B's #260). Line 3: `DTK` and `TK`, magnetic by `props.magvar` (the
+  9), `CDI Scale:` with the scale in use (`memory.nav.cdiScale.shown`, once a second and at a click) in the unit of SET 8
+  (`5.0nm`, `1.0nm`, `.30nm`, `9.3km`, `1.9km`, `.56km`, and on the way between two steps `4.6nm` or `.97nm`). In ACTV the
+  colon is a blank once the scale has settled at 0.30 or the knob has put it there (`CDI Scale .30nm`; the trainer,
+  2026-12-29). The inner knob, pushed or pulled, calls the core's `CdiScale.click`, clockwise to the tighter side
+  (`clickScale`; the other two choices take no knob): the chosen step or a tighter one is set at once, a wider one goes back
+  to the ramp or the scale of ACTV where that is by then (#660), and without one it is set, but nothing less sensitive than
+  the mode's scale (4-41). Line 3: `DTK` and `TK`, magnetic by `props.magvar` (the
   variation of the navigation, Core 11), blank-padded below 100, TK dashed at GS 0 and with nothing active; in OBS mode
   only `TK` and its value (figure 4-120). The DTK value and its degree sign flash while the course read from the
   indicator is more than 10 degrees off it (5-12; the KLN 90B's `ObsDtkElement`; `data/DesiredTrack.ts`, `shownDtkMag`

@@ -87,7 +87,13 @@ export interface NavOutputs {
 
     setPrevWpt(wpt: Facility | null): void;
 
-    setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void;
+    /**
+     * @param mode
+     * @param isSelfTestActive
+     * @param writeObs false while an external LEG/OBS switch sets the sim's OBS state
+     * @param chosenScale the step of the CDI scale the mode or the pilot has chosen, not the scale in use on its way there
+     */
+    setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean, chosenScale: NauticalMiles): void;
 
     setAnnunTest(lightOn: boolean): void;
 }

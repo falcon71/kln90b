@@ -103,9 +103,9 @@ export function lvarNames(prefix: string) {
         HEADING_INPUT: `L:${prefix}HeadingInput`,
 
         /**
-         * Bool: the FCS LOC ENG output, P892-17, for a flight control system (IM 2-7): true while the approach is active, the
-         * CDI scale then on its way from its value at the activation to 0.3 NM or there. False en route, in approach arm, during
-         * the self test and while the unit is off
+         * Bool: the FCS LOC ENG output, P892-17, for a flight control system (IM 2-7): true while 0.3 NM is the chosen step of the
+         * CDI scale, so in approach active from its first moment, the scale still on its way there, and also when the pilot chose
+         * 0.3 NM in another mode (the trainer, 2026-12-29). False otherwise, during the self test and while the unit is off
          */
         FCS_LOC_ENG: `L:${prefix}FcsLocEng`,
     } as const;

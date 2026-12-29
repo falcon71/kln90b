@@ -454,7 +454,7 @@ describe('MOD 2 CDI scale field with an approach armed 40 NM from the airport (#
 });
 
 // 5-38 note: as on MOD 1 (Mod1Page.test.ts): MOD 2 is in view while the unit arms within 30 NM and ramps to 1 NM; a knob
-// click then leaves 1 or 0.3 NM, and the CDI output stays a number
+// click to the wider side then leaves 1 NM, and the CDI output stays a number
 describe('MOD 2 CDI scale when the unit arms with the page in view', () => {
     /** MOD 2 in view 40 NM north, then the aircraft moves to 25 NM: the unit arms and ramps to 1 NM; the cursor on the scale */
     async function armedWithMod2InView() {
@@ -482,7 +482,33 @@ describe('MOD 2 CDI scale when the unit arms with the page in view', () => {
         await unit.panel.inner('L', 1);
         await vi.advanceTimersByTimeAsync(2000);
 
-        expect([0.3, 1]).toContain(unit.props.memory.navPage.xtkScale);
-        expect(Number.isFinite(unit.env.sim.get('GPS CDI SCALING', 'meters'))).toBe(true);
+        expect(unit.props.memory.navPage.xtkScale).toBe(1);
+        expect(unit.env.sim.get('GPS CDI SCALING', 'meters')).toBeCloseTo(1852, 6);
+    });
+
+    // The design of 2026-12-29, 5.4 and 5.5 (#660), as on MOD 1 (Mod1Page.test.ts)
+    it('shows the scale in use on the ramp to 1 NM, and the knob sets 1.00 and goes back to the ramp', async () => {
+        const w = approachWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.north(40),
+            panelXml: panelXml(APR_ARM_SWITCH),
+            storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false},
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        await unit.panel.selectPage('L', 'MOD 2');
+        await moveAircraft(unit, w.north(25), {groundspeedKt: 120, trackTrue: 180});
+        for (let i = 0; i < 24 && Screen.read().rows('L')[5] !== 'CDI:±4.60NM'; i++) {
+            await vi.advanceTimersByTimeAsync(250);
+        }
+        expect(Screen.read().rows('L')[5]).toBe('CDI:±4.60NM'); // 3 s into the ramp
+
+        await unit.panel.cursor('L');
+        await unit.panel.inner('L', -1);
+        expect(unit.panel.focused('L').text).toBe('1.00');
+        await vi.advanceTimersByTimeAsync(3750); // With the cursor and the click before it 4.25 s, so four calculations
+        await unit.panel.inner('L', 1);
+
+        expect(unit.panel.focused('L').text).toBe('4.07'); // 7 s into it: 5 - 4 x 7 / 30
     });
 });

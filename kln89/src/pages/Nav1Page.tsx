@@ -1,7 +1,7 @@
 import {FSComponent, MagVar, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {NauticalMiles} from "@klncore/data/Units";
-import {selectableScales, shownScale} from "@klncore/data/navdata/CdiScaleChoices";
+import {NavMode} from "@klncore/data/NavState";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
@@ -92,9 +92,10 @@ export function formatFly(value: number | null): string {
  *   `ObsDtkElement.isFlashing`; which cells flash is a call: the value, as on the KLN 90B). The rule is
  *   data/DesiredTrack.ts, which NAV 4's status row 3 shares.
  * - The CDI scale of line 2 (4-41; design of session 13, section 9; the trainer, 2026-12-08, section 10): with the
- *   cursor on it, the inner knob, pushed or pulled (a call for pulled), steps the core's `selectableScales`,
- *   clockwise 5.0, 1.0, `.30` and around, counter-clockwise back, into `memory.nav.cdiScale`; it shows by `shownScale`
- *   in the distance unit of SET 8 (`9.3km`, `1.9km`, `.56km`). On the indicator and on `Fly` the knob does nothing.
+ *   cursor on it, the inner knob, pushed or pulled (a call for pulled), steps it, clockwise 5.0, 1.0, `.30` and around,
+ *   counter-clockwise back, by the rule of the core's `CdiScale.click`, which also goes back to a change under way (#660;
+ *   the trainer, 2026-12-29). It shows the scale in use, once a second and at a click, in the distance unit of SET 8
+ *   (`9.3km`, `1.9km`, `.56km`). On the indicator and on `Fly` the knob does nothing.
  * - During the waypoint alert the arrow in cell 8 flashes, dark on the dark tick; the symbol and the idents stay lit.
  * - Without a fix the engine flags the navigation: the indicator shows FLAG and the values dashes, as with nothing
  *   active, and the alert is off. The ident stays, because the waypoint stays active (a call, the design, section 10).
@@ -122,7 +123,7 @@ export class Nav1Page extends FourLinePage {
         this.children = new UIElementChildren<Nav1Children>({
             line2: new CyclicField([() => this.indicator(), () => this.fly(), () => this.cdiScale()], memory.nav1Line2,
                 index => memory.nav1Line2 = index,
-                (index, step) => index === CDI_SCALE_CHOICE && this.stepScale(step)),
+                (index, step) => index === CDI_SCALE_CHOICE && this.clickScale(step)),
             line4: new CyclicField([() => this.bearingTo(), () => this.radialFrom(), () => this.vnavLine()], memory.nav1Line4,
                 index => memory.nav1Line4 = index),
         });
@@ -220,26 +221,22 @@ export class Nav1Page extends FourLinePage {
     }
 
     /**
-     * Line 2's CDI scale, fifteen cells: the scale shown in the distance unit of SET 8, three cells, `5.0`, `1.0`, `.30`
-     * in NM and `9.3`, `1.9`, `.56` in km (the trainer, 2026-12-08, section 10)
+     * Line 2's CDI scale, fifteen cells: the scale in use in the distance unit of SET 8, three cells, `5.0`, `1.0`, `.30`
+     * in NM and `9.3`, `1.9`, `.56` in km (the trainer, 2026-12-08, section 10), and `4.6` or `.97` during a change. In approach
+     * active the colon is gone once the scale has settled at 0.30 or the knob has put it there: `CDI Scale .30nm` (the
+     * trainer, 2026-12-29). The scale of the distance to the FAF stays above 0.30, also where it reads `.30`
      */
     private cdiScale(): string {
+        const nav = this.props.memory.nav;
+        const scale = nav.cdiScale.shown;
         const unitFormat: UnitFormat = this.props.unitFormat;
-        return `CDI Scale:${formatScale(unitFormat.distance(shownScale(this.props.memory.nav)))}${unitFormat.distanceUnit()}`;
+        const separator = nav.navmode === NavMode.APR_LEG && scale === 0.3 ? ' ' : ':';
+        return `CDI Scale${separator}${formatScale(unitFormat.distance(scale))}${unitFormat.distanceUnit()}`;
     }
 
-    /**
-     * One click of the inner knob on the CDI scale: clockwise to the next smaller of the selectable scales, from the
-     * smallest to the largest, counter-clockwise the other way (the trainer, 2026-12-08, section 10)
-     */
-    private stepScale(step: 1 | -1): boolean {
-        const nav = this.props.memory.nav;
-        const scales = selectableScales(nav); //ascending
-        //The scale shown is always on the list, so the index is never -1: shownScale gives 0.3, 1 or 5, and only the
-        //approach modes shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to [0.3] in APR
-        //(shown as 0.3). The render tests of session 19a hold the shortened lists in ARM and ACTV (Nav1Page.test.ts)
-        const index = scales.indexOf(shownScale(nav));
-        nav.cdiScale.setStep(scales[(index - step + scales.length) % scales.length]);
+    /** One click of the inner knob on the CDI scale: clockwise is the tighter side (the trainer, 2026-12-08, section 10) */
+    private clickScale(step: 1 | -1): boolean {
+        this.props.memory.nav.cdiScale.click(step === 1);
         return true;
     }
 
@@ -314,11 +311,12 @@ export class Nav1Page extends FourLinePage {
 
 /**
  * A CDI scale in three cells: one decimal from 1 on (`5.0`, `9.3`), below 1 two decimals without the leading zero
- * (`.30`, `.56`; the trainer, 2026-12-08, section 10). The threshold is taken on the rounded value
+ * (`.30`, `.56`; the trainer, 2026-12-08, section 10; `.97` on 2026-12-29). The threshold is taken on the value rounded to two
+ * decimals, so that 0.996 reads 1.0
  * @param value the scale in the unit of SET 8
  */
 function formatScale(value: number): string {
-    if (Math.round(value * 10) / 10 >= 1) {
+    if (Math.round(value * 100) >= 100) {
         return value.toFixed(1).padStart(3, ' ');
     }
     return `.${String(Math.round(value * 100)).padStart(2, '0')}`;

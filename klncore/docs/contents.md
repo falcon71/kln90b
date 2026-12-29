@@ -162,10 +162,10 @@ support, to see what already exists,** and add a line when something moves in.
   `getMagvarForLeg(leg, prev)`, the variation of a plan row's DTK, which `flightplanColumn` asks with the row's leg and
   the leg before, returns `getMagvarForCoordinates(prev.wpt)`. `MagvarCoverage.ts` has the latitudes where
   the model is valid. `CdiScale.ts` has the CDI scale with its rules and its state: the ramps between the
-  steps of the modes and the law of approach active (the KLN 89 trainer, 2026-12-29); `ModeController` sets the step of
-  the mode, and `NavState` holds the object and resets it. `CdiScaleChoices.ts` has the scales the pilot can select in a
-  mode (`selectableScales`) and the scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's
-  `CdiScaleField` and the KLN 89's NAV 1 use. `NearestUtils.ts` has the nearest searches of the KLN
+  steps of the modes, the law of approach active, the knob (`click`) and the value of the scale field (`shown`; KLN 90B
+  5-38, KLN 89 4-41; the KLN 89 trainer, 2026-12-29); `ModeController` sets the step of the mode and latches the shown
+  value, `NavState` holds the object and resets it, and the KLN 90B's `CdiScaleField` and the KLN 89's NAV 1 draw it and
+  pass on the clicks. `NearestUtils.ts` has the nearest searches of the KLN
   90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped, its sectors joined by a
   `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts` (point in airspace,
   crossings, distance, the nearest border point, and `rings`, a boundary's closed rings with its arcs cut into chords,

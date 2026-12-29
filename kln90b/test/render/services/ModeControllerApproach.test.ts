@@ -203,7 +203,7 @@ describe('GPS APR switch while armed', () => {
     it('keeps +-0.3 chosen in ARM on the press', async () => {
         const {unit} = await approachLoaded(20);
         expect(await scaleAfter(unit, 31)).toBe(1);
-        nav(unit).cdiScale.setStep(0.3);
+        nav(unit).cdiScale.click(true); // One step tighter
 
         unit.send('KLN90B_ApprArm_Push');
 

@@ -251,7 +251,6 @@ describe('Bad Satellite Geometry / And RAIM Not Available (KLN 89 B-2; the train
         const {unit, props, at} = await approachUnit(180, 20);
         await activate(unit, props, at, FAF_IDX);
         props.memory.nav.navmode = NavMode.APR_LEG;
-        props.memory.nav.cdiScale.setStep(0.3);
         await unit.ticks(SECOND);
         expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
         return {unit, props};
@@ -287,7 +286,6 @@ describe('Press GPS APR for NAV (KLN 89 B-5, 5-29; the trainer program\'s text)'
         const {unit, props, at} = await approachUnit(180, 20);
         await activate(unit, props, at, FAF_IDX);
         props.memory.nav.navmode = NavMode.APR_LEG;
-        props.memory.nav.cdiScale.setStep(0.3);
         await unit.ticks(SECOND);
         expect(listed(props)).toEqual([SET_BARO]);
 

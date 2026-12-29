@@ -1237,6 +1237,11 @@ sim.
     - In APR it is 0.30 + 0.35 x the direct distance to the active FAF, at most 5, and 0.30 without one (`updateLaw`, in
       every calculation). At the activation a wider scale goes to that law in a straight line in 5 s.
     - The changes move on once a calculation (`advance`), also behind a step the pilot has set meanwhile and holds.
+    - The knob on the scale field (`click`, #660) sets the chosen step or a tighter one at once. A click to a wider one goes
+      back to the change under way, and without a change sets it, but nothing wider than the mode allows. So in ARM beyond
+      30 NM the pilot can choose 5 again after leaving it: the KLN 89 trainer's program allows it (read, 2026-12-29, not
+      flown), and the note of 5-38 forbids only a scale less sensitive than the one the unit has chosen, which is 5 there.
+    - The field shows `cdiScale.shown`: the scale in use, latched at the end of `tick` and at a click.
 - Auto-arm happens within 30 NM of the approach airport (the `parentFacility` of the first APP leg). A press while armed
   disarms: the first APP leg is kept in `navPage.approachDisarmedLeg`, and the auto-arm skips that approach until the next press,
   or until the legs are another object (the approach was removed, replaced or loaded again). A power-up clears it.
@@ -2357,10 +2362,10 @@ read as V2 whatever `userDataFormat` says.
     - `SelectField.displayOverride` is a text shown in place of the value (dashes, or a digit the value set does not
       hold) until it is cleared. A fieldset whose value does not fit shows dashes through it, holds no value (null) and
       edits from zero, so the dashes never leak a value from behind them (#257).
-    - `CdiScaleField` is the CDI scale of MOD 1 and MOD 2: a `SelectField` over the scales the current mode allows (5-38,
-      6-1; `selectableScales` and `shownScale` of the core's `CdiScaleChoices.ts`) that shows the step the scale is at,
-      and the lower one on the way between two. The choices are rebuilt at every display tick, and a click
-      sets the scale from the list that was on the screen.
+    - `CdiScaleField` is the CDI scale of MOD 1 and MOD 2 (5-38), a `Field` of its own with the look of a `SelectField`: it
+      has no list of values, because it shows the scale in use (`navPage.cdiScale.shown`), also on the way between two
+      steps. The knob calls `CdiScale.click`, clockwise to the wider side, which goes by the mode of the moment and not by
+      what the field shows (#260, #660).
     - `*Fieldset` classes (`AltitudeFieldset`, `BaroFieldset`, `BearingFieldset`, `FpmFieldset`, `FuelFieldset`,
       `SpeedFieldset`, `TempFieldset`, `TimeFieldset`, `VolumeFieldset`, `VnavFieldsets`) are plain `UiElement`s with
       one `SelectField` per digit, so each digit is its own cursor stop. They offer `setValue`/`setReadonly`.

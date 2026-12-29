@@ -111,6 +111,57 @@ describe('ModeController sets the step of the CDI scale', () => {
         expect(nav.state.navmode).toBe(NavMode.ARM_LEG);
     });
 
+    // 5.5: the scale field follows once a second, as the KLN 89 trainer's
+    it('the field shows the scale of each calculation, the law of that calculation too, and follows a key only with the next one', () => {
+        const nav = nearApproach(6);
+        const from = pointFrom(APT, 0, 10);
+        nav.state.activeWaypoint.directToFlightplanIndex(intersection('START', from.lat, from.lon), 0);
+        nav.state.navmode = NavMode.APR_LEG;
+        ticks(nav, 7);
+        expect(nav.state.cdiScale.shown).toBeCloseTo(0.65, 3); // 0.30 + 0.35 x 1 NM
+
+        const nearer = pointFrom(APT, 0, 5.5);
+        nav.move(nearer.lat, nearer.lon);
+        ticks(nav, 1);
+        expect(nav.state.cdiScale.shown).toBeCloseTo(0.475, 3);
+
+        nav.move(from.lat, from.lon); // 5 NM before the FAF, so that approach active does not come back
+        nav.modeController.armApproachPressed();
+        nav.state.cdiScale.advance(0.5);
+        expect(nav.state.cdiScale.shown).toBeCloseTo(0.475, 3);
+        ticks(nav, 1);
+        expect(nav.state.cdiScale.shown).toBe(nav.state.xtkScale);
+        expect(nav.state.cdiScale.shown).toBeCloseTo(0.475 + 0.525 * 1.5 / 30, 3);
+    });
+
+    it('the field shows 5 NM in the self-test, also after a click', () => {
+        const nav = nearApproach(20);
+        ticks(nav, 11);
+        nav.state.isSelfTestActive = true;
+        ticks(nav, 1);
+        expect(nav.state.cdiScale.shown).toBe(5);
+        nav.state.cdiScale.click(true);
+
+        ticks(nav, 1);
+
+        expect(nav.state.cdiScale.shown).toBe(5);
+    });
+
+    // KLN 89 installation manual 2-7: a flight control system asks for the 0.3 NM scale, from the first moment of the change to it
+    it('the chosen step goes to the outputs with the mode', () => {
+        const nav = nearApproach(6);
+        const from = pointFrom(APT, 0, 10);
+        nav.state.activeWaypoint.directToFlightplanIndex(intersection('START', from.lat, from.lon), 0);
+        ticks(nav, 1);
+        expect(nav.outputs.lastArgs('setMode')).toEqual([NavMode.ARM_LEG, false, true, 1]);
+        expect(nav.state.xtkScale).toBe(5); // Precondition: the scale in use is not the step
+
+        nav.state.navmode = NavMode.APR_LEG;
+        ticks(nav, 1);
+
+        expect(nav.outputs.lastArgs('setMode')).toEqual([NavMode.APR_LEG, false, true, 0.3]);
+    });
+
     it('with the key, before the next calculation', () => {
         const nav = nearApproach(20);
 
