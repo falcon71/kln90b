@@ -1409,7 +1409,11 @@ groups, the page types in the order of the bezel (`PAGE_TYPES` in `src/Screen.ts
 `movePage` steps the outer knob through the groups and wraps between OTH and APT (3-12); `moveSubpage` steps the inner
 knob through the pages of a group, and through the screens of a page of several screens, and wraps inside the group;
 in a group of one slot (ACT) it wraps the screens of that page instead.
-Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. **The knobs
+Each group remembers the page of it that was viewed last (3-12) until the power-off, when `MainPage` and its controller
+go. A pushed page that shows a type's pages counts as a view of them, however it ends: `MainPage.pageViewed()` tells the
+controller the shown page's `viewedPage()` when a page is pushed, when such a page turns to another one, and when a pop
+leaves a page on top, also one that NRST covers again at once. A page beneath that a Direct To replaces does not count
+(the trainer, 2026-12-29, #692; `test/render/pages/LastViewedPage.test.ts`). **The knobs
 pass over no page,** also not over NAV 4 while its map is empty (UI 9, #626). A slot (`PageSlot`, a page class) is
 found by the page's `slotClass()`, its own class unless it says otherwise: the slot that is that class or a class it
 extends. So every slot is a class of its own, and a page outside the tree that stands in for a slot names the slot's
@@ -2846,7 +2850,8 @@ knob ends the approval and the entry and shows the next page type counted from t
 CRSR ends both and makes the page shown the page of the tree, on the same sub-page, with the cursor on as CRSR
 turns it on there (on APT 7 and APT 8 on the first procedure, with `D Base` / `Expire` while the data base is not
 current; the trainer, 2026-12-29): it builds that page again through the shown view's constructor with the props
-alone, so every class of a view keeps a constructor `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). The pulled knob does nothing.
+alone, so every class of a view keeps a constructor `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). However the approval ends, the type
+comes back on the page the approval was on (UI 2, #692). The pulled knob does nothing.
 
 **The creation of a user waypoint from an untyped field** (`pages/UserWaypointCreationPage.tsx`; design of session 6,
 section 7) is pushed on the page stack by `MainPage.startUserWaypointCreation` when a `WaypointEditor` with `'creation'`
@@ -2860,6 +2865,8 @@ pops itself and the editor goes on to the approval with that waypoint. The page 
 under USR, and the cursor and the children are the view's, so MainPage gives the knobs to the view while the cursor is
 on. CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
 (never USR 0) and the outer knob closes the entry and shows the next type counted from USR (`slotClass()` `Usr1Page`).
+The forms count as views of their USR pages, the choices of USR 0 do not (`viewedPage()`; UI 2, #692; read for USR 1 and
+USR 2, USR 3 by the same rule).
 A typed ident a user waypoint already has goes to that waypoint's approval (a call).
 
 **The Duplicate Waypoint pages** (3-15, 3-16) share the list `controls/DuplicateList.tsx`, a `Field` that is always

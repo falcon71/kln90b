@@ -96,6 +96,14 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         this.view.setModeField(field);
     }
 
+    /**
+     * The USR page of the form shown, on which the type comes back; none for the choices of USR 0 (the trainer, 2026-12-29,
+     * #692; USR 3 by the same rule, not read)
+     */
+    public override viewedPage(): FourLinePage | null {
+        return this.view instanceof Usr0Page ? null : this.view;
+    }
+
     /** The tree's slot of the USR type, from which the outer knob counts */
     public override slotClass(): new (props: PageProps) => FourLinePage {
         return Usr1Page;
@@ -123,6 +131,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         this.view = page;
         old.destroy();
         this.rerender = true;
+        this.mainPage.pageViewed();
     }
 
     /** The waypoint goes to the field for its approval */

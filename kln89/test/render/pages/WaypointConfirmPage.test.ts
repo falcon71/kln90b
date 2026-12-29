@@ -120,8 +120,8 @@ describe('the approval of a waypoint', () => {
         expect(pageId(unit)).toBe('SET 1 ');
         unit.panel.outer(-8); // SET to VOR
         await unit.ticks();
-        expect(pageRows(unit)[0]).toBe(' KLO            ');
-        expect(pageId(unit)).toBe('VOR 2 ');
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        expect(pageId(unit)).toBe('VOR 1 '); // the approval's page, the one viewed last (#692)
         expect(unit.errors).toEqual([]);
     });
 
@@ -178,23 +178,12 @@ describe('the approval of a waypoint', () => {
         expect(unit.storage()[LAST_VOR]).toBe(icaoV2(testFacility('BAE', 'V')));
         unit.panel.outer(-1);
         await unit.ticks();
-        expect(pageId(unit)).toBe('VOR 2 ');
-        expect(pageRows(unit)[0]).toBe(' BAE            ');
+        expect(pageId(unit)).toBe('VOR 1 '); // the page viewed last (#692)
+        expect(pageRows(unit)).toEqual(BAE_VOR1);
         //SET 1 forgot the entry
         await showPage(unit, 'SET', 1);
         expect(pageRows(unit)[0]).toBe('INIT POS:       ');
         expect(unit.errors).toEqual([]);
-    });
-
-    //The KLN 89 trainer, 2026-12-29: however the approval ends. The tests around it pin the VOR 2 of today
-    it.fails('leaves the type on the page the approval was on, not on the one it was left on before (#692)', async () => {
-        const {unit} = await set1Unit();
-        await enterIdent(unit, 'BAE');
-        unit.panel.outer(1);
-        await unit.ticks();
-        unit.panel.outer(-1);
-        await unit.ticks();
-        expect(pageId(unit)).toBe('VOR 1 ');
     });
 
     it('counts the outer knob counter-clockwise from the approval\'s type too', async () => {
@@ -346,7 +335,7 @@ describe('the approval of a waypoint', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('leaves the type\'s own page alone at CLR and at ENT after the inner knob', async () => {
+    it('leaves the type\'s own waypoint alone at CLR and at ENT after the inner knob', async () => {
         const klo = icaoV2(testFacility('KLO', 'V'));
         for (const exit of ['CLR', 'ENT']) {
             const {unit} = await set1Unit();
@@ -364,8 +353,9 @@ describe('the approval of a waypoint', () => {
             unit.panel.crsr();
             unit.panel.outer(-8); // SET to VOR
             await unit.ticks();
-            expect(pageId(unit)).toBe('VOR 2 ');
-            expect(pageRows(unit)[0]).toBe(' KLO            ');
+            //The page the approval was on, the one viewed last (#692)
+            expect(pageId(unit)).toBe(exit === 'CLR' ? 'VOR 1 ' : 'VOR 2 ');
+            expect(pageRows(unit)[0]).toBe(exit === 'CLR' ? ' KLO     114.85 ' : ' KLO            ');
         }
     });
 });

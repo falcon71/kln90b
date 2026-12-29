@@ -188,6 +188,15 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
+     * The page of a type that is viewed while this page shows, on which the type then comes back (3-12;
+     * MainPage.pageViewed): this page by default. A pushed page that shows the pages of a type answers the one it shows
+     * (the approval of a waypoint, the creation of a user waypoint), or null while none counts
+     */
+    public viewedPage(): FourLinePage | null {
+        return this;
+    }
+
+    /**
      * The page the page tree shows when it selects this page: this page by default. A page whose state asks for another
      * page at once returns that one, built over the same state, and is not shown (Usr1Page to Usr3Page return USR 0 when
      * the type has no user waypoint), so that no display tick shows it first

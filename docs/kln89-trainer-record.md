@@ -3415,3 +3415,23 @@ either, BAE for the VOR pages. The waypoint was typed on the Direct To page; the
   their first sub-page.
 - Not read: the outer knob from a USR page; ENT and CLR for the page number of another type than VOR.
 - Outcome: #691 confirmed. #692 filed for the page number.
+
+**2026-12-29, the page a type comes back on: the page viewed last (#692)**
+
+Hidden instances, one run each (high, read from the text buffer). It goes on from the block above; the types were called up again with the outer knob.
+- **An airport after ENT and after CLR:** the approval of KMSN turned to `APT+5`, second sub-page; the APT type came back on `APT+5`, first sub-page,
+  with its own airport.
+- **The page beneath counts again once it shows again:** a Direct To over APT 4 of KAUW, the approval of KMSN on APT 1, CLR twice: APT 4 showed, the
+  inner knob went on to APT 5, and in another run the outer knob and back came to APT 4. INT 2 with an intersection approved for its `Ref`: INT 2
+  again, also after the outer knob and back.
+- **It counts as soon as the page over it is dropped:** the same Direct To, CLR, and NRST from the Direct To page, ENT on `VOR?`: the APT type came back on
+  APT 4 of KAUW, although APT 4 had not shown again.
+- **A page beneath that a Direct To replaces does not count:** the same Direct To with ENT went to NAV 1, and the APT type came back on APT 1.
+- **The creation of a user waypoint,** USR left on USR 3: with only the choices (`USR 0`) shown, USR 3 again, after CLR and after the outer knob; after
+  the L/L form USR 1 (CLR), after the R/D form USR 2 (CLR, and the outer knob). An approval on USR 1 and the outer knob: USR 1.
+- By-catch: CLR on the L/L and the R/D form without an open entry ends the creation and goes back to the Direct To page (6 of 6 runs); with one it drops
+  the entry first. On the USR type's own form for the ident `0` it does nothing (2 of 2).
+- By-catch: NRST and MSG over an approval end it and the entry. After NRST and CLR, NRST twice, or MSG twice, APT 1 of the airport shows as a normal page
+  with the cursor off, where ENT and CLR do nothing, and it is the APT type's airport.
+- Not read: the third form, USR 3; the bearing line of the L/L form at CLR.
+- Outcome: #692 confirmed. #693 filed for CLR on the forms, #694 for NRST and MSG over the approval.

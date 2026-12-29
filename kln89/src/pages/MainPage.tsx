@@ -279,6 +279,20 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         page.setModeField(this.modeField);
         this.pageStack.push(page);
         this.rerenderPage = true;
+        this.pageViewed();
+    }
+
+    /**
+     * The page shown changed, by itself too (the inner knob on the approval of a waypoint): a page type comes back on the
+     * page of it that was viewed last (3-12). The approval of a waypoint and the forms of a user waypoint's creation
+     * count, and so does the page beneath once a page over it is popped, also when NRST opens the menu in its place at
+     * once (the KLN 89 trainer, 2026-12-29, #692)
+     */
+    public pageViewed(): void {
+        const viewed = this.getPage().viewedPage();
+        if (viewed !== null) {
+            this.pageTreeController.pageViewed(viewed);
+        }
     }
 
     /**
@@ -298,6 +312,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.rerenderPage = true;
         this.uncoveredPage = this.getPage();
         this.uncoveredByPop = true;
+        this.pageViewed();
     }
 
     /**

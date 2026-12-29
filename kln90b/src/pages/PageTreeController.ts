@@ -58,6 +58,17 @@ export class PageTreeController {
     }
 
     /**
+     * A page of a group was viewed: the group comes back on it (3-12). The page the knobs count from stays. A page outside
+     * the tree changes nothing
+     */
+    public pageViewed(page: SixLineHalfPage): void {
+        const indices = this.findPageIndices(page);
+        if (indices !== null) {
+            this.subPageIndices[indices[0]] = indices[1];
+        }
+    }
+
+    /**
      * Selects the next subpage in the right pagetree
      * @param direction forward or backwards
      * @private
@@ -103,6 +114,14 @@ export class PageTreeController {
     }
 
     private getPageIndices(page: SixLineHalfPage): [number, number] {
+        const indices = this.findPageIndices(page);
+        if (indices === null) {
+            throw new Error(`page ${page} not found in pagetree`);
+        }
+        return indices;
+    }
+
+    private findPageIndices(page: SixLineHalfPage): [number, number] | null {
         for (let pageIndex = 0; pageIndex < this.tree.length; pageIndex++) {
             const subPageTree = this.tree[pageIndex];
             for (let subpageIndex = 0; subpageIndex < subPageTree.length; subpageIndex++) {
@@ -113,7 +132,7 @@ export class PageTreeController {
                 }
             }
         }
-        throw new Error(`page ${page} not found in pagetree`);
+        return null;
     }
 
     private getPageSubIndex(): number {

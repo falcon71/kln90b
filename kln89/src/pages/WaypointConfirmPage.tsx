@@ -88,6 +88,9 @@ function viewsOf(facility: Facility, approaches: boolean): readonly View[] {
  *   type's current one.
  * - The pulled inner knob does nothing.
  *
+ * However it ends, the type comes back on the page the approval was on, with its own waypoint after ENT and CLR
+ * (viewedPage; the trainer, 2026-12-29, #692).
+ *
  * A user waypoint shows on USR 1 to USR 3 like the other types, and ENT on any of them approves it.
  */
 export class WaypointConfirmPage extends FourLinePage {
@@ -136,6 +139,11 @@ export class WaypointConfirmPage extends FourLinePage {
      */
     public override hasModeStop(): boolean {
         return false;
+    }
+
+    /** The page of the type shown: the type comes back on it, however the approval ends (the trainer, 2026-12-29, #692) */
+    public override viewedPage(): FourLinePage {
+        return this.view;
     }
 
     /** The type of the page shown, for the page id and the page bar */
@@ -217,6 +225,7 @@ export class WaypointConfirmPage extends FourLinePage {
                 this.view.showLastPage();
             }
             this.rerender = true;
+            this.mainPage.pageViewed();
         }
         return true;
     }

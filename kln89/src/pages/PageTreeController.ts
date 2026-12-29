@@ -58,14 +58,26 @@ export class PageTreeController {
 
     /**
      * Selects the page type next to the type of the given page, which need not be the page shown: a waypoint page shown
-     * for its approval over another page (WaypointConfirmPage). The page given is not shown, and the page its type was
-     * left on stays the one the type remembers
+     * for its approval over another page (WaypointConfirmPage). The page its type comes back on is the one viewed last
+     * (pageViewed)
      * @param page a page of the type to count from; its class must be a slot of the tree
      * @param direction forward or backwards
      */
     public movePageFrom(page: FourLinePage, direction: number): void {
         [this.pageIndex] = this.getPageIndices(page);
         this.movePage(direction);
+    }
+
+    /**
+     * A page of a type was viewed: its type comes back on the page of that slot, the one viewed last (3-12). For a page
+     * that shows over the base page or shows again; the base page itself and the type the knobs count from stay. A page
+     * outside the tree (the Direct To page) changes nothing
+     */
+    public pageViewed(page: FourLinePage): void {
+        const indices = this.findPageIndices(page);
+        if (indices !== null) {
+            this.subPageIndices[indices[0]] = indices[1];
+        }
     }
 
     /**
@@ -153,6 +165,15 @@ export class PageTreeController {
      * (FourLinePage.slotClass), so that a page outside the tree that stands in for a slot is found there
      */
     private getPageIndices(page: FourLinePage): [number, number] {
+        const indices = this.findPageIndices(page);
+        if (indices === null) {
+            throw new Error(`page ${page} not found in pagetree`);
+        }
+        return indices;
+    }
+
+    /** As getPageIndices, null for a page outside the tree */
+    private findPageIndices(page: FourLinePage): [number, number] | null {
         const slotClass = page.slotClass();
         for (let pageIndex = 0; pageIndex < this.tree.length; pageIndex++) {
             const subPageTree = this.tree[pageIndex];
@@ -163,7 +184,7 @@ export class PageTreeController {
                 }
             }
         }
-        throw new Error(`page ${page} not found in pagetree`);
+        return null;
     }
 
     private getPageSubIndex(): number {

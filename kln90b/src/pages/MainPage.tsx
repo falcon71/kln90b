@@ -198,6 +198,8 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     private rightTreeController: PageTreeController;
     /** The left page that showed after the last key or at the last display tick, null under a full screen page (#674) */
     private shownLeftPage: SixLineHalfPage | null = null;
+    /** The right page viewed at the last key or display tick, for the page its type comes back on (#692) */
+    private viewedRightPage: SixLineHalfPage | null = null;
 
     constructor(props: FivePageProps) {
         super(props);
@@ -428,6 +430,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     }
 
     onInteractionEvent(evt: string): boolean {
+        this.tellViewedRightPage();
         const handled = this.dispatchEvent(evt);
         this.tellShownLeftPage();
         return handled;
@@ -444,6 +447,28 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         if (shown !== this.shownLeftPage) {
             this.shownLeftPage = shown;
             shown?.shownAgain();
+        }
+    }
+
+    /**
+     * 3-12: a page type comes back on the page of it that was viewed last. A waypoint page shown for approval counts,
+     * however the approval ends, and so does the page beneath once it shows again; one that a Direct To replaces with NAV 1
+     * in the same key does not (the KLN 89 trainer, 2026-12-29; the maintainer, 2026-12-29; #692). Called before every key,
+     * so that a knob counts from the page shown
+     */
+    private tellViewedRightPage(): void {
+        const page = this.getRightPage();
+        let viewed: SixLineHalfPage | null = null; //Another pushed page is no page of its type (NAV 4 beside the ALT page)
+        if (page instanceof WaypointConfirmPage) {
+            viewed = page.pageTreeController.currentPage;
+        } else if (this.rightPageStack.isBasePageShown()) {
+            viewed = page;
+        }
+        if (viewed !== this.viewedRightPage) {
+            this.viewedRightPage = viewed;
+            if (viewed !== null) {
+                this.rightTreeController.pageViewed(viewed);
+            }
         }
     }
 
