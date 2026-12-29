@@ -75,13 +75,14 @@ describe('APT 1', () => {
         props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(unit, 'APT', 2);
         await showPage(unit, 'APT', 1);
-        expect(pageRows(unit)[0]).toBe(' KLIT        80m');
-        //815 ft: 248 m, in 1 m steps
+        //KLIT shows 260 ft, which are 79.2 m
+        expect(pageRows(unit)[0]).toBe(' KLIT        79m');
+        //815 ft are 820 ft in the unit's tens, which are 249.9 m
         const fortWayne = await aptUnit('KFWA');
         fortWayne.props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(fortWayne.unit, 'APT', 2);
         await showPage(fortWayne.unit, 'APT', 1);
-        expect(pageRows(fortWayne.unit)[0]).toBe(' KFWA       248m');
+        expect(pageRows(fortWayne.unit)[0]).toBe(' KFWA       250m');
     });
 
     it('cuts a long city to fourteen cells and rounds the elevation to 10 ft', async () => {
@@ -126,6 +127,31 @@ describe('APT 1', () => {
         unit.panel.inner(-9); //K to B: no airport
         await unit.ticks();
         expect(pageRows(unit)[0]).toBe(' B        -----m');
+    });
+
+    // The KLN 89 trainer, 2026-12-29: the elevation in tens of feet, converted and rounded to the single meter
+    it.each<[number, string, string]>([
+        [800, '800ft', '244m'], // 243.8 m
+        [910, '910ft', '277m'], // 277.4 m
+        [880, '880ft', '268m'], // 268.2 m
+        [730, '730ft', '223m'], // 222.5 m
+        [770, '770ft', '235m'], // 234.7 m
+        [804, '800ft', '244m'], // 804 ft are 245.1 m, but the unit holds 800 ft
+        [805, '810ft', '247m'], // 246.9 m
+        [-13, '-10ft', '-3m'], // -3.0 m
+        [-4, '0ft', '0m'],
+    ])('shows an elevation of %i ft as %s and %s', async (feet, ft, m) => {
+        //The sim gives the elevation in meters
+        const field = {...airport('KELV', 41, -88), altitude: feet * 0.3048};
+        const {unit, props} = await aptUnit(null, 1, {
+            facilities: [...testDatabase(), field],
+            storage: {[LAST_APT]: icaoV2(field)},
+        });
+        expect(pageRows(unit)[0]).toBe(` KELV${ft.padStart(11, ' ')}`);
+        props.userSettings.getSetting('altitudeUnit').set('m');
+        await showPage(unit, 'APT', 2);
+        await showPage(unit, 'APT', 1);
+        expect(pageRows(unit)[0]).toBe(` KELV${m.padStart(11, ' ')}`);
     });
 
     // The sim gives -1 for an airport without an elevation; the KLN 90B shows dashes for it (Apt2Page)

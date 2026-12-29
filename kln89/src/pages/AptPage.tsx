@@ -225,9 +225,11 @@ function fit(text: string, cells: number): string {
 }
 
 /**
- * The elevation and its unit of SET 8, right aligned in seven cells: to the nearest 10 ft, or the nearest meter (3-45);
- * `-----ft` without an airport (the trainer, 2026-12-05) and for an airport of unknown elevation. The sim gives the elevation in meters, so a whole number of
- * feet comes back a little off (815 ft as 814.99...): it is rounded to the whole unit first, then to the step
+ * The elevation and its unit of SET 8, right aligned in seven cells (3-45): the unit holds it in tens of feet, so to the
+ * nearest 10 ft, or in meters those tens converted and rounded to the single meter (the KLN 89 trainer, 2026-12-29).
+ * `-----ft` without an airport (the trainer, 2026-12-05) and for an airport of unknown elevation. The sim gives the
+ * elevation in meters, so a whole number of feet comes back a little off (815 ft as 814.99...): it is rounded to the
+ * whole foot first, then to the 10 ft
  */
 function formatElevation(unitFormat: UnitFormat, facility: AirportFacility | null): string {
     const unit = unitFormat.altitudeUnit();
@@ -235,9 +237,8 @@ function formatElevation(unitFormat: UnitFormat, facility: AirportFacility | nul
     if (facility === null || facility.altitude === -1) {
         return `-----${unit}`.padStart(ELEVATION_CELLS, ' ');
     }
-    const value = unitFormat.altitude(UnitType.METER.convertTo(facility.altitude, UnitType.FOOT));
-    const step = unit === 'ft' ? 10 : 1;
-    return `${Math.round(Math.round(value) / step) * step}${unit}`.padStart(ELEVATION_CELLS, ' ');
+    const feet = Math.round(Math.round(UnitType.METER.convertTo(facility.altitude, UnitType.FOOT)) / 10) * 10;
+    return `${Math.round(unitFormat.altitude(feet))}${unit}`.padStart(ELEVATION_CELLS, ' ');
 }
 
 /** The city: the part of the sim's city before ", ", which the state follows (spec section 4) */

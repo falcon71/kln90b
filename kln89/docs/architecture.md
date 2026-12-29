@@ -2586,7 +2586,8 @@ type shares.
   `lastApt`, the airport scan list), with one class per slot, `Apt1Page` to `Apt6Page`. The page ident is
   `controls/selects/AirportSelector.tsx`: four cells, the airports of the database only. `pages/AirportRows.ts` has
   the rows that need no page: the environment, the zone, the approaches, the runways and the frequencies.
-- APT 1: the elevation (to 10 ft, or 1 m, rounded to the whole unit first, because the sim gives meters), the name
+- APT 1: the elevation (to 10 ft, or in meters those tens of feet converted and rounded to 1 m, the KLN 89 trainer,
+  2026-12-29; the feet are rounded to the whole foot first, because the sim gives meters), the name
   shortened by the core's `AirportNameFormatter` (3-26), the city, the state or country (`countryOf`) and
   `HELIPORT`, `MILITARY` or `PRIVATE`. APT 2: the position and the bearing line (`BearingField`). APT 3: the
   environment from `getAirspacesAt` at the airport (`CL B`, `CL C`, `TMA`, `CTA`; a TMA or CTA told by its name
