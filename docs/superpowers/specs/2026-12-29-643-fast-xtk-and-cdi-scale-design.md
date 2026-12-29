@@ -1,9 +1,10 @@
-# The 10 Hz navigation task and the CDI scale rules (#643, #660, #670, #671): design
+# The 10 Hz navigation task, the CDI scale rules and the roll steering (#643, #660, #670, #671, #702): design
 
 Date: 2026-12-29. Branch: `fast-xtk-and-cdi-scale-643`, forked from `kln89`. Both units, almost all of it in `klncore`. Size: a project.
 Status: waiting for the maintainer's approval.
 
-Marks: **[M]** decided by the maintainer. **[call]** a call of this design, open to correction. Everything else is evidence or follows from it.
+Marks: **[M]** decided by the maintainer. **[call]** a call of this design that the maintainer agreed to on 2026-12-29. **[new]** a call in section 7, added since and open to correction.
+Everything else is evidence or follows from it.
 
 ## 1. Intent
 
@@ -11,12 +12,15 @@ Our units work out the cross track (XTK) and the CDI scale once a second. The KL
 the calculations, and moves the scale smoothly by rules that differ from ours. An aircraft that crosses a leg, and an autopilot that follows
 the needle, get a value that is up to a second old; and a pilot who disarms an approach sees the needle jump where the real one glides.
 
-**Success:** the needle moves as the KLN 89 trainer's does, in both units, from one set of rules in the core.
+The KLN 90B's roll steering command is worked out once a second too and jumps by up to 23 degrees. The maintainer always doubted that a real unit would send that. The KLN 89's software holds a roll
+steering that no output of it uses, with a command that moves ten times a second.
+
+**Success:** the needle moves as the KLN 89 trainer's does, in both units, from one set of rules in the core; and an autopilot gets a roll command that it can simply follow.
 
 ## 2. Evidence
 
-The trainer was read and flown on 2026-12-29. The two reports go into `docs/kln89-trainer-data/2026-12-29/` with this work: `report-643-rates.md` and
-`report-643-scale.md`. "Flown" below includes runs in which the program's own code was brought to arm by setting two configuration bits. Most runs are single.
+The trainer was read and flown on 2026-12-29. The reports go into `docs/kln89-trainer-data/2026-12-29/` with this work: `report-643-rates.md`,
+`report-643-scale.md` and `report-roll-steering.md`. "Flown" below includes runs in which the program's own code was brought to arm by setting two configuration bits. Most runs are single.
 
 **Rates (KLN 89 trainer)**
 - A slow task runs once a second: leg, course, DTK, distance, turns, sequencing, alert, and the XTK measured from the position.
@@ -36,6 +40,8 @@ against the task (2026-12-29) found none, and three hints for it, none of them p
 driver names, makes the deviation by pulse width, and filters it with a main time constant that works out to about 0.23 s (maintenance manual 006-15599-0001, pages 4-41 and 6-123). The KLN 89B of the video answers a step in
 0.30 to 0.38 s, indicator included, which fits but does not prove it. The trainer's software smooths nothing. So the fast task did not replace the filter, and both units keep theirs.
 
+**Roll steering:** the evidence for the law is in 7.1.
+
 **The scale:** section 5. Both Pilot's Guides describe it in nearly the same words, and neither says how it returns to 1.0 or 5.0 (KLN 90B 5-38, 6-1, 6-3, 6-11; KLN 89 4-41, 5-2 to 5-4).
 
 ## 3. Goals, non-goals, anti-goals
@@ -43,6 +49,7 @@ driver names, makes the deviation by pulse width, and filters it with a main tim
 **Goals**
 - The fast task and the scale rules in both units, the same **[M]**, written once in the core **[M]**.
 - #660, #670 and #671 are fixed **[M]**.
+- The KLN 90B's roll steering follows the trainer's law, with its limiter in the fast task (#702) **[M]**.
 
 **Non-goals**
 - #698 (dead reckoning at a lost fix), #700 (approach arm ends with the distance) and #701 (the leg after a canceled Direct To past the MAP): other sessions **[M]**.
@@ -182,7 +189,59 @@ Each unit keeps its own turning direction: clockwise is tighter on the KLN 89 an
 - Unchanged: a GPS APR press or a Direct To the FAF before the FAF gives approach arm for one calculation, and active again (#162, #163). The scale then starts toward 1 and the law takes over.
 - Approach arm when the approach is replaced stays as it is.
 
-## 7. Where the code goes
+## 7. Roll steering (#702, KLN 90B only)
+
+`L:KLN90B_RollCommand` is the bank an autopilot shall fly (ARINC 429 label 121). The KLN 89 has no such output, so this code stays in `kln90b`.
+
+### 7.1 Evidence
+- **The KLN 89's program holds a complete roll steering** with a valid mark, that no output of the KLN 89 uses (read; flown at 119 and 239 kt in intercepts, 90 degree turns, Direct Tos and on an arc). The wanted bank was
+  worked out again from the flights: the median difference is 0.000 degrees, the largest 0.05 while it is valid.
+- **It fits the KLN 90's description** in the KA 90 installation manual (006-00691-0003, page 3-73): cross track, difference of desired and actual track with heading assistance, a bank for the ground speed, turns at up to 25
+  degrees. That it is the KLN 90 line's code is an inference (medium-high), and that a KLN 90B had the same numbers one of medium confidence.
+- **One difference:** that manual has the bank commanded at the turn anticipation point, together with the new course. The trainer's program commands it earlier, which makes up for its limiter. The program is followed **[M]**.
+- The KLN 90A probably had the output too; at which rate is not known. No video shows a flight director that a real KLN 90 drives.
+- It replaces the law of 2026-10-19, which was inferred before the program was read, and the decision of that day to send the command raw **[M]**.
+
+### 7.2 Once a second: the wanted bank
+Right is positive here; the LVar stays positive to the left. `V` is the ground speed, `x` the cross track, `e` the track less the course, both of the path the navigation measures to, `w = 2π / 200 s`, `g = 9.7536 m/s²`:
+
+`a = −2·w·V·sin(e) − w²·x`, on course plus `V² / R` of the turn or arc; `wanted = atan(a / g)`, at most 25 degrees.
+
+- **On course** is the state the engine has already (`NavState.onCourse`, #614).
+- **Off course** `x` counts at most as `0.7071 · V · 63.66 s`, which gives a 45 degree intercept, and there is no turn bank. With the track more than 90 degrees off the course: 25 degrees, the shorter way to the course; exactly opposite, left.
+- **The turn bank** of an anticipated turn is on from `bank / 3` seconds of flight before the turn's lead (4.2 to 8.3 s for 12.5 to 25 degrees) and off from `bank / 3` seconds before the turn's end; `bank = atan(V² / (R·g))`, at most 25 degrees.
+  It does not wait for the DTK, whose switch keeps its own roll-in. Both ends are judged anew in each calculation, so an edit that takes the turn away takes its bank too. A turn that is not anticipated has none.
+- **On a DME arc** the arc's bank counts for the whole leg. After a turn onto an arc it takes over where the turn's bank goes off **[new]**.
+- **The path** is the one the XTK is measured to, also during the roll-in before a turn. Two exceptions stay from 2026-10-19 **[new]**: in a turn of no size, and more than one radius from the turn's circle, the unit steers on the next leg.
+- **The heading** stays an on/off condition (installation manual 2-69, #143) **[new]**. In the program a heading also carries the drift from one calculation to the next. That was only read, and our track is up to date in every calculation.
+
+### 7.3 Ten times a second: the limiter
+A fast task of the KLN 90B, after the core's, moves the command toward the wanted bank and writes the LVar:
+
+```
+error = wanted − bank
+most  = 0.2 if |bank| ≥ 2 and |error| > 2, else 0.1          degrees per run
+step += clamp(clamp(error, ±most) − step, ±0.015)
+bank += step
+```
+
+From 0 toward 25 degrees: 0.015, 0.045, 0.09, 0.15, 0.225, 0.315, 0.415, 0.515, …; the peak is 25.20 and it has settled after 15.4 s. Nothing resets it at a leg change, a turn or a mode change.
+
+### 7.4 When there is no command
+- **0 at once, and the limiter starts again from 0** without a heading input, without a path, while the navigation is flagged, and without power **[new]**. The bus marks the word invalid there; our LVar has only 0 for it.
+- **At 30 kt and less** the wanted bank is 0 and the command runs there within its limits. The program's averaging of that speed is not taken over **[new]**.
+- **While the position stands still in a pause** the wanted bank and the command are held **[new]**.
+- **The self test** keeps its pattern (0, 5 degrees right, 0; installation manual 2-70), outside the limiter.
+
+### 7.5 `GPS COURSE TO STEER`
+The new law has no course to steer of its own, but one follows from it: the track at which it asks for no bank, apart from the bank of a turn. That is `course − asin(w·x / (2·V))`, at most 45 degrees off the course, and the course itself
+with the track more than 90 degrees off it **[new]**. It is written once a second, and is 0 whenever there is no command, as today. The sim's own autopilot does not use it (2026-10-19).
+
+### 7.6 What changes for an aircraft
+Name, unit, sign and range stay; the peak is 25.3 degrees. The command no longer jumps. It is gentler near the leg: beside it by 0.5 NM at 120 kt it asks for about 5 degrees instead of 25, and the join takes about twice as long.
+A throwaway model with a slow autopilot (3 degrees a second behind a 2 s lag) stays within 0.13 NM of a 90 degree turn at 240 kt, against 0.09 NM today. The latch, the fading and the hold at 0 of 2026-10-19 go, and with them the parts adapted from the SDK.
+
+## 8. Where the code goes
 
 | Part | Place |
 |---|---|
@@ -192,20 +251,24 @@ Each unit keeps its own turning direction: clockwise is tighter on the KLN 89 an
 | The scale's rules and state, the knob included | a new class in the core, replacing the functions of `CdiScale.ts` and the scale's fields in `NavState` (`xtkScale`, `aprActivationDist`, `aprActivationScale`) |
 | Modes | `ModeController` |
 | The outputs' part: the filter input, `GPS CDI SCALING`, `L:KLN90B_XTK` | one new output method, implemented in `kln90b/src/Sensors.ts` and `kln89/src/data/NavOutputs.ts` |
+| The turn the steering needs: its lead, radius, direction and end | published by `NavCalculator` in `NavState`, beside the steering path |
+| The roll steering's law, limiter and state | `kln90b/src/services/`, the state in the KLN 90B's `NavPageState` |
 | Drawing, formats, turning direction, the field's text | the units' pages and controls |
 
 Rules that bind it: the scale's state follows "Engine state" of `klncore/CLAUDE.md` (its own type, its rule for a power-on, held by the volatile memory); every field has an initializer; no engine class imports a unit.
 
-## 8. Approaches considered
+## 9. Approaches considered
 
 1. **A separate 10 Hz task (chosen [M]).** It has the structure and rate of the KLN 89, and leaves the 16 Hz tick to the circuit. It costs a fourth loop.
 2. Carrying the XTK in the 16 Hz output tick. Less wiring, but it mixes the software's work with the circuit's.
 3. Reading the position more often and measuring the XTK each time. Not what the unit does: the needle would answer a turned course between the calculations, against the video.
 
 For the units: the fast task in both (chosen [M]) or in the KLN 89 only. The KLN 90B has only hints (section 2); one behavior keeps the code from drifting apart.
+For the roll steering: the trainer's law and limiter (chosen [M]); our law of 2026-10-19 behind the trainer's limiter, which would join two designs that were never one unit; or our raw law ten times a second, which changes almost nothing
+in the flown path.
 For the scale: the trainer's rules in both units (chosen [M]) or minimal fixes in the KLN 90B, which would leave two sets of rules without evidence that the units differ.
 
-## 9. Tests
+## 10. Tests
 
 Each behavior at the cheapest stage that can see it, with expected values worked out by hand or taken from the trainer's runs, never from the code under test:
 
@@ -215,22 +278,30 @@ Each behavior at the cheapest stage that can see it, with expected values worked
 - **Units, render:** which page shows the carried and which the calculated value; the scale field during a ramp; the knob in both directions; `FCS LOC ENG`; the outputs with a failed port and without `Output.WriteGPSSimVars`;
   the reproductions of #660, #670 and #671.
 - **Flight:** one intercept per unit, in which the needle's output has no steps of a second; the existing autopilot flights stay within their limits.
-- Existing tests that pin what this design replaces (the characterizations of #160 and #163, the jump of the scale at a mode change, the constructor of `TickController`) are changed with a reference to this
+- **Roll steering, unit:** the wanted bank against samples of the trainer's flights, on and off course, on both sides, in turns and on an arc; the limiter against the numbers of 7.3, both signs; every case of 7.4 and 7.5.
+- **Roll steering, flight:** the scenarios of 2026-10-19. Their bounds against the controller before that day end. In their place: the join without overshoot, one turn direction while the track is more than 90 degrees off, within 0.1 NM of a turn at
+  120 kt and 0.15 NM at 240 kt, no jump of the command above 0.2 degrees, and the trainer's own flights as a reference for the times.
+- Existing tests that pin what this design replaces (the characterizations of #160 and #163, the law of 2026-10-19, the jump of the scale at a mode change, the constructor of `TickController`) are changed with a reference to this
   design. A test that fails for another reason is looked into, not adjusted.
 - **Cost:** a throwaway benchmark of the fast task by the root `CLAUDE.md`.
 
-**In the sim,** with the maintainer's agreement, after the build: the default autopilot on an intercept and through an approach, with `GPS WP CROSS TRK` and `GPS CDI SCALING` logged. It is a check of the
-result, no condition of the merge **[call]**.
+**In the sim, before the merge [M]:** a test version in the maintainer's Community folder, and a short prepared flight that is read through the debugger. The aircraft is the A2A Aerostar 600 with the maintainer's Aspen mod, which reads
+`L:KLN90B_RollCommand` for its GPSS. The Aerostar's `panel.xml` sets no heading input, so the test version switches `L:KLN90B_HeadingInput` on.
 
-## 10. Documents
+- With GPSS: an intercept, two turns and a Direct To, with the command, the bank and the cross track logged.
+- On the needle: an intercept and an approach through arm and active, with `GPS WP CROSS TRK` and `GPS CDI SCALING` logged.
+- The log runs ten times a second for this. The flight goes into `kln90b/docs/sim-flight-record.md`.
+
+## 11. Documents
 
 - The block of 2026-12-29 in `docs/kln89-trainer-record.md` and the two reports; it corrects the block of 2026-12-28 (the carried XTK is not measured from the carried position) and answers its open questions.
 - The comments that say the software works out the deviation once a second (`TickController`, `SignalOutputFilter`, `LVars.ts` of the KLN 90B), with the evidence for each unit named, and the KLN 94's circuit. The
   sentences there that the filter's 0.24 s fits a slow update rate go: 0.24 s fits a fast one better.
 - The architecture, features, decisions, aircraft interface and test documents of the three projects where they name the ticks, the scale or its field.
-- The wiki page CDI--HSI, if it gives a rate for `L:KLN90B_XTK`: the text is handed to the maintainer, who edits the wiki.
+- The trainer record's block of 2026-10-19: the slow build-up of the intercept and the delay before turns are the program's law and limiter, not the aircraft, and "no roll-in" holds for the DTK only.
+- The wiki pages CDI--HSI, if it gives a rate for `L:KLN90B_XTK`, and Autopilot, which describes the old law: the texts are handed to the maintainer, who edits the wiki.
 
-## 11. Commits
+## 12. Commits
 
 One per issue, in this order, each with its tests and documents, and each with all three projects green:
 
@@ -238,7 +309,8 @@ One per issue, in this order, each with its tests and documents, and each with a
 2. `fixes #660`: the knob and the field, 5.4 and 5.5.
 3. `fixes #670`: the replaced approach.
 4. `fixes #643`: the fast loop, the carried XTK, and the ramps moved to it.
+5. `fixes #702`: the roll steering.
 
-## 12. Left to the builder
+## 13. Left to the builder
 
 Names of classes, methods and fields; whether the unit's step is pushed by `ModeController` or asked by the scale; how the pages get the once-a-second value of the scale field; how `FCS LOC ENG` learns of the step; the wording of comments and documents.

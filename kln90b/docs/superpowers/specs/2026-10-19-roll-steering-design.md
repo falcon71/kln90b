@@ -16,7 +16,7 @@ great-circle intersection search. The case switches and the geometry against the
 - **#373**: on a final zero-length leg (…, Y, Y) it steers on the degenerate path of the leg Y - Y instead of the
   incoming course that `NavCalculator` uses.
 - **#403**: in OBS mode it steers on a DTK of 000, because `NavCalculator` leaves `desiredTrack` null there.
-- A turn reversal when the active leg lies behind the aircraft: in the maintainer's video (Aspen Evolution PFD with
+- A turn reversal when the active leg lies behind the aircraft: in the maintainer's video of the simulator (no evidence of the real unit; Aspen Evolution PFD with
   the KLN 90B, about 14:00) the command went right for about 6 s, left for about 20 s, then right through a full
   turn of about 220°.
 
