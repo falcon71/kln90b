@@ -3361,3 +3361,27 @@ pages".)
 - **The OBS key back to Leg mode with a readable course leaves the cursor on its row of FPL 0** and the rows as they are, where it goes off with a
   course that is not readable (high).
 - Outcome: #661 and #665 confirmed. #667 to #669 filed.
+
+**2026-12-29, how the unit rounds the altitudes it shows (#683 to #690)**
+
+The trainer simulates no receiver, no altitude input and no air data, but its program has the unit's display code for them. The values were
+written into the memory of a hidden instance, or the function that supplies them was made to answer them, and the program's own code drew the
+page (high, read from the screen, unless noted).
+- **OTH 1, GPS altitude:** in feet to the single foot, the fraction cut off (1457.9 ft: `1457ft`; -1234.7 ft: `-1234ft`); in meters to the nearest 10 m of
+  the whole feet (1450 ft: `440m`; 1499.4 ft: `460m`; 9999.2 ft: `3050m`; -1234.7 ft: `-380m`).
+- **OTH 1 overflows in feet:** the number shown is a signed one of 16 bits, and one that does not fit the five cells is dashed. 32767.9 ft:
+  `32767ft`; 32768.5 to 55530 ft: `-----ft`; 55540 ft: `-9996ft`; 60000 ft: `-5536ft`; 65535.5 ft: `-1ft`; 65540 ft: `4ft`; 70000 ft: `4464ft`; -9999.5 ft: `-9999ft`;
+  -10001 ft: `-----ft`. In meters the same altitudes show rightly (41000 ft: `12500m`; 70000 ft: `21340m`).
+- **OTH 1, position error:** above 99.99 the value stays `99.99` with a `>` in the cell before it (150 NM: `Error>99.99nm`; 99.5 NM: `Error 99.50nm`).
+- **Self test, altitude:** to the nearest 100 ft, or the unrounded feet converted to the nearest 10 m (1783 ft: `1800`, `540`; 1749 ft: `1700`, `530`; 1750 ft:
+  `1800`, `530`; -120 ft: `-100`, `-40`; 12345 ft: `12300`, `3760`).
+- **ALT 1, MSA and ESA in meters:** to the nearest 10 m, also downward (2800 ft: `850m`; 3200 ft: `980m`; 3500 ft: `1070m`; 4200 ft: `1280m`; 4300 ft: `1310m`).
+  CAL 1's ESA has the same rule (from the program, not read on the screen).
+- **APT 1, elevation:** stored in tens of feet; in meters that figure converted and rounded to the single meter (800 ft: `244m`; 910 ft: `277m`; 880 ft: `268m`;
+  730 ft: `223m`; 770 ft: `235m`).
+- **OTH 12, Prs and Den:** to the nearest 100 ft, or the unrounded feet converted to the nearest 10 m (4940 ft: `4900ft`, `1510m`; 4960 ft: `5000ft`,
+  `1510m`; 8749 ft: `8700ft`, `2670m`).
+- **SUA 1, limits** (from the program, not read on the screen, because the demo data has no airspace): stored in hundreds of feet; in meters those
+  converted to the nearest 10 m.
+- Outcome: #683 to #689 filed for the KLN 89. #690 for the KLN 90B's airspace messages, which follow the KLN 89 where no source of their own
+  contradicts it (the maintainer, 2026-12-29). The overflow of the GPS altitude is copied (the maintainer, 2026-12-29).
