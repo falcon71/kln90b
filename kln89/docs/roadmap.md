@@ -592,8 +592,8 @@ Against the plan:
   (`WaypointPage`, all waypoint pages); and APT 4 entered backwards from APT 5 on an ident without a match showed its
   first sub-page instead of its last.
 - **The approval of an airport** walks APT 1 to APT 6, not the sub-pages of APT 4 and 5 (since #638 it walks those
-  too); it forwards the shown page's `numPages`, so the page id has their `+`. The space bar became a key of keyboard mode, the blank of a remark line.
-  `Editor` gained a part's `restValue` and an enter callback that may refuse the value.
+  too, and since #691 APT 7 and APT 8); it forwards the shown page's `numPages`, so the page id has their
+  `+`. The space bar became a key of keyboard mode, the blank of a remark line. `Editor` gained a part's `restValue` and an enter callback that may refuse the value.
 - **The KLN 90B's tests changed beyond their import paths** in these places, which the maintainer is told of: the
   tests of #562 (`RemarksManager.test.ts` before its move, `Oth4Page.test.ts`, `UserMemory.test.ts`,
   `KLN90BUserSettingsSaverManager.test.ts`), of #566 (`Apt3Page.test.ts`) and of #567 (`Apt5Page.test.ts`), the pin of

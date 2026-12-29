@@ -72,7 +72,7 @@ export class Apt8Page extends AptPage {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointPage), as the other APT
-     * pages take it; null so far, since the approval of an entry shows APT 1 to APT 6 only (WaypointConfirmPage)
+     * pages take it (WaypointConfirmPage)
      * @param act makes the page ACT 8 (ActPage)
      */
     constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {

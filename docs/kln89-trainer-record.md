@@ -3397,3 +3397,21 @@ buffer).
 - CLR there returns to the Direct To page with an empty field, ENT flies the Direct To, both as from APT 1.
 - Not read: the outer knob from a later sub-page; an airport with SIDs and STARs; the keys on the lists of APT 7 and APT 8 in the approval.
 - Outcome: #638 confirmed. #691 filed for APT 7 and APT 8.
+
+**2026-12-29, APT 7 and APT 8 on the approval of an airport, and the page a type comes back on (#691, #692)**
+
+Hidden instances, one run each (high, read from the text buffer): KAUW of the modified data base ARCSID with one SID and three STARs, KORD without
+either, BAE for the VOR pages. The waypoint was typed on the Direct To page; the data base was expired.
+- **APT 7 has its two sub-pages in the approval too:** clockwise APT 6, `SID` and `STAR` of `APT+7`, APT 8, APT 1; counter-clockwise the same way back,
+  so that APT 7 is entered on the STARs. The ident is in reverse video and no cursor shows. An airport without either shows `APT 7` with
+  `No SID/STAR` / `In Data Base` / `For This Airport`.
+- **ENT on APT 7 and APT 8 approves the airport** (the Direct To is flown) and selects no procedure; CLR drops the approval.
+- **CRSR there ends the approval on the same sub-page with the cursor on the first procedure, and `D Base` / `Expire` shows** in the scratchpad; without a
+  procedure the cursor is on the first cell of the ident, with the same message. A second CRSR turns the cursor off, and the inner knob goes on
+  from that sub-page.
+- **The page type comes back on the page number the approval was on, however the approval ended** (the outer knob, CLR, ENT): VOR 1 after an approval on
+  VOR 1 although the type was left on VOR 2, and the other way round; without an approval it came back on VOR 2 (2 controls). After CLR and ENT it
+  shows the type's own waypoint, after the outer knob the approval's. APT 8, APT 7 and APT 5 came back likewise after the outer knob, APT 7 and APT 5 on
+  their first sub-page.
+- Not read: the outer knob from a USR page; ENT and CLR for the page number of another type than VOR.
+- Outcome: #691 confirmed. #692 filed for the page number.

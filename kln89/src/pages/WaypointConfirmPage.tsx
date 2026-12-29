@@ -17,6 +17,8 @@ import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
+import {Apt7Page} from "./Apt7Page";
+import {Apt8Page} from "./Apt8Page";
 import {WaypointPage} from "./WaypointPage";
 import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {PageType} from "../Screen";
@@ -43,10 +45,12 @@ type View = (props: PageProps) => FourLinePage;
 
 /**
  * The pages of the waypoint's type, page 1 first; none for a facility the unit has no page type for. An airport shows
- * the six APT pages. A user waypoint shows on USR 1 to USR 3, never on USR 0 (spec of session 6, section 8). A user
- * waypoint made as a VOR is a user waypoint (WaypointTypes)
+ * the APT pages the unit has (the KLN 89 trainer, 2026-12-29, #691). A user waypoint shows on USR 1 to USR 3, never on
+ * USR 0 (spec of session 6, section 8). A user waypoint made as a VOR is a user waypoint (WaypointTypes)
+ * @param facility the waypoint
+ * @param approaches whether the unit has APT 8 (Apt8Page.isBuilt)
  */
-function viewsOf(facility: Facility): readonly View[] {
+function viewsOf(facility: Facility, approaches: boolean): readonly View[] {
     switch (waypointTypeOfIcao(facility.icaoStruct)) {
         case 'VOR':
             return [props => new Vor1Page(props, facility as VorFacility), props => new Vor2Page(props, facility as VorFacility)];
@@ -55,7 +59,7 @@ function viewsOf(facility: Facility): readonly View[] {
         case 'INT':
             return [props => new Int1Page(props, facility as IntersectionFacility), props => new Int2Page(props, facility as IntersectionFacility)];
         case 'APT':
-            return [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page]
+            return [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page, ...(approaches ? [Apt8Page] : [])]
                 .map(type => (props: PageProps) => new type(props, facility as AirportFacility));
         case 'USR':
             return [Usr1Page, Usr2Page, Usr3Page].map(type => (props: PageProps) => new type(props, facility as UserFacility));
@@ -74,12 +78,14 @@ function viewsOf(facility: Facility): readonly View[] {
  *
  * - ENT approves: the page pops, and the field gets the waypoint.
  * - CLR pops; the field closes with its old value and keeps the cursor.
- * - The inner knob turns through the pages of the type and the sub-pages of each (APT 4, APT 5), and wraps, as the page
- *   tree does (PageTreeController.moveSubpage): counter-clockwise a page is entered on its last sub-page. The approval
- *   stays (the KLN 89 trainer, 2026-12-29, #638).
+ * - The inner knob turns through the pages of the type and the sub-pages of each (APT 4, APT 5, APT 7), and wraps, as
+ *   the page tree does (PageTreeController.moveSubpage): counter-clockwise a page is entered on its last sub-page. The
+ *   approval stays (the KLN 89 trainer, 2026-12-29, #638).
  * - The outer knob ends the approval and the entry, and shows the next page type counted from the approval's type, with
  *   the cursor off. CRSR ends both and leaves the unit on the page shown, on the same sub-page (the trainer, 2026-12-29),
- *   now as the page of the tree, with the cursor on its ident. Both make the waypoint its type's current one.
+ *   now as the page of the tree, with the cursor on as CRSR turns it on there: on its ident, on APT 7 and APT 8 on the
+ *   first procedure and with their `D Base` / `Expire` (the trainer, 2026-12-29, #691). Both make the waypoint its
+ *   type's current one.
  * - The pulled inner knob does nothing.
  *
  * A user waypoint shows on USR 1 to USR 3 like the other types, and ENT on any of them approves it.
@@ -95,7 +101,8 @@ export class WaypointConfirmPage extends FourLinePage {
 
     /** Whether the unit has a page that can show the facility for its approval */
     public static canShow(facility: Facility): boolean {
-        return viewsOf(facility).length > 0;
+        //APT 8 is never an airport's only page
+        return viewsOf(facility, false).length > 0;
     }
 
     /**
@@ -112,12 +119,12 @@ export class WaypointConfirmPage extends FourLinePage {
                 private readonly editor: ApprovalEntry,
                 private readonly result: ApprovalResult) {
         super(props);
-        this.views = viewsOf(facility);
+        this.views = viewsOf(facility, Apt8Page.isBuilt(props));
         if (this.views.length === 0) {
             throw new Error('WaypointConfirmPage: no page shows the facility');
         }
         this.view = this.views[0](props);
-        //The page id shows the + of a page with several sub-pages (APT 4, APT 5).
+        //The page id shows the + of a page with several sub-pages (APT 4, APT 5, APT 7).
         //Forwarded on the instance: FourLinePage declares numPages as a field, which the base's constructor sets as an own
         //property, so a getter of this class would be shadowed by it (and TypeScript refuses an accessor over a property)
         Object.defineProperty(this, 'numPages', {get: () => this.view.numPages, set: () => undefined});
@@ -236,7 +243,7 @@ export class WaypointConfirmPage extends FourLinePage {
         //Closes this page, and the page it was pushed over
         this.mainPage.setPage(page);
         if (page instanceof WaypointPage) {
-            page.cursorController.setCursorActive(true);
+            page.cursorPressed();
         }
         return true;
     }

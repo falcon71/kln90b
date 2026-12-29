@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {flashLooks, mainPage, poweredUnitWithoutFix, START_UP_MS, pageId} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnitWithoutFix, scratchpad, START_UP_MS, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -13,10 +13,16 @@ import {Usr1Page} from '../../../src/pages/UsrPage';
 import {addUserWaypoint} from '../../harness/userWaypoints';
 import {poweredUnit} from '../../harness/pages';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
+import {Apt7Page} from '../../../src/pages/Apt7Page';
+import {Apt8Page} from '../../../src/pages/Apt8Page';
+import {sidStarWorld} from '../../harness/sidStars';
 
 const D = '\u00B0';
 const ENT_PROMPT = '\uE010\uE011';
 const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
+const panelXml = (inner: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name>${inner}</Instrument></PlaneHTMLConfig>`;
+/** A NAVDATA date range that ended before the harness's date */
+const EXPIRED_RANGE = 'MAR19APR16/26';
 const LAST_APT = 'KLN89.TEST.profile_1.lastApt';
 /** The dot column of the page bar over VOR */
 const VOR_BAR = 16;
@@ -391,12 +397,12 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    //The KLN 89 trainer, 2026-12-29 (#638)
-    it('walks APT 1 to 6 with all their sub-pages and back to APT 1 with the inner knob, each showing the approved airport', async () => {
+    //The KLN 89 trainer, 2026-12-29 (#638, #691)
+    it('walks APT 1 to 8 with all their sub-pages and back to APT 1 with the inner knob, each showing the approved airport', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');
         const ids: string[] = [];
-        for (let i = 0; i < 11; i++) {
+        for (let i = 0; i < 13; i++) {
             ids.push(pageId(unit));
             expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
             expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
@@ -405,11 +411,12 @@ describe('the approval of an airport shows its APT pages', () => {
         }
         expect(ids).toEqual([
             'APT 1 ', 'APT 2 ', 'APT 3 ', 'APT+4 ', 'APT+4 ', 'APT+4 ', 'APT+4 ', 'APT+5 ', 'APT+5 ', 'APT+5 ', 'APT 6 ',
+            'APT 7 ', 'APT 8 ',
         ]);
         expect(pageId(unit)).toBe('APT 1 ');
         unit.panel.inner(-1);
         await unit.ticks();
-        expect(pageId(unit)).toBe('APT 6 ');
+        expect(pageId(unit)).toBe('APT 8 ');
         expect(unit.errors).toEqual([]);
     });
 
@@ -437,16 +444,6 @@ describe('the approval of an airport shows its APT pages', () => {
         await unit.ticks();
         expect(pageId(unit)).toBe('APT 3 ');
         expect(unit.errors).toEqual([]);
-    });
-
-    //The KLN 89 trainer, 2026-12-29: APT 7 and APT 8 follow APT 6 in the approval too
-    it.fails('goes on from APT 6 to APT 7 (#691)', async () => {
-        const {unit} = await set1Unit();
-        await enterIdent(unit, 'ZBAA');
-        await turnTo(unit, 6);
-        unit.panel.inner(1);
-        await unit.ticks();
-        expect(pageId(unit)).toBe('APT 7 ');
     });
 
     it('takes every click of a fast turn, also between two display ticks', async () => {
@@ -628,5 +625,128 @@ describe('the approval of a user waypoint shows its USR pages', () => {
         expect(pageRows(unit)[0]).toBe(' ZQA            ');
         expect(await cursorCells(unit)).toEqual(['r0 8-8']);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+//The KLN 89 trainer, 2026-12-29: KAUW of a modified data base with a SID and STARs, KMSN and KORD without
+describe('the approval of an airport shows its procedures on APT 7 and APT 8 (#691)', () => {
+    const BLANK = ' '.repeat(16);
+    const KUGN_SIDS = [' KUGN      SID  ', ' 1 KENOS3       ', ' 2 UGN7         ', BLANK];
+    const KUGN_STARS = [' KUGN      STAR ', ' 1 UGN2         ', BLANK, BLANK];
+    const KUGN_APPROACHES = [' KUGN      IAP  ', ' 1 NDB   23     ', ' 2 RNAV  05     ', BLANK];
+    const NO_MARK = '.'.repeat(16);
+
+    /** SET 1 with the airport's approval shown; KUGN has SIDs, a STAR and approaches, KNOA nothing */
+    async function approval(ident: string, options: BootOptions = {}): Promise<HeadlessUnit> {
+        const world = sidStarWorld();
+        const {unit} = await set1Unit({facilities: [...testDatabase(), world.kugn, world.knoa], ...options});
+        await enterIdent(unit, ident);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        return unit;
+    }
+
+    async function inner(unit: HeadlessUnit, clicks: number): Promise<void> {
+        unit.panel.inner(clicks);
+        await unit.ticks();
+    }
+
+    /** The marks of the page area on the lit tick: I reverse video, U the cursor's underline */
+    async function marks(unit: HeadlessUnit): Promise<string[]> {
+        return (await flashLooks(unit)).lit.map(row => row.substring(7));
+    }
+
+    it('counter-clockwise from APT 1: the approaches, the STARs, the SIDs and APT 6, and back the same way', async () => {
+        const unit = await approval('KUGN');
+        const pages: [string, string[]][] = [['APT 8 ', KUGN_APPROACHES], ['APT+7 ', KUGN_STARS], ['APT+7 ', KUGN_SIDS]];
+        for (const [id, rows] of pages) {
+            await inner(unit, -1);
+            expect(pageId(unit)).toBe(id);
+            expect(pageRows(unit)).toEqual(rows);
+            //The approval's look: the ident in reverse video, no cursor
+            expect(await marks(unit)).toEqual(['.IIII...........', NO_MARK, NO_MARK, NO_MARK]);
+        }
+        await inner(unit, -1);
+        expect(pageId(unit)).toBe('APT 6 ');
+        for (const [id, rows] of [...pages].reverse()) {
+            await inner(unit, 1);
+            expect(pageId(unit)).toBe(id);
+            expect(pageRows(unit)).toEqual(rows);
+        }
+        await inner(unit, 1);
+        expect(pageId(unit)).toBe('APT 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('says that an airport has no procedures', async () => {
+        const unit = await approval('KNOA');
+        await inner(unit, -1);
+        expect(pageRows(unit)).toEqual([' KNOA      IAP  ', '   No Approach  ', '  In Data Base  ', 'For This Airport']);
+        await inner(unit, -1);
+        expect(pageId(unit)).toBe('APT 7 ');
+        expect(pageRows(unit)).toEqual([' KNOA           ', '   No SID/STAR  ', '  In Data Base  ', 'For This Airport']);
+    });
+
+    it.each(['EnRoute', 'VFR'])('has no APT 8 on a unit approved for %s, as the APT pages', async approvalLevel => {
+        const world = sidStarWorld();
+        const unit = await approval('KUGN', {
+            facilities: [...testDatabase(), world.kugn], panelXml: panelXml(`<Approval>${approvalLevel}</Approval>`),
+        });
+        await inner(unit, -1);
+        expect(pageId(unit)).toBe('APT+7 ');
+        expect(pageRows(unit)).toEqual(KUGN_STARS);
+        await inner(unit, 1);
+        expect(pageId(unit)).toBe('APT 1 ');
+    });
+
+    it.each([['APT 8', -1], ['the STARs of APT 7', -2], ['the SIDs of APT 7', -3]])('approves the airport with ENT on %s and starts no selection', async (_, clicks) => {
+        const unit = await approval('KUGN');
+        await inner(unit, clicks);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(unit)[0]).toBe('INIT POS:KUGN   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([['APT 8', -1], ['APT 7', -2]])('drops the airport with CLR on %s', async (_, clicks) => {
+        const unit = await approval('KUGN');
+        await inner(unit, clicks);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(unit)[0]).toBe('INIT POS:       ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([
+        ['APT 8', -1, KUGN_APPROACHES, '...UUUUUUUUU....', Apt8Page],
+        ['the STARs of APT 7', -2, KUGN_STARS, '...UUUUUU.......', Apt7Page],
+        ['the SIDs of APT 7', -3, KUGN_SIDS, '...UUUUUU.......', Apt7Page],
+    ])('ends the approval at CRSR on %s with the cursor on the first procedure, with D Base / Expire while the data base is not current', async (_, clicks, rows, cursor, type) => {
+        for (const navdataRange of [EXPIRED_RANGE, undefined]) {
+            const unit = await approval('KUGN', navdataRange === undefined ? {} : {navdataRange});
+            await inner(unit, clicks);
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(type);
+            expect(pageRows(unit)).toEqual(rows);
+            if (navdataRange === undefined) {
+                expect(scratchpad(unit)).not.toEqual(['D Base', 'Expire']);
+            } else {
+                expect(scratchpad(unit)).toEqual(['D Base', 'Expire']);
+            }
+            expect(await marks(unit)).toEqual([NO_MARK, cursor, NO_MARK, NO_MARK]);
+            expect(unit.errors).toEqual([]);
+        }
+    });
+
+    it('puts the cursor on the ident at CRSR for an airport without procedures', async () => {
+        const unit = await approval('KNOA', {navdataRange: EXPIRED_RANGE});
+        await inner(unit, -2);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt7Page);
+        expect(scratchpad(unit)).toEqual(['D Base', 'Expire']);
+        expect((await marks(unit))[0]).toBe('.U..............');
     });
 });

@@ -2835,16 +2835,18 @@ and in what they search, so they are two classes:
 **The approval** (`pages/WaypointConfirmPage.tsx`, 3-19) is pushed on the page stack by
 `MainPage.showWaypointConfirmation`, which takes the entry as an `ApprovalEntry` (`{cancel(): void}`, so that a field
 that is not a `WaypointEditor` can use it too). It shows page 1 of the waypoint's type, built with the waypoint as its
-`approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport shows APT 1
-to APT 6, and the inner knob steps through the sub-pages of APT 4 and APT 5 as on the pages of the tree, back to a page
-on its last one (the trainer, 2026-12-29, #638); the page id shows their `+`, because the approval forwards `numPages`
+`approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport shows
+every APT page the unit has, APT 8 only with `Approval` `Approach` (`Apt8Page.isBuilt`; the trainer, 2026-12-29, #691),
+and the inner knob steps through the sub-pages of APT 4, APT 5 and APT 7 as on the pages of the tree, back to a page on
+its last one (the trainer, 2026-12-29, #638); the page id shows their `+`, because the approval forwards `numPages`
 of the page shown. A user waypoint shows USR 1 to USR 3, never USR 0, and ENT on any of them approves it (the trainer,
-2026-12-05). The page id and the page bar are the shown page's; it has no cursor, and `Ent` flashes. ENT pops it and the field gets the waypoint; CLR pops it
-and the field closes with its old value. The inner knob shows the type's other pages and the approval stays. The outer
+2026-12-05). The page id and the page bar are the shown page's; it has no cursor, and `Ent` flashes. ENT pops
+it and the field gets the waypoint; CLR pops it and the field closes with its old value. The inner knob shows the type's other pages and the approval stays. The outer
 knob ends the approval and the entry and shows the next page type counted from the approval's type (`movePageTypeFrom`);
-CRSR ends both and makes the page shown the page of the tree, on the same sub-page, with the cursor on its ident: it
-builds that page again through the shown view's constructor with the props alone, so every class of a view keeps a constructor
-`(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). The pulled knob does nothing.
+CRSR ends both and makes the page shown the page of the tree, on the same sub-page, with the cursor on as CRSR
+turns it on there (on APT 7 and APT 8 on the first procedure, with `D Base` / `Expire` while the data base is not
+current; the trainer, 2026-12-29): it builds that page again through the shown view's constructor with the props
+alone, so every class of a view keeps a constructor `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). The pulled knob does nothing.
 
 **The creation of a user waypoint from an untyped field** (`pages/UserWaypointCreationPage.tsx`; design of session 6,
 section 7) is pushed on the page stack by `MainPage.startUserWaypointCreation` when a `WaypointEditor` with `'creation'`
