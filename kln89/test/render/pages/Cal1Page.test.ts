@@ -385,6 +385,16 @@ describe('CAL 1, Review Focus 3: SET 8 in km and kph', () => {
         ]);
     });
 
+    it('shows the ESA of 2800 ft as 850 m, rounded to the nearest 10 m and not up (the KLN 89 trainer, 2026-12-29)', async () => {
+        const {unit, props, obk, grb} = await tripUnit(1, METRIC);
+        setMsaSectors(props.msa, {}, 2800);
+        props.trip.setWaypoint('from', obk);
+        props.trip.setWaypoint('to', grb);
+        await unit.ticks();
+        // 2800 ft are 853.4 m
+        expect(page(unit)[2]).toBe(' 260km ESA  850m');
+    });
+
     it('steps the shown kph: 039 to 040 and back to 039, storing knots', async () => {
         const {unit, props} = await tripUnit(1, METRIC);
         unit.panel.crsr();

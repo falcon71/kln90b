@@ -143,11 +143,11 @@ export function stepSpeedField(kt: number, unitFormat: UnitFormat, direction: 1 
 }
 
 /**
- * A minimum safe altitude as ALT 1 and CAL 1 show it: the feet, or in meters of SET 8 the meters up to the next 10
- * (3-59; design of session 14, section 8.2: 3500 ft show `1070m`, the KLN 89 trainer, 2026-12-09, section 10)
+ * A minimum safe altitude as ALT 1 and CAL 1 show it: the feet, or in meters of SET 8 the meters to the nearest 10,
+ * also downward (3-59; the KLN 89 trainer, 2026-12-29: 2800 ft show `850m`, 3500 ft `1070m`)
  */
 export function safeAltitude(feet: number, unitFormat: UnitFormat): number {
-    return unitFormat.altitudeUnit() === 'm' ? Math.ceil(UnitType.FOOT.convertTo(feet, UnitType.METER) / 10) * 10 : feet;
+    return unitFormat.altitudeUnit() === 'm' ? Math.round(UnitType.FOOT.convertTo(feet, UnitType.METER) / 10) * 10 : feet;
 }
 
 /** The barometer field's range in hundredths of inHg, 22.00" to 32.99" (the KLN 89 trainer, 2026-12-09, section B) */

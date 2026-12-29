@@ -565,7 +565,7 @@ of INT 2 (UI 10).
 `speedFieldKt` the knots of that value, which every computation uses, and `stepSpeedField` steps the value shown by one
 and stores its exact knots, wrapping between 999 and 000, so that a click in kph never stalls on a rounding. The CAL
 pages' groundspeed, CAS and TAS use them. `safeAltitude(feet, unitFormat)` is ALT 1's metric rule of a safe altitude,
-rounded up to 10 m, which the trip's ESA shares.
+rounded to the nearest 10 m, which the trip's ESA shares (the KLN 89 trainer, 2026-12-29).
 
 ## Core 11. The navdata
 
@@ -3151,7 +3151,8 @@ the cursor is off, the active waypoint's ident in row 1, and the mode field's st
   (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0; `AltPage.test.ts` holds it), so that the page then
   has `Leg` as its one stop (none while the course is read from the indicator: ALT then opens the page with
   the cursor off); `MSA` and `ESA` from `props.altitudeMinimums`
-  (Core 16), right-aligned with `ft`, or rounded up to 10 m with `m` in meters (a minimum never shown below its feet),
+  (Core 16), right-aligned with `ft`, or rounded to the nearest 10 m with `m` in meters, also downward (the KLN 89
+  trainer, 2026-12-29),
   `-----` for null.
 - **`Alt2Page`** (4-17 to 4-20): the state line in row 0 (`Vnv Inactive`, `Vnv Armed` above 3599.5 s, `Vnv in mm:ss`,
   `Vnv Alt nnnnn'` to 100 ft, dashes while flagged), and six `StepField`s, each calling `props.vnav` at every click,

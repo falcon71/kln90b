@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {stepBaro, UnitFormat} from '../../../src/data/UnitFormat';
+import {safeAltitude, stepBaro, UnitFormat} from '../../../src/data/UnitFormat';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 
 const UNIT_KPH = '\uE072\uE073';
@@ -83,6 +83,21 @@ describe("UnitFormat, NAV 4's range labels (the KLN 89 trainer, 2026-12-08, repo
         settings.getSetting('distanceUnit').set('km');
         // 11 NM are 20.37 km
         expect(format.rangeLabel(11)).toBe(20);
+    });
+});
+
+describe('safeAltitude, the MSA and the ESA (the KLN 89 trainer, 2026-12-29)', () => {
+    it.each<[number, number]>([
+        [2800, 850], // 853.4 m
+        [3200, 980], // 975.4 m
+        [3500, 1070], // 1066.8 m
+        [4200, 1280], // 1280.2 m
+        [4300, 1310], // 1310.6 m
+    ])('shows %i ft as %i m, to the nearest 10 m, and the feet as they are', (feet, meters) => {
+        const {format, settings} = formatOver();
+        expect(safeAltitude(feet, format)).toBe(feet);
+        settings.getSetting('altitudeUnit').set('m');
+        expect(safeAltitude(feet, format)).toBe(meters);
     });
 });
 

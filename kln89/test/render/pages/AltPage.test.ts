@@ -126,10 +126,10 @@ describe('ALT 1 (3-58, 3-59; the trainer, sections A2 and B)', () => {
         expect(status(unit)).toEqual(['------', '   Leg', 'ALT 1 ']);
     });
 
-    it('shows the MSA and the ESA in meters, rounded up to 10 m (a call)', async () => {
+    it('shows the MSA and the ESA in meters to the nearest 10 m, downward too (the KLN 89 trainer, 2026-12-29)', async () => {
         const {unit} = await alt1Unit(true, {[KEY + 'altitudeUnit']: 'm'});
         // 2800 ft = 853.4 m, 3200 ft = 975.4 m
-        expect(page(unit).slice(2)).toEqual(['  MSA    860m   ', '  ESA    980m   ']);
+        expect(page(unit).slice(2)).toEqual(['  MSA    850m   ', '  ESA    980m   ']);
     });
 
     it('steps the barometer 0.01" a click at once, wrapping between 22.00" and 32.99"', async () => {

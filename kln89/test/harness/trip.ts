@@ -80,7 +80,7 @@ export function whole4(value: number): string {
     return String(Math.round(value)).padStart(4, ' ');
 }
 
-/** An ESA right aligned in five cells; in meters by ALT 1's rule, up to the next 10 m */
+/** An ESA right aligned in five cells; in meters by ALT 1's rule, to the nearest 10 m */
 export function esa5(feet: number, meters = false): string {
-    return String(meters ? Math.ceil(feet * 0.3048 / 10) * 10 : feet).padStart(5, ' ');
+    return String(meters ? Math.round(feet * 0.3048 / 10) * 10 : feet).padStart(5, ' ');
 }
