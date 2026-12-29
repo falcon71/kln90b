@@ -244,7 +244,8 @@ and [font.md](font.md) the display's.
   Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter, a digit, plus, minus or
   the space bar `EVT_KEY:<key>`), and `services/KeyboardService.ts`
   gives a key to the field under the cursor, whose `keyboard(key)` decides and moves the cursor itself. Every field
-  implements `keyboard(key)`. Not on the start-up pages; it continues over the approval of a waypoint.
+  implements `keyboard(key)`. Only where `*KYBD*` can show: not on a full-screen page and not on
+  NAV 4 (#636); it continues over the approval of a waypoint.
 - **UI:**
     - `MainPage.tsx` shows the status column, the divider, the page area, the page's map layer
       (`FourLinePage.renderMapLayer`, NAV 4's canvas and text) and the page bar. It keeps a page stack for

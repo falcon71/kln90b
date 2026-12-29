@@ -123,6 +123,20 @@ describe('keyboard mode, on and off', () => {
         expect(await keyReachesField(unit)).toBe(true);
     });
 
+    // The Direct To page has its own row 3 while the cursor is off, but gives it to *CRSR* and *KYBD* (NAV 4 does not, #636)
+    it('starts on the Direct To page with its cursor off', async () => {
+        const unit = await vorUnit();
+        unit.panel.directTo();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(row3(unit)).toBe('DIR   '); // Precondition
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(row3(unit)).toBe('*KYBD*');
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('ends 100 ms after Escape', async () => {
         const unit = await vorInKeyboardMode();
         unit.panel.key('Escape');

@@ -1394,8 +1394,9 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
       which leaves that type's remembered page alone). A pop destroys only the top page, so the page beneath comes back
       as the same instance with its state (INT 2's entered `Ref`, the Initialization page's `WPT:` under its
       full-screen Duplicate page).
-    - **Keyboard mode** (UI 11): `canStartKeyboard()` (no overlay, the page's cursor on) and `isKeyboardAvailable()`
-      (also a page that `continuesEntry`).
+    - **Keyboard mode** (UI 11): `showsKeyboardMode()` (no overlay, and row 3 of the status column is not a
+      field of the page, NAV 4), `canStartKeyboard()` (that, and the page's cursor on) and `isKeyboardAvailable()` (also
+      a page that `continuesEntry`).
     - A popped page is destroyed, and so is every page of both stacks at a power-off.
 - **`pages/NullPage.tsx`:** the dark screen of a unit that is off.
 
@@ -2873,15 +2874,16 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
   the mode is off publishes `keyboardClick`; the cell is found from `SCREEN_LEFT_PX`, `SCREEN_TOP_PX` and the cell size
   of `src/Screen.ts`, which a test holds to the stylesheet. Its id is fixed (`INPT-KLN89B-KEYBOARD`), not random as on
   the KLN 90B, so that the tests' seeded `Math.random` is untouched.
-- **On.** `EVT_KEYBOARD`, or the click, reaches `KLN89BCore.toggleKeyboard`. The click does nothing while the page
-  lends a field to row 3 (NAV 4), whose cells it is then (`KLN89BCore.onKeyboardClick`; a call of the design of
-  session 12, 8.7). With an overlay, or before the frame, it
-  does nothing. With the mode off on a page whose cursor is off, the core sends CRSR first, except on a page that
+- **On.** `EVT_KEYBOARD`, or the click, reaches `KLN89BCore.toggleKeyboard`, so both follow the same rules. Neither
+  does anything where no `*CRSR*` would show (`MainPage.showsKeyboardMode()`): with an overlay, before the frame, and
+  while the page lends a field to row 3 (NAV 4, whose field would hide `*KYBD*`, #636; the maintainer, 2026-12-29). With
+  the mode off on a page whose cursor is off, the core sends CRSR first, except on a page that
   continues an entry (the approval, where CRSR would end it), where nothing happens. Then `PageContainer.toggleKeyboard`
   starts the mode where `MainPage.canStartKeyboard()` allows it.
 - **Off.** The event again, Escape (after 100 ms, so that the sim shows no pause menu), a right click, any blur of the
   input, and every display tick in which `MainPage.isKeyboardAvailable()` is false: the cursor goes off (CRSR, `Ok?`
-  of SET 1, the approval's exits), the page changes or an overlay shows. A new full page (a power-off or a power-on)
+  of SET 1, the approval's exits), the page changes, an overlay shows, or NAV 4 shows with its cursor still on, when the
+  Direct To or ALT page over it closes (#636). A new full page (a power-off or a power-on)
   ends it too. A left click while the mode is on does nothing, as on the KLN 90B, because the sim turns repeated Enter
   keys into left clicks.
 - **The keys.** `KLN89BCore` turns a key code into an event: Enter ENT, Delete CLR, Page Up and Page Down the inner

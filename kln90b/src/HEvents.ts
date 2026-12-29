@@ -31,7 +31,8 @@ export const EVT_R_SCAN = "KLN90B_RightScan_Toggle";
 
 //KEYBOARD
 //#83: enter and leave keyboard mode on that side, for hardware such as a Stream Deck. The cursor comes on first if it
-//is off; pressed again, keyboard mode ends and the cursor stays on
+//is off; pressed again, keyboard mode ends and the cursor stays on. Nothing happens where no CRSR field can show: on the
+//MSG page, on Super NAV 5 and on the Turn-On page (#636)
 export const EVT_L_KEYBOARD = "KLN90B_LeftKeyboard_Toggle";
 export const EVT_R_KEYBOARD = "KLN90B_RightKeyboard_Toggle";
 

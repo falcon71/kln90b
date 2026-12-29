@@ -101,6 +101,18 @@ describe('Turn-On page (3-3, 5-28)', () => {
         expect(isTurnOnPage()).toBe(true);
         expect(unit.errors).toEqual([]);
     });
+
+    // The cursor holds the page (5-28), so an event that turned it on would hold the start-up back (#636)
+    it.each(['KLN90B_LeftKeyboard_Toggle', 'KLN90B_RightKeyboard_Toggle'])('is not held by %s (#636)', async evt => {
+        const unit = await powerOnCold();
+        await unit.panel.press(evt);
+        expect(isTurnOnPage()).toBe(true); // Precondition
+
+        await vi.advanceTimersByTimeAsync(19_000);
+
+        expect(isTurnOnPage()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
 });
 
 describe('Turn-On page (characterization)', () => {

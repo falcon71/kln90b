@@ -243,7 +243,7 @@ export class KLN89BCore {
 
         const keyboard = this.bus.getSubscriber<KeyboardEvents>();
         keyboard.on('keyboardKey').handle(keyCode => this.onKeyboardKey(keyCode));
-        keyboard.on('keyboardClick').handle(() => this.onKeyboardClick());
+        keyboard.on('keyboardClick').handle(() => this.onInteractionEvent([EVT_KEYBOARD]));
     }
 
     /**
@@ -253,20 +253,6 @@ export class KLN89BCore {
      */
     public onSoundEnd(soundEventId: Name_Z): void {
         this.audioGenerator?.onSoundEnd(soundEventId);
-    }
-
-    /**
-     * The left click on the cells of `*CRSR*`: as EVT_KEYBOARD, but not on a page that lends row 3 of the status column a
-     * field, where the click lands on the field and not on `*CRSR*`: there keyboard mode starts by EVT_KEYBOARD only (NAV 4;
-     * a call of the design of session 12, section 8.7). Under a full-screen page the click does nothing either way, as
-     * toggleKeyboard ignores it there
-     */
-    private onKeyboardClick(): void {
-        const mainPage = this.pageManager.getMainPage();
-        if (mainPage !== null && mainPage.getPage().statusRowField() !== null) {
-            return;
-        }
-        this.onInteractionEvent([EVT_KEYBOARD]);
     }
 
     /**
@@ -322,13 +308,14 @@ export class KLN89BCore {
     /**
      * The H event EVT_KEYBOARD and the left click on `*CRSR*` (spec of session 4, section 9; the KLN 90B's
      * KLN90BCore.toggleKeyboard with one mode). Keyboard mode on ends. Off, a cursor that is off is turned on first, as
-     * CRSR would, and the mode then starts where the page has the cursor (MainPage.canStartKeyboard). On a full-screen
-     * page, while the unit is off or starts, and on a page that continues an entry without a cursor (the approval of a
-     * waypoint, where CRSR would end the approval) nothing happens: no CRSR, and the page hears nothing of it
+     * CRSR would, and the mode then starts where the page has the cursor (MainPage.canStartKeyboard). Nothing happens, no
+     * CRSR, and the page hears nothing of it: where no `*CRSR*` would show (MainPage.showsKeyboardMode: a full-screen page
+     * and NAV 4, #636), while the unit is off or starts, and on a page that continues an entry without a cursor (the
+     * approval of a waypoint, where CRSR would end the approval)
      */
     private toggleKeyboard(): void {
         const mainPage = this.pageManager.getMainPage();
-        if (mainPage === null || mainPage.getOverlayPage() !== null) {
+        if (mainPage === null || !mainPage.showsKeyboardMode()) {
             return;
         }
         if (!this.pageManager.isKeyboardActive() && !mainPage.canStartKeyboard()) {

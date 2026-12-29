@@ -1048,53 +1048,67 @@ describe('NAV 4: over a power cycle (the KLN 89 trainer, 2026-12-08, section 12;
     });
 });
 
-describe('NAV 4: keyboard mode (design of session 12, section 8.7)', () => {
-    it("keyboard mode: CLR and the knobs' keys work; a letter does nothing, a click on the cells of *CRSR* does not start it", async () => {
-        const {unit, props} = await nav4();
-        // The click lands on the row 3 field: nothing (a call of the design)
-        unit.panel.clickCell(3, 2);
-        await unit.ticks();
+describe('NAV 4: no keyboard mode, its row 3 field hides *CRSR* and *KYBD* (#636)', () => {
+    /** The mode is off, and the sim has its input devices back */
+    function expectKeyboardOff(unit: HeadlessUnit): void {
         expect(unit.core.pageManager.isKeyboardActive()).toBe(false);
+        expect(document.activeElement).not.toBe(document.querySelector('input.keyboard'));
+    }
+
+    it.each(['the H event', 'the click'])('%s does nothing, with the cursor off and on', async by => {
+        const {unit} = await nav4();
+        const start = () => by === 'the click' ? unit.panel.clickCell(3, 2) : unit.panel.keyboard();
+        start();
+        await unit.ticks();
+        expectKeyboardOff(unit);
         expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
 
+        unit.panel.crsr();
+        await unit.ticks();
+        const focused = mainPage(unit).getPage().cursorController.getCurrentFocusedField();
+        expect(focused).not.toBeNull();
+        start();
+        await unit.ticks();
+        expectKeyboardOff(unit);
+        expect(mainPage(unit).getPage().cursorController.getCurrentFocusedField()).toBe(focused);
+        expect(row3(unit)).toBe('>  0kt');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(['Delete', 'Enter'] as const)('ends when %s on the Direct To page returns to NAV 4, and stays off', async key => {
+        const {unit} = await nav4();
+        unit.panel.crsr();
+        unit.panel.directTo();
+        await unit.ticks();
         unit.panel.keyboard();
         await unit.ticks();
-        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
-        // The cursor on the range, row 3 stays the field: no *KYBD*
-        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
-        expect(row3(unit)).toBe('>  0kt');
+        expect(row3(unit)).toBe('*KYBD*'); // Precondition
+        unit.panel.key(key);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expectKeyboardOff(unit);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
 
-        // Page Up: the inner knob clockwise
-        unit.panel.key('PageUp');
+        unit.panel.directTo();
         await unit.ticks();
-        expect(unit.screen.mapText()[3]).toBe(shifted('  12'));
-        unit.panel.key('PageDown');
-        await unit.ticks();
-        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
-        // A letter or a digit does nothing
-        unit.panel.type('A5');
-        await unit.ticks();
-        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
-        // Delete: CLR on the range declutters
-        unit.panel.key('Delete');
-        await unit.ticks();
-        expect(props.memory.nav4.declutter).toBe(true);
-        // End and Backspace: the outer knob counterclockwise, to Menu? and row 3
-        unit.panel.key('End');
-        unit.panel.key('Backspace');
-        unit.panel.key('Delete');
-        await unit.ticks();
-        expect(row3(unit)).toBe('>--:--');
-        // Home: the outer knob clockwise, to Menu?; Enter opens the menu
-        unit.panel.key('Home');
-        unit.panel.key('Enter');
-        await unit.ticks();
-        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
-        unit.panel.key('PageUp');
-        await unit.ticks();
-        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:on '));
-        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
+        expect(row3(unit)).toBe('*CRSR*');
+        expectKeyboardOff(unit);
         expect(unit.errors).toEqual([]);
+    });
+
+    it('ends when ALT on the ALT 2 page returns to NAV 4', async () => {
+        const {unit} = await nav4();
+        unit.panel.crsr();
+        unit.panel.alt();
+        await unit.ticks();
+        unit.panel.keyboard();
+        unit.panel.alt();
+        await unit.ticks();
+        expect(row3(unit)).toBe('*KYBD*'); // Precondition: ALT 2
+        unit.panel.alt();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expectKeyboardOff(unit);
     });
 });
 

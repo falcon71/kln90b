@@ -2222,8 +2222,13 @@ read as V2 whatever `userDataFormat` says.
 - `PageContainer.setupKeyboard()` is driven by a left click on the status line row (`isWithinY(...,6)`) over the "CRSR"
   text: chars 1-5 for left, 18-22 for right. It only works while that side's cursor is active and the page
   `hasStatusline()`.
+- The H events `EVT_L_KEYBOARD` and `EVT_R_KEYBOARD` (#83) reach `KLN90BCore.toggleKeyboard(side)`, which turns a cursor
+  that is off on with that side's CRSR first and then toggles keyboard mode. They do nothing, no CRSR either, where the
+  click cannot enter it because no CRSR field can show: without a status line (Super NAV 5, the Turn-On page, the unit
+  off) and on the MSG page, which stays open (#636).
 - The click focuses the invisible input (`Coherent.trigger('FOCUS_INPUT_FIELD')`), and the status line shows `KYBD`
-  flashing. Right click, Esc, blur, or the cursor turning off leave keyboard mode (`resetKeyboard`).
+  flashing. Right click, Esc, blur, the cursor turning off or a page without a status line (Super NAV 5, #636) leave
+  keyboard mode (`resetKeyboard`).
 - Key codes are published as bus `keyboardevent` (`KeyboardEventData{side,keyCode}`). `KLN90BCore.handleKeyboardEvent`
   maps them back to H events:
     - Enter → ENT

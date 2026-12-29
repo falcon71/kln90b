@@ -6,6 +6,9 @@ import {fplIdents} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
 import {airport} from '@klncore/testing/navdata/builders';
 import {MainPage} from '../../../src/pages/MainPage';
+import {MessagePage} from '../../../src/controls/MessagePage';
+import {Set0Page} from '../../../src/pages/left/Set0Page';
+import {SuperNav5Page} from '../../../src/pages/left/SuperNav5Page';
 
 describe('keyboard mode (characterization, #75)', () => {
     // The test calls the key handler on the input element. It does not test how Coherent delivers the key.
@@ -244,56 +247,102 @@ describe('keyboard mode H events (#83)', () => {
             expect(document.activeElement).toBe(input());
         });
 
-    // CRSR closes the MSG page and acts on the page beneath (#56, #333), so the H event does too
-    it('characterization: the H event closes the MSG page like CRSR and enters keyboard mode beneath (#83)',
-        async () => {
-            const unit = await bootUnit({position: {lat: 74.5, lon: 8.0}}); // MAGNETIC VAR INVALID
-            await settle(unit);
-            await unit.panel.selectPage('R', 'APT 1');
-            await unit.panel.msg();
-            const main = unit.props.pageManager.getCurrentPage() as MainPage;
-            expect(main.isMessagePageShown()).toBe(true); // Precondition
+    /** The message page over APT 1 on the right */
+    async function messagePageOverApt1(cursor: boolean) {
+        const unit = await bootUnit({position: {lat: 74.5, lon: 8.0}}); // MAGNETIC VAR INVALID
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 1');
+        if (cursor) await unit.panel.cursor('R');
+        await unit.panel.msg();
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(main.isMessagePageShown()).toBe(true); // Precondition
+        return {unit, main};
+    }
 
-            await unit.panel.press(R_KEYBOARD);
+    // No CRSR field shows there, so the mouse cannot start the mode either (the maintainer, 2026-12-29, #636)
+    it.each([
+        {cursor: false, evt: L_KEYBOARD}, {cursor: false, evt: R_KEYBOARD}, {cursor: true, evt: R_KEYBOARD},
+    ])('the H event $evt does nothing on the MSG page, the cursor beneath on: $cursor (#636)', async ({cursor, evt}) => {
+        const {unit, main} = await messagePageOverApt1(cursor);
 
-            expect(unit.errors).toEqual([]);
-            expect(main.isMessagePageShown()).toBe(false);
-            expect(unit.props.pageManager.isRightKeyboardActive()).toBe(true);
-            expect(Screen.read().status().right).toBe('KYBD');
-        });
+        await unit.panel.press(evt);
 
-    // The MSG page has no cursor of its own, but the cursor beneath it decides: one that is on stays on, as on any page
-    it('characterization: the H event closes the MSG page over a cursor that is on, keeps it on and enters keyboard ' +
-        'mode (#83)',
-        async () => {
-            const unit = await bootUnit({position: {lat: 74.5, lon: 8.0}}); // MAGNETIC VAR INVALID
-            await settle(unit);
-            await unit.panel.selectPage('R', 'APT 1');
-            await unit.panel.cursor('R');
-            expect(Screen.read().status().right).toBe('CRSR'); // Precondition
-            await unit.panel.msg();
-            const main = unit.props.pageManager.getCurrentPage() as MainPage;
-            expect(main.isMessagePageShown()).toBe(true); // Precondition
+        expect(main.isMessagePageShown()).toBe(true);
+        expect(unit.props.pageManager.isLeftKeyboardActive()).toBe(false);
+        expect(unit.props.pageManager.isRightKeyboardActive()).toBe(false);
+        expect(document.activeElement).not.toBe(input());
+        await unit.panel.msg(); // closes the MSG page
+        expect(main.isMessagePageShown()).toBe(false);
+        expect(Screen.read().status()).toMatchObject({left: 'NAV 2', right: cursor ? 'CRSR' : 'APT 1'});
+        expect(unit.errors).toEqual([]);
+    });
 
-            await unit.panel.press(R_KEYBOARD);
-
-            expect(unit.errors).toEqual([]);
-            expect(main.isMessagePageShown()).toBe(false);
-            expect(main.isRightCursorActive()).toBe(true);
-            expect(unit.props.pageManager.isRightKeyboardActive()).toBe(true);
-            expect(Screen.read().status().right).toBe('KYBD');
-        });
-
-    // Super NAV 5 has no status line, so the click rule refuses keyboard mode there
-    it('characterization: the H event does not enter keyboard mode on Super NAV 5 (#83)', async () => {
+    // Super NAV 5 has no status line, so no CRSR field either
+    it.each([L_KEYBOARD, R_KEYBOARD])('the H event %s does nothing on Super NAV 5, not even turn the cursor on (#636)', async evt => {
         const unit = await bootUnit();
-        await showSuperNav5(unit, {waitMs: 0}); // Precondition: Super NAV 5 is the overlay
+        await showSuperNav5(unit, {waitMs: 0});
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+
+        await unit.panel.press(evt);
+
+        expect([main.isLeftCursorActive(), main.isRightCursorActive()]).toEqual([false, false]);
+        expect(unit.props.pageManager.isLeftKeyboardActive()).toBe(false);
+        expect(unit.props.pageManager.isRightKeyboardActive()).toBe(false);
+        expect(document.activeElement).not.toBe(input());
+        expect(unit.errors).toEqual([]);
+    });
+
+    // SET 0 covers both halves but keeps its status line, so its CRSR field shows
+    it('the H event enters keyboard mode on SET 0, which shows KYBD (#636)', async () => {
+        const unit = await bootUnit();
+        await unit.panel.selectPage('L', 'SET 0');
+        expect(unit.overlay()).toBeInstanceOf(Set0Page); // Precondition
 
         await unit.panel.press(L_KEYBOARD);
 
+        expect(unit.props.pageManager.isLeftKeyboardActive()).toBe(true);
+        expect(Screen.read().status().left).toBe('KYBD');
         expect(unit.errors).toEqual([]);
+    });
+
+    it('keyboard mode ends when the MSG page covers the page, and stays off (#636)', async () => {
+        const unit = await emptyFpl0();
+        await unit.panel.press(L_KEYBOARD);
+        expect(document.activeElement).toBe(input()); // Precondition
+
+        await unit.panel.msg();
+
+        expect(unit.overlay()).toBeInstanceOf(MessagePage); // Precondition
         expect(unit.props.pageManager.isLeftKeyboardActive()).toBe(false);
         expect(document.activeElement).not.toBe(input());
+        await unit.panel.msg();
+        expect(Screen.read().status().left).toBe('CRSR');
+    });
+
+    // Super NAV 5 comes with its cursors off, which ends the mode. A CRSR in the same display tick, as from hardware with
+    // two inputs at once, turns one on before the tick looks: without a status line the mode ends all the same
+    it.each([
+        {side: 'L', evt: L_KEYBOARD, knob: 'KLN90B_RightSmallKnob_Right', crsr: 'KLN90B_LeftCursor_Toggle'},
+        {side: 'R', evt: R_KEYBOARD, knob: 'KLN90B_LeftSmallKnob_Right', crsr: 'KLN90B_RightCursor_Toggle'},
+    ] as const)('keyboard mode on side $side ends on Super NAV 5 also with its cursor on (#636)', async ({side, evt, knob, crsr}) => {
+        const unit = await bootUnit();
+        await unit.panel.selectPage(side === 'L' ? 'R' : 'L', 'NAV 4');
+        await unit.panel.selectPage(side, 'NAV 5');
+        await unit.panel.press(evt);
+        const pageManager = unit.props.pageManager;
+        const active = () => side === 'L' ? pageManager.isLeftKeyboardActive() : pageManager.isRightKeyboardActive();
+        expect(active()).toBe(true); // Precondition
+
+        unit.send(knob);
+        unit.send(crsr);
+        await tick();
+
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page); // Precondition
+        const page = pageManager.getCurrentPage();
+        expect(side === 'L' ? page.isLeftCursorActive() : page.isRightCursorActive()).toBe(true); // Precondition
+        expect(active()).toBe(false);
+        expect(document.activeElement).not.toBe(input());
+        expect(unit.errors).toEqual([]);
     });
 
     // The input keeps the sim's keyboard while it has the focus, and no display tick runs while the unit is off to

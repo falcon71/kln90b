@@ -132,8 +132,8 @@ class MenuPrompt extends Button {
  * - **The declutter:** CLR with the cursor off, on the range, on `Menu?` or in the menu toggles it (the map hides the VOR,
  *   airport and SUA layers); nothing on the screen shows it. It ends when the menu opens, when NAV 4 is left (a page of
  *   NAV 4 built anew; a page pushed over NAV 4 and closed again keeps it, a call) and at a power-on.
- * - Keyboard mode: CLR, ENT and the knobs' keys as on any page; no field takes a letter. A click on the cells of
- *   `*CRSR*` does not start it here, since the row 3 field stands there (KLN89BCore; a call of the design, 8.7).
+ * - No keyboard mode: the row 3 field stands where `*CRSR*` and `*KYBD*` would show, so neither the click nor the H event
+ *   starts it here, and one that is on ends when NAV 4 shows (MainPage.showsKeyboardMode, #636).
  *
  * **The scan** (3-44; the KLN 89 trainer, 2026-12-08, section 9 and dump H; design of session 12, section 8.8):
  *

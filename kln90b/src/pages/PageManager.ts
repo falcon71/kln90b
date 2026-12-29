@@ -139,16 +139,6 @@ export class PageManager implements DisplayTickable {
         this.container!.toggleKeyboard(side);
     }
 
-    /**
-     * #83: closes the MSG page, as CRSR does (#56), so that the cursor of the page beneath can be read
-     */
-    public closeMessagePage() {
-        const page = this.getCurrentPage();
-        if (page instanceof MainPage && page.isMessagePageShown()) {
-            page.popOverlayPage();
-        }
-    }
-
     tick(blink: boolean): void {
         this.container!.tick(blink);
     }

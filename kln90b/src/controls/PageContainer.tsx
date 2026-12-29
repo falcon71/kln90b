@@ -87,10 +87,11 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
             this.setupKeyboard();
         }
 
-        if (!this.getCurrentPage().isLeftCursorActive() && this._isLeftKeyboardActive) {
+        //The cursor went off, or the page shows no KYBD: keyboard mode is on only where the pilot can see it (#636)
+        if (this._isLeftKeyboardActive && !this.canEnterKeyboard('LEFT')) {
             this.resetKeyboard();
         }
-        if (!this.getCurrentPage().isRightCursorActive() && this._isRightKeyboardActive) {
+        if (this._isRightKeyboardActive && !this.canEnterKeyboard('RIGHT')) {
             this.resetKeyboard();
         }
 
@@ -203,8 +204,8 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
          * keyboard mode by focusing the input element
          * We capture all keys and send them via the event bus
          * Left clicks do nothing, because repeated enter keys trigger a left click
-         * Right click causes a blur. We check every tick if the cursor for the keyboard is still active, if not it will
-         * trigger a blur.
+         * Right click causes a blur. We check every tick if the cursor for the keyboard is still active and the page has a
+         * status line to show KYBD, if not it will trigger a blur.
          * All blurs exit keyboard mode.
          */
 

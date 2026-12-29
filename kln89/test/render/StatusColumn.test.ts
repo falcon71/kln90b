@@ -355,12 +355,12 @@ describe("a page's field in row 4 (design of session 12, sections 7 and 8.6)", (
         expect(status(unit)[3]).toBe('>Two  ');
         expect(page.choice).toBe(1);
 
-        // Nor *KYBD* in keyboard mode
+        // It would hide *KYBD* too, so keyboard mode does not start (#636)
         unit.panel.keyboard();
         await unit.ticks();
-        expect(props.pageManager.isKeyboardActive()).toBe(true);
+        expect(props.pageManager.isKeyboardActive()).toBe(false);
+        expect(page.isCursorActive()).toBe(true);
         expect(status(unit)[3]).toBe('>Two  ');
-        unit.panel.keyboard();
 
         // The scratchpad hides it for its time, and it is back afterwards
         showScratchpad(unit.core.bus, ['No', 'Nrst']);

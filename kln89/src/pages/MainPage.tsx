@@ -407,20 +407,30 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
-     * Whether keyboard mode can start: the frame shows, and its page has the cursor on (spec of session 4, section 9: it
-     * needs a page with a cursor). Not on a full-screen page, which has no status column to show `*KYBD*` or to click
-     * on, as the KLN 90B has it
+     * Whether the page shows `*CRSR*` and `*KYBD*` in row 3 of the status column: not a full-screen page, which has no
+     * status column, and not a page that lends row 3 a field (NAV 4, FourLinePage.statusRowField). Keyboard mode takes
+     * every input device of the sim, so it is on only where the pilot can see it, and the H event starts it only where
+     * the click on `*CRSR*` can (the maintainer, 2026-12-29, #636)
      */
-    public canStartKeyboard(): boolean {
-        return this.getOverlayPage() === null && this.getPage().isCursorActive();
+    public showsKeyboardMode(): boolean {
+        return this.getOverlayPage() === null && this.getPage().statusRowField() === null;
     }
 
     /**
-     * Whether keyboard mode that is on stays on: the frame shows, and its page has the cursor on or continues an entry
-     * (the approval of a waypoint, which has no cursor of its own and where the mode cannot start)
+     * Whether keyboard mode can start: the page shows it (showsKeyboardMode) and has the cursor on (spec of session 4,
+     * section 9: it needs a page with a cursor)
+     */
+    public canStartKeyboard(): boolean {
+        return this.showsKeyboardMode() && this.getPage().isCursorActive();
+    }
+
+    /**
+     * Whether keyboard mode that is on stays on: the page shows it (showsKeyboardMode; a Direct To page that closes over
+     * NAV 4 with its cursor on ends it, #636) and has the cursor on or continues an entry (the approval of a waypoint,
+     * which has no cursor of its own and where the mode cannot start)
      */
     public isKeyboardAvailable(): boolean {
-        if (this.getOverlayPage() !== null) {
+        if (!this.showsKeyboardMode()) {
             return false;
         }
         const page = this.getPage();

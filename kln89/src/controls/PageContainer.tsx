@@ -30,8 +30,8 @@ const ESCAPE_DELAY_MS = 100;
 export interface PageContainerProps extends ComponentProps {
     bus: EventBus;
     /**
-     * Whether keyboard mode can start: the frame shows, without a full-screen page, and its page has the cursor on
-     * (PageManager, MainPage.canStartKeyboard)
+     * Whether keyboard mode can start: the page shows `*CRSR*` and has the cursor on (PageManager,
+     * MainPage.canStartKeyboard)
      */
     keyboardStartable: () => boolean;
     /**
@@ -54,9 +54,9 @@ export interface PageContainerProps extends ComponentProps {
  * the H event EVT_KEYBOARD does; the core turns the cursor on first and then calls toggleKeyboard, which focuses the
  * input. While the input has the focus its keys are published on the bus, and the core turns them into the unit's
  * events. The mode ends at any blur of the input, which every way out goes through: the H event again, Escape, a right
- * click, the page losing the cursor (checked at every display tick, so also a CRSR press, a page that turns its cursor
- * off and a page change), and a new full page (a power-off or a power-on). A left click while the mode is on does
- * nothing, as on the KLN 90B: the sim turns repeated Enter keys into left clicks.
+ * click, the page losing the cursor or not showing `*KYBD*` (NAV 4, #636; checked at every display tick, so also a CRSR
+ * press, a page that turns its cursor off and a page change), and a new full page (a power-off or a power-on). A left
+ * click while the mode is on does nothing, as on the KLN 90B: the sim turns repeated Enter keys into left clicks.
  */
 export class PageContainer extends DisplayComponent<PageContainerProps> implements DisplayTickable {
 
@@ -104,7 +104,7 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
             this.setupKeyboard();
         }
         if (this.keyboardActive && !this.props.keyboardAvailable()) {
-            //The cursor went off: CRSR, a page that turns it off itself, a page change
+            //The cursor went off: CRSR, a page that turns it off itself, a page change; or NAV 4 shows (#636)
             this.resetKeyboard();
         }
         this.getCurrentPage().tick(blink);

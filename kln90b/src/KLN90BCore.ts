@@ -712,11 +712,15 @@ export class KLN90BCore {
     /**
      * #83: the keyboard H event of a side. A cursor that is off is turned on first with that side's CRSR, under its
      * rules, then keyboard mode is entered under the rules of the left click on the CRSR field, or left when it is on.
-     * The MSG page is closed first: the cursor beneath it decides, and one that is on stays on
+     * Keyboard mode takes every input device of the sim, so the event does nothing, no CRSR either, where no CRSR field
+     * can show and the click cannot enter it: without a status line (Super NAV 5, the Turn-On page, a unit that is off)
+     * and on the MSG page, which stays open (the maintainer, 2026-12-29, #636)
      */
     private toggleKeyboard(side: KeyboardSide) {
-        this.pageManager.closeMessagePage();
         const page = this.pageManager.getCurrentPage();
+        if (!page.hasStatusline() || page.isMessagePageShown()) {
+            return;
+        }
         const cursorActive = side === 'LEFT' ? page.isLeftCursorActive() : page.isRightCursorActive();
         if (!cursorActive) {
             this.pageManager.onInteractionEvent(side === 'LEFT' ? EVT_L_CURSOR : EVT_R_CURSOR);

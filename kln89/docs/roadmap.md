@@ -3148,8 +3148,8 @@ the cross-track of row 3 clamped at 99.9, in the unit of SET 8, `--.-` without a
 groundspeed of row 3 ` --kt` without a fix and clamped at 999; the DTK of row 3 dashed with nothing active, and a
 stored choice outside the four showing the groundspeed; the range off the cursor darkening only the cells of its text; a range off the list (a setting of another
 version) stepping from the nearest range below it and labeled in km by conversion; the declutter ended by a NAV 4
-built anew, and kept over a page pushed over NAV 4 and closed again; a NAV 4 built anew with its menu closed; keyboard
-mode on NAV 4 only by `EVT_KEYBOARD`, a click on the cells of `*CRSR*` doing nothing while row 3 is a field; the scan
+built anew, and kept over a page pushed over NAV 4 and closed again; a NAV 4 built anew with its menu closed; no
+keyboard mode on NAV 4, whose row 3 field would hide `*KYBD*` (#636; until 2026-12-29 `EVT_KEYBOARD` started it); the scan
 field steady, its shorter idents left-aligned, blank with nothing active and then no Direct To default, taking the
 active waypoint once there is one, and stepping into FPL 0 from either end when blank; the scan counterclockwise the
 same steps backwards, and wrapping without an off-plan target; a scanned waypoint that FPL 0 no longer holds at its

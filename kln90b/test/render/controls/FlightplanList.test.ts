@@ -384,29 +384,17 @@ describe('FlightplanList, the page after another page covered it (#665, #674)', 
         expect(left().map(r => r.slice(1))).toEqual(view.map(r => r.slice(1)));
     });
 
-    // The keyboard event of the right side closes the MSG page without a CRSR when the right cursor is on (#83)
-    it('shows a numbered plan from its start when the right keyboard event closes the MSG page (#83, #674)', async () => {
+    // Every key tells the page itself; the display tick tells it when the page that covered it goes without a key (#674)
+    it('shows a numbered plan from its start when the MSG page closes without a key (#674)', async () => {
         const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
         await unit.panel.cursor('L');
-        await unit.panel.cursor('R');
-        expect(Screen.read().status().right).toBe('CRSR'); // Precondition
+        expect(left()).toEqual(FPL4_END); // Precondition
         await unit.panel.msg();
 
-        await unit.panel.press('KLN90B_RightKeyboard_Toggle');
+        unit.props.pageManager.getMainPage()!.popOverlayPage();
+        await vi.advanceTimersByTimeAsync(250);
 
         expect(left()).toEqual(FPL4_START);
-    });
-
-    // The keyboard event closes the MSG page as CRSR does and turns the cursor on (#83)
-    it('keeps the rows when the keyboard event on the MSG page turns the cursor on (#83, #674)', async () => {
-        const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
-        await unit.panel.cursor('L');
-        await unit.panel.msg();
-
-        await unit.panel.press('KLN90B_LeftKeyboard_Toggle');
-
-        expect(left()).toEqual(FPL4_END);
-        expect(unit.panel.focused('L')).toEqual({row: 0, col: 4, text: 'FX4AA'});
     });
 
     it('brings FPL 0 back on the active leg when CRSR on the MSG page turns the cursor off (4-8)', async () => {

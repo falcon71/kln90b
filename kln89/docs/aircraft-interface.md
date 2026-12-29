@@ -38,7 +38,7 @@ The aircraft sends the KLN 90B's event strings; `src/HEvents.ts` maps each to a 
 | Inner knob left / right | `KLN90B_RightSmallKnob_Left` / `KLN90B_RightSmallKnob_Right` |
 | Inner knob pulled out / pushed in (toggle) | `KLN90B_RightScan_Toggle` |
 | GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`: arms, disarms and cancels the approach mode (5-2, 5-3), below the GPS SimVars |
-| Keyboard mode, toggle (not on the real unit) | `KLN90B_RightKeyboard_Toggle` |
+| Keyboard mode, toggle (not on the real unit); does nothing where `*KYBD*` cannot show: NAV 4 and the full-screen pages | `KLN90B_RightKeyboard_Toggle` |
 
 The internal events `KLN89_Internal_Scan_Left`, `KLN89_Internal_Scan_Right` and `KLN89_Internal_Key` are the unit's
 own and are never sent by an aircraft. **A unit disabled for hot swapping takes no H event at all,** the power events

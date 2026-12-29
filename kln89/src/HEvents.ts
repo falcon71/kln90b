@@ -34,7 +34,8 @@ export const EVT_SCAN = "KLN90B_RightScan_Toggle";
 export const EVT_APPR_ARM = "KLN90B_ApprArm_Push";
 
 //KEYBOARD (keyboard mode: the PC keyboard types into the unit, a feature of the KLN 90B the real unit does not have).
-//The toggle is the KLN 90B's right one, which an aircraft built for the KLN 90B may send
+//The toggle is the KLN 90B's right one, which an aircraft built for the KLN 90B may send. It does nothing where *KYBD*
+//cannot show: on NAV 4 and on the full-screen pages (#636)
 export const EVT_KEYBOARD = "KLN90B_RightKeyboard_Toggle";
 
 //INTERNAL (the turned inner knob while it is pulled out, and a key of the PC keyboard in keyboard mode). The unit's own
