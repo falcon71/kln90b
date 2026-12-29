@@ -2,7 +2,7 @@ import {AirspaceArea} from "@klncore/data/navdata/AirspaceAreas";
 import {AirspaceAlertTexts} from "@klncore/data/navdata/AirspaceAlert";
 import {suaLimitsFt, suaTypeOfArea} from "@klncore/data/navdata/SuaRules";
 import {UnitFormat} from "../UnitFormat";
-import {suaName} from "./SuaTexts";
+import {shownLimit, suaName} from "./SuaTexts";
 
 /*
  * The texts of the airspace messages (3-69, 3-70, B-1), as the KLN 89 trainer's program formats them (design of session
@@ -16,14 +16,14 @@ const NAME_CELLS = 16;
 /** The cells of the type on line 2, `%4.4s` */
 const TYPE_CELLS = 4;
 
-/** `%3d00ft`: the feet in whole hundreds. A value of more digits widens, as printf does (99900 ft is beyond any area) */
-function feet(ft: number): string {
-    return `${String(Math.round(ft / 100)).padStart(3, ' ')}00ft`;
+/** `%3d00ft`: the hundreds of the feet shown. A value of more digits widens, as printf does (99900 ft is beyond any area) */
+function feet(shownFt: number): string {
+    return `${String(shownFt / 100).padStart(3, ' ')}00ft`;
 }
 
-/** `%4d0m`: the meters in whole tens, without the program's trailing blank */
-function meters(m: number): string {
-    return `${String(Math.round(m / 10)).padStart(4, ' ')}0m`;
+/** `%4d0m`: the tens of the meters shown, without the program's trailing blank */
+function meters(shownM: number): string {
+    return `${String(shownM / 10).padStart(4, ' ')}0m`;
 }
 
 /**
@@ -37,17 +37,19 @@ export function messageLimits(area: AirspaceArea, unitFormat: UnitFormat): strin
     if (floorFt === null && ceilingFt === null) {
         return 'Unlimited';
     }
+    //SUA 1's numbers (shownLimit), so that the page and the message of an area agree
     if (unitFormat.altitudeUnit() === 'm') {
-        const m = (ft: number) => meters(unitFormat.altitude(ft));
+        const m = (ft: number) => meters(shownLimit(ft, unitFormat));
         if (floorFt !== null && ceilingFt !== null) {
             return `${m(floorFt)}  to ${m(ceilingFt)} `;
         }
         return ceilingFt !== null ? `Below ${m(ceilingFt)} ` : `Above ${m(floorFt!)} `;
     }
+    const f = (ft: number) => feet(shownLimit(ft, unitFormat));
     if (floorFt !== null && ceilingFt !== null) {
-        return `${feet(floorFt)} to ${feet(ceilingFt)}`;
+        return `${f(floorFt)} to ${f(ceilingFt)}`;
     }
-    return ceilingFt !== null ? `Below ${feet(ceilingFt)}` : `Above ${feet(floorFt!)}`;
+    return ceilingFt !== null ? `Below ${f(ceilingFt)}` : `Above ${f(floorFt!)}`;
 }
 
 /** Lines 2 and 3: `%-16.16s %4.4s`, the name by SUA 1's rule and the type, then the limits */

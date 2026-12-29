@@ -100,4 +100,12 @@ describe('messageLimits in meters, in whole tens', () => {
     it('gives Unlimited from the surface to unlimited', () => {
         expect(messageLimits(restricted(0, 0, {maxType: BoundaryAltitudeType.Unlimited}), unitFormat('m'))).toBe('Unlimited');
     });
+
+    // SUA 1 shows the same numbers: the meters of the hundreds of feet (the KLN 89 trainer, 2026-12-29)
+    it('converts the hundreds of feet, not the stored feet', () => {
+        //1049 ft are 319.7 m, 1000 ft 304.8 m; 4949 ft are 1508.5 m, 4900 ft 1493.5 m
+        expect(messageLimits(restricted(1049, 4949), unitFormat('m'))).toBe('  300m  to  1490m ');
+        //1050 ft are 320.0 m, 1100 ft 335.3 m
+        expect(messageLimits(restricted(1050, 4950), unitFormat('m'))).toBe('  340m  to  1520m ');
+    });
 });

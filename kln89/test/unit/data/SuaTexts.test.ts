@@ -73,7 +73,7 @@ describe('suaLimits, spec 7.1', () => {
     });
 
     it('shows floor and ceiling MSL as both', () => {
-        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat())).toBe('1000ft-17999ft');
+        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat())).toBe('1000ft-18000ft');
     });
 
     it('is blank from the surface to unlimited', () => {
@@ -85,7 +85,7 @@ describe('suaLimits, spec 7.1', () => {
 
     it('counts a floor stored MSL at 0 ft as the surface', () => {
         const below = areaOf(airspace('R-4501A', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: 2199}));
-        expect(suaLimits(below, unitFormat())).toBe('Below 2199ft');
+        expect(suaLimits(below, unitFormat())).toBe('Below 2200ft');
         const open = areaOf(airspace('R-4501B', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}));
         expect(suaLimits(open, unitFormat())).toBe('');
     });
@@ -97,8 +97,24 @@ describe('suaLimits, spec 7.1', () => {
         expect(suaLimits(area, unitFormat())).toBe('');
     });
 
+    // The KLN 89 trainer, 2026-12-29: the limits are held in hundreds of feet, and the meters come from those
+    it.each<[number, number, string, string]>([
+        [1049, 4949, '1000ft-4900ft', '300m-1490m'], // 1000 ft are 304.8 m, 4900 ft 1493.5 m
+        [1050, 4950, '1100ft-5000ft', '340m-1520m'], // 1100 ft are 335.3 m, 5000 ft 1524 m
+    ])('rounds the limits %i and %i ft to the nearest 100 ft', (minFt, maxFt, feet, meters) => {
+        const area = areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt, maxFt}));
+        expect(suaLimits(area, unitFormat())).toBe(feet);
+        expect(suaLimits(area, unitFormat('m'))).toBe(meters);
+    });
+
+    it('shows a limit just below zero as 0', () => {
+        const area = areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: -20}));
+        expect(suaLimits(area, unitFormat())).toBe('Below 0ft');
+        expect(suaLimits(area, unitFormat('m'))).toBe('Below 0m');
+    });
+
     it('writes the altitudes in meters of SET 8', () => {
-        expect(suaLimits(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000})), unitFormat('m'))).toBe('Below 2438m');
-        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat('m'))).toBe('305m-5486m');
+        expect(suaLimits(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000})), unitFormat('m'))).toBe('Below 2440m');
+        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat('m'))).toBe('300m-5490m');
     });
 });

@@ -734,7 +734,9 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
       down, 0 for SUA 1) and `suaLimitsFt` (the area's own limits) are the core's; `areaStem` gives the words before
       `TMA` or `CTA`. The KLN 89's formatting is its own, `data/navdata/SuaTexts.ts`: `suaName` (16 cells, a TMA or CTA
       by its stem, a trailing word that repeats the type dropped) and `suaLimits` (in the altitude unit of SET 8), what
-      SUA 1 shows.
+      SUA 1 shows. Its numbers are `shownLimit`'s, which the airspace messages use too: the feet to the nearest 100, and
+      in meters those hundreds of feet converted to the nearest 10 m (the KLN 89 trainer, 2026-12-29); whether the
+      aircraft is inside an area stays judged by the exact feet.
     - The tick cost is in the roadmap's block 7b.
 - **The airspace alert** (3-68 to 3-71; design of session 17, sections 6 and 8): the core's `AirspaceAlert`
   (`klncore/src/data/navdata/AirspaceAlert.ts`, moved from the KLN 90B in session 17), a calculation tickable after
@@ -754,8 +756,8 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
     - **The texts** (`kln89AirspaceTexts(unitFormat)`), the formats of the trainer's program (`Kln89.exe`, design of
       session 17, section 8): line 1 `Airspace Alert` or `Inside SUA`; line 2 the name by `suaName` in 16 cells, a
       blank and the type right-aligned in 4; line 3 the area's own limits, never stretched by the buffer, in the unit
-      of SET 8: in feet in whole hundreds (`  500ft to 18000ft`, `Below  5000ft`, `Above  7000ft`), in meters in whole
-      tens (`  150m  to  5490m `), `Unlimited` from the surface to unlimited. No fourth line: the sim names no
+      of SET 8, with SUA 1's numbers (`shownLimit`): in feet in whole hundreds (`  500ft to 18000ft`, `Below  5000ft`,
+      `Above  7000ft`), in meters in whole tens (`  150m  to  5490m `), `Unlimited` from the surface to unlimited. No fourth line: the sim names no
       controlling facility (#210). The alert gives an open message its lines again at each check, from the area it
       was posted for, so that a listed message follows a change of SET 8.
 - **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.

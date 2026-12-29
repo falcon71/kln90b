@@ -130,11 +130,22 @@ describe('SUA 1', () => {
         const {unit} = await unitWith([around('TRUMAN A MOA', BoundaryType.MOA, {minFt: 8000, maxFt: 17999})]);
         await setAltitude(unit, 10000);
         await openSua(unit);
-        expect(pageRows(unit)).toEqual(['TRUMAN A        ', 'MOA    1        ', ' 8000ft-17999ft ', '*A/C INSIDE SUA*']);
+        expect(pageRows(unit)).toEqual(['TRUMAN A        ', 'MOA    1        ', ' 8000ft-18000ft ', '*A/C INSIDE SUA*']);
         await setAltitude(unit, 19000);
         expect(pageRows(unit)[3]).toBe('*A/C ABOVE SUA* ');
         await setAltitude(unit, 5000);
         expect(pageRows(unit)[3]).toBe('*A/C BELOW SUA* ');
+    });
+
+    // The limits show in hundreds of feet, and the aircraft is still judged by the exact ones. A pressure altitude of 18000 ft
+    // is an indicated one of 17999 ft at 29.92": above 17960 ft, but not above the 18000 ft shown
+    it('judges the exact ceiling, not the one shown', async () => {
+        const {unit} = await unitWith([around('TRUMAN A MOA', BoundaryType.MOA, {minFt: 8000, maxFt: 17960})]);
+        await setAltitude(unit, 18000);
+        await openSua(unit);
+        expect(pageRows(unit).slice(2)).toEqual([' 8000ft-18000ft ', '*A/C ABOVE SUA* ']);
+        await setAltitude(unit, 17900);
+        expect(pageRows(unit)[3]).toBe('*A/C INSIDE SUA*');
     });
 
     it('counts every altitude as inside without an altitude input', async () => {
@@ -161,7 +172,7 @@ describe('SUA 1', () => {
         const {unit} = await poweredUnitWithoutFix({airspaces: [around('TRUMAN A MOA', BoundaryType.MOA, {minFt: 8000, maxFt: 17999})]});
         await setAltitude(unit, 10000);
         await openSua(unit);
-        expect(pageRows(unit)).toEqual(['TRUMAN A        ', 'MOA    1        ', ' 8000ft-17999ft ', ` ---${DEGREE}     ----nm`]);
+        expect(pageRows(unit)).toEqual(['TRUMAN A        ', 'MOA    1        ', ' 8000ft-18000ft ', ` ---${DEGREE}     ----nm`]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -179,9 +190,9 @@ describe('SUA 1', () => {
         const {unit} = await unitWith([KANSAS_CITY(), around('TRUMAN A MOA', BoundaryType.MOA, {minFt: 8000, maxFt: 17999})],
             {storage: {[KEY + 'altitudeUnit']: 'm'}});
         await openSua(unit);
-        expect(pageRows(unit)[2]).toBe(' 2438m-5486m    ');
+        expect(pageRows(unit)[2]).toBe(' 2440m-5490m    ');
         await scan(unit, 1);
-        expect(pageRows(unit)[2]).toBe(' Below 2438m    ');
+        expect(pageRows(unit)[2]).toBe(' Below 2440m    ');
     });
 
     it('shows the distance in kilometers with SET 8 in kilometers', async () => {
