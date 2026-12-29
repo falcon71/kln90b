@@ -99,6 +99,10 @@ before you change what the unit does in an area it names,** and add a decision h
   band of IM 1-4 and 2-8 stays.
 - **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
+- **The GPS altitude of OTH 1 overflows as the real unit's does** (the maintainer, 2026-12-29, #683): the number shown
+  is a signed one of 16 bits, so that from 32768 the altitude shows dashes, later a negative number and then a small one
+  again (55540 ft show `-9996ft`, 65540 ft `4ft`), in meters on the number of meters (the KLN 89 trainer, 2026-12-29).
+  It is the unit's and no bug.
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **What a sim has no counterpart for is the maintainer's** (2026-12-09, design of session 16, section 3): SET 3

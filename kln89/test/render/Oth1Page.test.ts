@@ -173,9 +173,9 @@ describe('OTH 1', () => {
         await flyAt(unit, 1450);
         fakeError(props, 0.02);
         await unit.ticks();
-        // 1450 ft are 442 m; 0.02 NM are 0.04 km
+        // 1450 ft are 441.96 m, to the nearest 10 m 440 m; 0.02 NM are 0.04 km
         expect(page(unit).slice(1)).toEqual([
-            'GPS Alt   442m  ',
+            'GPS Alt   440m  ',
             'Estimated Posn  ',
             ' Error  0.04km  ',
         ]);
@@ -190,7 +190,7 @@ describe('OTH 1', () => {
         props.userSettings.getSetting('altitudeUnit').set('m');
         props.userSettings.getSetting('distanceUnit').set('km');
         await unit.ticks();
-        expect(page(unit)[1]).toBe('GPS Alt   442m  ');
+        expect(page(unit)[1]).toBe('GPS Alt   440m  ');
         expect(page(unit)[3]).toBe(' Error  0.04km  ');
     });
 
@@ -199,8 +199,6 @@ describe('OTH 1', () => {
         const altitudes: [number, string][] = [
             [-150, 'GPS Alt  -150ft '],
             [12500, 'GPS Alt 12500ft '],
-            [123456, 'GPS Alt 99999ft '],
-            [-12345, 'GPS Alt -9999ft '],
         ];
         const shown: string[] = [];
         for (const [feet] of altitudes) {
@@ -224,12 +222,61 @@ describe('OTH 1', () => {
         expect(unit.screen.mask()).toEqual([DOTS, DOTS, DOTS, DOTS]);
     });
 
-    it('keeps meters in their cells too', async () => {
+    // The KLN 89 trainer, 2026-12-29: in feet the whole feet, the fraction cut off
+    it.each<[number, string]>([
+        [1457.9, 'GPS Alt  1457ft '],
+        [1457.2, 'GPS Alt  1457ft '],
+        [-1234.7, 'GPS Alt -1234ft '],
+        [-0.5, 'GPS Alt     0ft '],
+    ])('cuts the fraction of %f ft off', async (feet, row) => {
+        const {unit} = await oth1Unit();
+        await flyAt(unit, feet);
+        expect(page(unit)[1]).toBe(row);
+    });
+
+    // The KLN 89 trainer, 2026-12-29: in meters the whole feet x 0.3048, to the nearest 10 m
+    it.each<[number, string]>([
+        [1450, 'GPS Alt   440m  '], // 441.96 m
+        [1499.4, 'GPS Alt   460m  '], // 1499 ft are 456.9 m
+        [9999.2, 'GPS Alt  3050m  '], // 9999 ft are 3047.7 m
+        [-1234.7, 'GPS Alt  -380m  '], // -1234 ft are -376.1 m
+        [-10, 'GPS Alt     0m  '], // -3.0 m, never -0
+        //1493 ft are 455.07 m and 1492 ft 454.76 m: 1492.9 ft cut to 1492 ft stay below the half
+        [1492.9, 'GPS Alt   450m  '],
+    ])('shows %f ft in meters to the nearest 10 m', async (feet, row) => {
         const {unit} = await oth1Unit({storage: {[KEY + 'altitudeUnit']: 'm'}});
-        await flyAt(unit, 123456);
-        expect(page(unit)[1]).toBe('GPS Alt 37629m  ');
-        await flyAt(unit, 999999);
-        expect(page(unit)[1]).toBe('GPS Alt 99999m  ');
+        await flyAt(unit, feet);
+        expect(page(unit)[1]).toBe(row);
+    });
+
+    // The unit's own overflow (the KLN 89 trainer, 2026-12-29): a signed number of 16 bits, dashed where its text is
+    // longer than the five cells
+    it.each<[number, string]>([
+        [32767.9, 'GPS Alt 32767ft '],
+        [32768.5, 'GPS Alt -----ft '], // -32768
+        [55530, 'GPS Alt -----ft '], // -10006
+        [55540, 'GPS Alt -9996ft '],
+        [60000, 'GPS Alt -5536ft '],
+        [65535.5, 'GPS Alt    -1ft '],
+        [65540, 'GPS Alt     4ft '],
+        [70000, 'GPS Alt  4464ft '],
+        [-9999.5, 'GPS Alt -9999ft '],
+        [-10001, 'GPS Alt -----ft '],
+    ])('wraps the number at 16 bits: %f ft', async (feet, row) => {
+        const {unit} = await oth1Unit();
+        await flyAt(unit, feet);
+        expect(page(unit)[1]).toBe(row);
+        expect(unit.screen.mask()).toEqual([DOTS, DOTS, DOTS, DOTS]);
+    });
+
+    it.each<[number, string]>([
+        [41000, 'GPS Alt 12500m  '], // 12496.8 m
+        [70000, 'GPS Alt 21340m  '], // 21336 m
+        [123456, 'GPS Alt -----m  '], // 37630 m wraps to -27906
+    ])('wraps the meters, not the feet they come from: %f ft', async (feet, row) => {
+        const {unit} = await oth1Unit({storage: {[KEY + 'altitudeUnit']: 'm'}});
+        await flyAt(unit, feet);
+        expect(page(unit)[1]).toBe(row);
     });
 
     it('with the course read from the indicator Leg is no stop, so CRSR does nothing (the maintainer, 2026-12-13)', async () => {

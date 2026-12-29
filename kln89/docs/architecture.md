@@ -1986,7 +1986,10 @@ the one shown, wrapping; the cursor stays.
   session 19a, section 10), as one of `INIT`, `ACQ`, `TRAN`, `NAV`, `NAV A`, `NAV D`, `DEGRD`
   and `FAILR`, right-aligned in the cells 11 to 15; `FAILR` cannot show before the failure system. The altitude in the
   unit of SET 8 (`ft`, or `m` padded to two cells) and the error `solution.epeNm` (`nm` or `km`, two decimals) show
-  dashes without a fix. Values are rounded and clamped to their five cells (`99999`, `-9999`, `99.99`): a call.
+  dashes without a fix. The altitude is in whole feet, the fraction cut off, or in meters those whole feet to the
+  nearest 10 m. Its overflow is the real unit's, copied on purpose: a signed number of 16 bits in either unit, dashed
+  where its text is longer than the five cells (the KLN 89 trainer, 2026-12-29; decisions.md). The error is rounded
+  and clamped to `99.99`.
 - **`Oth2Page`** (3-63, 3-64): the header `SV Hlt Sg El  Az` and the rows of the receiver's first eight satellites,
   sorted by PRN, three to a sub-page. The number of sub-pages follows the rows (at least one); the page id has the
   `+` only with more than one. Entered from OTH 3 backwards it shows the last sub-page, else the first; when the rows
