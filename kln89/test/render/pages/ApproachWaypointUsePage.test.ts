@@ -396,6 +396,15 @@ describe('the use page and FPL 0 (design of session 19a, section 9.2)', () => {
 });
 
 describe('the other keys on the use page (ruling R5 of session 19a: the fly-over question\'s keys)', () => {
+    //The KLN 89 trainer, 2026-12-29, against the test below
+    it.fails('CRSR does nothing: the page stays, and ENT picks entry 1 (#696)', async () => {
+        const {unit} = await useUnit();
+        await typedDirectTo(unit, 'UG');
+        unit.panel.crsr();
+        await unit.ticks();
+        expectUsePage(unit);
+    });
+
     it('CRSR answers nothing and returns to the Direct To page with a blank field', async () => {
         const {unit, props} = await useUnit();
         await typedDirectTo(unit, 'UG');
