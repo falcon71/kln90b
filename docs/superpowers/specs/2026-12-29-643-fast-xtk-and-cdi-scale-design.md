@@ -1,9 +1,9 @@
 # The 10 Hz navigation task, the CDI scale rules and the roll steering (#643, #660, #670, #671, #702): design
 
 Date: 2026-12-29. Branch: `fast-xtk-and-cdi-scale-643`, forked from `kln89`. Both units, almost all of it in `klncore`. Size: a project.
-Status: waiting for the maintainer's approval.
+Status: approved by the maintainer on 2026-12-29.
 
-Marks: **[M]** decided by the maintainer. **[call]** a call of this design that the maintainer agreed to on 2026-12-29. **[new]** a call in section 7, added since and open to correction.
+Marks: **[M]** decided by the maintainer. **[call]** a call of this design that the maintainer agreed to on 2026-12-29. **[new]** a call in section 7 that came later, approved with the design.
 Everything else is evidence or follows from it.
 
 ## 1. Intent
@@ -286,7 +286,7 @@ Each behavior at the cheapest stage that can see it, with expected values worked
 - **Cost:** a throwaway benchmark of the fast task by the root `CLAUDE.md`.
 
 **In the sim, before the merge [M]:** a test version in the maintainer's Community folder, and a short prepared flight that is read through the debugger. The aircraft is the A2A Aerostar 600 with the maintainer's Aspen mod, which reads
-`L:KLN90B_RollCommand` for its GPSS. The Aerostar's `panel.xml` sets no heading input, so the test version switches `L:KLN90B_HeadingInput` on.
+`L:KLN90B_RollCommand` for its GPSS. The mod switches `L:KLN90B_HeadingInput` on by itself, because an EFIS sends its heading.
 
 - With GPSS: an intercept, two turns and a Direct To, with the command, the bank and the cross track logged.
 - On the needle: an intercept and an approach through arm and active, with `GPS WP CROSS TRK` and `GPS CDI SCALING` logged.
