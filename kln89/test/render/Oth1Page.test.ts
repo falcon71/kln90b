@@ -208,8 +208,8 @@ describe('OTH 1', () => {
         expect(shown).toEqual(altitudes.map(([, text]) => text));
         const errors: [number, string][] = [
             [12.3, ' Error 12.30nm  '],
-            [250, ' Error 99.99nm  '],
-            [99.994, ' Error 99.99nm  '],
+            [250, ' Error>99.99nm  '],
+            [99.994, ' Error>99.99nm  '],
             [0, ' Error  0.00nm  '],
         ];
         const errorTexts: string[] = [];
@@ -277,6 +277,44 @@ describe('OTH 1', () => {
         const {unit} = await oth1Unit({storage: {[KEY + 'altitudeUnit']: 'm'}});
         await flyAt(unit, feet);
         expect(page(unit)[1]).toBe(row);
+    });
+
+    // The KLN 89 trainer, 2026-12-29: `>` before the value while the error in the unit shown is above 99.99
+    it.each<[number, string]>([
+        [99.5, ' Error 99.50nm  '],
+        [99.99, ' Error 99.99nm  '],
+        [99.991, ' Error>99.99nm  '],
+        [150, ' Error>99.99nm  '],
+    ])('marks an error of %f NM above 99.99', async (epe, row) => {
+        const {unit, props} = await oth1Unit();
+        fakeError(props, epe);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(row);
+    });
+
+    it.each<[number, string]>([
+        [53, ' Error 98.16km  '], // 98.156 km
+        [54, ' Error>99.99km  '], // 100.008 km
+    ])('judges the mark on the kilometers shown: %f NM', async (epe, row) => {
+        const {unit, props} = await oth1Unit({storage: {[KEY + 'distanceUnit']: 'km'}});
+        fakeError(props, epe);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(row);
+    });
+
+    it('takes the mark away when the error falls again or the fix goes', async () => {
+        const {unit, props} = await oth1Unit();
+        fakeError(props, 150);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(' Error>99.99nm  ');
+        fakeError(props, 1);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(' Error  1.00nm  ');
+        fakeError(props, 150);
+        await unit.ticks();
+        vi.spyOn(props.gps, 'isValid').mockReturnValue(false);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(' Error -----nm  ');
     });
 
     it('with the course read from the indicator Leg is no stop, so CRSR does nothing (the maintainer, 2026-12-13)', async () => {

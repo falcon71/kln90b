@@ -10,6 +10,9 @@ const DASHES = '-----';
 /** The cells of the value: the altitude in 9 to 13, the error in 8 to 12 */
 const VALUE_CELLS = 5;
 
+/** Above this converted error the page shows the mark before the value, which stays at it */
+const ERROR_LIMIT = 99.99;
+
 /** The GPS altitude is a signed number of 16 bits: it wraps at 32768 (the KLN 89 trainer, 2026-12-29) */
 const INT16_VALUES = 65536;
 const INT16_HALF = INT16_VALUES / 2;
@@ -34,6 +37,7 @@ const STATE_TEXTS: Record<ReceiverState, string> = {
 type Oth1Children = {
     state: TextDisplay,
     altitude: TextDisplay,
+    errorMark: TextDisplay,
     error: TextDisplay,
 };
 
@@ -45,7 +49,7 @@ type Oth1Children = {
  * row 1  State     NAV D     the state right-aligned in 11-15
  * row 2  GPS Alt  1450ft     the altitude right-aligned in 9-13, the unit from 14
  * row 3  Estimated Posn
- * row 4   Error  0.02nm      the error right-aligned in 8-12, the unit from 13
+ * row 4   Error  0.02nm      `>` or blank in 7, the error right-aligned in 8-12, the unit from 13
  * ```
  *
  * - The state is the receiver's own decision with the alert limit of the mode, `halForMode`: 2 NM en route, 1 NM armed,
@@ -58,7 +62,8 @@ type Oth1Children = {
  * - The altitude's overflow is the unit's own and no bug of ours, copied on purpose (the maintainer, 2026-12-29): the
  *   number is a signed one of 16 bits in either unit, so that 55540 ft show `-9996`, and one whose text is longer than
  *   the five cells shows five dashes (the KLN 89 trainer, 2026-12-29).
- * - The error is clamped to `99.99`, a call.
+ * - The error is limited to `99.99`, with `>` before it while the error in the unit shown is above that (the KLN 89
+ *   trainer, 2026-12-29).
  * - No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop (the KLN 89 trainer,
  *   2026-12-08; design of session 13, section 8.2), while the course is not read from the indicator. The page is redrawn in each display tick.
  */
@@ -73,6 +78,7 @@ export class Oth1Page extends FourLinePage {
         this.children = new UIElementChildren<Oth1Children>({
             state: new TextDisplay(' '.repeat(VALUE_CELLS)),
             altitude: new TextDisplay(' '.repeat(VALUE_CELLS + 2)),
+            errorMark: new TextDisplay(' '),
             error: new TextDisplay(' '.repeat(VALUE_CELLS + 2)),
         });
         this.cursorController = new CursorController(this.children);
@@ -92,24 +98,29 @@ export class Oth1Page extends FourLinePage {
         return `${text.length > VALUE_CELLS ? DASHES : text.padStart(VALUE_CELLS, ' ')}${unit}`;
     }
 
-    /** The error in the unit of SET 8 with two decimals, clamped, and the unit's two cells */
-    private errorText(): string {
-        const unitFormat = this.props.unitFormat;
+    /** The position error in the unit of SET 8, or null without one */
+    private shownError(): number | null {
         const gps = this.props.gps;
         const epe = gps.solution.epeNm;
-        if (!gps.isValid() || !Number.isFinite(epe)) {
-            return `${DASHES}${unitFormat.distanceUnit()}`;
+        return !gps.isValid() || !Number.isFinite(epe) ? null : this.props.unitFormat.distance(epe);
+    }
+
+    /** The error with two decimals, limited, and the unit's two cells */
+    private errorText(error: number | null): string {
+        const unit = this.props.unitFormat.distanceUnit();
+        if (error === null) {
+            return `${DASHES}${unit}`;
         }
-        //Rounded, then clamped: a value that rounds past 99.99 shows 99.99
-        const value = Math.min(99.99, Math.round(unitFormat.distance(epe) * 100) / 100);
-        return `${value.toFixed(2).padStart(VALUE_CELLS, ' ')}${unitFormat.distanceUnit()}`;
+        //Rounded, then limited: a value that rounds past 99.99 shows 99.99
+        const value = Math.min(ERROR_LIMIT, Math.round(error * 100) / 100);
+        return `${value.toFixed(2).padStart(VALUE_CELLS, ' ')}${unit}`;
     }
 
     render(): VNode {
         const c = this.children;
         return (
             <pre>
-                {'State     '}{c.get('state').render()}{' \nGPS Alt '}{c.get('altitude').render()}{' \nEstimated Posn  \n Error '}{c.get('error').render()}{'  '}
+                {'State     '}{c.get('state').render()}{' \nGPS Alt '}{c.get('altitude').render()}{' \nEstimated Posn  \n Error'}{c.get('errorMark').render()}{c.get('error').render()}{'  '}
             </pre>
         );
     }
@@ -120,6 +131,8 @@ export class Oth1Page extends FourLinePage {
         //receiverState allocates its rows on each call; judged small: at most eight rows, four times a second, only while OTH 1 shows
         c.get('state').text = STATE_TEXTS[receiverState(this.props.gps, halForMode(this.props.memory.nav.navmode))].padStart(VALUE_CELLS, ' ');
         c.get('altitude').text = this.altitudeText();
-        c.get('error').text = this.errorText();
+        const error = this.shownError();
+        c.get('errorMark').text = error !== null && error > ERROR_LIMIT ? '>' : ' ';
+        c.get('error').text = this.errorText(error);
     }
 }
