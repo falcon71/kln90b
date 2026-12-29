@@ -1713,6 +1713,7 @@ itself with the Fuel on Board page (`MainPage.replaceOverlayPage`, the same pop 
 - **`SelfTestPage`** (3-2, 3-3, figure 3-4): the distance `34.5 nm` in the unit of SET 8, the deviation indicator
   (`DeviationIndicator`) with the fixed values FROM and half the scale left of course, the barometer and the indicated
   altitude in the units of SET 8 (or `No Altitude Input` without an altitude input, `hasAltitudeInput`; the altitude is
+  to the nearest 100 ft, or the unrounded feet converted to the nearest 10 m, the KLN 89 trainer, 2026-12-29;
   dashes while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
   digits or `---`, `ANNUN ON`, `Pass` (`Fail` while `memory.selfTestFailed`, the power-on a hung boot held up, Core 1)
   and `Ok?`. With an altitude input the barometer is a `StepField` before `Ok?` (design of session 14, section 12.3;

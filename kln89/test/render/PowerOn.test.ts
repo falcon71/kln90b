@@ -52,10 +52,10 @@ const POWER_ON = [
     '    Avionics, Inc.     ',
 ];
 
-/** The Self Test page of a unit without inputs: the altitude is missing, the course unreadable */
+/** The Self Test page of a unit without inputs: a pressure altitude of 0 ft at 29.92", -1 ft, which shows as 0; the course unreadable */
 const SELF_TEST = [
     `34.5 nm    ${deviationText(-2.5, FROM, 5)} `,
-    'Baro:29.92"  Alt   -1ft',
+    'Baro:29.92"  Alt    0ft',
     'RMI 130\u00B0     OBS ---\u00B0  ',
     'ANNUN ON     Pass  Ok? ',
 ];

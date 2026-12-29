@@ -52,7 +52,8 @@ const BLANKS = (n: number) => ' '.repeat(n);
  * the unit ends there: `ft` in 21-22, `m` in 22, the digits right-aligned before it in cells 16-22 as a whole, which
  * puts four digits of feet in cells 17-20 and leaves room for a fifth in cell 16.
  *
- * The altitude is the indicated one, in whole feet or meters of SET 8; four dashes in the digits while the input
+ * The altitude is the indicated one (3-3), to the nearest 100 ft, or the unrounded feet converted to the nearest 10 m of
+ * SET 8 (the KLN 89 trainer, 2026-12-29); four dashes in the digits while the input
  * reports none (an assumption: the figure shows no such case).
  *
  * `Fail` takes the place of `Pass` when the boot hung and the self test failed (`memory.selfTestFailed`; spec of session
@@ -128,7 +129,9 @@ export class SelfTestPage extends FullScreenPage {
         }
         const unitFormat = this.props.unitFormat;
         const alt = this.props.airdata.getIndicatedAlt();
-        const value = alt === null ? '' : String(Math.round(unitFormat.altitude(alt)));
+        //Meters come from the unrounded feet, not from the hundreds of feet (the KLN 89 trainer, 2026-12-29)
+        const step = unitFormat.altitudeUnit() === 'm' ? 10 : 100;
+        const value = alt === null ? '' : String(Math.round(unitFormat.altitude(alt) / step) * step);
         //The field is seven cells: five digits with ft fit, as do four with m and a sign. A value that does not fit (an
         //altitude the unit cannot have) shows the dashes, so that the row never passes cell 22
         const digits = value === '' || value.length + unitFormat.altitudeUnit().length > 7 ? '----' : value;

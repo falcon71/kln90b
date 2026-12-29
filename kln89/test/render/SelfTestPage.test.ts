@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {poweredUnit, startedUnit} from '../harness/pages';
 import {CALC_TICK} from '../harness/nearest';
@@ -49,7 +49,7 @@ describe('Self Test page', () => {
         await settle(unit);
         expect(unit.screen.text()).toEqual([
             `34.5 nm    ${CDI} `,
-            'Baro:30.12"  Alt 1783ft',
+            'Baro:30.12"  Alt 1800ft',
             'RMI 130\u00B0     OBS ---\u00B0  ',
             'ANNUN ON     Pass  Ok? ',
         ]);
@@ -74,7 +74,29 @@ describe('Self Test page', () => {
         const {unit, props} = await startedUnit({panelXml: WITH_ALTITUDE_INPUT});
         props.airdata.pressureAltitude = 20000;
         await unit.ticks(2);
-        expect(unit.screen.text()[1]).toBe('Baro:29.92"  Alt19999ft');
+        expect(unit.screen.text()[1]).toBe('Baro:29.92"  Alt20000ft');
+    });
+
+    // The KLN 89 trainer, 2026-12-29: the nearest 100 ft, or the unrounded feet converted to the nearest 10 m
+    it.each<['ft' | 'm', number, string]>([
+        ['ft', 1783, 'Alt 1800ft'],
+        ['ft', 1749, 'Alt 1700ft'],
+        ['ft', 1750, 'Alt 1800ft'],
+        ['ft', -120, 'Alt -100ft'],
+        ['ft', -20, 'Alt    0ft'],
+        ['ft', 12345, 'Alt12300ft'],
+        ['m', 1783, 'Alt   540m'], // 543.5 m
+        ['m', 1749, 'Alt   530m'], // 533.1 m; 1700 ft would be 520 m
+        ['m', 1750, 'Alt   530m'], // 533.4 m; 1800 ft would be 550 m
+        ['m', -120, 'Alt   -40m'], // -36.6 m
+        ['m', -10, 'Alt     0m'], // -3.0 m
+        ['m', 12345, 'Alt  3760m'], // 3762.8 m
+    ])('rounds the altitude in %s: %i ft', async (altitudeUnit, feet, text) => {
+        const {unit, props} = await startedUnit({panelXml: WITH_ALTITUDE_INPUT, storage: {[KEY + 'altitudeUnit']: altitudeUnit}});
+        vi.spyOn(props.airdata, 'getIndicatedAlt').mockReturnValue(feet);
+        await unit.ticks(2);
+        expect(unit.screen.text()[1].substring(13)).toBe(text);
+        vi.restoreAllMocks();
     });
 
     it('shows kilometers, meters and millibars by SET 8', async () => {
@@ -85,7 +107,7 @@ describe('Self Test page', () => {
         coreSimEnv().sim.set('PRESSURE ALTITUDE', 'feet', 1600);
         await settle(unit);
         expect(unit.screen.text()[0]).toBe(`63.9 km    ${CDI} `);
-        expect(unit.screen.text()[1]).toBe('Baro:1020mB  Alt   544m');
+        expect(unit.screen.text()[1]).toBe('Baro:1020mB  Alt   540m');
     });
 
     it('shows the selected course in three digits, and dashes without one', async () => {
@@ -345,7 +367,7 @@ describe('Self Test page with the altitude from the air data computer and no enc
         const {unit, props} = await startedUnit({panelXml: AIR_DATA_ONLY});
         coreSimEnv().sim.set('PRESSURE ALTITUDE', 'feet', 20000);
         await settle(unit);
-        expect(unit.screen.text()[1]).toBe('Baro:29.92"  Alt19999ft');
+        expect(unit.screen.text()[1]).toBe('Baro:29.92"  Alt20000ft');
         unit.panel.outer(-1);
         unit.panel.inner(1);
         await unit.ticks(2);
