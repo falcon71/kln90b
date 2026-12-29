@@ -3458,3 +3458,113 @@ Hidden instances near Wausau, one run each (high, read from the text buffer), th
   the type's waypoint on USR 3 with the cursor on, MSG twice kept the creation of `ZZB`, and the L/L form came back as USR 1 of the type's waypoint after NRST.
   The runs disagree, so nothing is copied from them.
 - Outcome: #694 confirmed, with ALT and D-> and the `Used as:` page added, and fixed for both units. #696 filed for CRSR on the `Used as:` page.
+
+**2026-12-29, the rates, the CDI scale and the roll steering (#643, #660, #670, #671, #702)** (the trainer's program read
+with the disassembler and hidden instances flown; most runs single; reports:
+[rates](kln89-trainer-data/2026-12-29/report-643-rates.md), [CDI scale](kln89-trainer-data/2026-12-29/report-643-scale.md)
+and [roll steering](kln89-trainer-data/2026-12-29/report-roll-steering.md)). The trainer never arms an approach by
+itself; with two configuration bits set and the ramp's counter run by the timer, the program's own code made the changes
+of mode and scale that count as flown here. READ = read in the program, FLOWN = seen in a run.
+It corrects the block of 2026-10-19: the slow build-up of the intercept and the delay before a turn, not settled there,
+are the roll steering's law and its limiter in the program, not a lagged aircraft (the take-home aircraft flies the
+commanded bank exactly). It corrects the block of 2026-10-20: that no margin for the roll-in is added is true for the
+DTK switch only, the roll steering commands the bank of a turn earlier. And it corrects the block of 2026-12-28 on #643
+and answers its open questions: the fast task does not measure the cross track, neither from the position nor from the
+position it carries forward; its value goes to the needles and the digital outputs; and the counter of the slow task is
+by its use set by the receiver's time mark (high for the code, medium for the meaning).
+
+Rates:
+- **A slow task runs once a second** and works out the leg, the course, the DTK, the distance, the turns, the sequencing,
+  the alert and the cross track from the position (READ and FLOWN, high).
+- **A fast task runs every 0.1 s and does not measure the cross track.** It adds the speed of the cross track times 0.1 s
+  to the last value; the speed comes from the slow task (READ and FLOWN, high). The end-of-turn limit, inside the slow
+  calculation, reads this fast value too (READ).
+- **The fast value goes to the external needle, to NAV 1 (needle and `Fly L/R`) and to the serial output.** NAV 4's cross
+  track field, like every other text, changes once a second (high; the serial output's content was not decoded).
+- **A new leg or course reaches the needle only at the next slow run,** also after a Direct To (8 runs) and from OBS back
+  to Leg (16 runs): a key starts no calculation (high). The external needle of a real KLN 89B in a video steps once a
+  second while the course is turned, which agrees.
+- **It is the unit's own code** (high): it also ran with the take-home flag cleared and fixes fed by hand.
+- **The software smooths nothing** between the value and the output word (READ). That the KLN 89 has an analog filter
+  behind it is an inference from the KLN 94 (same processor family), whose main time constant works out to about 0.23 s
+  (maintenance manual 006-15599-0001, pages 4-41 and 6-123); the KLN 90B's filter has 0.24 s (its maintenance manual).
+  The KLN 89B of the video answers a step in 0.30 to 0.38 s with the indicator included, which only bounds the unit's
+  filter.
+- **For the KLN 90B there is no direct evidence of a fast task, and none against it.** A review of the same day found
+  three hints for it, none of them proof: the faster filter of its needle compared with the KLN 90A's, the age of the
+  KLN 89's code, and a bank command in the KLN 89's fast task that no output of the KLN 89 uses (the trainer's own
+  aircraft would explain that one too). In a video of a KLN 90B (CV580, 15:22) the cross track text of Super NAV 5
+  changes once per screen cycle of about 1.2 s, together with all other fields: that is the cycle of the screen, not of
+  the calculation. No video shows its NAV 1 needle or an external needle while the cross track changes.
+
+CDI scale:
+- **The unit's step** is the widest scale the mode allows: 5 en route; in approach arm 1.0 within 30 NM of the airport
+  and 5 beyond; 0.3 in approach active. Beside it there is the step the pilot has chosen and the scale in use.
+- **When the unit's step changes, the scale goes in a straight line from the scale in use to the new step in 30 s,** in
+  either direction (FLOWN, high). No ramp when the chosen step already is the new one, or is tighter than both the old
+  and the new step: 1.0 chosen en route stays at arming (FLOWN), and 0.3 chosen in arm stays en route after GPS APR
+  (FLOWN).
+- **The distance in approach arm:** armed by itself and moved beyond 31 NM, the unit goes back to en route with the ramp
+  to 5 (FLOWN once, moved through memory; the evidence of #700). Armed by the button, it stays armed beyond 30 NM and
+  ramps to 5 (READ, medium). Armed by the button beyond 30 NM, the scale stays 5 and the ramp to 1.0 starts at 30 NM
+  (FLOWN).
+- **Approach active has a law instead:** 0.30 + 0.35 x the direct distance to the FAF in NM, and 0.30 without an active
+  FAF (FLOWN, high); its limit of 5 is READ only. At the activation a scale wider than the law goes in a straight line
+  in 5 s to the value the law will have then at the present ground speed; a tighter one takes the law at once. Flying
+  back out, the scale grows with the law, also above 1.0 (FLOWN, high).
+- **The knob:** the wheel is always 5, 1.0, 0.3 and wraps. A click moves one position from the chosen step, or from one
+  position wider than it while a change is running, not held, and the scale in use is wider than the chosen step (the
+  target of a change counts as chosen when the change begins). The chosen step itself or a tighter position is set at
+  once and held. A wider position goes back to the running change, at the value it has by then, whichever position it
+  is; without a change it sets that position, but nothing wider than the unit's step (READ; it reproduces every click
+  sequence flown, high). So before the FAF, the 5 s line included, one click clockwise in approach active jumps to 0.30
+  and the next click, either way, brings the running change back, while a first click counter-clockwise changes nothing.
+  Settled after the FAF no click changes anything.
+- **A leftover, taken for no rule:** when 0.3 had been chosen and GPS APR then brought active back without the 5 s, no
+  click changed anything (FLOWN).
+- **The field shows the scale in use,** once a second, also in a ramp; in approach active with a settled or held 0.30 the
+  colon is gone (FLOWN). **The 0.3 NM discrete** is on while the chosen step is 0.3, so from the first moment of active,
+  and off when a ramp out begins (FLOWN; installation manual 2-7).
+- **There is no rule that ends active because the MAP is not ahead** (READ, high). GPS APR, OBS or a Direct To end it
+  past the MAP, with the ramp to 1.0 (FLOWN).
+- **Another approach loaded over the active one:** en route, and arm a second later within 30 NM (FLOWN).
+- **A flagged navigation:** the output word is centered and the scale goes on changing (FLOWN). In take-home mode,
+  flagged without the approach's integrity flag, active goes to en route with the ramp to 5 (FLOWN); with that flag,
+  set by hand, active stays and the law goes on (FLOWN and READ).
+- **Power on:** 5 NM (FLOWN, one relaunch).
+- **A quirk:** a new ramp keeps the counter of one still running, so a ramp that is turned around jumps (FLOWN). Whether
+  a real unit shows it is not known.
+
+Roll steering (no output of the KLN 89 uses it):
+- **The program holds a complete roll steering with a valid mark** (READ; FLOWN at 119 and 239 kt). The wanted bank was
+  worked out again from the flights: median difference 0.000 degrees, at most 0.05 while valid.
+- **Once a second the wanted bank:** a critically damped loop of 200 s natural period in the cross track and its speed,
+  plus the bank of a turn or arc while on course, at most 25 degrees; off course at most a 45 degree intercept, and with
+  the track more than 90 degrees off the course 25 degrees the shorter way to the course. 0 up to 30 kt of an averaged
+  ground speed.
+- **Every 0.1 s a limiter follows it:** at most 1 degree a second, 2 for large errors, the rate changing by at most
+  1.5 degrees a second squared.
+- **The turn's bank is commanded bank/3 seconds before the turn and the change of the DTK,** and ends bank/3 seconds
+  before the turn's end.
+- **The heading only bridges the last second:** the cross track's speed is that of the velocity of the calculation
+  before, plus the ground speed times the sine of the change of heading since (READ; FLOWN with a heading fed to it: the
+  formula gives the program's cross track speed to 0.001 kt and the wanted bank to 0.05 degrees). In the intercept and
+  turn flights, with the heading equal to the track, offset or drifting slowly, it differed from the track alone by 0.56
+  degrees at most; a 10 degree jump of the heading moved it by about 4 degrees for one calculation (FLOWN). That it is
+  meant for a receiver whose velocity lags is an inference.
+- **Whose code:** the unit's own, not the take-home aircraft's (high). It fits the KLN 90's description in the KA 90
+  installation manual (006-00691-0003, page 3-73), so it is taken to be the KLN 90 line's (inference, medium-high);
+  that a KLN 90B had the same numbers is of medium confidence. That manual has the bank commanded at the turn
+  anticipation point, the program earlier. The KLN 90A probably had the output (medium-high); at which rate is
+  not known.
+- **Against it:** a third-party converter's manual (Icarus SAM, 0025-0107 rev. C, pages 8-9) says that a KLN 90B needs
+  service bulletin SW4 for proper roll steering, so its law may have changed; what SW4 changed is not known. Also: the
+  take-home aircraft flies the law, which alone would be a reason to have it; no self-test pattern writes to it and no
+  text in the program names it; it works without a heading, which the KLN 90B's does not; and nothing dates it, so it
+  may have been written for a later unit.
+- **No video shows a flight director that a real KLN 90 drives.**
+
+- Outcome: #643, #660, #670, #671 and #702 are being fixed with
+  [the design of 2026-12-29](superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md), in both units from one set
+  of rules, the roll steering in the KLN 90B only. Filed for what stays out of it: #698 (dead reckoning at a lost fix),
+  #700 (approach arm ends with the distance) and #701 (the leg after a canceled Direct To past the MAP).
