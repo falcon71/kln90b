@@ -36,6 +36,10 @@ const WPT_ALERT_BANK_RATE = 3;
  */
 const WPT_ALERT_WITHOUT_TURN_ANTI: Seconds = 36;
 
+/** The fixed deviation of the self-test, FROM and half the scale left of the course (KLN 90B 3-4, KLN 89 3-3) */
+const SELF_TEST_XTK: NauticalMiles = -2.5;
+const SELF_TEST_SCALE: NauticalMiles = 5;
+
 const VEC3_CACHE = new Float64Array(3);
 const TO_GEOPOINT_CACHE = new GeoPoint(0, 0);
 
@@ -146,7 +150,7 @@ export class NavCalculator implements CalcTickable {
         if (nav.isSelfTestActive) {
             //The fixed values are magnetic, by the variation the outputs write them with (setOutput)
             const selfTestMagvar = this.magvar.getNavigationMagvar();
-            nav.xtkToActive = -2.5;
+            nav.xtkToActive = SELF_TEST_XTK;
             nav.steeringPath = null;
             nav.distToActive = 34.5;
             nav.desiredTrack = this.magvar.magToTrue(315, selfTestMagvar);
@@ -158,7 +162,6 @@ export class NavCalculator implements CalcTickable {
             nav.bearingForAP = this.magvar.magToTrue(130, selfTestMagvar);
             nav.toFrom = FROM;
             nav.waypointAlert = true;
-            nav.xtkScale = 5;
             nav.activeWaypoint.clearTurnStack();
             this.setOutput();
             return;
@@ -1009,7 +1012,8 @@ export class NavCalculator implements CalcTickable {
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
 
         this.sensors.out.setGpsOverriden();
-        this.sensors.out.setXTK(nav.xtkToActive, nav.xtkScale);
+        //The self-test sends fixed values, the scale too
+        this.sensors.out.setXTK(nav.xtkToActive, nav.isSelfTestActive ? SELF_TEST_SCALE : nav.xtkScale);
         this.sensors.out.setToFrom(nav.toFrom, this.onArc);
         this.sensors.out.setObs(obsOut);
         //The GPS SimVars keep the frame of the navigation (getNavigationMagvar: the aircraft's unless a unit overrides

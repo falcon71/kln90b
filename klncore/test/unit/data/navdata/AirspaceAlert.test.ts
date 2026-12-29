@@ -2,6 +2,7 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
 import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, boxCenter, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {CdiScale} from '../../../../src/data/navdata/CdiScale';
 import {NavMode, NavState} from '../../../../src/data/NavState';
 import {GPS} from '../../../../src/gps/Gps';
 import {Airdata} from '../../../../src/inputs/Airdata';
@@ -163,6 +164,7 @@ describe("the alert's state in NavState (#412)", () => {
         Object.assign(navState, {
             navmode: NavMode.ENR_LEG,
             activeWaypoint: {clearTurnStack: () => undefined},
+            cdiScale: new CdiScale(),
             airspaceWarned: new Map(),
             airspaceEntered: new Map(),
         });

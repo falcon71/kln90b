@@ -87,7 +87,7 @@ support, to see what already exists,** and add a line when something moves in.
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
   approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
-  start-up), with its rule for a power-on (`resetForPowerOn`); it holds the
+  start-up, and the CDI scale, `cdiScale`), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint` and the airspace alert's warned and entered areas (`airspaceWarned`, `airspaceEntered`). The KLN
   90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its start holds (`SidStar.ts`
@@ -161,9 +161,11 @@ support, to see what already exists,** and add a line when something moves in.
   `getCurrentMagvar`, the default of `trueToMag` and `magToTrue`, keeps its meaning for every other caller.
   `getMagvarForLeg(leg, prev)`, the variation of a plan row's DTK, which `flightplanColumn` asks with the row's leg and
   the leg before, returns `getMagvarForCoordinates(prev.wpt)`. `MagvarCoverage.ts` has the latitudes where
-  the model is valid. `CdiScale.ts` has the CDI scales the pilot can select in a mode (`selectableScales`) and the
-  scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's `CdiScaleField` and the KLN 89's NAV 1
-  use. `NearestUtils.ts` has the nearest searches of the KLN
+  the model is valid. `CdiScale.ts` has the CDI scale with its rules and its state: the ramps between the
+  steps of the modes and the law of approach active (the KLN 89 trainer, 2026-12-29); `ModeController` sets the step of
+  the mode, and `NavState` holds the object and resets it. `CdiScaleChoices.ts` has the scales the pilot can select in a
+  mode (`selectableScales`) and the scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's
+  `CdiScaleField` and the KLN 89's NAV 1 use. `NearestUtils.ts` has the nearest searches of the KLN
   90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped, its sectors joined by a
   `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts` (point in airspace,
   crossings, distance, the nearest border point, and `rings`, a boundary's closed rings with its arcs cut into chords,

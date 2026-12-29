@@ -1414,6 +1414,7 @@ describe('the page states over a power-on (#192)', () => {
     // Not page state in the sense of #192: persisted on their own path, the maps reset() clears (checked below), or the
     // constant empty ident of a waypoint page (#487)
     const KEPT = new Set(['fplPage.flightplans', 'navPage.activeWaypoint', 'navPage.airspaceWarned', 'navPage.airspaceEntered',
+        'navPage.cdiScale', // An object of the engine that resets itself in place; its own fields are checked below
         ...['apt', 'vor', 'ndb', 'int', 'sup'].map(type => `${type}Page.emptyIdent`)]);
 
     /**
@@ -1453,6 +1454,10 @@ describe('the page states over a power-on (#192)', () => {
                 }
             }
         }
+        const cdiScale = memory.navPage.cdiScale as unknown as Record<string, unknown>;
+        for (const key of Object.keys(cdiScale)) {
+            cdiScale[key] = SENTINEL;
+        }
         // Only its presence and its end are read here: the reset ends it before it forgets it
         const message = {end: () => undefined} as unknown as AirspaceAlertMessage & InsideAirspaceMessage;
         memory.navPage.airspaceWarned.set('area', message);
@@ -1479,6 +1484,8 @@ describe('the page states over a power-on (#192)', () => {
             }
         }
         expect(actual).toEqual(initial);
+        expect(memory.navPage.cdiScale).toBe(cdiScale);
+        expect({...cdiScale}).toEqual({...fresh.navPage.cdiScale});
         expect(memory.navPage.airspaceWarned.size).toBe(0);
         expect(memory.navPage.airspaceEntered.size).toBe(0);
     });

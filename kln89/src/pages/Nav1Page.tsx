@@ -1,7 +1,7 @@
 import {FSComponent, MagVar, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {NauticalMiles} from "@klncore/data/Units";
-import {selectableScales, shownScale} from "@klncore/data/navdata/CdiScale";
+import {selectableScales, shownScale} from "@klncore/data/navdata/CdiScaleChoices";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
@@ -93,7 +93,7 @@ export function formatFly(value: number | null): string {
  *   data/DesiredTrack.ts, which NAV 4's status row 3 shares.
  * - The CDI scale of line 2 (4-41; design of session 13, section 9; the trainer, 2026-12-08, section 10): with the
  *   cursor on it, the inner knob, pushed or pulled (a call for pulled), steps the core's `selectableScales`,
- *   clockwise 5.0, 1.0, `.30` and around, counter-clockwise back, into `memory.nav.xtkScale`; it shows by `shownScale`
+ *   clockwise 5.0, 1.0, `.30` and around, counter-clockwise back, into `memory.nav.cdiScale`; it shows by `shownScale`
  *   in the distance unit of SET 8 (`9.3km`, `1.9km`, `.56km`). On the indicator and on `Fly` the knob does nothing.
  * - During the waypoint alert the arrow in cell 8 flashes, dark on the dark tick; the symbol and the idents stay lit.
  * - Without a fix the engine flags the navigation: the indicator shows FLAG and the values dashes, as with nothing
@@ -239,7 +239,7 @@ export class Nav1Page extends FourLinePage {
         //approach modes shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to [0.3] in APR
         //(shown as 0.3). The render tests of session 19a hold the shortened lists in ARM and ACTV (Nav1Page.test.ts)
         const index = scales.indexOf(shownScale(nav));
-        nav.xtkScale = scales[(index - step + scales.length) % scales.length];
+        nav.cdiScale.setStep(scales[(index - step + scales.length) % scales.length]);
         return true;
     }
 

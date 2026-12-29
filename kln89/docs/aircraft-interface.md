@@ -226,7 +226,7 @@ follows; without one it is 0, and 3 during the self test. `L:KLN90B_FcsLocEng` i
 **The GPS APR switch** (`KLN90B_ApprArm_Push`; 5-2, 5-3) is an external switch: en route it arms the approach of FPL 0
 at any distance, the CDI scale changing to 1.0 NM only within 30 NM of the airport; in approach arm it disarms back
 to en route with the scale 5.0, and a second press arms again (5-2); in approach active it returns to approach arm
-with the scale 1.0. In OBS mode it switches between en route and approach arm the same way. That the unit does not arm
+with the scale 1.0. The scale (`GPS CDI SCALING`) takes 30 s for each of these changes. In OBS mode it switches between en route and approach arm the same way. That the unit does not arm
 a disarmed approach again by itself within 30 NM, but only at the next press, is the core's rule (#139, from KLN 90B
 6-1), not a statement of the KLN 89's guide. Without an approach in FPL 0, as always on a unit not approved for
 approaches, the scratchpad shows `No Apr` / `In Fpl` and nothing changes. It acts over any page without changing

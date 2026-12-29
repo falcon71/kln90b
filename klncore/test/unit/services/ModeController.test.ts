@@ -3,7 +3,9 @@ import {ICAO, UserFacilityUtils} from '@microsoft/msfs-sdk';
 import {halForMode, ModeEvents} from '../../../src/services/ModeController';
 import {NavMode} from '../../../src/data/NavState';
 import {fakeNav, FakeNav} from '../../../testing/nav/fakeNav';
-import {intersection} from '../../../testing/navdata/builders';
+import {airport, intersection} from '../../../testing/navdata/builders';
+import {pointFrom} from '../../../testing/navdata/geometry';
+import {KLNFixType, KLNLegType} from '../../../src/data/flightplan/Flightplan';
 
 // #453: the alert limit of the RAIM check by flight phase, in NM. The values are literals of the design (5.2)
 describe('halForMode', () => {
@@ -59,5 +61,125 @@ describe('ModeController publishes obsModeChanged', () => {
         nav.modeController.switchToEnrLegMode();
 
         expect(events).toEqual([true, false]);
+    });
+});
+
+// The step of the CDI scale follows from the mode, the distance and the self-test (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md,
+// 5.1, 5.2 and 5.6). The scale's own rules are held by CdiScale.test.ts, and the modes of a flown approach by the units' tests
+describe('ModeController sets the step of the CDI scale', () => {
+    const APT = airport('KAPT', 47, 8);
+
+    /** The engine `nm` north of KAPT, with an approach to it in FPL 0 */
+    function nearApproach(nm: number): FakeNav {
+        const at = pointFrom(APT, 0, nm);
+        const nav = fakeNav({lat: at.lat, lon: at.lon, groundspeed: 120, trackTrue: 0});
+        const app = (ident: string, northNm: number, fixType: KLNFixType) => {
+            const fix = pointFrom(APT, 0, northNm);
+            return {wpt: intersection(ident, fix.lat, fix.lon), type: KLNLegType.APP, parentFacility: APT, fixType};
+        };
+        nav.state.activeWaypoint.fpl0.insertLeg(0, app('FAFIX', 5, KLNFixType.FAF));
+        nav.state.activeWaypoint.fpl0.insertLeg(1, app('MAPIX', 0, KLNFixType.MAP));
+        return nav;
+    }
+
+    function ticks(nav: FakeNav, count: number): void {
+        for (let i = 0; i < count; i++) {
+            nav.tick();
+        }
+    }
+
+    it('5 NM in arm beyond 30 NM, 1 NM within, and 5 NM again beyond, the mode staying arm', () => {
+        const nav = nearApproach(31);
+        nav.modeController.armApproachPressed();
+        ticks(nav, 40);
+        expect(nav.state.navmode).toBe(NavMode.ARM_LEG);
+        expect(nav.state.xtkScale).toBe(5);
+
+        const inside = pointFrom(APT, 0, 29);
+        nav.move(inside.lat, inside.lon);
+        ticks(nav, 1); // The ramp starts in this calculation
+        expect(nav.state.xtkScale).toBe(5);
+        ticks(nav, 15);
+        expect(nav.state.xtkScale).toBeCloseTo(3, 6);
+        ticks(nav, 15);
+        expect(nav.state.xtkScale).toBe(1);
+
+        const outside = pointFrom(APT, 0, 31);
+        nav.move(outside.lat, outside.lon);
+        ticks(nav, 31);
+        expect(nav.state.xtkScale).toBe(5);
+        expect(nav.state.navmode).toBe(NavMode.ARM_LEG);
+    });
+
+    it('with the key, before the next calculation', () => {
+        const nav = nearApproach(20);
+
+        nav.modeController.armApproachPressed();
+        expect(nav.state.cdiScale.settled).toBe(false);
+        expect(nav.state.cdiScale.chosenStep).toBe(1);
+        nav.modeController.armApproachPressed();
+
+        expect(nav.state.navmode).toBe(NavMode.ENR_LEG);
+        expect(nav.state.cdiScale.chosenStep).toBe(5);
+    });
+
+    // An approach arms on the pages before the self-test too, and the pilot may approve that within seconds
+    it('5 NM at once in the self-test, whatever ramp ran before it, and the arming ramp starts from there after it', () => {
+        const nav = nearApproach(20);
+        ticks(nav, 11);
+        expect(nav.state.xtkScale).toBeLessThan(4); // Precondition: the arming ramp is under way
+
+        nav.state.isSelfTestActive = true;
+        ticks(nav, 1);
+        expect(nav.outputs.lastArgs('setXTK')).toEqual([-2.5, 5]);
+        expect(nav.state.xtkScale).toBe(5);
+        expect(nav.state.cdiScale.settled).toBe(true);
+        nav.state.isSelfTestActive = false;
+        ticks(nav, 1);
+        expect(nav.state.xtkScale).toBe(5); // The ramp starts in this calculation
+        ticks(nav, 15);
+        expect(nav.state.xtkScale).toBeCloseTo(3, 6);
+    });
+
+    it('5 NM during the self-test, also with a key of the aircraft', () => {
+        const nav = nearApproach(20);
+        nav.state.isSelfTestActive = true;
+        ticks(nav, 40);
+        expect(nav.state.navmode).toBe(NavMode.ARM_LEG);
+        expect(nav.state.xtkScale).toBe(5);
+        nav.modeController.setExternalObsMode(true); // A key of the aircraft during it starts no ramp either
+        expect(nav.state.cdiScale.settled).toBe(true);
+
+        nav.state.isSelfTestActive = false;
+        ticks(nav, 16);
+        expect(nav.state.xtkScale).toBeCloseTo(3, 6);
+        expect(nav.outputs.lastArgs('setXTK')![1]).toBeCloseTo(3, 6);
+    });
+
+    // 1 NM before the FAF at 120 kt: the law is 0.65, and 5 s later 0.30 + 0.35 x (1 - 0.1667) = 0.5917. The aircraft stands here
+    it('5 NM in a self-test during approach active, and the 5 s to the law after it', () => {
+        const nav = nearApproach(6);
+        const from = pointFrom(APT, 0, 10);
+        nav.state.activeWaypoint.directToFlightplanIndex(intersection('START', from.lat, from.lon), 0);
+        nav.state.navmode = NavMode.APR_LEG;
+        ticks(nav, 7);
+        expect(nav.state.xtkScale).toBeCloseTo(0.65, 3); // Precondition: under the law
+
+        nav.state.isSelfTestActive = true;
+        for (let i = 0; i < 3; i++) {
+            ticks(nav, 1);
+            expect(nav.state.xtkScale).toBe(5);
+            expect(nav.state.cdiScale.settled).toBe(true);
+        }
+        nav.state.isSelfTestActive = false;
+        ticks(nav, 1);
+        expect(nav.state.navmode).toBe(NavMode.APR_LEG);
+        expect(nav.state.xtkScale).toBe(5);
+        ticks(nav, 2);
+        expect(nav.state.xtkScale).toBeCloseTo(5 - (5 - 0.5917) * 2 / 5, 3);
+        ticks(nav, 2);
+        expect(nav.state.xtkScale).toBeCloseTo(5 - (5 - 0.5917) * 4 / 5, 3);
+        ticks(nav, 1);
+        expect(nav.state.xtkScale).toBeCloseTo(0.65, 3);
     });
 });

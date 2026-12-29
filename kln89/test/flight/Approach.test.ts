@@ -147,6 +147,20 @@ async function flyToActv(flight: Flight): Promise<void> {
     await flight.flyUntil(() => mode(flight) === NavMode.APR_LEG, {timeout: 1200, description: 'APR ACTV'});
 }
 
+/**
+ * The ramp out of ARM or ACTV, from the moment the mode changed on: the scale in use there, halfway after 15 s and at the new mode's step after
+ * 30 s, where the scale jumped to 1.0 or 5.0 at once before (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 5.2;
+ * flown in the trainer, 2026-12-29)
+ */
+async function flyRamp(flight: Flight, navmode: NavMode, to: 1 | 5): Promise<void> {
+    const from = flight.nav.xtkScale;
+    expect(from).not.toBe(to);
+    await flight.fly(15);
+    expect(flight.nav.xtkScale).toBeCloseTo((from + to) / 2, 3);
+    await flight.fly(15);
+    expect([mode(flight), flight.nav.xtkScale]).toEqual([navmode, to]);
+}
+
 /** Flies on in ACTV until the leg to the MAP is active, the FAF passed, and two seconds more */
 async function flyPastFaf(flight: Flight): Promise<void> {
     await flight.flyUntil(() => activeIdx(flight) === MAP_IDX, {timeout: 300, description: 'the leg to the MAP'});
@@ -201,7 +215,7 @@ describe('a full approach: KMKE NDB 01L from 40 NM (5-2 to 5-4)', () => {
         expect(lamps()).toEqual([2, 1]);
 
         // Every calculation from ACTV through the fix, sampled at every display tick: MKi, then RW01Lm, never the copy
-        // MKf; and the scale of each calculation, which ramps from the activation's 1.0 to 0.3 at the FAF (5-4)
+        // MKf; and the scale of each calculation, which falls from the activation's 1.0 to 0.3 at the FAF (5-4)
         const seen: number[] = [];
         const scales: number[] = [];
         await flight.flyUntil(() => {
@@ -216,7 +230,7 @@ describe('a full approach: KMKE NDB 01L from 40 NM (5-2 to 5-4)', () => {
         }, {timeout: 120, description: 'the IAF sequenced'});
         expect(seen).toEqual([IAF_IDX, MAP_IDX]);
         // About 2 NM at 2 NM a minute: a new scale at every calculation, each smaller than the one before, down to
-        // nearly 0.3 at the fix. The core ramps by the distance to the fix, so the calculation that sequences, made with
+        // nearly 0.3 at the fix. The core's scale follows the distance to the fix, so the calculation that sequences, made with
         // the aircraft just past it, may give a scale a little above its lowest (the last sample; below)
         expect(scales[0]).toBeLessThanOrEqual(1);
         expect(scales.length).toBeGreaterThan(50);
@@ -317,7 +331,7 @@ describe('If Required Select OBS before an IAF with a hold (B-3, 5-15; the train
 });
 
 describe('the cancels of the approach modes (5-3, 5-4, 5-9, 3-35)', () => {
-    it('the switch in ARM disarms to en route with 5.0, Arm GPS Approach comes within 3 NM of the FAF, the switch arms again, and in ACTV past the FAF it returns to ARM with 1.0 (5-3, B-1)', async () => {
+    it('the switch in ARM disarms to en route with 5.0, Arm GPS Approach comes within 3 NM of the FAF, the switch arms again, and in ACTV past the FAF it returns to ARM with the ramp to 1.0 (5-3, B-1)', async () => {
         const {flight, world} = await loadedMkeFlight(6);
         expect(mode(flight)).toBe(NavMode.ARM_LEG);
         // Each press is checked at once and again after a calculation, which would arm an approach en route again
@@ -345,57 +359,54 @@ describe('the cancels of the approach modes (5-3, 5-4, 5-9, 3-35)', () => {
         await flyToActv(flight);
         await flyPastFaf(flight);
         flight.unit.panel.apprArm();
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
-        await flight.fly(1);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
-        expect(lamps()).toEqual([1, 0]);
+        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 0.3]);
         // Past the FAF ACTV does not come back
-        await flight.fly(20);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
+        await flyRamp(flight, NavMode.ARM_LEG, 1);
+        expect(lamps()).toEqual([1, 0]);
     });
 
-    it('D-> and ENT in ACTV with the MAP active, the recentering, return to ARM with 1.0 (3-35, 5-4)', async () => {
+    it('D-> and ENT in ACTV with the MAP active, the recentering, return to ARM with the ramp to 1.0 (3-35, 5-4)', async () => {
         const {flight} = await loadedMkeFlight(4);
         await flyToActv(flight);
         await flyPastFaf(flight);
         await flight.panel.recenter();
         expect(mode(flight)).toBe(NavMode.ARM_LEG);
-        await flight.fly(1);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
+        expect(flight.nav.xtkScale).toBeLessThan(0.35); // Just off 0.30: the panel's last display ticks may hold a calculation
+        await flyRamp(flight, NavMode.ARM_LEG, 1);
         expect(activeIdx(flight)).toBe(MAP_IDX);
         expect(lamps()).toEqual([1, 0]);
-        await flight.fly(20);
-        expect(mode(flight)).toBe(NavMode.ARM_LEG);
     });
 
-    it('OBS in ACTV returns to ARM in OBS mode with 1.0 (5-4)', async () => {
+    it('OBS in ACTV returns to ARM in OBS mode with the ramp to 1.0 (5-4)', async () => {
         const {flight} = await loadedMkeFlight(4);
         await flyToActv(flight);
         await flyPastFaf(flight);
         flight.unit.panel.obs();
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_OBS, 1]);
-        await flight.fly(1);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_OBS, 1]);
+        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_OBS, 0.3]);
+        await flyRamp(flight, NavMode.ARM_OBS, 1);
         expect(lamps()).toEqual([1, 0]);
     });
 
-    it('DELETE APPR? in ARM returns to en route with 5.0 (5-9, 5-10)', async () => {
+    it('DELETE APPR? in ARM returns to en route with the ramp to 5.0 (5-9, 5-10)', async () => {
         const {flight} = await loadedMkeFlight(6);
-        expect(mode(flight)).toBe(NavMode.ARM_LEG);
+        await flight.fly(31);
+        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
         await deleteApproachByPanel(flight.unit);
-        await flight.fly(1);
+        await flight.flyUntil(() => mode(flight) === NavMode.ENR_LEG, {timeout: 1, description: 'en route'});
         expect(flight.props.memory.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['APENT', 'KMKE']);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ENR_LEG, 5]);
+        expect(flight.nav.xtkScale).toBeLessThanOrEqual(1);
+        await flyRamp(flight, NavMode.ENR_LEG, 5);
         expect(lamps()).toEqual([0, 0]);
     });
 
-    it('DELETE APPR? in ACTV returns to en route with 5.0 (5-9, 5-10)', async () => {
+    it('DELETE APPR? in ACTV returns to en route with the ramp to 5.0 (5-9, 5-10)', async () => {
         const {flight} = await loadedMkeFlight(4);
         await flyToActv(flight);
         await deleteApproachByPanel(flight.unit);
-        await flight.fly(1);
+        await flight.flyUntil(() => mode(flight) === NavMode.ENR_LEG, {timeout: 1, description: 'en route'});
         expect(flight.props.memory.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['APENT', 'KMKE']);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ENR_LEG, 5]);
+        expect(flight.nav.xtkScale).toBeLessThanOrEqual(1);
+        await flyRamp(flight, NavMode.ENR_LEG, 5);
         expect(lamps()).toEqual([0, 0]);
     });
 });
@@ -456,9 +467,9 @@ describe('the integrity of the approach (5-27 to 5-29, B-2, B-5)', () => {
         expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
 
         flight.unit.panel.apprArm();
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
+        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 0.3]);
         await flight.fly(1);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
+        expect(mode(flight)).toBe(NavMode.ARM_LEG);
         expect(flight.props.memory.nav.integrityFlag).toBe(false);
         expect(approachMessages(flight)).toEqual([SET_BARO]);
         expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);

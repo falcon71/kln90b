@@ -93,7 +93,8 @@ published start fix, or at a computed waypoint when that other waypoint is off t
 moved (#603; the trainer, 2026-12-15). The status column, NAV 1 and the ACT pages
 show the active waypoint's suffix while its leg is in FPL 0, and a Direct To kept off the plan after its approach went
 shows the bare ident. **The approach is flown** (5-2 to 5-4, 5-10 to 5-21, 5-27 to 5-29) by the core's approach modes:
-an approach in FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes, and the
+an approach in FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes of the
+trainer: a ramp of 30 s into and out of ARM, and in ACTV a scale that follows the distance to the FAF. The
 unit does not sequence past the missed approach point. The external GPS APR switch arms the approach of FPL 0 at any
 distance, disarms it in ARM and returns ACTV to ARM, and shows `No Apr` / `In Fpl` without an approach; D->, OBS and the
 approach's deletion cancel the modes as the guide says. The aircraft sees ARM and ACTV on the approach lamps and the

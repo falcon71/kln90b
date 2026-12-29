@@ -20,6 +20,7 @@ import {roundBearing} from "../data/navdata/Bearing";
 import {predictRaim, Raim, raimStatus} from "../gps/GpsSolution";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";
 import {sameWaypoint} from "../data/navdata/WaypointIdentity";
+import {ScaleStep} from "../data/navdata/CdiScale";
 
 const VEC3_CACHE = new Float64Array(3);
 
@@ -87,12 +88,11 @@ export class ModeController implements CalcTickable {
                 if (apt === null) {
                     this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
-                    this.navState.navmode = NavMode.ARM_LEG; //KLN 90B 6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
+                    this.setMode(NavMode.ARM_LEG); //KLN 90B 6-1, 6-3, KLN 89 5-2: inside 30 NM the scale ramps to 1
                 }
                 break;
             case NavMode.ARM_LEG:
-                this.navState.navmode = NavMode.ENR_LEG;
-                this.navState.xtkScale = 5;
+                this.setMode(NavMode.ENR_LEG);
                 this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //KLN 90B 6-1: disarmed until the next press (#139)
                 break;
             case NavMode.ENR_OBS:
@@ -100,17 +100,15 @@ export class ModeController implements CalcTickable {
                 if (apt === null) {
                     this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
-                    this.navState.navmode = NavMode.ARM_OBS; //KLN 90B 6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
+                    this.setMode(NavMode.ARM_OBS); //KLN 90B 6-1, 6-3, KLN 89 5-2: inside 30 NM the scale ramps to 1
                 }
                 break;
             case NavMode.ARM_OBS:
-                this.navState.navmode = NavMode.ENR_OBS;
-                this.navState.xtkScale = 5;
+                this.setMode(NavMode.ENR_OBS);
                 this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //KLN 90B 6-1: disarmed until the next press (#139)
                 break;
             case NavMode.APR_LEG:
-                this.navState.navmode = NavMode.ARM_LEG;
-                this.navState.xtkScale = 1;
+                this.setMode(NavMode.ARM_LEG);
                 break;
 
         }
@@ -124,8 +122,41 @@ export class ModeController implements CalcTickable {
             return;
         }
 
-        this.navState.navmode = NavMode.ARM_LEG;
-        this.navState.xtkScale = 1;
+        this.setMode(NavMode.ARM_LEG);
+    }
+
+    /**
+     * Every change of the mode goes through here: the CDI scale starts toward the new mode's step with it, also at a key
+     */
+    private setMode(mode: NavMode): void {
+        this.navState.navmode = mode;
+        this.navState.cdiScale.setUnitStep(this.unitStep());
+    }
+
+    /**
+     * The widest CDI scale the unit allows now (KLN 90B 5-38, 6-1, 6-3, KLN 89 4-41, 5-2, 5-3): 5 NM en route, 1 NM in approach arm within
+     * 30 NM of the approach's airport and 5 beyond, whoever armed it (the KLN 89 trainer, 2026-12-29), 0.3 NM in approach active. The
+     * self-test shows the 5 NM scale, so an approach that arms during it starts its ramp when the self-test ends
+     */
+    private unitStep(): ScaleStep {
+        if (this.navState.isSelfTestActive) {
+            return 5;
+        }
+        switch (this.navState.navmode) {
+            case NavMode.ENR_LEG:
+            case NavMode.ENR_OBS:
+                return 5;
+            case NavMode.ARM_LEG:
+            case NavMode.ARM_OBS:
+                return this.isWithinArmDistance(this.getApproachApt()) ? 1 : 5;
+            case NavMode.APR_LEG:
+                return 0.3;
+        }
+    }
+
+    /** KLN 90B 6-1, 6-3, KLN 89 5-2: within 30 NM of the approach's airport the unit arms by itself and the scale is 1 NM */
+    private isWithinArmDistance(apt: AirportFacility | null): boolean {
+        return apt !== null && UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(apt), UnitType.NMILE) <= 30;
     }
 
     /**
@@ -158,7 +189,7 @@ export class ModeController implements CalcTickable {
      */
     public switchToEnrLegMode() {
         const wasObs = this.isObsModeActive();
-        this.navState.navmode = this.navState.navmode === NavMode.ARM_OBS ? NavMode.ARM_LEG : NavMode.ENR_LEG;
+        this.setMode(this.navState.navmode === NavMode.ARM_OBS ? NavMode.ARM_LEG : NavMode.ENR_LEG);
 
         const active = this.navState.activeWaypoint.getActiveWpt();
         this.navState.obsTrue = 0;
@@ -404,13 +435,9 @@ export class ModeController implements CalcTickable {
         const wasObs = this.isObsModeActive();
         this.navState.activeWaypoint.clearTurnStack();
 
-        if (this.navState.navmode === NavMode.APR_LEG) {
-            //KLN 90B 6-3 Switching to OBS cancels an active approach
-            this.navState.navmode = NavMode.ARM_OBS;
-            this.navState.xtkScale = 1;
-        } else {
-            this.navState.navmode = this.navState.navmode === NavMode.ARM_LEG ? NavMode.ARM_OBS : NavMode.ENR_OBS;
-        }
+        //KLN 90B 6-3 Switching to OBS cancels an active approach
+        const isApproach = this.navState.navmode === NavMode.APR_LEG || this.navState.navmode === NavMode.ARM_LEG;
+        this.setMode(isApproach ? NavMode.ARM_OBS : NavMode.ENR_OBS);
 
         this.layObsCourseOnActiveLeg();
         if (!wasObs) {
@@ -452,6 +479,8 @@ export class ModeController implements CalcTickable {
     }
 
     public tick(): void {
+        //The second since the last calculation moves a ramp of the scale on, before this one may start another
+        this.navState.cdiScale.advance(TICK_TIME_CALC / 1000);
         //#453: a key may have left APR or ARM since the last tick (GPS APR, Direct To, OBS)
         this.clearIntegrityStateOfOtherModes();
         const apt = this.getApproachApt();
@@ -465,36 +494,26 @@ export class ModeController implements CalcTickable {
                 break;
             case NavMode.ARM_LEG:
                 if (apt === null) {
-                    this.navState.navmode = NavMode.ENR_LEG;
-                    this.navState.xtkScale = 5;
+                    this.setMode(NavMode.ENR_LEG);
                 } else {
-                    this.adjustXtkScaleArm(apt);
                     this.checkSwitchAprArmToActive();
                 }
                 break;
             case NavMode.ARM_OBS:
                 if (apt === null) {
-                    this.navState.navmode = NavMode.ENR_OBS;
-                    this.navState.xtkScale = 5;
+                    this.setMode(NavMode.ENR_OBS);
                 } else {
-                    this.adjustXtkScaleArm(apt);
                     this.readObsIndicator();
                 }
                 break;
             case NavMode.APR_LEG:
                 if (apt === null) {
-                    this.navState.navmode = NavMode.ENR_LEG;
-                    this.navState.xtkScale = 5;
-                } else {
-                    const map = this.getApproachMapIfAhead();
-                    if (map === null) {
-                        //This shouldn't really happen, but users are evil so better check...
-                        console.warn("MAP not found, switching to arm", this.navState.activeWaypoint.getActiveFplIdx(), this.fpl0);
-                        this.navState.xtkScale = 1;
-                        this.navState.navmode = NavMode.ARM_LEG;
-                    }
-
-                    this.adjustXtkScaleActive();
+                    this.setMode(NavMode.ENR_LEG);
+                } else if (this.getApproachMapIfAhead() === null) {
+                    //This shouldn't really happen, but users are evil so better check... The scale ramps from 0.30 to 1 (#671). The KLN 89
+                    //trainer has no such rule (2026-12-29): with a Direct To past the MAP that is canceled it comes to the same
+                    console.warn("MAP not found, switching to arm", this.navState.activeWaypoint.getActiveFplIdx(), this.fpl0);
+                    this.setMode(NavMode.ARM_LEG);
                 }
                 if (this.navState.navmode === NavMode.APR_LEG) {
                     this.updateIntegrityFlag();
@@ -503,6 +522,26 @@ export class ModeController implements CalcTickable {
         }
         //This tick may have left APR or ARM itself
         this.clearIntegrityStateOfOtherModes();
+        this.updateScale();
+    }
+
+    /**
+     * The CDI scale in each calculation: the step again, because the distance to the airport and the self-test change it without the mode, and
+     * the law of approach active, from the calculation on in which that begins. The self-test sets 5 NM at once, whatever ran before it
+     */
+    private updateScale(): void {
+        const cdiScale = this.navState.cdiScale;
+        if (this.navState.isSelfTestActive) {
+            cdiScale.resetForPowerOn();
+            return;
+        }
+        cdiScale.setUnitStep(this.unitStep());
+        if (this.navState.navmode === NavMode.APR_LEG) {
+            const faf = this.navState.activeWaypoint.getActiveFafLeg();
+            const gps = this.sensors.in.gps;
+            const dist = faf === null ? null : UnitType.GA_RADIAN.convertTo(gps.coords.distance(faf.wpt), UnitType.NMILE);
+            cdiScale.updateLaw(dist, gps.groundspeed);
+        }
     }
 
     /**
@@ -572,40 +611,10 @@ export class ModeController implements CalcTickable {
             }
             this.navState.approachDisarmedLeg = null; //The approach was removed, replaced or loaded again
         }
-        if (apt !== null && UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(apt), UnitType.NMILE) <= 30) {
+        if (this.isWithinArmDistance(apt)) {
             console.log("Moving to Arm mode");
-            this.navState.navmode = this.navState.navmode === NavMode.ENR_OBS ? NavMode.ARM_OBS : NavMode.ARM_LEG;
+            this.setMode(this.navState.navmode === NavMode.ENR_OBS ? NavMode.ARM_OBS : NavMode.ARM_LEG);
         }
-    }
-
-    private adjustXtkScaleArm(apt: AirportFacility): void {
-        if (this.navState.xtkScale <= 1 || UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(apt), UnitType.NMILE) > 30) {
-            return;
-        }
-
-        //Scale moves to 1 in 30 seconds
-        const scaleStep = 4 / 30 / 1000 * TICK_TIME_CALC;
-
-        this.navState.xtkScale = Math.max(this.navState.xtkScale - scaleStep, 1);
-    }
-
-    private adjustXtkScaleActive(): void {
-
-        if (this.navState.xtkScale == 0.3) {
-            return;
-        }
-
-        const faf = this.navState.activeWaypoint.getActiveFafLeg();
-        if (faf === null) {
-            this.navState.xtkScale = 0.3;
-            return; //We moved on the MAP already
-        }
-
-        const dist = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(faf.wpt), UnitType.NMILE);
-        //From the scale at the activation to 0.3 at the FAF over the distance left at the activation, so a late switch
-        //compresses the change (KLN 90B 6-11); never above 1 when moving back out (#163)
-        const ratio = this.navState.aprActivationDist > 0 ? dist / this.navState.aprActivationDist : 0;
-        this.navState.xtkScale = Math.min(0.3 + (this.navState.aprActivationScale - 0.3) * ratio, 1);
     }
 
     private checkSwitchAprArmToActive(): void {
@@ -651,9 +660,7 @@ export class ModeController implements CalcTickable {
 
         console.log("Moving to Apr mode");
         //If all this has passed, we switch to approach active
-        this.navState.aprActivationDist = fafDist;
-        this.navState.aprActivationScale = Math.min(this.navState.xtkScale, 1);
-        this.navState.navmode = NavMode.APR_LEG;
+        this.setMode(NavMode.APR_LEG);
     }
 
     /**

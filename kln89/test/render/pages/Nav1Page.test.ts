@@ -269,7 +269,7 @@ describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; design of sess
         // 20 NM south of KUGN, far more than 2 NM from the FAF: ACTV set by the test holds and nothing ramps
         const {unit, props} = await scaleUnit(20);
         props.memory.nav.navmode = NavMode.APR_LEG;
-        props.memory.nav.xtkScale = 0.3;
+        props.memory.nav.cdiScale.setStep(0.3);
         await unit.ticks(CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
         expect(page(unit)[1]).toBe('>CDI Scale:.30nm');

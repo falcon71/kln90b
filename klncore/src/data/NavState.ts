@@ -5,6 +5,7 @@ import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {NavSensors} from "./navdata/NavSensors";
 import {SustainedCondition} from "./SustainedCondition";
+import {CdiScale} from "./navdata/CdiScale";
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./navdata/AirspaceAlert";
 
 export const TO = true;
@@ -73,11 +74,9 @@ export class NavState {
     public steeringPath: GeoCircle | null = null;
     public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
     public toFrom: ToFrom | null = null;
-    public xtkScale: number = 5;
+    /** The CDI scale and its rules. ModeController sets the step of the mode and runs the law of approach active */
+    public readonly cdiScale: CdiScale = new CdiScale();
     public approachDisarmedLeg: KLNFlightplanLeg | null = null; //KLN 90B 6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
-    //KLN 90B 6-3, 6-11: the distance to the FAF and the scale when the unit went ACTV; the ramp to 0.3 runs from there (#163)
-    public aprActivationDist: NauticalMiles = 2;
-    public aprActivationScale: number = 1;
     /**
      * #453, KLN 90B 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
      * active, within 2 NM). It drives RAIM NOT AVAILABLE APR MODE INHIBITED
@@ -135,16 +134,19 @@ export class NavState {
         this.startPageWaypoint = lastActiveWaypoint;
     }
 
+    /** The scale of the CDI in use, NM at full deflection */
+    public get xtkScale(): NauticalMiles {
+        return this.cdiScale.inUse;
+    }
+
     /**
      * What a power-on forgets of the navigation state, reset in place. The decisions that depend on how long the unit
      * was off (the Direct To, the procedure legs, KLN 90B 6-5) are the unit's and come before this call
      */
     public resetForPowerOn(): void {
         this.navmode = NavMode.ENR_LEG;
-        this.xtkScale = 5; //A power-up starts at 5 NM, a NAV flag keeps the scale (#159)
+        this.cdiScale.resetForPowerOn(); //A power-up starts at 5 NM, a NAV flag keeps the scale (#159)
         this.approachDisarmedLeg = null; //The legs of a short power-off stay in FPL 0, the disarm does not (#139)
-        this.aprActivationDist = 2;
-        this.aprActivationScale = 1;
         //#453: the integrity state of the approach belongs to the mode, which starts again in ENR-LEG
         this.aprIntegrityInhibit = false;
         this.aprIntegrityCheckTime = 0;

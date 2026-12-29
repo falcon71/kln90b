@@ -421,8 +421,8 @@ and [font.md](font.md) the display's.
       scale; `To`, `Fr` and the VNAV line: `Vnv Off`, `Vnv Armed`, the countdown `Vnv  9:17` and the advisory altitude
       `Vnv  4500`, from `props.vnav`), DTK and TK and the ETE; the choices live in the volatile memory. The CDI scale
       shows in the unit of SET 8 (`5.0nm`, `1.0nm`, `.30nm`, `9.3km`, `1.9km`, `.56km`), and the inner knob, pushed or
-      pulled, steps it through the core's `selectableScales` (`klncore/src/data/navdata/CdiScale.ts`) into
-      `memory.nav.xtkScale` (4-40, 4-41), a list the core shortens in ARM and ACTV, where the unit sets the scale and
+      pulled, steps it through the core's `selectableScales` (`klncore/src/data/navdata/CdiScaleChoices.ts`) into
+      `memory.nav.cdiScale` (4-40, 4-41), a list the core shortens in ARM and ACTV, where the unit sets the scale and
       no less sensitive one can be chosen, and shows the scale of a ramp by `shownScale`. Line 3 shows only `TK` in OBS
       mode (figure 4-120); the DTK flashes while the
       course read from the indicator is more than 10 degrees off it (5-12; `data/DesiredTrack.ts`, which NAV 4's row 3

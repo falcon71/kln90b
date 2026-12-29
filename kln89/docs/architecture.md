@@ -875,15 +875,20 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   `test/flight/ObsMode.test.ts` flies both mode changes on both sides of a waypoint and the course read from the
   indicator.
 - **The approach modes** (sessions 18 and 19a; 5-2 to 5-4): the `ModeController` arms an approach in FPL 0 by itself
-  within 30 NM of its airport, ramps the scale to 1.0 NM, and activates it 2 NM before the FAF with the ramp to
-  0.3 NM, as the real unit does; the maintainer let the core's rules run rather than hold them off by an option. The
-  engine does not sequence past the missed approach point. **The GPS APR switch** (`EVT_APPR_ARM`; design of session
+  within 30 NM of its airport, ramps the scale to 1.0 NM, and activates it 2 NM before the FAF, from where the scale
+  falls to 0.3 NM with the distance to the FAF, as the real unit does; the maintainer let the core's rules run rather
+  than hold them off by an option. The engine does not sequence past the missed approach point. **The GPS APR switch** (`EVT_APPR_ARM`; design of session
   19a, section 5) calls `armApproachPressed()` through `MainPage.approachArmPressed` (UI 2): en route it arms the
-  approach at any distance (the scale changes only within 30 NM), in ARM it disarms to en route with the scale 5.0 and
-  keeps the approach disarmed until the next press (#139), in ACTV it returns to ARM with the scale 1.0; in OBS mode the
+  approach at any distance (the scale changes only within 30 NM), in ARM it disarms to en route and
+  keeps the approach disarmed until the next press (#139), in ACTV it returns to ARM; in OBS mode the
   same between en route and ARM. In ACTV before the FAF the next calculation activates again, the open #162 (ruling R7
   of session 19a). Every Direct To flown on the Direct To page calls `deactivateApproach()`, APR ACTV back to ARM (5-4
-  step 5; UI 9); OBS in ACTV goes to ARM too, and the approach's deletion to en route. NAV 1's scale shows the mode's
+  step 5; UI 9); OBS in ACTV goes to ARM too, and the approach's deletion to en route. **The scale** is the core's
+  `CdiScale` (`nav.cdiScale`; `nav.xtkScale` reads the scale in use) with the trainer's rules (2026-12-29): at every one of
+  these changes it ramps to the new mode's 5.0 or 1.0 in 30 s from where it is, also when no MAP lies ahead in ACTV
+  (#671). A new step the pilot chose already stays, and so does a tighter one than both, as 0.3 at a disarm. In ACTV the
+  scale is 0.30 + 0.35 x the distance to the FAF in NM, which a wider scale reaches in 5 s. The self test sets it to
+  5.0 at once, whatever ran before. NAV 1's scale shows the mode's
   (`shownScale`), and `GPS APPROACH MODE` and FCS LOC ENG follow the mode (Core 14). The engine asks the variation of
   the navigation by `getNavigationMagvar`, the approach's while an approach waypoint is active (Core 11).
   `test/flight/Approach.test.ts` flies the arming, the activation, the missed approach, the cancels and the integrity
@@ -958,7 +963,7 @@ lists them for aircraft developers.
   start of the turn off it, and false in OBS mode, in the self test and while flagged. The flights of `DmeArc.test.ts`
   hold TO along the KAUW arc.
 - **FCS LOC ENG** (P892-17, IM 2-7; design of session 19a, section 6): `setMode` writes `L:KLN90B_FcsLocEng` on
-  `fcsLocEng`, true in approach active, in which the scale ramps from its value at the activation to 0.3 NM and stays
+  `fcsLocEng`, true in approach active, in which the scale falls to 0.3 NM at the FAF and stays
   there; IM 2-7 has the output on already while the scale changes from 1.0 NM. False otherwise and during the self test
   (a call: no source names a test value); a pin, so not through `gps()`. The aircraft-interface document has its row.
 - **The RMI bearing:** `setWpBearing` writes `bearingToActive`, magnetic with the variation of the navigation (the
@@ -1861,8 +1866,8 @@ the one shown, wrapping; the cursor stays.
   13, the bar on the side to fly toward, by `xtkToActive` and `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with
   the cross track in the unit of SET 8 (`formatFly`: two decimals below 10, one below 100, whole numbers from 100,
   clamped at 9999, the thresholds on the rounded value), and the CDI scale (4-40, 4-41; design of session 13, section
-  9), `CDI Scale:` with `shownScale` of the core's `CdiScale.ts` in the unit of SET 8 (`5.0nm`, `1.0nm`, `.30nm`,
-  `9.3km`, `1.9km`, `.56km`), whose inner knob, pushed or pulled, steps `memory.nav.xtkScale` through `selectableScales`
+  9), `CDI Scale:` with `shownScale` of the core's `CdiScaleChoices.ts` in the unit of SET 8 (`5.0nm`, `1.0nm`, `.30nm`,
+  `9.3km`, `1.9km`, `.56km`), whose inner knob, pushed or pulled, steps `memory.nav.cdiScale` through `selectableScales`
   to the next smaller clockwise, wrapping both ways (`stepScale`; the other two choices take no knob). The list is the
   mode's, taken at the click: in ARM within 30 NM and in ACTV the core leaves out the scales less sensitive than the
   mode's (4-41), and the scale shown during a ramp is `shownScale`; no list of the scales the pilot saw is kept (a call
@@ -1918,7 +1923,7 @@ the one shown, wrapping; the cursor stays.
   (figure 4-123, C-1: the Direct To symbol and the arrow before `CRS`, the course to set by the new waypoint's
   variation). ENT on a blank field under either title only pops the page (#496). The page's Direct To flies from
   `pilotDirectToFrom` (`data/PilotDirectTo.ts`). Every Direct To flown then calls the core's `deactivateApproach()`, as
-  the KLN 90B's page does: APR ACTV goes back to ARM and the scale of 1.0 NM, and ARM stays ARM, since the controller
+  the KLN 90B's page does: APR ACTV goes back to ARM and the scale ramps to 1.0 NM, and ARM stays ARM, since the controller
   keeps an approach armed while it is loaded and the aircraft within 30 NM (5-4 step 5, 5-2; ruling R9 of session 18;
   Core 13). **The use of an approach fix** (3-33's note; the trainer, 2026-12-10, report section 1; design of session
   19a, section 9.2): `data/ApproachWaypointUses.ts` (`approachWaypointUses(fpl0, facility)`) lists the uses of a fix by

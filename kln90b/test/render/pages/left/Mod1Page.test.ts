@@ -8,6 +8,7 @@ import {APR_ARM_SWITCH, LEG_OBS_SWITCH, panelXml} from '../../../harness/panelXm
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {NavMode, NavPageState} from '../../../../src/data/VolatileMemory';
 import {CdiScaleField} from '../../../../src/controls/selects/CdiScaleField';
+import {CdiScale, ScaleStep} from '@klncore/data/navdata/CdiScale';
 import {mountedText} from '../../../harness/render/mount';
 
 /** Boots 40 NM north of KPRC with the approach loaded from APT 8, so the unit is in ENR at +-5 */
@@ -242,18 +243,34 @@ describe('MOD 1 CDI scale when the unit arms with the page in view', () => {
 // the tick of the activation, where the scale is still exactly 1 (characterization: the guide shows no value for the
 // ramp)
 describe('CDI scale field display (characterization)', () => {
-    const field = (navmode: NavMode, xtkScale: number) => new CdiScaleField({navmode, xtkScale} as unknown as NavPageState);
+    /** The field over a real scale: the unit's step set, and `seconds` of its change run */
+    const field = (navmode: NavMode, unitStep: ScaleStep, seconds: number) => {
+        const cdiScale = new CdiScale();
+        if (unitStep === 0.3) {
+            cdiScale.setStep(1); // ARM at 1 NM before the activation
+        }
+        cdiScale.setUnitStep(unitStep);
+        cdiScale.updateLaw(1, 120);
+        cdiScale.advance(seconds);
+        return {cdiScale, element: new CdiScaleField({navmode, cdiScale, xtkScale: cdiScale.inUse} as unknown as NavPageState)};
+    };
 
     it('shows 0.30 in APR with the scale still exactly 1 (characterization, #160)', () => {
-        expect(mountedText(field(NavMode.APR_LEG, 1))).toBe('0.30');
+        const {cdiScale, element} = field(NavMode.APR_LEG, 0.3, 0);
+        expect(cdiScale.inUse).toBe(1); // Precondition
+        expect(mountedText(element)).toBe('0.30');
     });
 
     it('shows 0.30 in APR during the ramp (characterization, #160)', () => {
-        expect(mountedText(field(NavMode.APR_LEG, 0.65))).toBe('0.30');
+        const {cdiScale, element} = field(NavMode.APR_LEG, 0.3, 4);
+        expect(cdiScale.inUse).toBeCloseTo(0.673, 3); // Precondition: on the 5 s from 1 to 0.592
+        expect(mountedText(element)).toBe('0.30');
     });
 
     it('shows 1.00 during the ARM ramp from 5 to 1 NM (characterization, #160)', () => {
-        expect(mountedText(field(NavMode.ARM_LEG, 3))).toBe('1.00');
+        const {cdiScale, element} = field(NavMode.ARM_LEG, 1, 15);
+        expect(cdiScale.inUse).toBe(3); // Precondition
+        expect(mountedText(element)).toBe('1.00');
     });
 });
 
@@ -261,13 +278,14 @@ describe('CDI scale field clicks (characterization)', () => {
     // The mode changes at the 1 Hz tick, the field redraws at the 4 Hz display tick: a click in between must step within
     // the choices on the screen, not index into the list of the new mode (#260)
     it('a click before the next display tick steps within the choices shown, not those of the new mode (characterization, #260)', () => {
-        const nav = {navmode: NavMode.ENR_LEG, xtkScale: 5} as unknown as NavPageState;
+        const cdiScale = new CdiScale();
+        const nav = {navmode: NavMode.ENR_LEG, cdiScale, xtkScale: 5} as unknown as NavPageState;
         const scale = new CdiScaleField(nav);
         mountedText(scale); // The pilot sees 0.30, 1.00 and 5.00 with 5.00 selected
         nav.navmode = NavMode.APR_LEG; // The unit switches to APR before the display ticks again
 
         scale.innerLeft();
 
-        expect(nav.xtkScale).toBe(1);
+        expect(cdiScale.inUse).toBe(1);
     });
 });

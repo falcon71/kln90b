@@ -371,7 +371,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         rs232.write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, approachActive);
         approachLamps.write('GPS APPROACH MODE', SimVarValueType.Enum, isSelfTestActive ? 3 : approachMode);
         //Real unit: FCS LOC ENG, P892-17, active while the CDI scale is 0.3 NM and already during its change from 1.0
-        //(IM 2-7): approach active, in which the scale ramps from its value at the activation to 0.3 and stays there. A
+        //(IM 2-7): approach active, in which the scale falls to 0.3 at the FAF and stays there. A
         //pin, not a GPS SimVar, so written whatever Output.WriteGPSSimVars says. 0 during the self test is a call of the
         //design (session 19a, section 6): no source names a self-test value for it
         this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && mode === NavMode.APR_LEG);

@@ -253,11 +253,12 @@ describe('arming to approach active at a fix that is IAF and FAF (#129)', () => 
         const nav = unit.props.memory.navPage;
         await moveAircraft(unit, pointFrom(txo, 0, 1.55), {groundspeedKt: 120, trackTrue: 180});
         expect(nav.navmode).toBe(NavMode.APR_LEG);
+        // The arming ramp was still running: from there the scale takes 5 s to its law (the design of 2026-12-29, 5.3)
+        await vi.advanceTimersByTimeAsync(5000);
 
         await moveAircraft(unit, pointFrom(txo, 0, 0.5), {groundspeedKt: 120, trackTrue: 180});
         await vi.advanceTimersByTimeAsync(1000);
-        expect(nav.xtkScale).toBeGreaterThan(0.3);
-        expect(nav.xtkScale).toBeLessThan(0.7); // On the ramp to 0.3, 0.5 NM before the fix
+        expect(nav.xtkScale).toBeCloseTo(0.475, 2); // 0.30 + 0.35 x 0.5 NM, the distance to the IAF copy that is the FAF
 
         await moveAircraft(unit, pointFrom(txo, 180, 1), {groundspeedKt: 120, trackTrue: 180});
         await vi.advanceTimersByTimeAsync(3000);

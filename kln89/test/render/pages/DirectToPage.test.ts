@@ -1094,7 +1094,7 @@ describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-0
 });
 
 // The Direct To cancels APR ACTV (5-4, step 5; design of session 18, section 9a), as the KLN 90B's page does by
-// ModeController.deactivateApproach: the mode goes back to ARM and the scale to 1.0 NM. The modes are reached by the
+// ModeController.deactivateApproach: the mode goes back to ARM and the scale ramps to 1.0 NM. The modes are reached by the
 // controller's own calculation ticks: ARM within 30 NM of the approach's airport, ACTV 2 NM before the FAF, heading to
 // it, with the FAF active and integrity. A Direct To in ARM leaves the mode alone: the controller arms the approach by
 // itself while it is loaded and the aircraft is within 30 NM
@@ -1145,14 +1145,23 @@ describe('the Direct To and the approach modes (5-4; design of session 18, secti
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
 
-    it('from APR ACTV returns the mode to ARM and the scale to 1.0 NM, and it stays there', async () => {
+    it('from APR ACTV returns the mode to ARM, and the scale ramps to 1.0 NM and stays there', async () => {
         const {unit, props, final, gate} = await armedBeforeFaf();
         await flyOnto(unit, gate, final);
-        await unit.ticks(CALC_TICK);
+        // 5 s for the scale to reach the law of ACTV: 0.30 + 0.35 x 1.95 NM (the design of 2026-12-29, 5.3)
+        await unit.ticks(6 * CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG); // The precondition: activated by the controller
+        expect(props.memory.nav.xtkScale).toBeCloseTo(0.9825, 3);
         await directToBae(unit);
         expect(activeIdent(props)).toBe('BAE');
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        // No jump to 1.0: the ramp of 30 s, at most the display tick of the ENT into it (5.2)
+        const from = props.memory.nav.xtkScale;
+        expect(from).toBeCloseTo(0.9825, 2);
+        await unit.ticks(15 * CALC_TICK);
+        expect(props.memory.nav.xtkScale).toBeGreaterThan(from);
+        expect(props.memory.nav.xtkScale).toBeLessThan(1);
+        await unit.ticks(15 * CALC_TICK);
         expect(props.memory.nav.xtkScale).toBe(1);
         await unit.ticks(2 * CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);

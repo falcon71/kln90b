@@ -1048,7 +1048,7 @@ sim.
   and `setOutput` come last.
 - It handles self-test and GPS-invalid by flagging all values to null. If there is no active leg it calls
   `activateFpl0()`. A flag does not change `navPage.xtkScale` (#159), and a power-up sets 5 NM again in
-  `VolatileMemory.reset`.
+  `VolatileMemory.reset`. The self-test writes its fixed deviation on the 5 NM scale.
 - DIS is always the direct distance, even for arcs (6-18).
 - A leg without length (FROM and TO are the same waypoint, so its path has no center) is sequenced at once when a next
   leg exists, and the calculation goes on with the leg after it; a leg change onto it is marked once, with that leg's
@@ -1224,17 +1224,26 @@ sim.
 
 **`ModeController`** (`services/ModeController.ts`, manual 5-36):
 
-- Modes are `NavMode {ENR_LEG, ENR_OBS, ARM_LEG, ARM_OBS, APR_LEG}`, stored in `navPage.navmode`. `navPage.xtkScale` is
-  5 (ENR), 1 (ARM) or 0.3 (APR).
-- Auto-arm happens within 30 NM of the approach airport (the `parentFacility` of the first APP leg). The scale ramps 5
-  to 1 over 30 s, also when the pilot arms with the GPS APR switch inside 30 NM. A press while armed disarms: the
-  first APP leg is kept in `navPage.approachDisarmedLeg`, and the auto-arm skips that approach until the next press,
+- Modes are `NavMode {ENR_LEG, ENR_OBS, ARM_LEG, ARM_OBS, APR_LEG}`, stored in `navPage.navmode`. Every change goes
+  through `setMode`, which also gives the CDI scale the mode's step.
+- **The CDI scale** is the core's `CdiScale` (`data/navdata/CdiScale.ts`), held as `navPage.cdiScale`; `navPage.xtkScale`
+  reads the scale in use. It has the rules of the KLN 89 trainer (2026-12-29; the design
+  `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 5), and `ModeController` tells it only the
+  widest scale the mode allows (`setUnitStep`): 5 en route and in the self-test, in ARM 1 within 30 NM of the approach's
+  airport and 5 beyond, 0.3 in APR.
+    - When that step changes, by a key or in a calculation, the scale ramps in a straight line from the scale in use to
+      the new step in 30 s, in either direction. It stays when the step the pilot chose is the new one already, or
+      tighter than both the old and the new one.
+    - In APR it is 0.30 + 0.35 x the direct distance to the active FAF, at most 5, and 0.30 without one (`updateLaw`, in
+      every calculation). At the activation a wider scale goes to that law in a straight line in 5 s.
+    - The changes move on once a calculation (`advance`), also behind a step the pilot has set meanwhile and holds.
+- Auto-arm happens within 30 NM of the approach airport (the `parentFacility` of the first APP leg). A press while armed
+  disarms: the first APP leg is kept in `navPage.approachDisarmedLeg`, and the auto-arm skips that approach until the next press,
   or until the legs are another object (the approach was removed, replaced or loaded again). A power-up clears it.
 - ARM becomes APR when the FAF is active (or the IAF copy of a fix that is IAF and FAF, `ActiveWaypoint.getActiveFafLeg()`),
-  within 2 NM, the MAP is ahead, the track is within 110 deg of FAF to MAP and the integrity gate below passes. The scale
-  becomes 0.3 at the FAF. In APR the scale ramps from its value at the activation to 0.3 over the distance
-  to the FAF left at the activation (capped at 1); both values are kept in `navPage.aprActivationScale` and
-  `navPage.aprActivationDist`.
+  within 2 NM, the MAP is ahead, the track is within 110 deg of FAF to MAP and the integrity gate below passes. APR
+  goes back to ARM at a GPS APR press, a Direct To and OBS, and when no MAP lies ahead (#671), to ENR when the approach is
+  gone.
 - **The ACTV integrity gate** (`ModeController.checkApproachIntegrity`, #453, 6-3, 6-20): ACTV also needs RAIM available
   now for the approach limit of 0.3 NM and predicted available at the FAF and at the MAP for their ETAs (`predictRaim`
   on `gps.raimPrediction`, with the altitude row when the unit has an altitude input, as the live solution and STA 5
@@ -2349,7 +2358,8 @@ read as V2 whatever `userDataFormat` says.
       hold) until it is cleared. A fieldset whose value does not fit shows dashes through it, holds no value (null) and
       edits from zero, so the dashes never leak a value from behind them (#257).
     - `CdiScaleField` is the CDI scale of MOD 1 and MOD 2: a `SelectField` over the scales the current mode allows (5-38,
-      6-1) that shows the step the scale is at or ramping to. The choices are rebuilt at every display tick, and a click
+      6-1; `selectableScales` and `shownScale` of the core's `CdiScaleChoices.ts`) that shows the step the scale is at,
+      and the lower one on the way between two. The choices are rebuilt at every display tick, and a click
       sets the scale from the list that was on the screen.
     - `*Fieldset` classes (`AltitudeFieldset`, `BaroFieldset`, `BearingFieldset`, `FpmFieldset`, `FuelFieldset`,
       `SpeedFieldset`, `TempFieldset`, `TimeFieldset`, `VolumeFieldset`, `VnavFieldsets`) are plain `UiElement`s with
