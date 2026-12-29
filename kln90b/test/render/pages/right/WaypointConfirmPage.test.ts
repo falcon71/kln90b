@@ -2,7 +2,9 @@ import {describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
+import {FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
+import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {MainPage} from '../../../../src/pages/MainPage';
@@ -196,6 +198,73 @@ describe('waypoint confirmation page, the right inner knob (characterization)', 
         await unit.panel.ent();
         expect(Screen.read().status().right).toBe('NAV 1');
         expect(Screen.read().rows('L')[0]).toBe('KAAA -     ');
+    });
+});
+
+// 3-9, 3-10: a "+" in the page name means that there are more pages with that number, and the inner knob shows them. The
+// guide does not say it for a waypoint page that awaits approval; the KLN 89 trainer walks them there too, both ways
+// (2026-12-29, #638: the KLN 89 left them out)
+describe('waypoint confirmation page, pages with several pages of the same number (3-9, 3-10, #638)', () => {
+    const depaa = intersection('DEPAA', 47.4, 10.4);
+    const arraa = intersection('ARRAA', 47.4, 10.6);
+    const frequency = (type: FacilityFrequencyType, freqMHz: number): FacilityFrequency =>
+        ({name: '', icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type});
+    const kbbb = withProcedures(airport('KBBB', 47.2, 10.5, {
+        runways: [{heading: 180, lengthFt: 8000}, {heading: 60, lengthFt: 6200}, {heading: 140, lengthFt: 4300}],
+        frequencies: [
+            frequency(FacilityFrequencyType.ATIS, 125.55), frequency(FacilityFrequencyType.Clearance, 119.85),
+            frequency(FacilityFrequencyType.Ground, 121.75), frequency(FacilityFrequencyType.Tower, 118.35),
+            frequency(FacilityFrequencyType.CTAF, 118.35), frequency(FacilityFrequencyType.Approach, 124.45),
+        ],
+    }), {
+        departures: [sid('DEP1', {common: [Leg.IF(depaa), Leg.TF(arraa)]})],
+        arrivals: [star('ARR1', {common: [Leg.IF(arraa), Leg.TF(depaa)]})],
+    });
+
+    /** The page name with what tells the page from the others of its number */
+    function shown(): string {
+        const screen = Screen.read();
+        const rows = screen.rows('R').map(row => row.trim());
+        const name = screen.status().right;
+        switch (name[4]) {
+            case '3':
+                return `${name} ${rows[0] === '' ? 'diagram' : rows[3]}`;
+            case '4':
+            case '7':
+                return `${name} ${rows[1]}`;
+            default:
+                return name;
+        }
+    }
+
+    const PAGES = [
+        'APT 1', 'APT 2', "APT+3 diagram", "APT+3 8000' HRD", "APT+3 4300' HRD", 'APT+4 ATIS 125.55', 'APT+4 APR  124.45',
+        'APT 5', 'APT 6', 'APT+7 SELECT SID', 'APT+7 SELECT STAR',
+    ];
+
+    it.each([
+        ['clockwise', 1, PAGES],
+        ['counterclockwise', -1, [PAGES[0], ...PAGES.slice(1).reverse()]],
+    ])('shows every page of the airport %s, and ENT still approves it', async (_, direction, expected) => {
+        const w = world();
+        const unit = await tri3WithNav1({}, {facilities: [...w.facilities, kbbb, depaa, arraa]});
+        await unit.panel.enterIdent('L', 'KBBB');
+        await unit.panel.ent();
+
+        const walked: string[] = [];
+        for (let i = 0; i < PAGES.length; i++) {
+            walked.push(shown());
+            await unit.panel.inner('R', direction);
+        }
+        expect(walked).toEqual(expected);
+        expect(shown()).toBe('APT 1'); // once around
+
+        await unit.panel.inner('R', 4);
+        expect(shown()).toBe("APT+3 4300' HRD");
+        await unit.panel.ent();
+        expect(Screen.read().status().right).toBe('NAV 1');
+        expect(Screen.read().rows('L')[0]).toBe('KBBB -     ');
+        expect(unit.errors).toEqual([]);
     });
 });
 

@@ -43,8 +43,8 @@ type View = (props: PageProps) => FourLinePage;
 
 /**
  * The pages of the waypoint's type, page 1 first; none for a facility the unit has no page type for. An airport shows
- * the six APT pages; APT 4 and APT 5 start on their first sub-page. A user waypoint shows on USR 1 to USR 3, never on
- * USR 0 (spec of session 6, section 8). A user waypoint made as a VOR is a user waypoint (WaypointTypes)
+ * the six APT pages. A user waypoint shows on USR 1 to USR 3, never on USR 0 (spec of session 6, section 8). A user
+ * waypoint made as a VOR is a user waypoint (WaypointTypes)
  */
 function viewsOf(facility: Facility): readonly View[] {
     switch (waypointTypeOfIcao(facility.icaoStruct)) {
@@ -74,10 +74,12 @@ function viewsOf(facility: Facility): readonly View[] {
  *
  * - ENT approves: the page pops, and the field gets the waypoint.
  * - CLR pops; the field closes with its old value and keeps the cursor.
- * - The inner knob turns to the type's other page; the approval stays.
+ * - The inner knob turns through the pages of the type and the sub-pages of each (APT 4, APT 5), and wraps, as the page
+ *   tree does (PageTreeController.moveSubpage): counter-clockwise a page is entered on its last sub-page. The approval
+ *   stays (the KLN 89 trainer, 2026-12-29, #638).
  * - The outer knob ends the approval and the entry, and shows the next page type counted from the approval's type, with
- *   the cursor off. CRSR ends both and leaves the unit on the page shown, now as the page of the tree, with the cursor
- *   on its ident. Both make the waypoint its type's current one.
+ *   the cursor off. CRSR ends both and leaves the unit on the page shown, on the same sub-page (the trainer, 2026-12-29),
+ *   now as the page of the tree, with the cursor on its ident. Both make the waypoint its type's current one.
  * - The pulled inner knob does nothing.
  *
  * A user waypoint shows on USR 1 to USR 3 like the other types, and ENT on any of them approves it.
@@ -115,7 +117,7 @@ export class WaypointConfirmPage extends FourLinePage {
             throw new Error('WaypointConfirmPage: no page shows the facility');
         }
         this.view = this.views[0](props);
-        //The page id shows the + of a page with several sub-pages (APT 4, APT 5), which the inner knob does not step through.
+        //The page id shows the + of a page with several sub-pages (APT 4, APT 5).
         //Forwarded on the instance: FourLinePage declares numPages as a field, which the base's constructor sets as an own
         //property, so a getter of this class would be shadowed by it (and TypeScript refuses an accessor over a property)
         Object.defineProperty(this, 'numPages', {get: () => this.view.numPages, set: () => undefined});
@@ -195,12 +197,18 @@ export class WaypointConfirmPage extends FourLinePage {
         return this.turn(1);
     }
 
-    /** The type's other page, from the next display tick */
+    /** The next sub-page of the page shown, or past its last one the type's next page, from the next display tick */
     private turn(direction: -1 | 1): boolean {
-        if (this.views.length > 1) {
+        const subPage = this.view.currentPage + direction;
+        if (subPage >= 0 && subPage < this.view.numPages) {
+            this.view.setCurrentPage(subPage);
+        } else if (this.views.length > 1) {
             this.view.destroy();
             this.viewIndex = (this.viewIndex + direction + this.views.length) % this.views.length;
             this.view = this.views[this.viewIndex](this.props);
+            if (direction < 0) {
+                this.view.showLastPage();
+            }
             this.rerender = true;
         }
         return true;
@@ -224,6 +232,7 @@ export class WaypointConfirmPage extends FourLinePage {
     public override cursorPressed(): boolean {
         this.end();
         const page = new (this.view.constructor as new (props: PageProps) => FourLinePage)(this.props);
+        page.setCurrentPage(this.view.currentPage);
         //Closes this page, and the page it was pushed over
         this.mainPage.setPage(page);
         if (page instanceof WaypointPage) {

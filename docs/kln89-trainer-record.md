@@ -3385,3 +3385,15 @@ page (high, read from the screen, unless noted).
   converted to the nearest 10 m.
 - Outcome: #683 to #689 filed for the KLN 89. #690 for the KLN 90B's airspace messages, which follow the KLN 89 where no source of their own
   contradicts it (the maintainer, 2026-12-29). The overflow of the GPS altitude is copied (the maintainer, 2026-12-29).
+
+**2026-12-29, the inner knob on the approval of an airport (#638)**
+
+KMSN typed on the Direct To page of a hidden instance and ENT, then the knobs and keys on its approval, one run each (high, read from the text
+buffer).
+- **The inner knob walks every sub-page of the approval, as on the pages of the tree:** clockwise APT 1, 2, 3, both of `APT+4`, all seven of
+  `APT+5`, APT 6, 7, 8 and APT 1 again; counter-clockwise the same way back, so that APT 5 and APT 4 are entered on their last sub-page.
+- **The approval has APT 7 and APT 8 too** (`No SID/STAR` / `In Data Base` / `For This Airport`, and the list of approaches).
+- **CRSR on the second sub-page of APT 4 stays on it:** the same runways with the cursor on the ident; after a second CRSR the inner knob goes on to APT 5.
+- CLR there returns to the Direct To page with an empty field, ENT flies the Direct To, both as from APT 1.
+- Not read: the outer knob from a later sub-page; an airport with SIDs and STARs; the keys on the lists of APT 7 and APT 8 in the approval.
+- Outcome: #638 confirmed.

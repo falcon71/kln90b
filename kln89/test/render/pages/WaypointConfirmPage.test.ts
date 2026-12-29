@@ -355,8 +355,28 @@ describe('the approval of a waypoint', () => {
 
 describe('the approval of an airport shows its APT pages', () => {
     const PAGES = [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page];
-    const ZBAA_RUNWAYS = [' ZBAA    18L/36R', '13000ft  HRD LPC', '         18 /36 ', '12467ft  HRD L  '];
-    const ZBAA_FREQUENCIES = [' ZBAA           ', 'ATIS   127.60   ', 'AFIS   122.80   ', 'GRND   121.70   '];
+    const BLANK = ' '.repeat(16);
+    /** The sub-pages of ZBAA's APT 4 and APT 5, as the APT pages show them (AptPage.test.ts) */
+    const ZBAA_RUNWAYS = [
+        [' ZBAA    18L/36R', '13000ft  HRD LPC', '         18 /36 ', '12467ft  HRD L  '],
+        [' ZBAA    09R/27L', '10141ft  HRD LPT', '         04 /22 ', ' 8000ft  TRF    '],
+        [' ZBAA    14 /32 ', ' 7500ft  GRV L  ', '         10 /28 ', ' 2500ft         '],
+        [' ZBAA    12 /30 ', '  600ft  DRT    ', BLANK, BLANK],
+    ];
+    const ZBAA_FREQUENCIES = [
+        [' ZBAA           ', 'ATIS   127.60   ', 'AFIS   122.80   ', 'GRND   121.70   '],
+        [' ZBAA           ', 'TWR    118.50   ', 'CLR    121.95   ', 'APR    120.30   '],
+        [' ZBAA           ', 'RDO    8867     ', BLANK, BLANK],
+    ];
+
+    /** Turns the inner knob clockwise until the page id shows the page's number, on its first sub-page */
+    async function turnTo(unit: HeadlessUnit, number: number): Promise<void> {
+        for (let clicks = 0; pageId(unit)[4] !== String(number); clicks++) {
+            expect(clicks).toBeLessThan(12);
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+    }
 
     it('approves an airport typed on SET 1 on APT 1 with its ident in reverse video', async () => {
         const {unit} = await set1Unit();
@@ -371,18 +391,21 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('walks APT 1 to 6 and back to APT 1 with the inner knob, each page showing the approved airport', async () => {
+    //The KLN 89 trainer, 2026-12-29 (#638)
+    it('walks APT 1 to 6 with all their sub-pages and back to APT 1 with the inner knob, each showing the approved airport', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');
         const ids: string[] = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 11; i++) {
             ids.push(pageId(unit));
             expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
             expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
             unit.panel.inner(1);
             await unit.ticks();
         }
-        expect(ids).toEqual(['APT 1 ', 'APT 2 ', 'APT 3 ', 'APT+4 ', 'APT+5 ', 'APT 6 ']);
+        expect(ids).toEqual([
+            'APT 1 ', 'APT 2 ', 'APT 3 ', 'APT+4 ', 'APT+4 ', 'APT+4 ', 'APT+4 ', 'APT+5 ', 'APT+5 ', 'APT+5 ', 'APT 6 ',
+        ]);
         expect(pageId(unit)).toBe('APT 1 ');
         unit.panel.inner(-1);
         await unit.ticks();
@@ -390,25 +413,43 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('shows the first sub-page of APT 4 and APT 5 and does not step through the others', async () => {
+    it('steps through the sub-pages of APT 4 and APT 5 in their order clockwise, and from the last to the first counter-clockwise (the KLN 89 trainer, 2026-12-29, #638)', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');
-        for (let i = 0; i < 3; i++) {
+        await turnTo(unit, 4);
+        const subPages = [...ZBAA_RUNWAYS, ...ZBAA_FREQUENCIES];
+        const clockwise: string[][] = [];
+        for (let i = 0; i < subPages.length; i++) {
+            clockwise.push(pageRows(unit));
             unit.panel.inner(1);
             await unit.ticks();
         }
-        expect(pageId(unit)).toBe('APT+4 ');
-        expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS);
-        unit.panel.inner(1);
-        await unit.ticks();
-        expect(pageId(unit)).toBe('APT+5 ');
-        expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
-        //Backwards from APT 6 it is the first sub-page again, not the last
-        unit.panel.inner(1);
-        await unit.ticks();
+        expect(clockwise).toEqual(subPages);
+        expect(pageId(unit)).toBe('APT 6 ');
+        const back: string[][] = [];
+        for (let i = 0; i < subPages.length; i++) {
+            unit.panel.inner(-1);
+            await unit.ticks();
+            back.push(pageRows(unit));
+        }
+        expect(back).toEqual([...subPages].reverse());
         unit.panel.inner(-1);
         await unit.ticks();
-        expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
+        expect(pageId(unit)).toBe('APT 3 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('takes every click of a fast turn, also between two display ticks', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        unit.panel.inner(8); // APT 2, APT 3, the four of APT 4, the first two of APT 5
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT+5 ');
+        expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES[1]);
+        unit.panel.inner(-2);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT+4 ');
+        expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS[3]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -426,10 +467,7 @@ describe('the approval of an airport shows its APT pages', () => {
     it.each([4, 5, 6])('leaves the unit on the APT %i of the tree, first sub-page, with the airport current at CRSR', async number => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');
-        for (let i = 1; i < number; i++) {
-            unit.panel.inner(1);
-            await unit.ticks();
-        }
+        await turnTo(unit, number);
         unit.panel.crsr();
         await unit.ticks();
         const page = mainPage(unit).getPage();
@@ -438,22 +476,43 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
         expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
         if (number === 4) {
-            expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS);
+            expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS[0]);
         } else if (number === 5) {
-            expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
+            expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES[0]);
         }
         expect((await flashLooks(unit)).lit[0].substring(7, 13)).toBe('.U....');
         expect(unit.storage()[LAST_APT]).toBe(icaoV2(testFacility('ZBAA', 'A')));
         expect(unit.errors).toEqual([]);
     });
 
+    it.each([
+        [4, 1, ZBAA_RUNWAYS[1], ZBAA_RUNWAYS[2]],
+        [5, 2, ZBAA_FREQUENCIES[2], [' ZBAA           ', '  [Remarks]     ', BLANK, BLANK]],
+    ])('stays on the sub-page of APT %i shown at CRSR, and the inner knob goes on from there (the KLN 89 trainer, 2026-12-29, #638)', async (number, clicks, shown, next) => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        await turnTo(unit, number);
+        unit.panel.inner(clicks);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(shown);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(PAGES[number - 1]);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(pageRows(unit)).toEqual(shown);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageId(unit)).toBe(`APT+${number} `);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(next);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('takes no input on a remark line of APT 6 in the approval: the cursor is off, and CRSR ends the approval with the cursor on the ident', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');
-        for (let i = 1; i < 6; i++) {
-            unit.panel.inner(1);
-            await unit.ticks();
-        }
+        await turnTo(unit, 6);
         expect(pageId(unit)).toBe('APT 6 ');
         const before = pageRows(unit);
         unit.panel.keyboard();

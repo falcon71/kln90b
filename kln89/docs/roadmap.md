@@ -591,8 +591,8 @@ Against the plan:
   showed an ident without a match, did not bring back its waypoint when it was left on an ident without a match
   (`WaypointPage`, all waypoint pages); and APT 4 entered backwards from APT 5 on an ident without a match showed its
   first sub-page instead of its last.
-- **The approval of an airport** walks APT 1 to APT 6, not the sub-pages of APT 4 and 5; it forwards the shown page's
-  `numPages`, so the page id has their `+`. The space bar became a key of keyboard mode, the blank of a remark line.
+- **The approval of an airport** walks APT 1 to APT 6, not the sub-pages of APT 4 and 5 (since #638 it walks those
+  too); it forwards the shown page's `numPages`, so the page id has their `+`. The space bar became a key of keyboard mode, the blank of a remark line.
   `Editor` gained a part's `restValue` and an enter callback that may refuse the value.
 - **The KLN 90B's tests changed beyond their import paths** in these places, which the maintainer is told of: the
   tests of #562 (`RemarksManager.test.ts` before its move, `Oth4Page.test.ts`, `UserMemory.test.ts`,
@@ -3004,9 +3004,8 @@ HELIPORT before MILITARY before PRIVATE; a half-hour zone cut to the whole hour;
 LOC, LDA and SDF as non-precision, visual and unknown approach types as none; a TMA or CTA by its name before its
 class; a zone never answered leaving row 1 of APT 3 blank; `*No Runway Data` in row 1; the sim's order of the
 frequencies, an HF frequency from cell 14 and an unknown frequency type blank; `-----m` in meters; `No Matching` on
-APT 4 to 6 also before the list answered; the space bar typing a blank; the approval walking the six pages, not the
-sub-pages; the cursor staying on a remark line after `Full`; a late answer dropping an open remark line; ENT on an
-untouched blank line of an airport without a remark storing a blank remark; the rule of a runway numbered by true
+APT 4 to 6 also before the list answered; the space bar typing a blank; the cursor staying on a remark line
+after `Full`; a late answer dropping an open remark line; ENT on an untouched blank line of an airport without a remark storing a blank remark; the rule of a runway numbered by true
 heading.
 
 **No source: the calls of session 6** (design, section 11, and the build). They stay as built until a source says
