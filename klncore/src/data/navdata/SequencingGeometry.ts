@@ -200,6 +200,23 @@ export function alongTrackDistance(path: GeoCircle, wpt: LatLonInterface, pos: L
     return UnitType.GA_RADIAN.convertTo(signed, UnitType.NMILE);
 }
 
+/**
+ * #702: how far the end of a turn still is along its circle, negative past it. The turn is smaller than half a circle, but an aircraft just before
+ * its start can have more than that ahead, so what the turn leaves out of the circle is split in its middle: the half after the end is past
+ * it, the half before the start ahead of it
+ * @param circle the circle of the turn, in the direction it is flown
+ * @param turnAngle the size of the turn, 0 to 180
+ * @param endOfTurn
+ * @param pos
+ */
+export function alongTurnToEnd(circle: GeoCircle, turnAngle: Degrees, endOfTurn: LatLonInterface, pos: LatLonInterface): NauticalMiles {
+    circle.closest(pos, PROJECTED_CACHE);
+    circle.closest(endOfTurn, WPT_PROJECTED_CACHE);
+    const ahead = circle.angleAlong(PROJECTED_CACHE, WPT_PROJECTED_CACHE, Math.PI);
+    const signed = ahead > Math.PI + turnAngle / 2 * DEG2RAD ? ahead - 2 * Math.PI : ahead;
+    return UnitType.GA_RADIAN.convertTo(circle.arcLength(signed), UnitType.NMILE);
+}
+
 /** The mean of the inbound and the next course: the direction across the bisector of the turn, not normalized */
 function meanCourse(inboundDtk: Degrees, nextDtk: Degrees): Degrees {
     return inboundDtk + NavMath.diffAngle(inboundDtk, nextDtk) / 2;

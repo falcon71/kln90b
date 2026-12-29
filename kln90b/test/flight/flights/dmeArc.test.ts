@@ -67,17 +67,20 @@ async function loadedOnArc(turn: LegTurnDirection, radial: number, o: { radiusNm
 }
 
 /**
- * Recorded by the 326da1a flight below and judged by the baseline test after it, so the flight is flown once: the
+ * Recorded by the 326da1a flight below and judged by the test after it, so the flight is flown once: the
  * largest distance past the FAF leg (north of it) from the start of the turn at the arc end until 30 s after the track
  * is on the leg's course (#100)
  */
 const arcEnd: { overshootNm: number | null } = {overshootNm: null};
 
 /**
- * That overshoot as the old RollSteeringController flew it as of 15b5ddd, measured on 2026-10-19 (the appendix of
- * docs/superpowers/specs/2026-10-19-roll-steering-design.md): the bound of the test below
+ * How far 25 degrees of bank carry the aircraft past the FAF leg at least. The turn there needs all of them, and it is built from the
+ * course at ARCEN, while the aircraft comes on the arc of 5 NM: at the lead, 1.01 NM before ARCEN, its track is 11.6 degrees short of that course.
+ * By hand: a circle of 1.01 NM that begins there has its center 0.80 NM before the leg, so it reaches 0.21 NM past it
  */
-const ARC_END_OVERSHOOT_NM = 0.688;
+const ARC_END_FULL_BANK_NM = 0.21;
+/** How far from that the roll steering may be, by the design (section 10) at 120 kt */
+const FROM_TURN_NM = 0.1;
 
 describe('DME arc flown', () => {
     // Spec: Pilot's Guide 6-16 to 6-18 (a DME arc is flown around its VOR in the direction of the procedure, from the
@@ -185,8 +188,7 @@ describe('DME arc flown', () => {
         expect(distanceNm(circleCenter(turn), center)).toBeLessThan(0.03);
 
         // Flown through, the aircraft is on the FAF leg and never passes it by more than one turn radius. That is what
-        // a turn that starts at the waypoint, without any lead, would give; the turn flown here stays inside it
-        // (measured 0.69 NM on 2026-10-19 at 15b5ddd).
+        // a turn that starts at the waypoint, without any lead, would give; the turn flown here stays inside it.
         let northOfLeg = 0;
         flight.monitor('beyond the FAF leg', f => {
             const off = crossTrackNm(f.aircraft, arcen, nextCourse);
@@ -209,16 +211,14 @@ describe('DME arc flown', () => {
         arcEnd.overshootNm = northOfLeg;
     });
 
-    // The roll steering design, section 6: the new control law is not worse than the old one at the arc end, where the
-    // old bank collapsed to about 4 degrees between the start of the turn and the sequencing to FAFAA (#100)
-    it('overshoots the FAF leg at the arc end by no more than the old controller (#100)', () => {
+    // The first controller lost its bank here between the start of the turn and the sequencing to FAFAA (#100)
+    it('overshoots the FAF leg at the arc end hardly more than 25 degrees of bank do (#702)', () => {
         expect(arcEnd.overshootNm).not.toBeNull();
-        expect(arcEnd.overshootNm!).toBeLessThanOrEqual(ARC_END_OVERSHOOT_NM);
+        expect(arcEnd.overshootNm!).toBeLessThanOrEqual(ARC_END_FULL_BANK_NM + FROM_TURN_NM);
     });
 });
 
-// The roll steering design (docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4B): on a DME arc the unit
-// steers on the arc's circle. Near its VOR the closest point of the circle is still defined, and the command must turn
+// On a DME arc the unit steers on the arc's circle (NavState.steeringPath). Near its VOR the closest point of the circle is still defined, and the command must turn
 // the aircraft out toward the arc. The old controller's arc code (ArcTurnController) is gone (#100)
 describe('roll steering near the VOR of a DME arc (#100)', () => {
     it('gives a finite command toward the arc near its VOR', async () => {
@@ -227,17 +227,17 @@ describe('roll steering near the VOR of a DME arc (#100)', () => {
         const {flight, abc} = await loadedOnArc(LegTurnDirection.Right, 130, {startRadial: 120});
         expect(flight.nav.activeIdent).toBe('ARCEN');
         // 0.5 NM from ABC on its 225 radial, flying the arc's direction (clockwise: the radial plus 90). The aircraft is
-        // set 2 s before that point and flown there wings level, so that the unit's track (taken from two successive
-        // positions) is the true one when the command is read (as place() in rollSteering.test.ts)
+        // set 10 s before that point and flown there wings level: the unit's track (taken from two successive positions) is the true
+        // one after 2 s, and then the command goes from where the jump has sent it to the wanted bank (#702)
         const radial = 225;
         const track = radial + 90;
         const at = pointFrom(abc, radial, 0.5);
-        const runUp = pointFrom(at, track + 180, 120 * 2 / 3600);
+        const runUp = pointFrom(at, track + 180, 120 * 10 / 3600);
         const autopilot = flight.pilot;
         flight.pilot = new ManualPilot();
         Object.assign(flight.aircraft, {lat: runUp.lat, lon: runUp.lon, trackTrue: track, bankDeg: 0});
         flight.aircraft.writeTo(flight.sim, 0);
-        await flight.fly(2);
+        await flight.fly(10);
         flight.pilot = autopilot;
         expect(flight.nav.activeIdent).toBe('ARCEN');
 

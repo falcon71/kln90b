@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {GeoCircle, GeoPoint, NavMath, UnitType} from '@microsoft/msfs-sdk';
 import {
     alongTrackDistance,
+    alongTurnToEnd,
     arcTurn,
     bisectorSide,
     crossesBisectorForward,
@@ -269,6 +270,27 @@ describe('isBeforeStartOfArc (#591)', () => {
     it('is false at both ends', () => {
         expect(isBeforeStartOfArc(right, at(325), at(130), at(325))).toBe(false);
         expect(isBeforeStartOfArc(right, at(325), at(130), at(130))).toBe(false);
+    });
+});
+
+// A turn of 1 NM: the length along its circle is the angle in radians. `into` counts from the start of the turn
+describe('alongTurnToEnd (#702)', () => {
+    const CENTER = {lat: 47, lon: 8};
+
+    it.each([
+        // In the turn, a little inside or outside its circle alike
+        [175, 0, 1, 3.054], [175, 100, 0.8, 1.309], [175, 100, 1.4, 1.309], [90, 45, 1, 0.785],
+        // Before the start, also of a turn of nearly half a circle, where more than half a circle lies ahead
+        [175, -20, 1, 3.403], [90, -100, 1, 3.316],
+        // Past the end, also far past it
+        [175, 185, 1, -0.175], [90, 200, 1, -1.920],
+    ])('a turn of %d degrees, %d degrees into it, %f NM from its center: %f NM', (turnAngle, into, fromCenter, expected) => {
+        const left = GeoCircle.createFromPoint(CENTER, UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN));
+        const right = GeoCircle.createFromPoint(CENTER, UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN)).reverse();
+        for (const [circle, side] of [[left, -1], [right, 1]] as const) {
+            const at = (angle: number, nm: number) => pointFrom(CENTER, (30 + side * angle + 720) % 360, nm);
+            expect(alongTurnToEnd(circle, turnAngle, at(turnAngle, 1), at(into, fromCenter)), `side ${side}`).toBeCloseTo(expected, 3);
+        }
     });
 });
 

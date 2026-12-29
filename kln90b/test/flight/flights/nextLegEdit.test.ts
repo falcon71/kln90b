@@ -591,7 +591,9 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(flight.nav.activeIdent).toBe('SPX');
         expect(aw.getActiveFplIdx()).toBe(2);
         expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
-        await flight.fly(15);
+        // The alert goes with the end of the turn, which the edit left the aircraft beside
+        await flight.flyUntil(() => turnStackLength(flight.unit) === 0, {timeout: 60, description: 'the end of the turn at ABC'});
+        await flight.fly(1);
         expect(flight.nav.activeIdent).toBe('SPX');
         expect(angleBetween(flight.nav.dtkTrue, 120)).toBeLessThan(1);
         expect(flight.nav.waypointAlert).toBe(false);

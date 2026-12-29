@@ -623,29 +623,29 @@ export class SensorsOut {
         }
     }
 
-    public setRollCommand(bankAngle: number | null, courseToSteer: number | null) {
+    /**
+     * #702: ten times a second (RollCommandTick), in the self-test once a second
+     * @param bankAngle positive left, 0 without a command
+     */
+    public setRollCommand(bankAngle: Degrees): void {
         //Real unit: roll steering, either
         //- ARINC 429 transmitter, label 121 horizontal command (Installation manual 1-3): BNR, bits 15-28 with a 180/16384
         //  deg LSB, bit 29 = 1 fly left, 0 fly right (GAMA 11 page 13). So a positive value is fly right, the opposite of
         //  the LVar, which is positive for a left bank. Only with a heading input (Installation manual 2-69); the self test
         //  commands 0, 5 deg right, 0 (2-70)
         //- analog roll steering, converted from label 121 by a KA 90 (KA 90 manual 1-2)
-        if (bankAngle === null) {
-            this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, 0);
-        } else {
-            this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, bankAngle);
-        }
-        this.writeGpsCourseToSteer(courseToSteer);
+        this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, bankAngle);
     }
 
-    private writeGpsCourseToSteer(courseToSteer: number | null) {
+    /** Once a second, with the calculation. True; null without a command */
+    public setCourseToSteer(courseToSteer: Degrees | null): void {
         //The real KLN does not have this, but we do and there is a SimVar for this...
         //Real unit: GPS COURSE TO STEER is fictional, no output carries it. It goes with the roll command it is derived
         //from, on the transmitter (#451)
         //The maintainer held GPS COURSE TO STEER at 0 in the sim on 2026-10-19 and the default autopilot still tracked the
         //flight plan perfectly, so the sim's autopilot does not read it. It carries the course to steer of the roll
-        //steering law, and 0 without a heading input or without a path (the maintainer's decision, 2026-10-19, reversing
-        //the #143 exemption). The DTK goes to GPS WP DESIRED TRACK (setDesiredTrack), not here
+        //steering law (#702), and 0 whenever there is no command, as without a heading input or without a path (the maintainer's
+        //decision, 2026-10-19, reversing the #143 exemption). The DTK goes to GPS WP DESIRED TRACK (setDesiredTrack), not here
         const gpsArinc429Tx = this.interconnect.gps(this.interconnect.arinc429Tx);
         if (courseToSteer === null) {
             gpsArinc429Tx.write('GPS COURSE TO STEER', SimVarValueType.Number, 0);
@@ -759,7 +759,7 @@ export class SensorsOut {
         this.setWPIndex(-1, 0);
         this.setPrevWpt(null);
         this.setNextWpt(null);
-        this.writeGpsCourseToSteer(null);
+        this.setCourseToSteer(null);
         //Not setMode: K:GPS_OBS_ON/OFF is the position of the aircraft's LEG/OBS switch (GPS OBS ACTIVE), which a power
         //change must not flip. The next calculation tick writes the real mode
         this.interconnect.gps(this.interconnect.navData).write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, false);

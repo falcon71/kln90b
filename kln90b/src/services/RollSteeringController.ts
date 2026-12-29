@@ -1,9 +1,11 @@
+import {FlightPathUtils, GeoCircle, UnitType} from "@microsoft/msfs-sdk";
 import {CalcTickable} from "@klncore/TickController";
+import {dtkAtClosest} from "@klncore/data/navdata/SequencingGeometry";
+import {Degrees} from "@klncore/data/Units";
 import {Sensors} from "../Sensors";
 import {VolatileMemory} from "../data/VolatileMemory";
-import {GeoCircle} from "@microsoft/msfs-sdk";
-import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
-import {rollSteeringCommand} from "./RollSteeringLaw";
+import {courseToSteer, MIN_STEERING_GROUNDSPEED, SteeringArc, SteeringInput, wantedBank} from "./RollSteeringLaw";
+import {RollCommandLimiter} from "./RollCommandLimiter";
 
 /**
  * How long it takes for the bank to switch between 0 and 5° on the selft test page.
@@ -14,74 +16,106 @@ const SELF_TEST_DIR_RIGHT = -1;
 const SELF_TEST_DIR_LEFT = 1;
 
 /**
- * Calculates the roll command for the autopilot (L:KLN90B_RollCommand, ARINC 429 label 121 on the real unit) and the
- * course to steer, with the law of RollSteeringLaw.ts on the path NavCalculator publishes (NavPageState.steeringPath).
- * The law follows the roll steering design (docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4): the
- * 30 s look-ahead and the 45 degree intercept cap as checked in the KLN 89 trainer, 2026-10-19, the bank from
- * autopilot/lnav/LNavRollSteerComputer.ts and the course to steer from autopilot/lnav/LNavComputer.ts of the MSFS
- * avionics framework.
+ * Works out once a second the bank the autopilot shall fly (L:KLN90B_RollCommand, ARINC 429 label 121 on the real unit) and the course to steer,
+ * with the law of RollSteeringLaw on the path NavCalculator publishes (NavState.steeringPath). RollCommandTick sends the bank ten times a
+ * second behind a limiter.
  *
- * The command is calculated once a second, in the 1 Hz calculation tick (the maintainer's decision, 2026-10-19):
- * - Installation Manual 1-1 only says that the ARINC 429 labels follow the GAMA format; no KLN document gives a bus
- *   speed or a label rate.
- * - GAMA Publication 11 (v6.0, 2016, not necessarily the edition the unit was built to) sends label 121 every 50 to
- *   100 ms.
- * - TSO-C129a asks for navigation data at least once a second, and the maintainer's note on the Tu-154 video (35:15)
- *   shows a calculation rate of 1 Hz.
- * - So the unit computes the command once a second and the bus repeats the held value in between.
- * - The output is raw, without rate limiting: the aircraft that read the command smooth it themselves.
+ * Both rates are those of the KLN 89 trainer's program (read and flown, 2026-12-29, docs/kln89-trainer-data/2026-12-29/report-roll-steering.md); for
+ * the KLN 90B they are an inference, as the law is (RollSteeringLaw). They replace a command that was worked out and sent once a second without
+ * a limit, by the framework's law (docs/superpowers/specs/2026-10-19-roll-steering-design.md, before the program was read).
+ *
+ * When there is no command (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 7.4): without a heading input, without a path or
+ * with the navigation flagged it is 0 at once and starts again from 0, where the bus marks the word invalid. At 30 kt and less the wanted bank is 0,
+ * and the command runs there.
  */
 export class RollSteeringController implements CalcTickable {
     private selfTestBank = 0;
     private selfTestDirection: -1 | 1 = SELF_TEST_DIR_RIGHT;
 
-    constructor(private readonly sensors: Sensors, private readonly memory: VolatileMemory, private readonly planeSettings: KLN90PlaneSettings) {
+    constructor(private readonly sensors: Sensors, private readonly memory: VolatileMemory, private readonly limiter: RollCommandLimiter) {
     }
 
     public tick(): void {
         const nav = this.memory.navPage;
-        //Installation Manual 2-69: without a heading input the unit gives no roll steering, so L:KLN90B_RollCommand is 0,
-        //also during the self-test (#143). GPS COURSE TO STEER is 0 then too (the maintainer's decision, 2026-10-19, see
-        //Sensors.setRollCommand). Nothing is calculated, so no latch or self-test state is left over for the moment the input
-        //is switched on (L:KLN90B_HeadingInput, #368)
-        if (!this.sensors.in.isHeadingAvailable()) {
-            this.resetSelfTest();
-            nav.rollSteeringLatch = null;
-            this.sensors.out.setRollCommand(null, null);
-            return;
-        }
-
-        if (nav.isSelfTestActive) {
-            this.sensors.out.setRollCommand(this.selfTest(), null);
-            return;
-        }
-        this.resetSelfTest();
-
-        //#373: without a path or an XTK there is nothing to steer on. 2-70: roll steering needs a ground speed
-        const path = nav.steeringPath;
         const gps = this.sensors.in.gps;
-        if (path === null || nav.xtkToActive === null || gps.groundspeed < 5) {
-            nav.rollSteeringLatch = null;
-            this.sensors.out.setRollCommand(null, null);
-            return;
-        }
-
-        //The latch belongs to the path it was chosen on. The from leg's path is one object that ActiveWaypoint rewrites for
-        //every leg, so the latch keeps a copy and compares the geometry
-        const latch = nav.rollSteeringLatch;
-        //The circle of an anticipated turn is the bottom entry of the turn stack (NavCalculator.steeringPath); a DME arc is a
-        //leg path and never lies there. An abeam turn (TurnStackEntry.abeamTurn) lies there too, but the path steered on is the next leg
-        const turnStack = nav.activeWaypoint.turnStack;
-        const turnCircle = turnStack.length > 0 && turnStack[0].path === path;
-        const command = rollSteeringCommand(path, gps.coords, gps.groundspeed, gps.getTrackTrueRespectingGroundspeed()!,
-            latch !== null && isSamePath(latch.path, path) ? latch.turn : null, turnCircle);
-        nav.rollSteeringLatch = command.latch === null ? null : {turn: command.latch, path: new GeoCircle(path.center, path.radius)};
-        this.sensors.out.setRollCommand(command.bankAngle, command.courseToSteer);
+        //Null without a heading input, and while its port receives nothing (#368, #458)
+        const heading = this.sensors.in.headingGyro;
+        const track = gps.getTrackTrueRespectingGroundspeed();
+        this.steer(heading, track);
+        nav.steeringMemory = heading === null || track === null ? null : {groundspeed: gps.groundspeed, track, heading};
     }
 
-    private resetSelfTest(): void {
-        this.selfTestBank = 0;
-        this.selfTestDirection = SELF_TEST_DIR_RIGHT;
+    /** #702: after a hot swap nothing is left of the command and of the second before */
+    public onTicksStopped(): void {
+        this.clearCommand();
+        this.memory.navPage.steeringMemory = null;
+    }
+
+    private steer(heading: Degrees | null, track: Degrees | null): void {
+        const nav = this.memory.navPage;
+        const out = this.sensors.out;
+        if (heading === null || !nav.isSelfTestActive) {
+            this.selfTestBank = 0;
+            this.selfTestDirection = SELF_TEST_DIR_RIGHT;
+        }
+        //Installation Manual 2-69: without a heading input the unit gives no roll steering, so L:KLN90B_RollCommand is 0,
+        //also during the self-test (#143). GPS COURSE TO STEER is 0 then too (the maintainer's decision, 2026-10-19, see
+        //Sensors.setCourseToSteer). #373: without a path there is nothing to steer on
+        if (heading === null || nav.isSelfTestActive || nav.steeringPath === null) {
+            this.clearCommand();
+            out.setCourseToSteer(null);
+            if (nav.isSelfTestActive) { //RollCommandTick does not send then
+                out.setRollCommand(heading === null ? 0 : this.selfTest());
+            }
+            return;
+        }
+
+        //2-70: roll steering needs a ground speed. The command runs to 0 within its limits, also below 2 kt, where there is no track
+        const gps = this.sensors.in.gps;
+        if (track === null || gps.groundspeed <= MIN_STEERING_GROUNDSPEED) {
+            nav.wantedRollBank = 0;
+            nav.isRollCommandHeld = false;
+            out.setCourseToSteer(null);
+            return;
+        }
+
+        //In a paused sim the receiver holds the position but keeps the ground speed: a command that went on would jump at its end
+        nav.isRollCommandHeld = nav.isPositionHeld;
+        if (nav.isRollCommandHeld) {
+            return;
+        }
+
+        const path = nav.steeringPath;
+        const input: SteeringInput = {
+            crossTrack: UnitType.GA_RADIAN.convertTo(path.distance(gps.coords), UnitType.NMILE),
+            course: dtkAtClosest(path, gps.coords) ?? track, //#433: on the center of a DME arc no point of the path is abeam, so the track counts
+            groundspeed: gps.groundspeed,
+            track, heading,
+            previous: nav.steeringMemory,
+            onCourse: nav.onCourse,
+            turn: nav.steeringTurn,
+            arc: this.arcOf(path),
+        };
+        nav.wantedRollBank = wantedBank(input);
+        out.setCourseToSteer(courseToSteer(input));
+    }
+
+    /** The DME arc the aircraft flies, on the circle of a turn the one after it: its bank takes over where the turn's ends */
+    private arcOf(path: GeoCircle): SteeringArc | null {
+        const turnStack = this.memory.navPage.activeWaypoint.turnStack;
+        const legPath = turnStack.length === 1 && turnStack[0].turnBisector !== undefined ? turnStack[0].pathForDtk : path;
+        return legPath.isGreatCircle() ? null : {
+            radius: UnitType.GA_RADIAN.convertTo(FlightPathUtils.getTurnRadiusFromCircle(legPath), UnitType.NMILE),
+            direction: FlightPathUtils.getTurnDirectionFromCircle(legPath),
+        };
+    }
+
+    /** No command: the next one starts from 0 */
+    private clearCommand(): void {
+        const nav = this.memory.navPage;
+        nav.wantedRollBank = null;
+        nav.isRollCommandHeld = false;
+        this.limiter.reset();
     }
 
     /**
@@ -97,8 +131,4 @@ export class RollSteeringController implements CalcTickable {
         }
         return this.selfTestBank;
     }
-}
-
-function isSamePath(a: GeoCircle, b: GeoCircle): boolean {
-    return a.radius === b.radius && a.center[0] === b.center[0] && a.center[1] === b.center[1] && a.center[2] === b.center[2];
 }

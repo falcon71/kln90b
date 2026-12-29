@@ -14,7 +14,7 @@ export interface Pilot {
 
 /**
  * An autopilot coupled to the unit's roll steering output, the LVar `rollCommandLVar` the caller names (the KLN 90B's
- * L:KLN90B_RollCommand). It is positive to the left (RollSteeringController.desiredBank) and 0 when the unit has no
+ * L:KLN90B_RollCommand). It is positive to the left (RollCommandTick) and 0 when the unit has no
  * command, which holds the wings level.
  */
 export function coupledAutopilot(rollCommandLVar: string): Pilot {

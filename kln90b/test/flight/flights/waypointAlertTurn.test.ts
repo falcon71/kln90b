@@ -54,7 +54,9 @@ describe('waypoint alert through an anticipated turn', () => {
         await flight.flyUntil(() => turnStackLength(flight.unit) === 0, {timeout: 30, description: 'end of the turn onto KBBB'});
         await flight.fly(1); // the light is written by the calculation tick after the turn ended
         expect(light()).toBe(0);
-        // The turn ended on the next leg: the aircraft tracks it
+        // The turn ended on the next leg: the aircraft tracks it, once the roll steering has taken the rest of the bank off. That begins a third of the
+        // bank in seconds before the end of the turn (#702)
+        await flight.fly(8);
         expect(angleBetween(flight.sim.get('GPS GROUND TRUE TRACK', 'degrees'), leg2)).toBeLessThan(3);
         expect(Math.abs(flight.nav.xtkNm!)).toBeLessThan(0.1);
 

@@ -170,15 +170,15 @@ interface RouteSample {
 interface LegRecord {
     /** The largest cross track on the far side after the first crossing of the leg, from the start of the leg; 0 without one */
     overshootNm: number;
-    /** One a second on the straight part: from 60 s after the capture (|XTK| < 0.1 NM) to 5 NM before the waypoint */
+    /** One a second on the straight part: from `settleS` (60 s) after the capture (|XTK| < 0.1 NM) to 5 NM before the waypoint */
     straight: RouteSample[];
 }
 
 /**
  * Flies the standard route KAAA - ABC - KBBB, starting 0.5 NM right of the first leg, 5 NM after KAAA. The straight
- * parts end 5 NM before the waypoints, before the turn anticipation and the waypoint alert.
+ * parts end 5 NM before the waypoints, before the turn anticipation and the waypoint alert. `settleS` is the time a join gets to settle.
  */
-async function flyStandardRoute(o: { simulatedGps: boolean, pilot: Pilot, roll: (f: Flight) => number }): Promise<{ legs: LegRecord[], ticks: TickSample[] }> {
+async function flyStandardRoute(o: { simulatedGps: boolean, pilot: Pilot, roll: (f: Flight) => number, settleS?: number }): Promise<{ legs: LegRecord[], ticks: TickSample[] }> {
     const {kaaa, abc, kbbb} = standardRoute();
     const world = new World({magvar: 0}).add(kaaa, abc, kbbb);
     const leg1 = courseDeg(kaaa, abc);
@@ -199,7 +199,7 @@ async function flyStandardRoute(o: { simulatedGps: boolean, pilot: Pilot, roll: 
             await flight.fly(1);
             all.push(xtk());
         }
-        for (let i = 0; i < 60; i++) {
+        for (let i = 0; i < (o.settleS ?? 60); i++) {
             await flight.fly(1);
             all.push(xtk());
         }
@@ -306,7 +306,10 @@ describe('simulated GPS receiver (#402)', () => {
     });
 
     it('does not weave on roll steering', async () => {
-        const m = routeMetrics(await flyStandardRoute({simulatedGps: true, pilot: coupledAutopilot(DEFAULT_LVARS.ROLL_COMMAND), roll: f => -f.sim.get(DEFAULT_LVARS.ROLL_COMMAND, 'degrees')}));
+        // By its law (#702) the 0.5 NM of the start are still 0.021 NM 60 s after they were 0.1, and 0.004 NM after 120 s
+        const m = routeMetrics(await flyStandardRoute({
+            simulatedGps: true, pilot: coupledAutopilot(DEFAULT_LVARS.ROLL_COMMAND), roll: f => -f.sim.get(DEFAULT_LVARS.ROLL_COMMAND, 'degrees'), settleS: 120,
+        }));
 
         // Design 6.8: roll steering steers on the measured track as it is. The margins are a tenth of a degree of bank and
         // a few meters, far below what a pilot notices, and above the Doppler noise of the measured track

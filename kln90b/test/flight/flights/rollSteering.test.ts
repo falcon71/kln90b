@@ -8,30 +8,36 @@ import {World} from '@klncore/testing/flight/World';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, norm360, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
+import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, norm360, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 
 /**
- * How the roll steering flies the situations of section 6 of the roll steering design
- * (docs/superpowers/specs/2026-10-19-roll-steering-design.md), measured against a target leg with the coupled autopilot.
- * The harness aircraft rolls at 5°/s and banks at most 25° (its defaults).
+ * How an autopilot flies the roll steering (#702): the scenarios of 2026-10-19 with the bounds of the 10 Hz design
+ * (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, section 10), and the KLN 89 trainer's own flights of
+ * 2026-12-29 (docs/kln89-trainer-data/2026-12-29/report-roll-steering.md, sections 2.3 and 9). The harness aircraft rolls at 5 degrees a
+ * second and banks at most 25 degrees (its defaults), so it follows the limited command at once.
  */
 interface Metrics {
-    /**
-     * The sign of the first L:KLN90B_RollCommand of at least 2° after the start event: 1 left, -1 right (the LVar's
-     * sign), 0 none
-     */
+    /** The sign of the first L:KLN90B_RollCommand of at least 2° after the start event: 1 left, -1 right (the LVar's sign), 0 none */
     firstBankSign: 1 | -1 | 0;
     /**
-     * Sign changes between successive commands of at least 2° given while the track is more than 90° off the target
-     * course
+     * Sign changes between successive commands of at least 2° given while the track is more than 90° off the course: the target's, in an
+     * anticipated turn the one of its path beside the aircraft
      */
     reversals: number;
     /** The largest cross track on the far side after the first crossing of the target leg; 0 without a crossing */
     overshootNm: number;
-    /** The largest |XTK| from the capture to the end; 0 without a capture */
-    maxXtkEstablishedNm: number;
     /** Seconds from the start event to the first |XTK| below 0.1 NM; null when that never happens within the scenario */
     captureS: number | null;
+    /** Seconds from the start event until |XTK| stays below 0.1 NM; null when it does not */
+    joinedS: number | null;
+    /** The largest cross track in the last minute */
+    endXtkNm: number;
+    /** The largest |command| */
+    peakDeg: number;
+    /** The largest change of the command in 0.1 s, the run before the start event included */
+    maxStepDeg: number;
+    /** The largest distance from the path of the turn, null where the scenario flies none */
+    fromTurnNm: number | null;
 }
 
 /** The leg a scenario is measured against: the great circle through `through` on the true course `courseTrue` there */
@@ -42,52 +48,90 @@ interface Target {
 
 interface Scenario {
     /** Boots the unit and flies up to the start event (the placement, the DTK switch of a turn, the Direct To) */
-    start: () => Promise<{ flight: Flight; target: Target; fallback?: boolean }>;
+    start: () => Promise<{ flight: Flight; target: Target; turn?: TurnPath }>;
     /** Seconds flown after the start event */
     durationS: number;
 }
 
 interface Sample {
     t: number;
+    /** L:KLN90B_RollCommand, positive left */
     roll: number;
     xtkNm: number;
+    /** How far the track is off the course, 0 to 180 */
+    offCourseDeg: number;
     trackTrue: number;
-    /** The unit's DTK, the course the trainer record compares the track with */
-    dtkTrue: number | null;
+    fromTurnNm: number | null;
 }
 
 const roll = (flight: Flight) => flight.sim.get(DEFAULT_LVARS.ROLL_COMMAND, 'degrees');
 
-/**
- * Flies a scenario and measures it. One sample at the start event and one after each second: the roll command is
- * calculated once a second, so each sample holds a command of its own. The command at the start event is the first one
- * after it: for a turn the one of the calculation that switched the DTK (roll steering runs after NavCalculator in the
- * same tick), for a placement the one calculated with the true track at the end of the run-up (`place`), for the Direct
- * To that of the leg flown before, below 2°. The cross track is measured with flight/geo.ts, positive right of the target
- * leg; the track is compared with the target course at `through`, which differs from the local course by less than a
- * degree within the scenarios' distances.
- */
-async function flyScenario(s: Scenario): Promise<{ metrics: Metrics; samples: Sample[]; courseTrue: number; fallback?: boolean }> {
-    const {flight, target, fallback} = await s.start();
-    const samples: Sample[] = [];
-    const record = (t: number) => samples.push({
-        t, roll: roll(flight), xtkNm: crossTrackNm(flight.aircraft, target.through, target.courseTrue), trackTrue: flight.aircraft.trackTrue,
-        dtkTrue: flight.nav.dtkTrue,
-    });
-    record(0);
-    for (let t = 1; t <= s.durationS; t++) {
-        await flight.fly(1);
-        record(t);
-    }
-    return {metrics: metricsOf(samples, target.courseTrue), samples, courseTrue: target.courseTrue, fallback};
+/** The path of an anticipated turn between two straight legs: the inbound leg, a circle that touches both, the outbound leg */
+interface TurnPath {
+    wpt: LatLon;
+    inbound: number;
+    /** Positive right */
+    turnDeg: number;
+    leadNm: number;
+    radiusNm: number;
 }
 
-function metricsOf(samples: Sample[], courseTrue: number): Metrics {
+/** The path worked out by hand from the lead: at 120 kt a circle of 3° a second, at 240 kt one of 25° of bank, or tighter for a given lead */
+function turnPath(wpt: LatLon, inbound: number, turnDeg: number, groundspeedKt: number, cappedLeadNm = Infinity): TurnPath {
+    const mps = groundspeedKt * 1852 / 3600;
+    const standardRate = mps / (3 * Math.PI / 180);
+    const bank25 = mps ** 2 / (9.80665 * Math.tan(25 * Math.PI / 180));
+    const tanHalf = Math.tan(Math.abs(turnDeg) / 2 * Math.PI / 180);
+    const leadNm = Math.min(Math.max(standardRate, bank25) / 1852 * tanHalf, cappedLeadNm);
+    return {wpt, inbound, turnDeg, leadNm, radiusNm: leadNm / tanHalf};
+}
+
+/**
+ * The path of the turn beside `p`: the leg or the circle, whichever the direction from the circle's center points to. The distance from it, and
+ * its course there
+ */
+function besideTurn(p: LatLon, turn: TurnPath): { distanceNm: number; course: number } {
+    const side = Math.sign(turn.turnDeg);
+    const start = pointFrom(turn.wpt, turn.inbound + 180, turn.leadNm);
+    const center = pointFrom(start, turn.inbound + 90 * side, turn.radiusNm);
+    const intoTurn = norm360(side * angleDiff(courseDeg(center, p), turn.inbound - 90 * side));
+    const size = Math.abs(turn.turnDeg);
+    if (intoTurn <= size) {
+        return {distanceNm: Math.abs(distanceNm(center, p) - turn.radiusNm), course: turn.inbound + side * intoTurn};
+    }
+    const course = intoTurn < size / 2 + 180 ? turn.inbound + turn.turnDeg : turn.inbound;
+    return {distanceNm: Math.abs(crossTrackNm(p, turn.wpt, course)), course};
+}
+
+/**
+ * Flies a scenario and measures it at every run of the limiter, ten times a second. The cross track is measured with flight/geo.ts, positive
+ * right of the target leg; the track is compared with the target course at `through`, which differs from the local course by less than a
+ * degree within the scenarios' distances.
+ */
+async function flyScenario(s: Scenario): Promise<{ metrics: Metrics; samples: Sample[]; courseTrue: number }> {
+    const {flight, target, turn} = await s.start();
+    const samples: Sample[] = [];
+    const record = (t: number) => {
+        const beside = turn === undefined ? null : besideTurn(flight.aircraft, turn);
+        samples.push({
+            t, roll: roll(flight), xtkNm: crossTrackNm(flight.aircraft, target.through, target.courseTrue), trackTrue: flight.aircraft.trackTrue,
+            offCourseDeg: angleBetween(flight.aircraft.trackTrue, beside?.course ?? target.courseTrue), fromTurnNm: beside?.distanceNm ?? null,
+        });
+    };
+    record(0);
+    for (let run = 1; run <= s.durationS * 10; run++) {
+        await flight.fly(0.1);
+        record(run / 10);
+    }
+    return {metrics: metricsOf(samples), samples, courseTrue: target.courseTrue};
+}
+
+function metricsOf(samples: Sample[]): Metrics {
     const commands = samples.filter(s => Math.abs(s.roll) >= 2);
     const first = commands[0];
     const firstBankSign = first === undefined ? 0 : first.roll > 0 ? 1 : -1;
 
-    const turningAway = commands.filter(s => angleBetween(s.trackTrue, courseTrue) > 90);
+    const turningAway = commands.filter(s => s.offCourseDeg > 90);
     let reversals = 0;
     for (let i = 1; i < turningAway.length; i++) {
         if (Math.sign(turningAway[i].roll) !== Math.sign(turningAway[i - 1].roll)) reversals++;
@@ -103,11 +147,20 @@ function metricsOf(samples: Sample[], courseTrue: number): Metrics {
         if (crossIdx >= 0) overshootNm = Math.max(...samples.slice(crossIdx).map(s => -side * s.xtkNm));
     }
 
-    const captureIdx = samples.findIndex(s => Math.abs(s.xtkNm) < 0.1);
-    const captureS = captureIdx < 0 ? null : samples[captureIdx].t;
-    const maxXtkEstablishedNm = captureIdx < 0 ? 0 : Math.max(...samples.slice(captureIdx).map(s => Math.abs(s.xtkNm)));
-
-    return {firstBankSign, reversals, overshootNm, maxXtkEstablishedNm, captureS};
+    let joinedIdx = samples.length;
+    while (joinedIdx > 0 && Math.abs(samples[joinedIdx - 1].xtkNm) < 0.1) joinedIdx--;
+    let maxStepDeg = 0;
+    for (let i = 1; i < samples.length; i++) {
+        maxStepDeg = Math.max(maxStepDeg, Math.abs(samples[i].roll - samples[i - 1].roll));
+    }
+    return {
+        firstBankSign, reversals, overshootNm, maxStepDeg,
+        captureS: samples.find(s => Math.abs(s.xtkNm) < 0.1)?.t ?? null,
+        joinedS: samples[joinedIdx]?.t ?? null,
+        endXtkNm: Math.max(...samples.slice(-600).map(s => Math.abs(s.xtkNm))),
+        peakDeg: Math.max(...samples.map(s => Math.abs(s.roll))),
+        fromTurnNm: samples[0].fromTurnNm === null ? null : Math.max(...samples.map(s => s.fromTurnNm!)),
+    };
 }
 
 /** Seconds the aircraft flies wings level before it reaches the point it is placed at */
@@ -116,11 +169,10 @@ const RUN_UP_S = 2;
 /**
  * Puts the aircraft at a point with a track. Flight.jump moves along the track only, so the aircraft is set directly,
  * as in duplicateWaypoint.test.ts (#373). The unit takes the GPS track from two successive positions once a second
- * (Gps.ts), so the first calculation after a displacement sees a track from the old position to the new one, and the
- * command it gives is an artifact of the harness. The aircraft is therefore set RUN_UP_S seconds before the point on
- * the same track and flown there wings level by a ManualPilot; the second calculation has the true track. The coupled
- * autopilot takes over at the point, which is the start event, and the command it finds was calculated with the true
- * track.
+ * (Gps.ts), so the first calculation after a displacement sees a track from the old position to the new one. The aircraft is
+ * therefore set RUN_UP_S seconds before the point on the same track and flown there wings level by a ManualPilot, with the heading
+ * input off, so that no command is left over from the artifact (2-69). At the point, which is the start event, the input is on again
+ * and the coupled autopilot takes over: the command starts from 0.
  */
 async function place(flight: Flight, p: LatLon, trackTrue: number): Promise<void> {
     const autopilot = flight.pilot;
@@ -128,7 +180,9 @@ async function place(flight: Flight, p: LatLon, trackTrue: number): Promise<void
     const runUp = pointFrom(p, trackTrue + 180, flight.aircraft.groundspeedKt * RUN_UP_S / 3600);
     Object.assign(flight.aircraft, {lat: runUp.lat, lon: runUp.lon, trackTrue: norm360(trackTrue), bankDeg: 0});
     flight.aircraft.writeTo(flight.sim, 0);
+    flight.sim.set(DEFAULT_LVARS.HEADING_INPUT, 'bool', false);
     await flight.fly(RUN_UP_S);
+    flight.sim.set(DEFAULT_LVARS.HEADING_INPUT, 'bool', true);
     flight.pilot = autopilot;
 }
 
@@ -176,13 +230,34 @@ function turnWorld(turnDeg: number) {
     return {kaaa: airport('KAAA', a.lat, a.lon), abc, kbbb: airport('KBBB', b.lat, b.lon)};
 }
 
+/** Restarts the loops of the unit with a timer of the fast loop that fires every `ms` instead of every 100 ms, as Coherent GT's does (#643) */
+function lateFastTimer(flight: Flight, ms: number): void {
+    const loops = flight.unit.core['tickManager']!;
+    const setIntervalOnTime = window.setInterval;
+    let slowed = 0;
+    loops.setEnabled(false);
+    window.setInterval = ((handler: () => void, delay: number) => {
+        if (delay === 100) slowed++;
+        return setIntervalOnTime(handler, delay === 100 ? ms : delay);
+    }) as typeof window.setInterval;
+    try {
+        loops.setEnabled(true);
+    } finally {
+        window.setInterval = setIntervalOnTime;
+    }
+    expect(slowed).toBe(1);
+}
+
 /**
  * An anticipated turn at ABC: the aircraft starts `startBeforeNm` before ABC, 0.02 NM left of the first leg (as in
  * turnDirection.test.ts: exactly on the leg the side of the cross track is rounding noise), and flies the leg with the
  * coupled autopilot until the DTK switches to the next leg. That switch is the start event, the target the leg
- * ABC - KBBB. `turnDeg` null is the standard world's 34.4° left turn.
+ * ABC - KBBB. `turnDeg` null is the standard world's 34.4° left turn. `cappedLeadNm` is the lead where 60 s of ground speed cap it (#404).
+ * `fastTimerMs` makes the timer of the fast loop fire that late (lateFastTimer).
  */
-function anticipatedTurn(o: { turnDeg: number | null; groundspeedKt: number; startBeforeNm: number; durationS: number }): Scenario {
+function anticipatedTurn(o: {
+    turnDeg: number | null; groundspeedKt: number; startBeforeNm: number; durationS: number; cappedLeadNm?: number; fastTimerMs?: number
+}): Scenario {
     return {
         durationS: o.durationS,
         start: async () => {
@@ -195,90 +270,19 @@ function anticipatedTurn(o: { turnDeg: number | null; groundspeedKt: number; sta
                 world, storage: savedFlightplan(0, [kaaa, abc, kbbb]),
                 aircraft: {lat: start.lat, lon: start.lon, altitudeFt: 3000, groundspeedKt: o.groundspeedKt, trackTrue: track},
             });
+            if (o.fastTimerMs !== undefined) {
+                lateFastTimer(flight, o.fastTimerMs);
+            }
             await flight.flyUntilActive('ABC', {timeout: 30});
             const next = courseDeg(abc, kbbb);
             await flight.flyUntil(() => flight.nav.activeIdent !== 'ABC' || angleBetween(flight.nav.dtkTrue, next) < 1,
                 {timeout: 5 * 60, description: 'start of the turn at ABC'});
             // Precondition: the turn is anticipated, the DTK switched while ABC is still active
             expect(flight.nav.activeIdent).toBe('ABC');
-            return {flight, target: {through: abc, courseTrue: next}};
+            const inbound = finalCourseDeg(kaaa, abc);
+            return {flight, target: {through: abc, courseTrue: next}, turn: turnPath(abc, inbound, angleDiff(next, inbound), o.groundspeedKt, o.cappedLeadNm)};
         },
     };
-}
-
-/**
- * The old RollSteeringController as of 15b5ddd, measured on 2026-10-19 (the appendix of
- * docs/superpowers/specs/2026-10-19-roll-steering-design.md). Distances are rounded to 0.001 NM.
- */
-const BASELINE: Record<string, Metrics> = {
-    // Banks away first (+25 left), then weaves and settles parallel 7.2 NM left: on the left of the leg the old on-track
-    // case applies (xtk < 0.1 without abs), and DTK - 50 x XTK comes back to the DTK at 7.2 NM. It never captures
-    S1: {firstBankSign: 1, reversals: 0, overshootNm: 0, maxXtkEstablishedNm: 0, captureS: null},
-    S2: {firstBankSign: 1, reversals: 0, overshootNm: 0.005, maxXtkEstablishedNm: 0.090, captureS: 218},
-    S3: {firstBankSign: 1, reversals: 0, overshootNm: 0.034, maxXtkEstablishedNm: 0.088, captureS: 60},
-    S4: {firstBankSign: 1, reversals: 0, overshootNm: 0.005, maxXtkEstablishedNm: 0.087, captureS: 27},
-    S5: {firstBankSign: 1, reversals: 0, overshootNm: 0, maxXtkEstablishedNm: 0.099, captureS: 77},
-    // One continuous right turn across the leg; the capture is the pass through it, so the maximum after it is the
-    // overshoot
-    S6: {firstBankSign: -1, reversals: 0, overshootNm: 0.603, maxXtkEstablishedNm: 0.603, captureS: 16},
-    // Right 1 s, left 4 s, right 11 s, then a full left turn; the start is on the leg, so the capture is at once
-    S7: {firstBankSign: -1, reversals: 3, overshootNm: 0.154, maxXtkEstablishedNm: 0.745, captureS: 0},
-    // +4 at the DTK switch, then -12.5 to -13 (wrong way) for 3 s before the left turn: the #100 bank of
-    // turnDirection.test.ts, which these metrics do not see (the first command is left, and the turn is less than 90°)
-    S8a: {firstBankSign: 1, reversals: 0, overshootNm: 0.089, maxXtkEstablishedNm: 0.089, captureS: 5},
-    // +8.6 at the DTK switch and +30 for 2 s, then -14 to -17 (wrong way) for 7 s; the aircraft flies on past ABC and
-    // turns once KBBB is active, which makes the overshoot (the same metrics miss the wrong-way bank as in S8a)
-    S8b: {firstBankSign: 1, reversals: 0, overshootNm: 0.421, maxXtkEstablishedNm: 0.421, captureS: 12},
-    S8c: {firstBankSign: -1, reversals: 0, overshootNm: 0, maxXtkEstablishedNm: 0.084, captureS: 24},
-    S8d: {firstBankSign: -1, reversals: 0, overshootNm: 0.240, maxXtkEstablishedNm: 0.240, captureS: 35},
-    S8e: {firstBankSign: 1, reversals: 0, overshootNm: 0.003, maxXtkEstablishedNm: 0.094, captureS: 46},
-    S8f: {firstBankSign: 1, reversals: 0, overshootNm: 0.031, maxXtkEstablishedNm: 0.085, captureS: 67},
-    // The Direct To starts on its leg, so the capture is at once and the maximum after it is the swing of the turn
-    S9: {firstBankSign: -1, reversals: 0, overshootNm: 0, maxXtkEstablishedNm: 0.779, captureS: 0},
-    // At the DTK switch the next leg's course (200) lies 165° left of the track (005): the turn at ABC is to the right,
-    // the shorter way from the track to the left. The command starts left (+29.7) and changes direction four times
-    // before a left turn onto the leg. Flown with the old controller from the old placement, 2.0 NM before the aim point,
-    // where the old rule started the turn by the straight distance about 1.7 NM inside the leg; S10 is now placed 0.6 NM
-    // before it (#157, see turnStartOnInterceptInside), and its turn starts about 2.5 NM inside. The bounds are still
-    // these numbers
-    S10: {firstBankSign: 1, reversals: 4, overshootNm: 0.238, maxXtkEstablishedNm: 0.238, captureS: 45},
-};
-
-/**
- * #404: S8f's lead is capped at 60 s of ground speed, 4.0 NM instead of R tan(75°) = 6.7 NM, and its turn circle is the
- * tighter one tangent to both legs at that lead (radius 1.07 NM), the trainer's (checked in the KLN 89 trainer,
- * 2026-10-20, docs/kln89-trainer-record.md). The harness aircraft cannot fly it at 25° of bank (its radius at 240 kt is
- * 1.79 NM), so it overshoots the next leg by design, geometrically by about (6.7 - 4.3) NM × sin(150°) = 1.2 NM. These
- * bounds, measured on 2026-10-21 (1.268 NM for both), measured again on 2026-11-02 (1.2707 NM for both) after the harness
- * began to move the aircraft up to each read and to fly each bank command after it is given (#457), and rounded up to
- * 0.001 NM, replace the baseline's overshoot
- * (0.031 NM) and maximum XTK once established (0.085 NM) for it; the qualitative checks are unchanged. The capped 150°
- * turns at 120 kt (S8e, S10, S11) stay within the baseline's bounds
- */
-const CAPPED_TURN_BOUNDS: Record<string, Pick<Metrics, 'overshootNm' | 'maxXtkEstablishedNm'>> = {
-    S8f: {overshootNm: 1.271, maxXtkEstablishedNm: 1.271},
-};
-
-/**
- * The largest angle between the track and the unit's DTK while the aircraft closes on the leg (|XTK| falling) before the
- * capture: the intercept angle flown. The DTK is the local course of the leg; the target course at ABC differs from it by
- * up to half a degree in the scenarios that start 35 NM before ABC
- */
-function maxInterceptDeg(samples: Sample[]): number {
-    const captureIdx = samples.findIndex(s => Math.abs(s.xtkNm) < 0.1);
-    const end = captureIdx < 0 ? samples.length : captureIdx;
-    let max = 0;
-    for (let i = 1; i < end; i++) {
-        if (Math.abs(samples[i].xtkNm) < Math.abs(samples[i - 1].xtkNm)) max = Math.max(max, angleBetween(samples[i].trackTrue, samples[i].dtkTrue!));
-    }
-    return max;
-}
-
-/** Seconds from the first sample with |XTK| at or below `fromNm` to the first at or below half of it; null if either is missing */
-function halvingTimeS(samples: Sample[], fromNm: number): number | null {
-    const from = samples.find(s => Math.abs(s.xtkNm) <= fromNm);
-    const half = samples.find(s => Math.abs(s.xtkNm) <= fromNm / 2);
-    return from === undefined || half === undefined ? null : half.t - from.t;
 }
 
 /**
@@ -323,9 +327,9 @@ const CAPPED_150_LEAD_NM = 120 * 60 / 3600;
 const CAPPED_150_RADIUS_NM = CAPPED_150_LEAD_NM / Math.tan(75 * Math.PI / 180);
 
 /**
- * S10: turn anticipation starting on a 45° intercept more than one turn radius inside the turn (the fallback of section
- * 4A). A 150° right turn at ABC at 120 kt. Its lead, R tan(75°) = 2.4 NM with the standard-rate radius R = 0.64 NM
- * (3°/s at 120 kt), is capped at 60 s of ground speed, 2.0 NM (#404), so the turn starts about 2.1 NM from ABC on the
+ * S10: turn anticipation starting on a 45° intercept more than one turn radius inside the turn, where the unit steers on the next leg
+ * (TurnStackEntry.steerOnPathForDtk). A 150° right turn at ABC at 120 kt. Its lead, R tan(75°) = 2.4 NM with the standard-rate radius
+ * R = 0.64 NM (3°/s at 120 kt), is capped at 60 s of ground speed, 2.0 NM (#404), so the turn starts about 2.1 NM from ABC on the
  * tighter circle tangent to both legs at the lead, of radius 2.0 NM / tan(75°) = 0.54 NM (checked in the KLN 89 trainer,
  * 2026-10-20). The aircraft is put on a 005 track (the inbound 050 less 45°, closing from the right, the inside of the
  * turn) aimed at the point 2.0 NM right of the leg and 1.5 NM before ABC, 2.5 NM from it, and placed 0.6 NM before that
@@ -334,10 +338,7 @@ const CAPPED_150_RADIUS_NM = CAPPED_150_LEAD_NM / Math.tan(75 * Math.PI / 180);
  * the turn starts at once (checked in the KLN 89 trainer, 2026-10-20, #157), with the aircraft about
  * 2.5 NM inside the inbound leg, outside the turn circle on its far side by more than its radius. Placed 2 NM before the
  * aim point, as before #157, the aircraft would be about 3.4 NM right of the leg, inside this turn past the bisector
- * there, so ABC would be sequenced without a turn. The stored BASELINE of S10 was flown from that old placement with the old controller; the placement moved
- * because the old one no longer starts a turn, and the comparison keeps the baseline's numbers (the controller's ruling,
- * 2026-10-21). The start event is the DTK switch, the target the leg ABC - KBBB. `fallback` reports whether NavCalculator
- * steers on the next leg at the start event (the roll steering design, section 4A).
+ * there, so ABC would be sequenced without a turn. The start event is the DTK switch, the target the leg ABC - KBBB.
  */
 function turnStartOnInterceptInside(durationS: number): Scenario {
     return {
@@ -374,8 +375,9 @@ function turnStartOnInterceptInside(durationS: number): Scenario {
             expect(Math.abs(distanceNm(flight.aircraft, center) - r)).toBeGreaterThan(r);
             const nav = flight.unit.props.memory.navPage;
             const turn = nav.activeWaypoint.turnStack[0];
-            const fallback = turn.steerOnPathForDtk && nav.steeringPath === turn.pathForDtk;
-            return {flight, target: {through: abc, courseTrue: next}, fallback};
+            expect(turn.steerOnPathForDtk).toBe(true);
+            expect(nav.steeringPath).toBe(turn.pathForDtk);
+            return {flight, target: {through: abc, courseTrue: next}};
         },
     };
 }
@@ -410,193 +412,245 @@ function turnStartInside(durationS: number, report: { xtkInsideNm?: number; fall
             expect(flight.nav.activeIdent).toBe('ABC');
             report.xtkInsideNm = crossTrackNm(flight.aircraft, abc, inbound);
             report.fallback = flight.unit.props.memory.navPage.activeWaypoint.turnStack[0].steerOnPathForDtk;
-            return {flight, target: {through: abc, courseTrue: next}};
+            return {flight, target: {through: abc, courseTrue: next}, turn: turnPath(abc, inbound, 150, 120, CAPPED_150_LEAD_NM)};
         },
     };
 }
 
-/** The scenarios of section 6 of the design; S8a to S8f are the anticipated turns */
-const SCENARIOS: { id: string; title: string; scenario: Scenario }[] = [
-    {id: 'S1', title: 'S1 parallel 5 NM left of the leg at 120 kt', scenario: offLeg({beforeAbcNm: 35, offsetNm: -5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 600})},
-    {id: 'S2', title: 'S2 parallel 5 NM right of the leg at 120 kt', scenario: offLeg({beforeAbcNm: 35, offsetNm: 5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 600})},
-    {id: 'S3', title: 'S3 parallel 2 NM right of the leg at 240 kt', scenario: offLeg({beforeAbcNm: 40, offsetNm: 2, trackOffsetDeg: 0, groundspeedKt: 240, durationS: 400})},
-    {id: 'S4', title: 'S4 parallel 0.5 NM right of the leg at 120 kt', scenario: offLeg({beforeAbcNm: 35, offsetNm: 0.5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 400})},
-    {id: 'S5', title: 'S5 converging at 60° from 1.6 NM left at 120 kt', scenario: offLeg({beforeAbcNm: 35, offsetNm: -1.6, trackOffsetDeg: 60, groundspeedKt: 120, durationS: 400})},
-    {id: 'S6', title: 'S6 the active leg behind, 0.3 NM right of it at 120 kt', scenario: offLeg({beforeAbcNm: 30, offsetNm: 0.3, trackOffsetDeg: 180, groundspeedKt: 120, durationS: 500})},
-    {id: 'S7', title: 'S7 the active leg behind, on it at 120 kt', scenario: offLeg({beforeAbcNm: 30, offsetNm: 0, trackOffsetDeg: 180, groundspeedKt: 120, durationS: 500})},
-    {id: 'S8a', title: 'S8a the 34° left turn of the standard route at 120 kt', scenario: anticipatedTurn({turnDeg: null, groundspeedKt: 120, startBeforeNm: 3, durationS: 240})},
-    {id: 'S8b', title: 'S8b the 34° left turn of the standard route at 240 kt', scenario: anticipatedTurn({turnDeg: null, groundspeedKt: 240, startBeforeNm: 5, durationS: 300})},
-    {id: 'S8c', title: 'S8c a 90° right turn at 120 kt', scenario: anticipatedTurn({turnDeg: 90, groundspeedKt: 120, startBeforeNm: 4, durationS: 240})},
-    {id: 'S8d', title: 'S8d a 90° right turn at 240 kt', scenario: anticipatedTurn({turnDeg: 90, groundspeedKt: 240, startBeforeNm: 7, durationS: 300})},
-    {id: 'S8e', title: 'S8e a 150° left turn at 120 kt', scenario: anticipatedTurn({turnDeg: -150, groundspeedKt: 120, startBeforeNm: 6, durationS: 240})},
-    {id: 'S8f', title: 'S8f a 150° left turn at 240 kt', scenario: anticipatedTurn({turnDeg: -150, groundspeedKt: 240, startBeforeNm: 12, durationS: 300})},
-    {id: 'S9', title: 'S9 a Direct To 10 NM away, 120° right of the track at 120 kt', scenario: directTo120Right(240)},
-    {id: 'S10', title: 'S10 a 150° right turn starting on a 45° intercept more than one turn radius inside it at 120 kt', scenario: turnStartOnInterceptInside(300)},
-];
-
-/**
- * The overshoot that counts as none: numerical noise of an asymptotic join (the roll steering design, section 6
- * (amended 2026-10-19))
- */
+/** An asymptotic join crosses its leg by numerical noise */
 const OVERSHOOT_TOLERANCE_NM = 0.001;
-/** The capture band of the metrics: |XTK| below 0.1 NM */
-const CAPTURE_NM = 0.1;
+/** The largest command: 25 degrees and what the limiter runs past it (0.28, flown in the KLN 89 trainer, 2026-12-29) */
+const PEAK_DEG = 25.3;
+/** The limiter moves the command by at most 0.2 degrees a run; it keeps some of its speed where a new wanted bank lies near */
+const MAX_STEP_DEG = 0.21;
+/** How far from the path of a turn the aircraft may get, by the design (section 10) */
+const FROM_TURN_NM: Record<number, number> = {120: 0.1, 240: 0.15};
 
-/**
- * What each scenario must show besides "not worse" (the roll steering design, section 6):
- * - `firstBank`: the first bank toward the path or into the turn (1 left, -1 right); null where either way is toward
- *   the path (S7 starts on the leg with the leg behind, so the side is rounding noise);
- * - `established`: whether the maximum |XTK| after the capture is compared with the baseline; not where the scenario
- *   starts on or crosses the leg (S6, S7, S9), where that maximum is the swing of the turn and not the tracking;
- * - `turn`: the direction of an anticipated turn, against which no command may point until the track is within 10° of
- *   the new course;
- * - `halving`: the |XTK| at which the trainer's halving time is measured, the look-ahead distance L = GS x 30 s halved
- *   (0.5 NM at 120 kt, 1.0 NM at 240 kt)
- */
-const EXPECTED: Record<string, { firstBank: 1 | -1 | null; established: boolean; turn?: 1 | -1; halving?: number }> = {
-    // The baseline never captured, so it has no maximum XTK once established (its 0 means no capture)
-    S1: {firstBank: -1, established: false, halving: 0.5},
-    S2: {firstBank: 1, established: true, halving: 0.5},
-    S3: {firstBank: 1, established: true, halving: 1.0},
-    S4: {firstBank: 1, established: true},
-    // Converging at 60° from the left, the 45° cap first takes 15° out of the intercept: a left bank. From a 60°
-    // convergence at 1.6 NM the trainer shallowed the intercept and did not cross (checked in the KLN 89 trainer, 2026-10-19)
-    S5: {firstBank: 1, established: true},
-    S6: {firstBank: -1, established: false},
-    S7: {firstBank: null, established: false},
-    S8a: {firstBank: 1, established: true, turn: 1},
-    S8b: {firstBank: 1, established: true, turn: 1},
-    S8c: {firstBank: -1, established: true, turn: -1},
-    S8d: {firstBank: -1, established: true, turn: -1},
-    S8e: {firstBank: 1, established: true, turn: 1},
-    S8f: {firstBank: 1, established: true, turn: 1},
-    S9: {firstBank: -1, established: false},
-    // The next leg lies to the left of the aircraft (east of it, the leg running 200): the fallback steers on it with a
-    // left turn, and the turn toward it is the turn checked
-    S10: {firstBank: 1, established: true, turn: 1},
-};
+function log(id: string, m: Metrics): string {
+    const text = `${id} measured ${JSON.stringify(m, (_, v) => typeof v === 'number' ? Math.round(v * 10000) / 10000 : v)}`;
+    console.log(text);
+    return text;
+}
 
-// The new control law (RollSteeringLaw.ts) against the old RollSteeringController's BASELINE, flown with the coupled
-// autopilot (the roll steering design, docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 6): no turn
-// reversal, the first bank toward the path or into the turn, and an overshoot and a maximum XTK once established that are
-// no larger than the baseline's. The capture time is not bounded against the baseline (the maintainer's decision,
-// 2026-10-19: the trainer's look-ahead joins more slowly), only logged; S1 never captured in the baseline, so there it
-// must capture at all.
-describe('roll steering flights (#100)', () => {
-    for (const {id, title, scenario} of SCENARIOS) {
-        it(`${title} (#100)`, async () => {
-            const {metrics: m, samples, courseTrue, fallback} = await flyScenario(scenario);
-            const b = BASELINE[id];
-            const bound = {...b, ...CAPPED_TURN_BOUNDS[id]};
-            const e = EXPECTED[id];
-            const all = `measured ${JSON.stringify(m)}`;
-            // The capture time is only logged (KLN_TEST_LOG=1 shows it): it is judged against the trainer, not the baseline
-            console.log(`${id} capture after ${m.captureS} s (the old controller: ${b.captureS} s); ${all}`);
+/** What holds for the command in every scenario: no jump, the peak, and one direction while the track is more than 90 degrees off */
+function expectSmoothCommand(m: Metrics, all: string): void {
+    expect(m.maxStepDeg, all).toBeLessThanOrEqual(MAX_STEP_DEG);
+    expect(m.peakDeg, all).toBeLessThanOrEqual(PEAK_DEG);
+    expect(m.reversals, all).toBe(0);
+}
 
-            expect(m.reversals, all).toBe(0);
-            // L:KLN90B_RollCommand stays within the 25 degree peak of the design (section 4B, within the +-30 range of
-            // LVars.ts and the wiki page Autopilot). The harness aircraft caps its own bank at 25, so only the command
-            // shows a breach
-            expect(Math.max(...samples.map(s => Math.abs(s.roll))), all).toBeLessThanOrEqual(25);
-            if (e.firstBank === null) {
-                expect(m.firstBankSign, all).not.toBe(0);
-            } else {
-                expect(m.firstBankSign, all).toBe(e.firstBank);
-            }
-            // The roll steering design, section 6 (amended 2026-10-19): 0.001 NM of tolerance, because an asymptotic
-            // join can cross a leg by numerical noise (8e-6 NM in S1 and S5) where the baseline is exactly 0
-            expect(m.overshootNm, all).toBeLessThanOrEqual(bound.overshootNm + OVERSHOOT_TOLERANCE_NM);
-            if (e.established) {
-                // The roll steering design, section 6 (amended 2026-10-19): at least the capture band. The first sample
-                // under 0.1 NM of an asymptotic join lies just under 0.1 (0.092 to 0.0996 measured), which is no
-                // excursion; the bound guards against leaving the capture band after the capture
-                expect(m.maxXtkEstablishedNm, all).toBeLessThanOrEqual(Math.max(bound.maxXtkEstablishedNm, CAPTURE_NM));
-            }
-            if (b.captureS === null) {
-                expect(m.captureS, all).not.toBeNull();
-            }
-            if (e.turn !== undefined) {
-                expect(wrongWayCommands(samples, courseTrue, e.turn), all).toEqual([]);
-            }
-            if (id === 'S10') {
-                // The roll steering design, section 4A: farther from the turn circle than its radius at the DTK switch, the
-                // unit steers on the next leg
-                expect(fallback).toBe(true);
-            }
-            if (e.halving !== undefined) {
-                // Checked in the KLN 89 trainer, 2026-10-19: from far off the intercept builds up to about 45° and does not
-                // exceed it, and inside the look-ahead distance the XTK halves in about 27 s at 119 and 239 kt. The design
-                // (section 6) asks for an intercept that reaches 40° to 45.5° and a halving in roughly 20 to 35 s
-                const intercept = maxInterceptDeg(samples);
-                const halving = halvingTimeS(samples, e.halving);
-                console.log(`${id} intercept ${intercept.toFixed(1)} deg, XTK halved in ${halving} s`);
-                // The roll steering design, section 6 (amended 2026-10-19): S3 checks only the upper bound. The 40° came
-                // from the trainer's 3.8 NM start; S3 starts 2 NM off at 240 kt, inside the look-ahead distance (measured
-                // 35.3°; S1 and S2 45.0°)
-                if (id !== 'S3') {
-                    expect(intercept, all).toBeGreaterThanOrEqual(40);
-                }
-                expect(intercept, all).toBeLessThanOrEqual(45.5);
-                expect(halving, all).not.toBeNull();
-                // The roll steering design, section 6 (amended 2026-10-19): from 15 s, because the harness autopilot flies
-                // a few degrees steeper than the course to steer (measured 19 s in S1 and S2, 16 s in S3)
-                expect(halving!, all).toBeGreaterThanOrEqual(15);
-                expect(halving!, all).toBeLessThanOrEqual(35);
-            }
+describe('the roll steering joins a leg without overshoot (#702)', () => {
+    /** `firstBank`: toward the leg, 1 left, -1 right */
+    const JOINS: { title: string; firstBank: 1 | -1; scenario: Scenario }[] = [
+        {title: 'S1 parallel 5 NM left of the leg at 120 kt', firstBank: -1, scenario: offLeg({beforeAbcNm: 35, offsetNm: -5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 600})},
+        {title: 'S2 parallel 5 NM right of the leg at 120 kt', firstBank: 1, scenario: offLeg({beforeAbcNm: 35, offsetNm: 5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 600})},
+        {title: 'S3 parallel 2 NM right of the leg at 240 kt', firstBank: 1, scenario: offLeg({beforeAbcNm: 40, offsetNm: 2, trackOffsetDeg: 0, groundspeedKt: 240, durationS: 400})},
+        {title: 'S4 parallel 0.5 NM right of the leg at 120 kt', firstBank: 1, scenario: offLeg({beforeAbcNm: 35, offsetNm: 0.5, trackOffsetDeg: 0, groundspeedKt: 120, durationS: 400})},
+        // Steeper than the 45 degrees of the law, which first takes the rest out of the intercept: a left bank
+        {title: 'S5 converging at 60° from 1.6 NM left at 120 kt', firstBank: 1, scenario: offLeg({beforeAbcNm: 35, offsetNm: -1.6, trackOffsetDeg: 60, groundspeedKt: 120, durationS: 400})},
+    ];
+    for (const {title, firstBank, scenario} of JOINS) {
+        it(title, async () => {
+            const {metrics: m} = await flyScenario(scenario);
+            const all = log(title.split(' ')[0], m);
+            expectSmoothCommand(m, all);
+            expect(m.firstBankSign, all).toBe(firstBank);
+            expect(m.overshootNm, all).toBeLessThanOrEqual(OVERSHOOT_TOLERANCE_NM);
+            expect(m.captureS, all).not.toBeNull();
+            expect(m.endXtkNm, all).toBeLessThan(0.01);
         });
     }
 });
 
-// The roll steering design, section 4B (amended 2026-10-19): on the circle of an anticipated turn the command never
-// banks against the turn. Inside the circle near its start the law alone would steer out to the circle first, a wrong-way
-// bank at the start of the turn (#100). The old controller was not measured here, so there is no baseline: the checks are
-// those of the anticipated turns S8a to S8f (no reversal, the first bank into the turn, no command against it).
-describe('an anticipated turn started inside the turn (#100)', () => {
-    it('S11 a 150° right turn starting about 0.4 NM inside the turn at 120 kt gives no command against the turn (#100)', async () => {
-        const report: { xtkInsideNm?: number; fallback?: boolean } = {};
-        const {metrics: m, samples, courseTrue} = await flyScenario(turnStartInside(240, report));
-        const all = `measured ${JSON.stringify(m)}, inside ${report.xtkInsideNm}`;
+describe('the roll steering turns one way onto a course behind (#702)', () => {
+    const BEHIND: { title: string; firstBank: 1 | -1 | null; scenario: Scenario }[] = [
+        // Beside the leg or on it, the shorter way to the course counts and not the side the leg is on. Opposite the course that is rounding noise
+        {title: 'S6 the active leg behind, 0.3 NM right of it at 120 kt', firstBank: null, scenario: offLeg({beforeAbcNm: 30, offsetNm: 0.3, trackOffsetDeg: 180, groundspeedKt: 120, durationS: 500})},
+        {title: 'S7 the active leg behind, on it at 120 kt', firstBank: null, scenario: offLeg({beforeAbcNm: 30, offsetNm: 0, trackOffsetDeg: 180, groundspeedKt: 120, durationS: 500})},
+        {title: 'S9 a Direct To 10 NM away, 120° right of the track at 120 kt', firstBank: -1, scenario: directTo120Right(300)},
+    ];
+    for (const {title, firstBank, scenario} of BEHIND) {
+        it(title, async () => {
+            const {metrics: m} = await flyScenario(scenario);
+            const all = log(title.split(' ')[0], m);
+            expectSmoothCommand(m, all);
+            if (firstBank !== null) expect(m.firstBankSign, all).toBe(firstBank);
+            expect(m.peakDeg, all).toBeGreaterThan(24.9);
+            expect(m.endXtkNm, all).toBeLessThan(0.05);
+        });
+    }
+});
 
-        // Preconditions: inside the turn by about 0.4 NM at the DTK switch, and steering on the circle (no fallback)
+describe('the roll steering flies an anticipated turn (#702)', () => {
+    const TURNS: { title: string; turn: 1 | -1; groundspeedKt: number; scenario: Scenario }[] = [
+        {title: 'S8a the 34° left turn of the standard route at 120 kt', turn: 1, groundspeedKt: 120, scenario: anticipatedTurn({turnDeg: null, groundspeedKt: 120, startBeforeNm: 3, durationS: 240})},
+        {title: 'S8b the 34° left turn of the standard route at 240 kt', turn: 1, groundspeedKt: 240, scenario: anticipatedTurn({turnDeg: null, groundspeedKt: 240, startBeforeNm: 5, durationS: 300})},
+        {title: 'S8c a 90° right turn at 120 kt', turn: -1, groundspeedKt: 120, scenario: anticipatedTurn({turnDeg: 90, groundspeedKt: 120, startBeforeNm: 4, durationS: 240})},
+        {title: 'S8d a 90° right turn at 240 kt', turn: -1, groundspeedKt: 240, scenario: anticipatedTurn({turnDeg: 90, groundspeedKt: 240, startBeforeNm: 7, durationS: 300})},
+        {title: 'S8e a 150° left turn at 120 kt', turn: 1, groundspeedKt: 120, scenario: anticipatedTurn({turnDeg: -150, groundspeedKt: 120, startBeforeNm: 6, durationS: 240, cappedLeadNm: 2})},
+    ];
+    for (const {title, turn, groundspeedKt, scenario} of TURNS) {
+        it(title, async () => {
+            const {metrics: m, samples, courseTrue} = await flyScenario(scenario);
+            const all = log(title.split(' ')[0], m);
+            expectSmoothCommand(m, all);
+            expect(m.firstBankSign, all).toBe(turn);
+            expect(wrongWayCommands(samples, courseTrue, turn), all).toEqual([]);
+            expect(m.fromTurnNm, all).toBeLessThanOrEqual(FROM_TURN_NM[groundspeedKt]);
+            expect(m.endXtkNm, all).toBeLessThan(0.05);
+        });
+    }
+
+    // At 30 fps the sim fires the 100 ms timer every 133 ms (read in the sim, 2026-12-30). With one run a fire the limiter took a third longer to
+    // every bank, and this turn went 0.196 NM wide (#643)
+    it('S8g the 90° right turn at 240 kt with the fast timer of a sim at 30 fps', async () => {
+        const {metrics: m} = await flyScenario(anticipatedTurn({turnDeg: 90, groundspeedKt: 240, startBeforeNm: 7, durationS: 300, fastTimerMs: 133}));
+        const all = log('S8g', m);
+        expect(m.firstBankSign, all).toBe(-1);
+        expect(m.fromTurnNm, all).toBeLessThanOrEqual(FROM_TURN_NM[240]);
+        expect(m.endXtkNm, all).toBeLessThan(0.05);
+    });
+
+    // The lead of this turn is capped at 60 s of ground speed (#404), 4.0 NM, and its circle of 4.0 / tan 75 = 1.07 NM needs 38 degrees of bank.
+    // With 25 degrees, a circle of 1.80 NM, an aircraft that turns from the start of the turn on goes (1.80 - 1.07) x (1 - cos 150) = 1.36 NM past
+    // the next leg. That is the path the bound is measured from here
+    it('S8f a 150° left turn at 240 kt, which is too tight for 25 degrees of bank', async () => {
+        const {metrics: m, samples, courseTrue} = await flyScenario(anticipatedTurn({turnDeg: -150, groundspeedKt: 240, startBeforeNm: 12, durationS: 400, cappedLeadNm: 4}));
+        const all = log('S8f', m);
+        expectSmoothCommand(m, all);
+        expect(m.firstBankSign, all).toBe(1);
+        expect(wrongWayCommands(samples, courseTrue, 1), all).toEqual([]);
+        expect(m.overshootNm, all).toBeLessThanOrEqual(1.36 + FROM_TURN_NM[240]);
+        expect(m.endXtkNm, all).toBeLessThan(0.05);
+    });
+
+    // A deliberate decision of the maintainer (2026-12-30): the trainer's program is followed to the letter, and this must not be "fixed". The unit steers on
+    // the next leg, which lies 165 degrees off the track, while the on-course state still belongs to the inbound leg. The 25 degrees the shorter way,
+    // to the left, count off course only (7.2), so the law banks gently to the right, the long way round. When the roll-in ends, and the state with it, the
+    // track has passed the opposite of the course, and the 25 degrees go on to the right. That the shorter way counts at once was tried and rejected:
+    // it came within 0.1 NM of the leg after 44 s
+    it('S10 a 150° right turn starting on a 45° intercept more than one turn radius inside it turns the long way round, as the program does (the maintainer, 2026-12-30)', async () => {
+        const {metrics: m, samples} = await flyScenario(turnStartOnInterceptInside(360));
+        const all = log('S10', m);
+        expectSmoothCommand(m, all);
+        expect(m.firstBankSign, all).toBe(-1);
+        const opposite = samples.findIndex(s => angleDiff(s.trackTrue, courseDeg(turnWorld(150).abc, turnWorld(150).kbbb)) < 0);
+        expect(samples[opposite].offCourseDeg, all).toBeGreaterThan(170); // Through the opposite of the course, not through the course
+        expect(Math.max(...samples.slice(0, opposite).map(s => Math.abs(s.roll))), all).toBeLessThan(15); // Gently
+        expect(m.joinedS, all).toBeGreaterThan(200);
+        expect(m.joinedS, all).toBeLessThan(270);
+        expect(m.overshootNm, all).toBeLessThanOrEqual(OVERSHOOT_TOLERANCE_NM);
+        expect(m.endXtkNm, all).toBeLessThan(0.05);
+    });
+
+    // The aircraft is near the center of the circle, so it cannot join the path of the turn before the next leg: a turn with 25 degrees of bank from
+    // the switch on goes about 0.3 NM past that leg. At the switch the command still leads to the inbound leg
+    it('S11 a 150° right turn starting about 0.4 NM inside the turn at 120 kt', async () => {
+        const report: { xtkInsideNm?: number; fallback?: boolean } = {};
+        const {metrics: m, samples, courseTrue} = await flyScenario(turnStartInside(300, report));
+        const all = `${log('S11', m)}, inside ${report.xtkInsideNm}`;
+        // Preconditions: inside the turn at the DTK switch, and steering on its path (no fallback)
         expect(report.xtkInsideNm!, all).toBeGreaterThan(0.3);
         expect(report.xtkInsideNm!, all).toBeLessThan(0.5);
         expect(report.fallback, all).toBe(false);
-
-        expect(m.reversals, all).toBe(0);
-        expect(m.firstBankSign, all).toBe(-1);
-        expect(wrongWayCommands(samples, courseTrue, -1), all).toEqual([]);
-        expect(Math.max(...samples.map(s => Math.abs(s.roll))), all).toBeLessThanOrEqual(25);
-        console.log(`S11 ${all}`);
+        expectSmoothCommand(m, all);
+        // Flown: 0.57 NM. The law of 2026-10-19 had 0.27: it banked with 25 degrees at once. Here the aircraft turns with 15 to 19 degrees at first, because
+        // near the center of the circle its track is more than 60 degrees off the circle's course, and off course a turn has no bank of its own (7.2)
+        expect(m.overshootNm, all).toBeLessThan(0.6);
+        expect(wrongWayCommands(samples.filter(s => s.t > 3), courseTrue, -1), all).toEqual([]);
+        expect(m.endXtkNm, all).toBeLessThan(0.05);
     });
 });
 
-// The roll steering design, section 4A: once the aircraft was farther from the turn circle than its radius, the unit
-// steers on the next leg (TurnStackEntry.steerOnPathForDtk) until the turn ends, also when the aircraft comes back within
-// one radius of the circle. Flown in S10, where the fallback is taken at the DTK switch
-describe('the next-leg fallback of a turn (#100)', () => {
-    it('keeps the next-leg fallback once taken until the turn ends', async () => {
-        const {flight} = await turnStartOnInterceptInside(0).start();
+// The bank of a turn is judged anew in every calculation (7.2)
+describe('the waypoint after a turn is deleted while the bank of the turn is on (#702)', () => {
+    it.each([['before the DTK switch', false], ['on the circle', true]])('%s: the bank goes with the next calculation, and the command within its limits', async (_name, onCircle) => {
+        const {kaaa, abc, kbbb} = turnWorld(90);
+        const start = pointBefore(kaaa, abc, 3);
+        const flight = await Flight.start({
+            world: new World({magvar: 0}).add(kaaa, abc, kbbb), storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+            aircraft: {...start, altitudeFt: 3000, groundspeedKt: 120, trackTrue: courseDeg(start, abc)},
+        });
+        await flight.flyUntilActive('ABC', {timeout: 30});
         const nav = flight.unit.props.memory.navPage;
-        const turn = nav.activeWaypoint.turnStack[0];
-        // The circle's radius, as for the precondition of S10: the capped circle, 0.54 NM
-        const radiusNm = CAPPED_150_RADIUS_NM;
-        expect(turn.steerOnPathForDtk).toBe(true);
+        await flight.flyUntil(() => nav.wantedRollBank! > 15 && (!onCircle || nav.activeWaypoint.turnStack.length === 1), {timeout: 120, description: 'the bank of the turn'});
+        if (onCircle) await flight.fly(3);
+        expect(nav.activeWaypoint.ownTurnStarted).toBe(onCircle); // Precondition
+        flight.unit.props.memory.fplPage.flightplans[0].deleteLeg(2);
 
-        // Each second while the turn is on the stack: the flag, the steering path and the distance from the circle
-        const seconds: { flag: boolean; onNextLeg: boolean; distNm: number }[] = [];
-        while (nav.activeWaypoint.turnStack[0] === turn) {
-            seconds.push({
-                flag: turn.steerOnPathForDtk,
-                onNextLeg: nav.steeringPath === turn.pathForDtk,
-                distNm: Math.abs(turn.path.distance(flight.unit.props.sensors.in.gps.coords)) * EARTH_RADIUS_NM,
-            });
-            expect(seconds.length, 'the turn ends').toBeLessThan(300);
-            await flight.fly(1);
+        const commands = [roll(flight)];
+        for (let run = 0; run < 200; run++) {
+            await flight.fly(0.1);
+            commands.push(roll(flight));
         }
+        expect(flight.nav.activeIdent).toBe('ABC');
+        expect(nav.steeringTurn).toBeNull();
+        // On the inbound leg again: on it nothing is wanted, after 3 s of the circle a bank to the left
+        expect(nav.wantedRollBank!).toBeLessThan(1);
+        const steps = commands.slice(1).map((command, i) => Math.abs(command - commands[i]));
+        expect(Math.max(...steps)).toBeLessThanOrEqual(MAX_STEP_DEG);
+        expect(Math.abs(commands[200] + nav.wantedRollBank!)).toBeLessThan(1);
+    });
+});
 
-        // The aircraft came back within one radius of the circle while the turn was still on the stack, which is when
-        // the fallback would end if it were decided anew each second
-        expect(seconds.some(s => s.distNm < radiusNm), JSON.stringify(seconds.map(s => s.distNm.toFixed(2)))).toBe(true);
-        expect(seconds.every(s => s.flag && s.onNextLeg)).toBe(true);
+// The flights of the KLN 89 trainer (docs/kln89-trainer-data/2026-12-29/report-roll-steering.md): how far they agree with ours within what one second of a
+// calculation makes of it, since the trainer was in another part of it
+describe('the flights of the KLN 89 trainer (#702)', () => {
+    // Sections 2.3 and 9: 2 NM right, 45 degrees in. After 60 s 0.62 to 0.65 NM at 119 kt and 0.30 to 0.33 NM at 239 kt; at 119 kt the first command
+    // leads away from the leg, 4.2 degrees, because on course the law wants more than 45 degrees there, and then at most 4.0 toward the course
+    it.each([
+        {kt: 119, xtk: [0.62, 0.65], right: 4.0, left: 4.2}, {kt: 239, xtk: [0.30, 0.33], right: 12.6, left: null},
+    ])('the intercept from 2 NM at $kt kt', async ({kt, xtk, right, left}) => {
+        const intercept = offLeg({beforeAbcNm: 35, offsetNm: 2, trackOffsetDeg: -45, groundspeedKt: kt, durationS: 300});
+        const {metrics: m, samples} = await flyScenario({
+            ...intercept, start: async () => {
+                const started = await intercept.start();
+                started.flight.unit.props.memory.navPage.onCourse = true; // As in the trainer, which came from the leg. Our jump to the start ended it
+                return started;
+            },
+        });
+        const all = log(`T1 ${kt}`, m);
+        const at60 = samples.find(s => s.t >= 60)!.xtkNm;
+        expect(at60, all).toBeGreaterThan(xtk[0] - kt / 3600);
+        expect(at60, all).toBeLessThan(xtk[1] + kt / 3600);
+        expect(Math.abs(Math.max(...samples.map(s => -s.roll)) - right), all).toBeLessThan(0.5);
+        if (left !== null) expect(Math.abs(Math.max(...samples.map(s => s.roll)) - left), all).toBeLessThan(0.5);
+        expect(m.overshootNm, all).toBeLessThanOrEqual(OVERSHOOT_TOLERANCE_NM);
+    });
+
+    // Section 2.3: the turn's bank is wanted 5.9 s before the lead at 119 kt and 8.8 s at 239 kt (18.2 and 25 degrees, a third of it in seconds, and up to
+    // a calculation); 9.1 and 15.2 degrees are reached at the lead, where the trainer switches the DTK. Ours switches it earlier, by the roll-in
+    it.each([
+        {kt: 119, before: [5, 7], atLead: 9.1, peak: 19.3}, {kt: 239, before: [7.3, 9.4], atLead: 15.2, peak: 25.1},
+    ])('a 90° right turn at $kt kt: the bank begins before the lead', async ({kt, before, atLead, peak}) => {
+        const {kaaa, abc, kbbb} = turnWorld(90);
+        const inbound = finalCourseDeg(kaaa, abc);
+        const start = pointBefore(kaaa, abc, kt / 20);
+        const flight = await Flight.start({
+            world: new World({magvar: 0}).add(kaaa, abc, kbbb), storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+            aircraft: {...start, altitudeFt: 3000, groundspeedKt: kt, trackTrue: courseDeg(start, abc)},
+        });
+        await flight.flyUntilActive('ABC', {timeout: 30});
+        const {leadNm} = turnPath(abc, inbound, 90, kt);
+        /** Seconds to the lead, along the leg */
+        const toLead = () => (crossTrackNm(flight.aircraft, abc, inbound + 90) - leadNm) / kt * 3600;
+        let last = roll(flight);
+        let began: number | null = null;
+        let bankAtLead: number | null = null;
+        let largest = 0;
+        for (let run = 0; run < 3000; run++) {
+            await flight.fly(0.1);
+            const now = roll(flight);
+            // The first run of the limiter toward a turn moves the command by 0.015 degrees
+            if (began === null && last - now > 0.012) began = toLead();
+            if (bankAtLead === null && toLead() <= 0) bankAtLead = -now;
+            largest = Math.max(largest, -now);
+            last = now;
+        }
+        const all = `began ${began} s before the lead, ${bankAtLead} there, at most ${largest}`;
+        expect(began, all).toBeGreaterThan(before[0]);
+        expect(began, all).toBeLessThan(before[1]);
+        expect(Math.abs(bankAtLead! - atLead), all).toBeLessThan(2);
+        expect(Math.abs(largest - peak), all).toBeLessThan(1);
     });
 });

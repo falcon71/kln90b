@@ -539,6 +539,27 @@ describe('VolatileMemory over a power cycle', () => {
     }, 20_000);
 });
 
+// #702: the calculation clears it when the ticks stop, too (RollSteeringController.onTicksStopped), so this is the memory's own reset
+describe('the roll steering over a power-on (#702)', () => {
+    it('starts again from 0, without the calculation before', async () => {
+        const unit = await bootUnit();
+        await settle(unit);
+        const nav = unit.props.memory.navPage;
+        nav.steeringMemory = {groundspeed: 120, track: 90, heading: 95};
+        nav.wantedRollBank = 25;
+        nav.isRollCommandHeld = true;
+        nav.rollCommandBank = 18;
+        nav.rollCommandStep = 0.2;
+
+        unit.props.memory.reset({isPowered: true, timeSincePowerChange: 1000}); // A short power cycle, under RESET_TIME
+
+        expect(nav.steeringMemory).toBeNull();
+        expect(nav.wantedRollBank).toBeNull();
+        expect(nav.isRollCommandHeld).toBe(false);
+        expect([nav.rollCommandBank, nav.rollCommandStep]).toEqual([0, 0]);
+    });
+});
+
 // A turn started before the power-off is not kept: the turn plan of the active waypoint and the flag that its own turn
 // has started are cleared with the turn stack (#375). The power-on is VolatileMemory.reset alone, without the ticks of a
 // whole power cycle: the calculations during the self-test clear the turn stack as well, so a full cycle would not show

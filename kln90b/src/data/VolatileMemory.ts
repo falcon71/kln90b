@@ -5,7 +5,6 @@ import {
     FacilityClient,
     FacilityRepositoryEvents,
     FacilityType,
-    GeoCircle,
     ICAO,
     IcaoValue,
     IntersectionFacility,
@@ -30,6 +29,7 @@ import {isLongInterruption, PowerEvent, PowerEventData, UserMemoryLostEvent} fro
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
+import type {SteeringMemory} from "../services/RollSteeringLaw";
 import type {FailureDetectionState} from "../failures/FailureDetector";
 import type {Failures} from "../failures/Failures";
 import {FAILURE_CATALOG} from "../failures/FailureCatalog";
@@ -122,12 +122,17 @@ export class NavPageState extends NavState {
      */
     public isSelfTestApproved: boolean = false;
     /**
-     * The turn direction roll steering keeps while the course to steer is far behind the track, with a copy of the path
-     * it was chosen on: it applies only while the steering path still has that geometry (RollSteeringLaw.ts, #100). The
-     * latch is keyed by a copy of the geometry, not by the object, because ActiveWaypoint reuses one GeoCircle for every
-     * great-circle leg and rewrites it in place (the roll steering design, section 4B (amended 2026-10-19))
+     * #702: the ground speed, track and heading of the calculation before, for the roll steering (RollSteeringLaw). Null before the first one,
+     * after a hot swap and after a calculation without a track or a heading
      */
-    public rollSteeringLatch: { turn: 'left' | 'right', path: GeoCircle } | null = null;
+    public steeringMemory: SteeringMemory | null = null;
+    /** #702: the bank the last calculation wants, right positive; null: no command (RollSteeringController) */
+    public wantedRollBank: Degrees | null = null;
+    /** #702: the position is held in a paused sim, and the roll command with it */
+    public isRollCommandHeld: boolean = false;
+    /** #702: the roll command and what the last run of its limiter added, right positive (RollCommandLimiter) */
+    public rollCommandBank: Degrees = 0;
+    public rollCommandStep: Degrees = 0;
 
     public nav4SelectedAltitude: Feet = 0;
     /** #518: the altitude alert's state (AltAlert), and the selected altitude it belongs to */
@@ -521,7 +526,12 @@ export class VolatileMemory {
         this.navPage.altAlertArmedSel = 0;
         this.navPage.superNav5ActualRange = 40;
         this.navPage.isSelfTestApproved = false; //Every power-on runs the self-test again (#330)
-        this.navPage.rollSteeringLatch = null; //A turn chosen before the power-off is not kept (#100)
+        //#702: the roll steering starts again from 0
+        this.navPage.steeringMemory = null;
+        this.navPage.wantedRollBank = null;
+        this.navPage.isRollCommandHeld = false;
+        this.navPage.rollCommandBank = 0;
+        this.navPage.rollCommandStep = 0;
         //#412: the airspace messages and their areas are ended and forgotten by navPage.resetForPowerOn above, so that the
         //first check of the power-on posts them again when their condition still holds
 

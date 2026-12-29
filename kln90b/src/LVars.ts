@@ -28,7 +28,7 @@ export function lvarNames(prefix: string) {
 
         HSI_TF_FLAGS: `L:${prefix}HSI_TF_FLAGS`, //Enum. To from to animate the HSI: 0 = flagged (no TO/FROM), 1 = TO, 2 = FROM. Please see https://github.com/falcon71/kln90b/wiki/CDI--HSI for details
 
-        ROLL_COMMAND: `L:${prefix}RollCommand`, //Roll steering command for the autopilot. Please see https://github.com/falcon71/kln90b/wiki/Autopilot for details
+        ROLL_COMMAND: `L:${prefix}RollCommand`, //Degrees, positive for a left bank, at most 25.3 either way. Roll steering command for the autopilot, sent ten times a second and moving by at most 2 degrees a second, except in the self test, whose pattern goes in steps of 1 degree once a second; 0 at once without a command (#702). Please see https://github.com/falcon71/kln90b/wiki/Autopilot for details
 
         INTEGRITY_WARNING: `L:${prefix}IntegrityWarn`, //ARINC label 261 bit 24 (GPS integrity): true when integrity fails, i.e. no valid fix or RAIM unavailable at the alert limit of the current flight phase (#453)
 

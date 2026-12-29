@@ -270,7 +270,9 @@ describe('a turn left over from the previous waypoint at the turn point (2026-10
             await flight.flyUntil(() => flight.nav.activeIdent !== 'DEF', {timeout: 120, description: 'DEF sequenced'});
             expect(flight.nav.activeIdent).toBe('KBBB');
             const bearing = courseDeg(w2, flight.aircraft);
-            expect(angleBetween(bearing, bisectorRay), `bearing from DEF ${bearing.toFixed(1)}, ray ${bisectorRay.toFixed(1)}`).toBeLessThan(3);
+            // Past the ray by at most the distance of a calculation, beside it by a display tick
+            const pastRay = distanceNm(w2, flight.aircraft) * Math.sin(angleBetween(bearing, bisectorRay) * DEG);
+            expect(pastRay, `bearing from DEF ${bearing.toFixed(1)}, ray ${bisectorRay.toFixed(1)}`).toBeLessThan(groundspeedKt / 3600 + POSITION_TOLERANCE_NM);
             expect(alongBeforeDef(), 'sequenced before DEF').toBeGreaterThan(0);
 
             // Nothing of ABC's turn is left under DEF's: the DTK stays on DEF's next leg until the turn stack is empty

@@ -529,9 +529,9 @@ describe('outputs at power-off (public contract)', () => {
         return bootToSelfTest({magvar: 0, panelXml: panelXml(HEADING_INPUT)});
     }
 
-    it('sibling A: the roll command is 25 and the HSI flag 1 before the power-off, and the switch-off blanks the unit', async () => {
+    it('sibling A: the roll command is a left bank and the HSI flag 1 before the power-off, and the switch-off blanks the unit', async () => {
         const unit = await banking();
-        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeCloseTo(25, 6);
+        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeGreaterThan(0.5); // Behind the limiter, two calculations after the move (#702)
         expect(unit.env.sim.get('L:KLN90B_HSI_TF_FLAGS', 'enum')).toBe(1);
 
         unit.send('KLN90B_Power_Off');
@@ -623,7 +623,7 @@ describe('outputs at power-off (public contract)', () => {
         const mid = pointBefore(kaaa, abc, 10);
         const dtk = courseDeg(mid, abc);
         await moveAircraft(unit, pointFrom(mid, dtk + 90, 2), {groundspeedKt: 120, trackTrue: dtk});
-        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeCloseTo(25, 6);
+        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeGreaterThan(0.5);
 
         unit.send('KLN90B_Power_Off');
         await vi.advanceTimersByTimeAsync(3000);
@@ -776,9 +776,12 @@ describe('outputs at power-off (public contract)', () => {
         const unit = await banking();
 
         unit.env.sim.set('L:KLN90B_Disabled', 'bool', true);
+        await vi.advanceTimersByTimeAsync(200);
+        const command = unit.env.sim.get('L:KLN90B_RollCommand', 'degrees');
+        expect(command).toBeGreaterThan(0.5); // Precondition: a left bank
         await vi.advanceTimersByTimeAsync(3000);
 
-        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeCloseTo(25, 6);
+        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBe(command);
         expect(unit.env.sim.get('L:KLN90B_HSI_TF_FLAGS', 'enum')).toBe(1);
     });
 
@@ -792,7 +795,7 @@ describe('outputs at power-off (public contract)', () => {
         });
         unit.env.sim.set('L:KLN90B_Disabled', 'bool', true);
         await vi.advanceTimersByTimeAsync(300);
-        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeCloseTo(25, 6); // Precondition: frozen
+        expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeGreaterThan(0.5); // Precondition: frozen
         const written = unit.env.sim.writes.length;
 
         unit.env.sim.set('CIRCUIT ON:1', 'bool', false);
@@ -903,7 +906,8 @@ describe('GPS SimVars with Output.WriteGPSSimVars off (public contract) (#126)',
     });
 
     // No contract source beyond the unit, radians (written as a plain number): this is what the code writes today. The
-    // roll steering intercepts a leg it is 1 NM right of at 45 degrees, so the course is the leg's 50.75 less 45. It boots
+    // roll steering steers to a leg it is 1 NM right of at 120 kt with asin(2 pi / 200 x 1852 m / (2 x 61.73 m/s)) = 28.1 degrees (#702,
+    // docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 7.5), so the course is the leg's 50.75 less that. It boots
     // with the heading input, because without one the course is 0 (the maintainer's decision, 2026-10-19, #143; held in
     // RollSteeringController.test.ts)
     it('writes GPS COURSE TO STEER as the intercept course in radians (characterization)', async () => {
@@ -912,7 +916,7 @@ describe('GPS SimVars with Output.WriteGPSSimVars off (public contract) (#126)',
         const {kaaa, abc} = standardRoute();
         const legCourse = courseDeg(pointBefore(kaaa, abc, 20), abc);
         const cts = unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value as number;
-        expect(cts).toBeCloseTo((legCourse - 45) * Math.PI / 180, 2);
+        expect(cts).toBeCloseTo((legCourse - 28.1) * Math.PI / 180, 2);
     });
 
     it('GPS COURSE TO STEER is not written (#126)', async () => {
@@ -931,11 +935,10 @@ describe('GPS SimVars with Output.WriteGPSSimVars off (public contract) (#126)',
     it('L:KLN90B_RollCommand is still written, as an output of the unit', async () => {
         const unit = await bootMovingOnRoute(panelXml({...NO_GPS_SIMVARS, ...HEADING_INPUT}));
 
-        // 1 NM right of the leg and on a track 10 degrees to the right of it, so the command is the full left bank (25
-        // degrees, as in the power-off tests)
+        // Which bank it is, RollSteeringController.test.ts holds
         const written = unit.env.sim.lastWrite('L:KLN90B_RollCommand');
         expect(written).toBeDefined();
-        expect(written!.value).toBeCloseTo(25, 6);
+        expect(written!.value).not.toBe(0);
     });
 });
 

@@ -906,7 +906,11 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   for the display, so right after it the carried cross track is already 0.1 s ahead of the calculated one, and a ramp of the CDI
   scale 0.1 s old. A display tick that shows a calculation can come up to three runs after it: a test reads `xtkToActive` for the
   exact value of a calculation, and measures a ramp from the scale it finds, not from the step it started at. A unit that is moved by hand
-  gets a speed of the cross track from every jump, until a second calculation sees the same position.
+  gets a speed of the cross track from every jump, until a second calculation sees the same position. The loop counts its runs by the clock, so
+  a clock moved forward by `vi.setSystemTime` (`Flight.jump`) gives up to five runs at the next fire.
+- **The roll command** (#702) comes from a limiter that needs seconds to reach a bank, so a test of the law reads `navPage.wantedRollBank` and not the
+  LVar. After a jump the first calculation sees the track of the jump, and the second one still uses it (`steeringMemory`). At a position that is
+  held the command is held too, as in a paused sim: the aircraft has to fly on (`flyStraight` in `RollSteeringController.test.ts`).
 - **The XTK output follows the D-bar filter** (#158): `GPS WP CROSS TRK` is the deviation through an RC low-pass with
   τ = 0.24 s (`klncore/src/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
   3 s to settle to 4 decimals. Read it once it has settled (the self-test test in `NavCalculator.test.ts` reads it 30 s

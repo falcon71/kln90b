@@ -87,7 +87,8 @@ support, to see what already exists,** and add a line when something moves in.
   states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation as calculated, `xtkToActive`, and carried
-  forward, `xtkCarried`, with its speed, the distances, the
+  forward, `xtkCarried`, with its speed, the path and the turn a roll steering follows (`steeringPath`, `steeringTurn`, #702; only the KLN 90B
+  has one), the distances, the
   approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
   start-up, and the CDI scale, `cdiScale`), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint` and the airspace alert's warned and entered areas (`airspaceWarned`, `airspaceEntered`). The KLN
@@ -217,7 +218,7 @@ support, to see what already exists,** and add a line when something moves in.
   `ApproachTexts.ts`); each unit draws its suffixes itself. `kln90b/docs/architecture.md` ("SID/STAR/approaches")
   has its rules in full.
   `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the circle of a turn between a DME arc
-  and a straight leg (`arcTurn`, #605), the distance along a leg and from the bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
+  and a straight leg (`arcTurn`, #605), the distance along a leg, along a turn's circle to its end and from the bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
   ahead or the aircraft is before its start, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint
   alert is steady and whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation
   tick: the DTK, the XTK, its speed and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it

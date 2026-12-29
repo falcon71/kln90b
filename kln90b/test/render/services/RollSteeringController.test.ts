@@ -1,19 +1,45 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle, untilCalcTick} from '../../harness/boot';
 import {GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
 import {standardRoute} from '../../harness/fixtures';
 import {HEADING_INPUT, NO_OBS, panelXml} from '../../harness/panelXml';
 import {activeIdent} from '../../harness/readers';
 import {RollSteeringController} from '../../../src/services/RollSteeringController';
+import {RollCommandLimiter} from '../../../src/services/RollCommandLimiter';
 import {TurnStackEntry} from '@klncore/data/flightplan/ActiveWaypoint';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {savedFlightplan} from '../../harness/storage';
 import {airport, vor} from '@klncore/testing/navdata/builders';
-import {angleDiff, courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
+import {angleDiff, courseDeg, LatLon, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);
 
 const roll = (unit: HeadlessUnit): number => unit.env.sim.get('L:KLN90B_RollCommand', 'degrees');
+const courseToSteerDeg = (unit: HeadlessUnit): number => (unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value as number) * 180 / Math.PI;
+
+/** Every value written to L:KLN90B_RollCommand from the write `since` on, at least one */
+function rollWrites(unit: HeadlessUnit, since = 0): number[] {
+    const values = unit.env.sim.writes.filter(w => w.name === 'L:KLN90B_ROLLCOMMAND').slice(since).map(w => w.value as number); // FakeSim keeps the names in upper case
+    expect(values.length).toBeGreaterThan(0);
+    return values;
+}
+
+/**
+ * Flies straight on, a position and a calculation each second. The jump to the first position shows in the GPS track of the first calculation and
+ * in the memory of the second one (#702), so from the third on the bank is that of the flight
+ */
+async function flyStraight(unit: HeadlessUnit, from: LatLon, o: {kt: number, trackTrue: number}, seconds: number): Promise<LatLon> {
+    const sim = unit.env.sim;
+    sim.set('GROUND VELOCITY', 'knots', o.kt);
+    let at = from;
+    for (let s = 0; s < seconds; s++) {
+        at = pointFrom(from, o.trackTrue, o.kt * s / 3600);
+        sim.set('PLANE LATITUDE', 'degrees', at.lat);
+        sim.set('PLANE LONGITUDE', 'degrees', at.lon);
+        await vi.advanceTimersByTimeAsync(1000);
+    }
+    return at;
+}
 
 /** FPL 0 is KAAA, ABC, KBBB and the aircraft stands at KAAA; ABC is active after the settle */
 async function onRoute(xml?: string) {
@@ -47,46 +73,269 @@ describe('L:KLN90B_RollCommand (public contract)', () => {
         expect(unit.env.sim.lastWrite('L:KLN90B_RollCommand')?.value).toBe(0);
     });
 
-    // The leg lies to the left of an aircraft that is right of the course (looking along it), so the bank is left
+    // The leg lies to the left of an aircraft that is right of the course (looking along it), so the bank is left. By hand
+    // (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 7.2): atan((2 pi / 200)² x 926 m / 9.7536) = 5.35 degrees
     it('is positive, a left bank, when the leg is to the left', async () => {
         const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
 
-        await moveAircraft(unit, pointFrom(mid, dtk + 90, 2), {groundspeedKt: 120, trackTrue: dtk});
+        await flyStraight(unit, pointFrom(mid, dtk + 90, 0.5), {kt: 120, trackTrue: dtk}, 12);
 
-        expect(roll(unit)).toBeGreaterThan(0);
+        expect(unit.props.memory.navPage.wantedRollBank).toBeCloseTo(-5.35, 1);
+        expect(roll(unit)).toBeCloseTo(5.35, 0);
     });
 
     it('is negative, a right bank, when the leg is to the right', async () => {
         const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
 
-        await moveAircraft(unit, pointFrom(mid, dtk - 90, 2), {groundspeedKt: 120, trackTrue: dtk});
+        await flyStraight(unit, pointFrom(mid, dtk - 90, 0.5), {kt: 120, trackTrue: dtk}, 12);
 
-        expect(roll(unit)).toBeLessThan(0);
+        expect(unit.props.memory.navPage.wantedRollBank).toBeCloseTo(5.35, 1);
+        expect(roll(unit)).toBeCloseTo(-5.35, 0);
     });
 
-    // The wiki range is +-30; the command now peaks at MAX_BANK_ANGLE, 25 degrees (the roll steering design,
-    // docs/superpowers/specs/2026-10-19-roll-steering-design.md, sections 4B and 8). 0.3 NM right of the course, flying
-    // straight at the leg at 200 kt: L = 200 x 30 / 3600 = 1.67 NM, the intercept atan(0.3 / 1.67) = 10.2 degrees, so the
-    // course to steer is DTK - 10.2 and lies 79.8 degrees right of the track (DTK - 90); 1.25 x 79.8 is more than 25
-    it('is 25 degrees, the cap, when more is needed to join the leg', async () => {
+    // Flying straight away from the leg on its right side, with the course behind to the left: 25 degrees, which the limiter passes by 0.28 at most
+    it('settles at 25 degrees with the course behind', async () => {
         const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
 
-        await moveAircraft(unit, pointFrom(mid, dtk + 90, 0.3), {groundspeedKt: 200, trackTrue: (dtk + 270) % 360});
+        await flyStraight(unit, pointFrom(mid, dtk + 90, 2), {kt: 120, trackTrue: (dtk + 100) % 360}, 25);
 
-        // Flying at the leg from its right with the course ahead and to the right: the turn onto it is a right bank, and
-        // the cap is the value
-        expect(roll(unit)).toBeCloseTo(-25, 6);
+        expect(roll(unit)).toBeCloseTo(25, 1);
+        expect(Math.max(...rollWrites(unit))).toBeLessThan(25.3);
+    });
+});
+
+// #702, 7.3: the limiter's first runs toward a bank are 0.015, 0.045, 0.09, 0.15, 0.225, 0.315, 0.415, 0.515, 0.615 and 0.715 degrees (the KLN 89 trainer,
+// 2026-12-29)
+const FIRST_SECOND = [0.015, 0.045, 0.09, 0.15, 0.225, 0.315, 0.415, 0.515, 0.615, 0.715];
+
+describe('L:KLN90B_RollCommand is sent ten times a second (#702)', () => {
+    /** On the left bank of the test above, in the calculation tick, with the limiter at rest */
+    async function onLeftBank() {
+        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
+        const at = await flyStraight(unit, pointFrom(mid, dtk + 90, 0.5), {kt: 120, trackTrue: dtk}, 15);
+        return {unit, nav: unit.props.memory.navPage, at, dtk};
+    }
+
+    /** Switches the heading input and flies on: the calculation after it */
+    async function switchHeading(unit: HeadlessUnit, on: boolean, at: LatLon) {
+        unit.env.sim.set('L:KLN90B_HeadingInput', 'bool', on);
+        await vi.advanceTimersByTimeAsync(200);
+        unit.env.sim.set('PLANE LATITUDE', 'degrees', at.lat);
+        unit.env.sim.set('PLANE LONGITUDE', 'degrees', at.lon);
+    }
+
+    it('in steps of the limiter, and GPS COURSE TO STEER once', async () => {
+        const {unit, at, dtk} = await onLeftBank();
+        const sim = unit.env.sim;
+        const [rolls, courses] = [sim.writeCount('L:KLN90B_RollCommand'), sim.writeCount('GPS COURSE TO STEER')];
+
+        await flyStraight(unit, pointFrom(at, dtk, 120 / 3600), {kt: 120, trackTrue: dtk}, 1);
+
+        expect(sim.writeCount('L:KLN90B_RollCommand') - rolls).toBe(10);
+        expect(sim.writeCount('GPS COURSE TO STEER') - courses).toBe(1);
     });
 
-    // The roll steering design, section 4B: 2 NM right at 120 kt, L = 1 NM and atan(2 / 1) = 63.4 degrees, so the 45
-    // degree cap holds (from far off the intercept builds up to about 45 degrees and does not exceed it, checked in the
-    // KLN 89 trainer, 2026-10-19, parallel starts). The course to steer is DTK - 45, and 1.25 x 45 is capped at 25
-    it('is 25 degrees on a 45 degree intercept', async () => {
+    // Installation Manual 2-69. 0 at once, where the bus marks the word invalid, and afterwards from 0 again
+    it('is 0 at once without a heading input and starts again from 0', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        expect(roll(unit)).toBeGreaterThan(4); // Preconditions
+        expect(nav.steeringMemory).not.toBeNull();
+
+        await switchHeading(unit, false, pointFrom(at, dtk, 1 / 30));
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const written = rollWrites(unit, before);
+        const zero = written.findIndex(value => value === 0);
+        expect(zero).toBeGreaterThanOrEqual(0);
+        expect(written.slice(0, zero).every(value => value > 4), JSON.stringify(written)).toBe(true); // No ramp down
+        expect(written.slice(zero).every(value => value === 0), JSON.stringify(written)).toBe(true);
+        expect(nav.wantedRollBank).toBeNull();
+        expect(nav.steeringMemory).toBeNull();
+        expect(unit.env.sim.lastWrite('GPS COURSE TO STEER')?.value).toBe(0);
+
+        await switchHeading(unit, true, pointFrom(at, dtk, 2 / 30));
+        const off = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+        await vi.advanceTimersByTimeAsync(1800);
+
+        const again = rollWrites(unit, off).filter(value => value !== 0);
+        FIRST_SECOND.forEach((expected, i) => expect(again[i], `run ${i + 1}`).toBeCloseTo(expected, 6));
+    });
+
+    it('is 0 at once and starts from 0 when the navigation is flagged and comes back', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        const valid = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+
+        await flyStraight(unit, pointFrom(at, dtk, 1 / 30), {kt: 120, trackTrue: dtk}, 1);
+
+        expect(nav.steeringPath).toBeNull(); // Precondition
+        expect(roll(unit)).toBe(0);
+        expect(nav.rollCommandBank).toBe(0);
+        expect(unit.env.sim.lastWrite('GPS COURSE TO STEER')?.value).toBe(0);
+
+        valid.mockRestore();
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+        await flyStraight(unit, pointFrom(at, dtk, 2 / 30), {kt: 120, trackTrue: dtk}, 1);
+        expect(rollWrites(unit, before).find(value => value !== 0)).toBeCloseTo(FIRST_SECOND[0], 6);
+    });
+
+    // Installation Manual 2-70: roll steering needs a ground speed. The course to steer goes at once
+    it('runs to 0 within its limits at 30 kt', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+
+        await flyStraight(unit, pointFrom(at, dtk, 1 / 30), {kt: 30, trackTrue: dtk}, 10);
+
+        expect(nav.wantedRollBank).toBe(0);
+        const written = rollWrites(unit, before);
+        written.slice(1).forEach((value, i) => expect(Math.abs(value - written[i])).toBeLessThanOrEqual(0.2001));
+        expect(written.filter(value => value > 1 && value < 4).length).toBeGreaterThan(10);
+        expect(Math.abs(roll(unit))).toBeLessThan(0.3);
+        expect(unit.env.sim.lastWrite('GPS COURSE TO STEER')?.value).toBe(0);
+    });
+
+    // The receiver holds the position in a paused sim but keeps the ground speed and the track (#643). The first calculation of the pause still sees
+    // the movement up to it
+    it('is held in a paused sim, and goes on after it', async () => {
         const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
+        const nav = unit.props.memory.navPage;
+        const at = await flyStraight(unit, pointFrom(mid, dtk + 90, 1.4), {kt: 120, trackTrue: dtk}, 4);
+        await vi.advanceTimersByTimeAsync(1000);
+        const [held, wanted] = [roll(unit), nav.wantedRollBank];
+        expect(Math.abs(held + wanted!)).toBeGreaterThan(1); // Precondition: on the way to the wanted bank
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
 
-        await moveAircraft(unit, pointFrom(mid, dtk + 90, 2), {groundspeedKt: 120, trackTrue: dtk});
+        await vi.advanceTimersByTimeAsync(20_000);
 
-        expect(roll(unit)).toBeCloseTo(25, 6);
+        expect(new Set(rollWrites(unit, before))).toEqual(new Set([held]));
+        expect(nav.wantedRollBank).toBe(wanted);
+
+        await flyStraight(unit, pointFrom(at, dtk, 1 / 30), {kt: 120, trackTrue: dtk}, 1);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(roll(unit)).toBeGreaterThan(held);
+        expect(roll(unit) - held).toBeLessThan(2.01); // At most a second of the limiter
+    });
+
+    // A parked aircraft holds its position too, without a ground speed: there the command runs to 0
+    it('is not held on an aircraft that stands still', async () => {
+        const {unit, nav} = await onLeftBank();
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(nav.isRollCommandHeld).toBe(true); // Precondition: held before
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+        unit.env.sim.set('GROUND VELOCITY', 'knots', 0);
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(nav.isPositionHeld).toBe(true); // Precondition
+        const written = rollWrites(unit, before);
+        written.slice(1).forEach((value, i) => expect(Math.abs(value - written[i])).toBeLessThanOrEqual(0.2001));
+        expect(Math.abs(roll(unit))).toBeLessThan(0.3);
+    });
+
+    // The wiki page Hot Swapping: a disabled unit freezes its outputs. The intercept it was on is over when it comes back
+    it('sends nothing old in the first second after a hot swap', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        const sim = unit.env.sim;
+        sim.set('L:KLN90B_Disabled', 'bool', true);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(roll(unit)).toBeGreaterThan(4); // Precondition: frozen
+        expect(nav.steeringMemory).toBeNull();
+
+        const right = pointFrom(pointFrom(at, dtk, 2), dtk - 90, 1);
+        sim.set('PLANE LATITUDE', 'degrees', right.lat);
+        sim.set('PLANE LONGITUDE', 'degrees', right.lon);
+        const before = sim.writeCount('L:KLN90B_RollCommand');
+        sim.set('L:KLN90B_Disabled', 'bool', false);
+        await vi.advanceTimersByTimeAsync(1000);
+        const written = rollWrites(unit, before);
+        expect(written.length).toBeGreaterThan(5);
+        expect(new Set(written)).toEqual(new Set([0]));
+
+        await vi.advanceTimersByTimeAsync(300);
+        const started = rollWrites(unit, before).find(value => value !== 0)!;
+        expect(Math.abs(started)).toBeCloseTo(FIRST_SECOND[0], 6);
+    });
+
+    it('has nothing left over after a short power cycle', async () => {
+        const {unit, nav} = await onLeftBank();
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
+
+        unit.send('KLN90B_Power_Off');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(nav.wantedRollBank).toBeNull();
+        expect([nav.rollCommandBank, nav.rollCommandStep]).toEqual([0, 0]);
+        expect(nav.steeringMemory).toBeNull();
+        unit.send('KLN90B_Power_On');
+        await vi.advanceTimersByTimeAsync(5000);
+
+        const written = rollWrites(unit, before);
+        const zero = written.findIndex(value => value === 0);
+        expect(zero).toBeLessThan(5); // The power-off comes within a few runs
+        expect(new Set(written.slice(zero))).toEqual(new Set([0]));
+    });
+
+    // Installation Manual 2-70: the pattern goes out as it is, and the command starts from 0 after it
+    it('sends the pattern of the self-test outside the limiter', async () => {
+        const {unit, nav} = await onLeftBank();
+        nav.isSelfTestActive = true;
+        await untilCalcTick(unit);
+        const pattern = [roll(unit)];
+        for (let s = 0; s < 10; s++) {
+            await vi.advanceTimersByTimeAsync(1000);
+            pattern.push(roll(unit));
+        }
+
+        expect(pattern).toEqual([-1, -2, -3, -4, -5, -4, -3, -2, -1, 0, -1]);
+        expect([nav.wantedRollBank, nav.rollCommandBank]).toEqual([null, 0]);
+
+        nav.isSelfTestActive = false;
+        await vi.advanceTimersByTimeAsync(100);
+        expect(Math.abs(roll(unit))).toBeLessThan(0.02);
+    });
+
+    // Installation Manual 2-69: without a heading input there is no roll steering, also not the pattern of the self-test (#143)
+    it('is 0 at once when the heading input goes off in the self-test', async () => {
+        const {unit, nav} = await onLeftBank();
+        nav.isSelfTestActive = true;
+        await untilCalcTick(unit);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(roll(unit)).toBe(-3); // Precondition: in the pattern
+
+        unit.env.sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await vi.advanceTimersByTimeAsync(1200);
+        expect(unit.props.sensors.in.headingGyro).toBeNull(); // Precondition
+        expect(roll(unit)).toBe(0);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(roll(unit)).toBe(0);
+    });
+
+    // The heading bridges the second since the calculation before, so what it knew is remembered in every one, also without a command
+    it('remembers the ground speed, the track and the heading of every calculation that has them', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 123);
+        await flyStraight(unit, pointFrom(at, dtk, 1 / 30), {kt: 119, trackTrue: dtk}, 1);
+        expect(nav.steeringMemory!.groundspeed).toBeCloseTo(119, 6);
+        expect(angleDiff(nav.steeringMemory!.track, dtk)).toBeCloseTo(0, 1);
+        expect(nav.steeringMemory!.heading).toBeCloseTo(123, 6);
+
+        nav.isSelfTestActive = true;
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 124);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(nav.steeringMemory!.heading).toBeCloseTo(124, 6);
+
+        nav.isSelfTestActive = false;
+        unit.env.sim.set('GROUND VELOCITY', 'knots', 1); // No track below 2 kt
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(nav.steeringMemory).toBeNull();
+    });
+
+    // A turn of the heading by 10 degrees in the last second, with the track not yet turned: by the law -4.2 degrees less than the 5.35 to the left
+    it('steers with the turn of the heading since the calculation before', async () => {
+        const {unit, nav, at, dtk} = await onLeftBank();
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 350); // It was 0
+        await flyStraight(unit, pointFrom(at, dtk, 1 / 30), {kt: 120, trackTrue: dtk}, 1);
+
+        // a = 0.0628319 x 61.733 x sin 10 - 0.9139 = -0.2403: -1.41 degrees
+        expect(nav.wantedRollBank).toBeCloseTo(-1.41, 1);
     });
 });
 
@@ -123,21 +372,6 @@ describe('L:KLN90B_RollCommand without a heading input (public contract)', () =>
         expect(unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value).toBe(0);
     });
 
-    // Without a heading input the unit calculates no command, so it keeps no turn latch either (the roll steering design,
-    // section 4B step 6): when an aircraft switches the input back on at runtime (L:KLN90B_HeadingInput, #368), the first
-    // command starts fresh. 0.3 NM right of the leg with the leg behind, the track error is about 163 degrees, beyond the
-    // latch angle, so with the input on the latch is set; switched off, it goes
-    it('keeps no turn latch without a heading input (#143)', async () => {
-        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
-        await moveAircraft(unit, pointFrom(mid, dtk + 90, 0.3), {groundspeedKt: 120, trackTrue: (dtk + 180) % 360});
-        expect(unit.props.memory.navPage.rollSteeringLatch?.turn).toBe('right'); // Precondition: latched with the input on
-
-        unit.env.sim.set('L:KLN90B_HeadingInput', 'bool', 0);
-        await vi.advanceTimersByTimeAsync(2000);
-
-        expect(unit.props.planeSettings.input.headingInput).toBe(false);
-        expect(unit.props.memory.navPage.rollSteeringLatch).toBeNull();
-    });
 });
 
 // #100 (its comment of 2026-10-05): far left of the leg on a track parallel to it, case 1 ("on track") of the old
@@ -150,8 +384,7 @@ describe('L:KLN90B_RollCommand far left of the leg on a parallel track (#100)', 
         const {unit, kaaa, abc} = await onRoute(HEADING_INPUT_XML);
         const abeam = pointBefore(kaaa, abc, 20);
         const dtk = courseDeg(abeam, abc);
-        await moveAircraft(unit, pointFrom(abeam, dtk - 90, 5), {groundspeedKt: 120, trackTrue: dtk});
-        await vi.advanceTimersByTimeAsync(1000);
+        await flyStraight(unit, pointFrom(abeam, dtk - 90, 5), {kt: 120, trackTrue: dtk}, 5);
         return {unit, dtk};
     }
 
@@ -175,10 +408,9 @@ describe('L:KLN90B_RollCommand far left of the leg on a parallel track (#100)', 
         const {unit, dtk} = await farLeftParallel();
 
         expect(roll(unit)).toBeLessThan(0);
-        const cts = (unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value as number) * 180 / Math.PI;
-        const offTrack = angleDiff(cts, dtk);
-        expect(offTrack).toBeGreaterThan(0);
-        expect(offTrack).toBeLessThan(90);
+        // Off course the cross track counts with 0.7071 x 61.733 m/s x 63.66 s = 2779 m: atan(w² x 2779 / g) = 15.7
+        expect(unit.props.memory.navPage.wantedRollBank).toBeCloseTo(15.7, 1);
+        expect(Math.abs(angleDiff(courseToSteerDeg(unit), dtk) - 45)).toBeLessThan(0.5);
     });
 });
 
@@ -186,8 +418,8 @@ describe('L:KLN90B_RollCommand far left of the leg on a parallel track (#100)', 
 // so DTK and XTK are null. The unit then has nothing to steer on and the roll command is 0 (the roll steering design,
 // docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 3 and section 5 item 2; the 0 output is an analogy to
 // the case without a heading input, Installation Manual 2-69, which is about a missing input, not a missing path). The old
-// controller steered on the degenerate path with null coerced to 0. GPS COURSE TO STEER is written as 0 in the same case (see the
-// comment on setOutput in RollSteeringController.ts). HeadingInput is on.
+// controller steered on the degenerate path with null coerced to 0. GPS COURSE TO STEER is written as 0 in the same case (the
+// maintainer's decision, 2026-10-19). HeadingInput is on.
 describe('L:KLN90B_RollCommand with a plan without a leg before the zero-length one (#373)', () => {
     it('is 0 and GPS COURSE TO STEER 0 with KAAA, KAAA, where there is no DTK (#373)', async () => {
         const kaaa = airport('KAAA', 47.0, 8.0);
@@ -251,30 +483,77 @@ describe('NavPageState.steeringPath (#373)', () => {
     });
 });
 
-// #373: the controller steers on NavPageState.steeringPath and not on the path of the from leg (the roll steering design,
-// docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 5 item 2). NavCalculator rewrites the field every
-// tick, so the test sets it and ticks a controller itself. The aircraft is 0.3 NM right of the leg flying at it at 200 kt,
-// where the leg gives the 25 degree cap to the right (as in the test above). The path set instead is the meridian 10 NM
-// west of the aircraft, running north: the aircraft is 10 NM right of it, so the law steers 45 degrees left of 000
-// (atan(10 / 1.67) is more than 45), and the bank is 1.25 x the angle from the track to 315, a left bank (section 4B).
-describe('RollSteeringController steers on NavPageState.steeringPath (#373)', () => {
-    it('steers 45 degrees left of a meridian 10 NM to the left, where the leg gives the right cap (#373)', async () => {
+// #373: the controller steers on NavState.steeringPath and not on the path of the from leg. NavCalculator rewrites the field every calculation, so the
+// test sets it and ticks a controller itself. The aircraft is 0.3 NM right of the leg flying at it at 200 kt, where the course of the leg lies to the
+// right. The path set instead is the meridian 10 NM west of the aircraft, running north: far off it the course to steer is 45 degrees left of 000.
+// The track is about 320.5, 39.5 left of it, and by hand (7.2) a = 0.0628319 x 102.889 x sin 39.5 - 4.5711 = -0.459, a left bank of 2.7 degrees
+describe('RollSteeringController steers on NavState.steeringPath (#373)', () => {
+    it('steers 45 degrees left of a meridian 10 NM to the left (#373)', async () => {
         const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
-        const at = pointFrom(mid, dtk + 90, 0.3);
         const track = (dtk + 270) % 360;
-        await moveAircraft(unit, at, {groundspeedKt: 200, trackTrue: track});
+        const at = await flyStraight(unit, pointFrom(mid, dtk + 90, 0.5), {kt: 200, trackTrue: track}, 4);
         const nav = unit.props.memory.navPage;
-        expect(roll(unit)).toBeCloseTo(-25, 6); // Precondition: the leg itself gives the right cap
+        expect(nav.onCourse).toBe(false); // Precondition: across the leg
         const west = pointFrom(at, 270, 10);
         nav.steeringPath = GeoCircle.createGreatCircle(new GeoPoint(west.lat, west.lon), new GeoPoint(west.lat + 1, west.lon));
 
-        new RollSteeringController(unit.props.sensors, unit.props.memory, unit.props.planeSettings).tick();
+        new RollSteeringController(unit.props.sensors, unit.props.memory, new RollCommandLimiter(nav)).tick();
 
-        const cts = (unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value as number) * 180 / Math.PI;
-        expect(Math.abs(angleDiff(cts, 315))).toBeLessThan(0.01);
-        // The track is about 320.5, so 315 lies about 5.5 degrees to the left: a left bank of 1.25 x that
-        expect(roll(unit)).toBeCloseTo(-1.25 * angleDiff(315, track), 1);
-        expect(roll(unit)).toBeGreaterThan(0);
+        expect(Math.abs(angleDiff(courseToSteerDeg(unit), 315))).toBeLessThan(0.01);
+        expect(Math.abs(nav.wantedRollBank! + 2.7)).toBeLessThan(0.2);
+    });
+});
+
+// #702: a DME arc adds its bank for the whole leg. On the circle of a turn onto it, it is the arc after it that counts, once the bank of the turn has
+// ended (7.2). NavCalculator builds both in its own tests; here a controller is ticked over the state it publishes, on the leg's course and on course
+describe('the bank of a DME arc in L:KLN90B_RollCommand (#702)', () => {
+    /** The wanted bank at 120 kt on `circle`, a circle of 1 NM or 10 NM that touches the track, `turn` as published with it */
+    async function onCircles(kind: 'arc' | 'turn ending' | 'turn'): Promise<number> {
+        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
+        const at = await flyStraight(unit, mid, {kt: 120, trackTrue: dtk}, 5);
+        const nav = unit.props.memory.navPage;
+        const circle = (side: 1 | -1, nm: number) => { // Right of the track, clockwise, or left of it
+            const center = pointFrom(at, dtk + 90 * side, nm);
+            const c = GeoCircle.createFromPoint(new GeoPoint(center.lat, center.lon), UnitType.NMILE.convertTo(nm, UnitType.GA_RADIAN));
+            return side === 1 ? c.reverse() : c;
+        };
+        const arc = circle(-1, 10);
+        nav.onCourse = true;
+        nav.steeringPath = arc;
+        if (kind !== 'arc') {
+            nav.steeringPath = circle(1, 1);
+            const end = new GeoPoint(at.lat, at.lon);
+            nav.activeWaypoint.turnStack.push(new TurnStackEntry(nav.steeringPath, end, arc, {wpt: end, inboundDtk: dtk, nextDtk: dtk + 90}));
+            nav.steeringTurn = {radius: 1, direction: 'right', toStart: -1, toEnd: kind === 'turn' ? 0.5 : 0.01};
+        }
+        new RollSteeringController(unit.props.sensors, unit.props.memory, new RollCommandLimiter(nav)).tick();
+        return nav.wantedRollBank!;
+    }
+
+    // atan(61.733² / (18520 x 9.7536)) = 1.21 degrees on the arc, atan(61.733² / (1852 x 9.7536)) = 11.91 on the circle of the turn
+    it.each<['arc' | 'turn ending' | 'turn', number]>([['arc', -1.21], ['turn', 11.91], ['turn ending', -1.21]])('%s: %d degrees', async (kind, expected) => {
+        expect(Math.abs(await onCircles(kind) - expected)).toBeLessThan(0.1);
+    });
+});
+
+// #433: on the VOR of a DME arc no point of the arc is abeam, so it has no course there. The track counts as the course: no bank for the
+// speed of the cross track, only the one that leads out to the arc
+describe('L:KLN90B_RollCommand on the center of a DME arc (#433, #702)', () => {
+    it.each([['right', true, -15.7], ['left', false, 15.7]] as const)('steers out to a %s arc of 10 NM', async (_side, clockwise, expected) => {
+        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
+        const at = await flyStraight(unit, mid, {kt: 120, trackTrue: dtk}, 5);
+        const nav = unit.props.memory.navPage;
+        const center = unit.props.sensors.in.gps.coords;
+        const arc = GeoCircle.createFromPoint(new GeoPoint(center.lat, center.lon), UnitType.NMILE.convertTo(10, UnitType.GA_RADIAN));
+        nav.steeringPath = clockwise ? arc.reverse() : arc;
+        nav.onCourse = false;
+        expect(center.lat).toBeCloseTo(at.lat, 6); // Precondition
+
+        new RollSteeringController(unit.props.sensors, unit.props.memory, new RollCommandLimiter(nav)).tick();
+
+        // 10 NM inside the arc, which counts as 45 degrees: atan(w² x 2779 m / g) = 15.7 degrees away from the VOR, 45 degrees off the track
+        expect(nav.wantedRollBank).toBeCloseTo(expected, 1);
+        expect(angleDiff(courseToSteerDeg(unit), dtk)).toBeCloseTo(Math.sign(expected) * 45, 0);
     });
 });
 
@@ -291,10 +570,8 @@ async function inObsMode(sideOffsetNm: number, trackOffsetDeg: number) {
     await unit.panel.obsMode();
     const obsTrue = unit.props.modeController.getObsTrue();
     // sideOffsetNm is positive to the right of the course, trackOffsetDeg positive turns the track right of it
-    await moveAircraft(unit, pointFrom(mid, obsTrue + 90, sideOffsetNm), {groundspeedKt: 120, trackTrue: (obsTrue + trackOffsetDeg + 360) % 360});
-    await vi.advanceTimersByTimeAsync(1000);
-    const cts = (unit.env.sim.lastWrite('GPS COURSE TO STEER')!.value as number) * 180 / Math.PI;
-    return {unit, obsTrue, cts};
+    await flyStraight(unit, pointFrom(mid, obsTrue + 90, sideOffsetNm), {kt: 120, trackTrue: (obsTrue + trackOffsetDeg + 360) % 360}, 5);
+    return {unit, obsTrue, cts: courseToSteerDeg(unit)};
 }
 
 describe('L:KLN90B_RollCommand in OBS mode (#403)', () => {
@@ -320,9 +597,8 @@ describe('L:KLN90B_RollCommand in OBS mode (#403)', () => {
         expect(Math.abs(angleDiff(cts, obsTrue) - -45)).toBeLessThan(0.5);
     });
 
-    // The roll steering design, section 4B: 2 NM left at 120 kt, L = 1 NM and atan(2 / 1) is more than 45 degrees, so
-    // the course to steer is the OBS course + 45; from a track of OBS + 30 that is 15 degrees to the right. The trainer
-    // recorded the 45 degree cap from parallel starts only (2026-10-19)
+    // 2 NM left at 120 kt, more than the 1.5 NM from which the course to steer is 45 degrees off the course (7.5). From a track of
+    // OBS + 30 that is 15 degrees to the right
     it('banks right and steers 45 degrees right of the course from 2 NM left, converging at 30 degrees (#403)', async () => {
         const {unit, obsTrue, cts} = await inObsMode(-2, 30);
 
@@ -331,13 +607,7 @@ describe('L:KLN90B_RollCommand in OBS mode (#403)', () => {
     });
 });
 
-// The trainer recorded parallel starts only, so the track that diverges by 30 degrees, from the left, is not a trainer
-// fact: nothing but the old controller's case 2 says 45 degrees there (the track does not meet the leg ahead, so it
-// intercepts at 45 degrees). The new law of the roll steering design keeps the value (L = 1 NM at 120 kt, atan(2) is more
-// than 45 degrees, so its 45 degree cap holds from any track). The diverging track also avoids the #100 case 1 bug (a
-// negative XTK with a track within 10 degrees of the DTK) that a parallel start from the left would hit; a converging 30
-// degree start from the left gives the join (course to steer = DTK) in the old controller, whose far-away branch only
-// takes a positive XTK.
+// The trainer recorded parallel starts only (2026-10-19). By the law the course to steer does not depend on the track (7.5)
 describe('L:KLN90B_RollCommand in OBS mode, diverging from the left (characterization, #403)', () => {
     it('banks right and steers 45 degrees right of the course from 2 NM left, diverging at 30 degrees (characterization, #403)', async () => {
         const {unit, obsTrue, cts} = await inObsMode(-2, -30);
@@ -347,128 +617,42 @@ describe('L:KLN90B_RollCommand in OBS mode, diverging from the left (characteriz
     });
 });
 
-// The roll steering design, section 4B step 6: beyond 150 degrees of track error the turn direction is latched on
-// NavPageState (RollSteeringLaw.TURN_LATCH_ANGLE). The latch belongs to the path it was chosen on and to the time the unit
-// steers. The setup puts the aircraft 0.3 NM right of the leg KAAA - ABC flying it backward at 120 kt: L = 1 NM,
-// atan(0.3) = 16.7, so the course to steer is DTK - 16.7, 163.3 degrees right of the track (DTK + 180): the shorter way is
-// right, so the latch is right.
-describe('the turn latch of L:KLN90B_RollCommand (#100)', () => {
-    /** On the standard route with DTO 10 NM from the setup point, 160 degrees left of the reversed track */
-    async function latchedRight() {
+// #702: with the track more than 90 degrees off the course the wanted bank is 25 degrees the shorter way to the course, whatever the side of the path. No
+// latch holds it: the aircraft passes the opposite of the course away from it. The setup puts the aircraft 0.3 NM right of the leg KAAA - ABC flying nearly
+// backward at 120 kt, with the shorter way to the right
+describe('the turn of L:KLN90B_RollCommand onto a course behind (#702)', () => {
+    /** On the standard route with DTO 10 NM from the setup point, 160 degrees left of the track */
+    async function turningRight() {
         const {kaaa, abc} = standardRoute();
         const mid = pointBefore(kaaa, abc, 10);
         const dtk = courseDeg(mid, abc);
         const at = pointFrom(mid, dtk + 90, 0.3);
-        const track = (dtk + 180) % 360;
+        const track = (dtk + 190) % 360;
         const dtoAt = pointFrom(at, track - 160, 10);
         const unit = await bootOnStandardRoute({panelXml: HEADING_INPUT_XML, magvar: 0, facilities: [vor('DTO', dtoAt.lat, dtoAt.lon)]});
-        await moveAircraft(unit, at, {groundspeedKt: 120, trackTrue: track});
-        return {unit, nav: unit.props.memory.navPage, mid, dtk};
+        await flyStraight(unit, at, {kt: 120, trackTrue: track}, 6);
+        return {unit, nav: unit.props.memory.navPage, at: pointFrom(at, track, 6 / 30), track};
     }
 
-    it('the setup: the latch is right and the bank is the right cap', async () => {
-        const {unit, nav} = await latchedRight();
+    it('goes the shorter way, away from the leg', async () => {
+        const {unit, nav} = await turningRight();
 
         expect(activeIdent(unit)).toBe('ABC');
-        expect(nav.rollSteeringLatch?.turn).toBe('right');
-        expect(roll(unit)).toBeCloseTo(-25, 6);
+        expect(nav.xtkToActive).toBeGreaterThan(0.2); // Preconditions: the leg to the left of its course
+        expect(nav.wantedRollBank).toBe(25);
+        expect(roll(unit)).toBeLessThan(-2);
     });
 
-    // On the same leg, 0.3 NM left of it with the track DTK + 190: the course to steer is DTK + 16.7, e = 16.7 - 190 =
-    // -173.3, still beyond 150 but now the shorter way left. The latch of the same path holds the right turn, so the
-    // command stays the right cap (the turn does not reverse while XTK changes sign). The calculation tick would see a
-    // track from the jump between the two positions, so the GPS is set and one controller tick is run, as in the #373
-    // test above
-    it('holds the latched turn on the same path when the shorter way flips', async () => {
-        const {unit, nav, mid, dtk} = await latchedRight();
-        const gps = unit.props.sensors.in.gps;
-        const left = pointFrom(mid, dtk - 90, 0.3);
-        gps.coords.set(left.lat, left.lon);
-        gps.trackTrue = (dtk + 190) % 360;
+    it('turns to the new course at a Direct To, and the command goes there within its limits', async () => {
+        const {unit, nav, at, track} = await turningRight();
+        const before = unit.env.sim.writeCount('L:KLN90B_RollCommand');
 
-        new RollSteeringController(unit.props.sensors, unit.props.memory, unit.props.planeSettings).tick();
-
-        expect(roll(unit)).toBeCloseTo(-25, 6);
-        expect(nav.rollSteeringLatch?.turn).toBe('right');
-    });
-
-    // A Direct To from the present position to DTO, 160 degrees left of the track: the aircraft is on the new leg, the
-    // course to steer is the leg's course and the shorter way is left, and |e| = 160 is beyond the latch angle, so a latch
-    // kept from the old leg would turn right. The from leg's path is one object that ActiveWaypoint rewrites for every
-    // leg, so the latch must compare the geometry, not the object
-    it('a Direct To clears the turn latch of the old path', async () => {
-        const {unit, nav} = await latchedRight();
-
-        await unit.panel.directTo('DTO');
+        await unit.panel.directTo('DTO', {waitMs: 0});
+        await flyStraight(unit, at, {kt: 120, trackTrue: track}, 3);
 
         expect(activeIdent(unit)).toBe('DTO');
-        expect(roll(unit)).toBeCloseTo(25, 6);
-        expect(nav.rollSteeringLatch?.turn).toBe('left');
-    });
-
-    it('is 0 below 5 kt and clears the latch', async () => {
-        const {unit, nav} = await latchedRight();
-
-        unit.env.sim.set('GROUND VELOCITY', 'knots', 4);
-        await vi.advanceTimersByTimeAsync(1000);
-
-        // 2-70: roll steering needs a ground speed
-        expect(unit.env.sim.lastWrite('L:KLN90B_RollCommand')?.value).toBe(0);
-        // The design, section 4B step 6: without a command the latch is cleared
-        expect(nav.rollSteeringLatch).toBeNull();
-    });
-
-    it('a power cycle clears the turn latch', async () => {
-        const {unit, nav} = await latchedRight();
-
-        await unit.panel.powerCycle();
-
-        expect(nav.rollSteeringLatch).toBeNull();
-    });
-});
-
-// The roll steering design, sections 4A and 4B (amended 2026-10-19): the rule that never banks against an anticipated
-// turn applies on the turn circle only. In the next-leg fallback (TurnStackEntry.steerOnPathForDtk) the steering path is
-// the next leg, a great circle, and the law must bank either way on it. NavCalculator rebuilds the stack and the path
-// every tick, so the test sets them and ticks a controller itself, as in the #373 test above. The aircraft is 2 NM left
-// of the leg, parallel to it, at 120 kt: atan(2 / 1) is capped at 45, the course to steer is DTK + 45 and the bank the
-// right cap, -25 (section 4B). A great circle reads as a left turn to FlightPathUtils, so applying the rule there would
-// hold that right bank at 0.
-describe('the next-leg fallback of an anticipated turn (the roll steering design, sections 4A and 4B, amended)', () => {
-    it('banks right toward the next leg, which is no turn circle', async () => {
-        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
-        await moveAircraft(unit, pointFrom(mid, dtk - 90, 2), {groundspeedKt: 120, trackTrue: dtk});
-        const nav = unit.props.memory.navPage;
-        expect(roll(unit)).toBeCloseTo(-25, 6); // Precondition: the leg itself gives the right cap
-        const leg = nav.steeringPath!;
-        // A left turn circle of 1 NM radius around ABC, with the leg as its next path, in the fallback
-        const abc = standardRoute().abc;
-        const entry = new TurnStackEntry(GeoCircle.createFromPoint(new GeoPoint(abc.lat, abc.lon), UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN)),
-            new GeoPoint(abc.lat, abc.lon), leg);
-        entry.steerOnPathForDtk = true;
-        nav.activeWaypoint.turnStack.push(entry);
-
-        new RollSteeringController(unit.props.sensors, unit.props.memory, unit.props.planeSettings).tick();
-
-        expect(roll(unit)).toBeCloseTo(-25, 6);
-    });
-
-    // #406: an abeam turn stays on the stack until the aircraft is past the waypoint's abeam line on the new leg. It steers on
-    // the new leg, a great circle, and is no turn circle either, although it lies at the bottom of the stack. The same setup as
-    // the previous test, with a left abeam turn at ABC instead
-    it('banks right toward the leg during the run-out of an abeam turn, which is no turn circle', async () => {
-        const {unit, mid, dtk} = await onRoute(HEADING_INPUT_XML);
-        await moveAircraft(unit, pointFrom(mid, dtk - 90, 2), {groundspeedKt: 120, trackTrue: dtk});
-        const nav = unit.props.memory.navPage;
-        expect(roll(unit)).toBeCloseTo(-25, 6); // Precondition: the leg itself gives the right cap
-        const leg = nav.steeringPath!;
-        const runOut = TurnStackEntry.abeamTurn(standardRoute().abc, leg, 'left');
-        expect(runOut.steerOnPathForDtk).toBe(true); // Preconditions: it steers on the leg
-        expect(runOut.pathForDtk).toBe(leg);
-        nav.activeWaypoint.turnStack.push(runOut);
-
-        new RollSteeringController(unit.props.sensors, unit.props.memory, unit.props.planeSettings).tick();
-
-        expect(roll(unit)).toBeCloseTo(-25, 6);
+        expect(nav.wantedRollBank).toBe(-25);
+        const written = rollWrites(unit, before - 1);
+        written.slice(1).forEach((value, i) => expect(Math.abs(value - written[i])).toBeLessThanOrEqual(0.2001));
     });
 });

@@ -48,7 +48,9 @@ describe('L:KLN90B_HeadingInput (public contract)', () => {
         expect(unit.env.sim.lastWrite('L:KLN90B_RollCommand')?.value).toBe(0); // Precondition: no heading input
 
         unit.env.sim.set('L:KLN90B_HeadingInput', 'bool', 1);
-        await vi.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(200);
+        // It flies on: at a position that is held, as in a paused sim, the command is held too (#702)
+        await moveAircraft(unit, pointFrom(pointFrom(onLeg, dtk + 90, 2), dtk, 1), {groundspeedKt: 120, trackTrue: dtk});
 
         expect(unit.env.sim.get('L:KLN90B_RollCommand', 'degrees')).toBeGreaterThan(0); // left bank, toward the leg
     });

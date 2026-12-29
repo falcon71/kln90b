@@ -29,6 +29,19 @@ export function isObsMode(mode: NavMode): boolean {
 }
 
 /**
+ * #702: the anticipated turn ahead of the aircraft or being flown (KLN 90B 4-8, KLN 89 4-9), for the bank a roll steering adds. It is the turn
+ * NavCalculator flies, with the turn's own lead and circle. The roll-in in front of the lead is not part of it
+ */
+export interface SteeringTurn {
+    readonly radius: NauticalMiles;
+    readonly direction: 'left' | 'right';
+    /** To the start of the turn, its lead: along the leg, and on the turn's circle along that. Negative once past it */
+    readonly toStart: NauticalMiles;
+    /** Along the turn's circle to its end, negative past it; Infinity before the start */
+    readonly toEnd: NauticalMiles;
+}
+
+/**
  * #453, KLN 90B B-1: how long RAIM must be unavailable for the approach limit in APR before the navigation is flagged
  * (NavState.aprRaimLoss, ModeController). The page says only that the flag may follow some minutes later, without a figure; 2
  * minutes is the design's call, with low confidence (docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md, 5.5). It is defined
@@ -68,6 +81,8 @@ export class NavState {
     /** #643: the position the last calculation read, null before the first one of a power-on. The receiver holds it while the sim is paused */
     public calculatedLat: Degrees | null = null;
     public calculatedLon: Degrees | null = null;
+    /** #643, #702: the last calculation read the position of the one before, as in a paused sim: nothing is carried on then */
+    public isPositionHeld: boolean = false;
     public distToActive: NauticalMiles | null = null;
     public eteToActive: Seconds | null = null;
     public distToDest: NauticalMiles | null = null;
@@ -82,12 +97,14 @@ export class NavState {
     public bearingForAP: Degrees | null = null; //true. Will be set to desiredTrack in DME arcs to improve autopilot tracking
     public desiredTrack: Degrees | null = null;  //true
     /**
-     * The path roll steering follows (#373); null when there is nothing to steer on. Without a turn it is the leg path of
-     * NavCalculator, so a final leg without length gives the path of the leg before it (#120). During a turn it is the
-     * turn circle, or the next leg once the aircraft was farther from the circle than its radius (#100, the roll steering
-     * design, docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4A).
+     * The path roll steering follows (#373); null when there is nothing to steer on. It is the path the cross track is measured to (#702,
+     * docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 7.2), so a final leg without length gives the path of the
+     * leg before it (#120). Two exceptions: in a turn of no size, and once the aircraft was farther from the turn's circle than its
+     * radius, it is the next leg (#100, NavCalculator.steeringPath).
      */
     public steeringPath: GeoCircle | null = null;
+    /** #702: the turn whose bank roll steering adds; null without an anticipated turn, and where the next leg is steered on instead of its circle */
+    public steeringTurn: SteeringTurn | null = null;
     public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
     public toFrom: ToFrom | null = null;
     /** The CDI scale and its rules. ModeController sets the step of the mode and runs the law of approach active */
@@ -179,6 +196,7 @@ export class NavState {
         this.xtkAwaitsCalculation = false;
         this.calculatedLat = null;
         this.calculatedLon = null;
+        this.isPositionHeld = false;
         this.distToActive = null;
         this.eteToActive = null;
         this.distToDest = null;
@@ -188,6 +206,7 @@ export class NavState {
         this.bearingForAP = null;
         this.desiredTrack = null;
         this.steeringPath = null;
+        this.steeringTurn = null;
         this.toFrom = null;
         this.waypointAlert = false;
         this.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)

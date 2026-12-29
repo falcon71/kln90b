@@ -229,7 +229,7 @@ Turn-On page ticks during the boot (#416).
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
 | `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
-| `TICK_TIME_FAST = 100` ms (10 Hz)        | `CalcTickable.tick()`; allocates nothing and reads no SimVar                 | `FastNavigation`, which carries the XTK forward between two calculations and moves the ramps of the CDI scale (#643)                                                                                             |
+| `TICK_TIME_FAST = 100` ms (10 Hz)        | `CalcTickable.tick()`; allocates nothing and reads no SimVar                 | `FastNavigation`, which carries the XTK forward between two calculations and moves the ramps of the CDI scale (#643), then `RollCommandTick`, which moves the roll command toward the wanted bank and sends it (#702)                                                                                             |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
@@ -732,7 +732,9 @@ on them.
         - `L:KLN90B_GPS_WP_BEARING`: RMI bearing according to manual appendix A. Differs from `GPS WP BEARING`, which is
           optimised for the autopilot.
         - `L:KLN90B_HSI_TF_FLAGS`: 0 = off, 1 = TO, 2 = FROM.
-        - `L:KLN90B_RollCommand`: degrees, positive = left.
+        - `L:KLN90B_RollCommand`: degrees, positive = left, at most 25.3 either way. Ten times a second, by at most 2 degrees a second
+          (0.2 a run; a late timer gives more than one run at once), but
+          0 at once without a command, and in the self-test steps of 1 degree once a second (#702, `RollSteeringController`).
         - `L:KLN90B_IntegrityWarn` (#87, #453): ARINC 429 label 261 bit 24 (GPS integrity), true = fail: no valid fix
           (`!isValid()`), or RAIM unavailable for the alert limit of the current mode (`raimStatus(gps.solution,
           halForMode(navmode))`, 2 NM ENR, 1 NM ARM, 0.3 NM APR). Written by `NavCalculator.setOutput`, in real time without
@@ -846,8 +848,8 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
     - `GPS WP DESIRED TRACK`, `GPS WP TRACK ANGLE ERROR`, `GPS WP BEARING` (+TRUE), `GPS WP DISTANCE`, `GPS WP ETE`,
       `GPS WP ETA`, `GPS ETE`, `GPS ETA`. The two ETAs are seconds since today's midnight UTC and are not wrapped, as in
       the SDK's `GpsSynchronizer`: an arrival after midnight is more than 86400 s, and the reader wraps it (#599)
-    - `GPS COURSE TO STEER` (radians; "real KLN does not have this"; `setRollCommand` writes the roll command LVar
-      regardless; the course is 0 without a heading input, and without a path, #143)
+    - `GPS COURSE TO STEER` (radians; "real KLN does not have this"; `setCourseToSteer`, once a second. It is 0 whenever there is no roll command, as
+      without a heading input and without a path, #143. The roll command LVar, `setRollCommand`, is not gated)
     - `GPS MAGVAR`, `GPS POSITION LAT/LON`, `GPS GROUND SPEED`, `GPS GROUND TRUE/MAGNETIC TRACK`
     - `GPS FLIGHT PLAN WP COUNT/INDEX`, `GPS WP NEXT/PREV ID/LAT/LON`, `GPS WP PREV VALID`
     - `GPS IS APPROACH ACTIVE`, `GPS APPROACH MODE` (0 = ENR, 1 = ARM, 2 = APR, 3 = self-test)
@@ -858,7 +860,7 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
   switched on.
 - Between two calculations `FastNavigation` calls `setCarriedXtk` ten times a second (#643): the filter's input,
   `L:KLN90B_XTK`, and `GPS CDI SCALING` only when the scale is another one than last written. The active flags and the vertical
-  constants go out with `setXTK` alone.
+  constants go out with `setXTK` alone. After it `RollCommandTick` calls `setRollCommand` (#702).
 - The OBS mode is set through key events `K:GPS_OBS_ON/OFF`, because the `GPS OBS ACTIVE` SimVar is effectively
   read-only. This happens only when **no** external LEG/OBS switch is installed. With a switch installed, `SimVarSync`
   *reads* `GPS OBS ACTIVE` and calls `modeController.setExternalObsMode`.
@@ -916,7 +918,7 @@ and `SignalOutputFillterTick` in `klncore/src/services/`, imported as `@klncore/
 its core path. The engine reads and writes through the core's `NavSensors` (`NavInputs`, `NavOutputs`), which the
 unit's `Sensors` meets as it is; its state is the core's `NavState`, which `NavPageState` (`data/VolatileMemory.ts`)
 extends with what only the KLN 90B reads (NAV 4's VNAV, the altitude and airspace alerts, `startPageWaypoint`,
-`rollSteeringLatch`, `userMagvar`, `isSelfTestApproved`); it reads the core's settings type and `NavPlaneSettings`
+the roll steering's memory and command, `userMagvar`, `isSelfTestApproved`); it reads the core's settings type and `NavPlaneSettings`
 (`coreSettingsOf()` of `settings/KLN90BUserSettings.ts` passes the unit's settings). `ModeController` publishes a
 `NavMessage` (`navMessage`), which `KLN90BCore` maps to its status line text (`NAV_MESSAGES`). A flight plan takes
 its sizes from its creator: the KLN 90B passes `KLN90B_FLIGHTPLAN_SIZES` (`data/flightplan/KLN90BFlightplanSizes.ts`,
@@ -1235,11 +1237,14 @@ sim.
   a turn or at the end of the turn onto it, the alert is off, also where the next one is already due (`NavCalculator.legStarted`, #623, checked in
   the KLN 89 trainer, 2026-12-28). So it is when the next turn starts in the calculation in which the turn onto the leg ends. Where the
   roll-in of the next turn begins before that, the leg is never flown by itself and there is no such pause (the design's call: the trainer has no roll-in).
-- At the end of the tick, after the sequencing, it publishes `navPage.steeringPath`, the path roll steering follows: the
-  leg path without a turn (also the OBS leg, an arc's circle and, past a final leg without length, the leg before it),
-  the turn circle (`turnStack[0]`) from the start of the lead-in, or the next leg (`pathForDtk`) once the aircraft was
-  farther from the circle than its radius (`TurnStackEntry.steerOnPathForDtk`, kept until the entry pops). Null where
-  XTK is null (#373, #100).
+- At the end of the tick, after the sequencing, it publishes `navPage.steeringPath`, the path roll steering follows: the one the XTK is
+  measured to (#702), so the leg path without a turn (also the OBS leg, an arc's circle and, past a final leg without length, the leg
+  before it), the inbound leg in the roll-in, and then the turn's circle. Two exceptions are the next leg (`pathForDtk`): an abeam turn, and a
+  turn once the aircraft was farther from its circle than its radius (`TurnStackEntry.steerOnPathForDtk`, kept until the entry pops). Null
+  where XTK is null (#373, #100).
+- With it goes `navPage.steeringTurn` (#702), the anticipated turn ahead or being flown: its radius and direction, the way to its start, the
+  lead without our roll-in, and on its circle the way to its end. While a turn is flown it is that one, also when the next waypoint's is near.
+  Null without an anticipated turn and in the two exceptions above.
 - The bank limit `MAX_BANK_ANGLE = 25` and `HOURS_TO_SECONDS` live in `services/KLNNavmath.ts`, which this file
   imports; that module must not import `NavCalculator` back.
 
@@ -1325,30 +1330,40 @@ sim.
       that replaces FPL 0 must call it too.
 - Status-line feedback: `NO APPROACH`, `NO ACTV WPT`.
 
-**`RollSteeringController`** (1 Hz, after `NavCalculator`) applies one control law, `rollSteeringCommand` in
-`services/RollSteeringLaw.ts`, to `navPage.steeringPath` (the roll steering design,
-`docs/superpowers/specs/2026-10-19-roll-steering-design.md`). It writes `L:KLN90B_RollCommand` and, only with
-`writeGPSSimVars`, `GPS COURSE TO STEER`. Without a heading input (`Input.HeadingInput`, also switched by
-`L:KLN90B_HeadingInput`) the roll command is 0 (2-69, #143), also during the self-test, and so is
-`GPS COURSE TO STEER` (the maintainer's decision, 2026-10-19: he held it at 0 in the sim and the default autopilot still
-tracked the flight plan, so the sim's autopilot does not read it; the DTK goes to `GPS WP DESIRED TRACK`). Its class
-comment gives the sources for the 1 Hz rate.
+**Roll steering** (#702; the design `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 7) is the law and the limiter of
+the KLN 89 trainer's program (read and flown, 2026-12-29, `docs/kln89-trainer-data/2026-12-29/report-roll-steering.md`, both in the repository
+root). No output of the KLN 89 uses them; that the KLN 90B has the same is an inference that fits the KA 90 installation manual (3-73). It replaces the
+law of 2026-10-19 and has three parts:
 
-- The law (true angles, a left bank positive): XTK and the DTK abeam come from the path itself; the intercept is
-  `atan(|XTK| / L)` with the look-ahead `L = GS x 30 s`, at most 45 degrees (both checked in the KLN 89 trainer,
-  2026-10-19); the course to steer is the DTK less the intercept toward the path; the bank is 1.25 times the track
-  error (the framework's `LNavRollSteerComputer`), at most `MAX_BANK_ANGLE` (25).
-- On a curved path (turn circle, DME arc) the bank the circle needs at the ground speed is added, in full on the path
-  and fading out within one turn radius at 25 degrees of bank.
-- On the circle of an anticipated turn (`turnStack[0].path`, not a DME arc, nor an abeam turn, which
-  steers on the next leg) the command never banks against the turn; that side is held at 0, so an aircraft inside
-  the turn near its start gets no wrong-way bank (#100).
-- Beyond 150 degrees of track error the turn direction is latched: the shorter way when the error first exceeds 150
-  (`navPage.rollSteeringLatch`, with a copy of the path it was chosen on), so a turn does not reverse while the error
-  passes 180 and XTK changes sign. It is cleared on another path, without a
-  command and on a power cycle (`VolatileMemory.reset`).
-- No command (0) without a steering path or an XTK, below 5 kt of ground speed (2-70), or without a heading input. The
-  output is raw; the aircraft smooth it.
+- **`RollSteeringController`** (1 Hz, after `NavCalculator`) works out the wanted bank and `GPS COURSE TO STEER` from `navPage.steeringPath` and
+  `navPage.steeringTurn`.
+- **`RollSteeringLaw.ts`** holds the law as pure functions, right positive. `wantedBank`: `a = -2 w vx - w² x`, `bank = atan(a / g)`, at most 25 degrees, with
+  a period of 200 s.
+    - On course (`navPage.onCourse`) it adds `V² / R` of the turn or the DME arc. The bank of a turn is on from a third of the bank in seconds before the turn's
+      lead to as long before its end, to make up for the limiter, and is judged anew in every calculation. An arc's counts for the whole leg.
+    - Off course the cross track counts so far that the intercept is 45 degrees.
+    - Off course with the track more than 90 degrees off the course it is 25 degrees the shorter way. This counts off course only, by a deliberate decision of
+      the maintainer (2026-12-30) to follow the trainer's program to the letter, and must not be "fixed". It shows where the unit steers on the next leg
+      and that leg lies behind: the state can say on course there, because it belongs to the path of the XTK, the inbound leg in the roll-in or the turn at the
+      waypoint in a turn of no size. The unit then banks gently at first (6 to 13 degrees for about 23 s in S10 of `rollSteering.test.ts`), and with up to 25
+      degrees once the state is off course. It can go the long way round (S10); at higher speeds and in most turns of no size it still goes the short way.
+    - `vx` comes from the track of the calculation before and what the heading has turned since (`navPage.steeringMemory`), so a steady drift
+      angle cancels.
+- **`RollCommandLimiter`** (10 Hz, `RollCommandTick` in the fast list) moves the command toward the wanted bank by 1 or 2 degrees a second, with at most
+  1.5 degrees a second in a second, and writes `L:KLN90B_RollCommand`. Its state is in `NavPageState`.
+
+When there is no command:
+
+- Without a heading input (`Input.HeadingInput`, also switched by `L:KLN90B_HeadingInput`, 2-69, #143), without a path (#373) or while the navigation is
+  flagged the command is 0 at once, also in the self-test without the input, and starts again from 0. So it does after a power cycle and a hot swap.
+- At 30 kt and less (2-70) the wanted bank is 0 and the command runs there.
+- In a paused sim, where the receiver holds the position (`navPage.isPositionHeld`), the command is held.
+- The self-test sends its pattern (2-70) from the calculation, outside the limiter.
+
+`GPS COURSE TO STEER` is the track at which the law wants no bank, at most 45 degrees off the course, and off course with the track more than 90 degrees off
+it the course itself; only with `writeGPSSimVars`, and 0 without a
+command. The maintainer held it at 0 in the sim on 2026-10-19 and the default autopilot still tracked the flight plan, so the sim's autopilot does
+not read it; the DTK goes to `GPS WP DESIRED TRACK`.
 
 **`Vnav`** (`services/Vnav.ts`): NAV 4 advisory VNAV with the state machine `Inactive/Armed/Active`. It uses
 `navPage.nav4*` fields and has no sim output. Bringing the cursor onto ANGLE starts it from Inactive (a cursor

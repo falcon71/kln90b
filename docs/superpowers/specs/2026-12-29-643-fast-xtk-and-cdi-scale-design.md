@@ -213,6 +213,8 @@ Right is positive here; the LVar stays positive to the left. `V` is the ground s
 
 - **On course** is the state the engine has already (`NavState.onCourse`, #614).
 - **Off course** `x` counts at most as `0.7071 · V · 63.66 s`, which gives a 45 degree intercept, and there is no turn bank. With the track more than 90 degrees off the course: 25 degrees, the shorter way to the course; exactly opposite, left.
+  This counts off course only, to the letter of the program **[M]** 2026-12-30. Where the unit steers on the next leg, that leg can lie behind while the state says on course. The unit then banks gently at first (6 to 13 degrees for about 23 s in the
+  flight S10 of `rollSteering.test.ts`), and with up to 25 degrees once the state is off course. It can go the long way round (S10); at higher speeds and in most turns of no size it still goes the short way.
 - **The turn bank** of an anticipated turn is on from `bank / 3` seconds of flight before the turn's lead (4.2 to 8.3 s for 12.5 to 25 degrees) and off from `bank / 3` seconds before the turn's end; `bank = atan(V² / (R·g))`, at most 25 degrees.
   It does not wait for the DTK, whose switch keeps its own roll-in. Both ends are judged anew in each calculation, so an edit that takes the turn away takes its bank too. A turn that is not anticipated has none.
 - **On a DME arc** the arc's bank counts for the whole leg. After a turn onto an arc it takes over where the turn's bank goes off **[new]**.
@@ -244,7 +246,7 @@ From 0 toward 25 degrees: 0.015, 0.045, 0.09, 0.15, 0.225, 0.315, 0.415, 0.515, 
 
 ### 7.5 `GPS COURSE TO STEER`
 The new law has no course to steer of its own, but one follows from it: the track at which it asks for no bank, apart from the bank of a turn. That is `course − asin(w·x / (2·V))`, at most 45 degrees off the course, and the course itself
-with the track more than 90 degrees off it **[new]**. It is written once a second, and is 0 whenever there is no command, as today. The sim's own autopilot does not use it (2026-10-19).
+with the track more than 90 degrees off it **[new]**. As in 7.2, the latter counts off course only; on course the formula holds whatever the track **[M]** 2026-12-30. It is written once a second, and is 0 whenever there is no command, as today. The sim's own autopilot does not use it (2026-10-19).
 
 ### 7.6 What changes for an aircraft
 Name, unit, sign and range stay; the peak is 25.3 degrees. The command no longer jumps. It is gentler near the leg: beside it by 0.5 NM at 120 kt it asks for about 5 degrees instead of 25, and the join takes about twice as long.

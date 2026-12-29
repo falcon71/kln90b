@@ -1,106 +1,156 @@
-// The track bank and the curved-path bank are adapted from autopilot/lnav/LNavRollSteerComputer.ts
-// (getDesiredBankAngleForTrack, adjustDesiredBankAngleForTurn) and the course to steer from
-// autopilot/lnav/LNavComputer.ts of the MSFS avionics framework: Copyright (c) Microsoft Corporation, MIT License, with
-// the addendum that it is licensed only for usage in Microsoft Flight Simulator.
-import {FlightPathUtils, GeoCircle, LatLonInterface, MathUtils, NavMath, UnitType} from "@microsoft/msfs-sdk";
-import {Degrees, Knots, Seconds} from "@klncore/data/Units";
+import {MathUtils, NavMath, UnitType} from "@microsoft/msfs-sdk";
+import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
+import {SteeringTurn} from "@klncore/data/NavState";
 import {HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "@klncore/services/KLNNavmath";
-import {dtkAtClosest} from "@klncore/data/navdata/SequencingGeometry";
 
 /**
- * The turn direction kept while the track is far off the course to steer, so that a turn once commanded does not
- * reverse (the roll steering design, docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4B step 6)
+ * The roll steering law (#702): from the cross track and its speed to the bank an autopilot shall fly.
+ *
+ * It is the law of the KLN 89 trainer's program, read there and flown at 119 and 239 kt (2026-12-29,
+ * docs/kln89-trainer-data/2026-12-29/report-roll-steering.md). No output of the KLN 89 uses it. That it is the KLN 90B's is an inference: the
+ * KA 90 installation manual (006-00691-0003, page 3-73) describes the roll steering of the KLN 90 in the same terms, the cross track, the difference
+ * of desired and actual track with the help of the heading, a bank for the ground speed and turns with up to 25 degrees. Whether the numbers
+ * were the same is not known. The manual has the bank of a turn commanded at the turn anticipation point; the program is earlier.
+ *
+ * It is a critically damped loop with a period of 200 s: a = -2 w vx - w² x, bank = atan(a / g). On the course it adds the bank of
+ * a turn or a DME arc. See docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 7.2 and 7.5.
+ *
+ * Right is positive here, for the cross track and the bank. All courses are true; the heading may have any north.
  */
-export type TurnLatch = 'left' | 'right' | null;
 
-export interface RollSteeringCommand {
-    /** Positive left, at most MAX_BANK_ANGLE either way */
-    bankAngle: Degrees;
+/** The natural frequency of the loop, radians a second */
+const OMEGA = 2 * Math.PI / 200;
+/** 32 ft/s² */
+const G = 9.7536;
+/** Off course the cross track counts at most so much that the aircraft flies this angle to the course (flown in the trainer) */
+const MAX_INTERCEPT_ANGLE: Degrees = 45;
+const SIN_MAX_INTERCEPT = Math.SQRT1_2;
+/** Roll steering needs more ground speed than this (KLN 90B installation manual 2-70 names no speed; read in the trainer's program) */
+export const MIN_STEERING_GROUNDSPEED: Knots = 30;
+/**
+ * The bank of a turn starts and ends early by one second for each of these degrees: half the time the limiter's roll takes (RollCommandLimiter)
+ */
+const BANK_PER_SECOND_OF_LEAD: Degrees = 3;
+/** m/s: exactly opposite the course the turn is a left one, which rounding must not decide */
+const OPPOSITE_TOLERANCE = 1e-6;
+
+/** What the calculation before knew of the movement, for the bridge of the last second */
+export interface SteeringMemory {
+    groundspeed: Knots;
     /** True */
-    courseToSteer: Degrees;
-    /** The latch for the next calculation */
-    latch: TurnLatch;
+    track: Degrees;
+    heading: Degrees;
+}
+
+export interface SteeringArc {
+    readonly radius: NauticalMiles;
+    readonly direction: 'left' | 'right';
+}
+
+export interface SteeringInput {
+    /** From the path, positive right of it */
+    crossTrack: NauticalMiles;
+    /** The course of the path at the aircraft */
+    course: Degrees;
+    groundspeed: Knots;
+    track: Degrees;
+    heading: Degrees;
+    /** Null without a calculation before */
+    previous: SteeringMemory | null;
+    /** NavState.onCourse */
+    onCourse: boolean;
+    turn: SteeringTurn | null;
+    /** The DME arc that is flown, in a turn onto an arc the one after it */
+    arc: SteeringArc | null;
+}
+
+/** The bank to fly, positive right, at most MAX_BANK_ANGLE */
+export function wantedBank(input: SteeringInput): Degrees {
+    if (input.groundspeed <= MIN_STEERING_GROUNDSPEED) {
+        return 0;
+    }
+    const speed = UnitType.KNOT.convertTo(input.groundspeed, UnitType.MPS);
+    const crossTrackSpeed = bridgedCrossTrackSpeed(input, speed);
+    if (isCourseBehind(input)) {
+        //The shorter way to the course, whatever the side of the path. Exactly opposite: left
+        return crossTrackSpeed < -OPPOSITE_TOLERANCE ? MAX_BANK_ANGLE : -MAX_BANK_ANGLE;
+    }
+
+    let crossTrack = UnitType.NMILE.convertTo(input.crossTrack, UnitType.METER);
+    if (!input.onCourse) {
+        const most = SIN_MAX_INTERCEPT * speed * 2 / OMEGA;
+        crossTrack = MathUtils.clamp(crossTrack, -most, most);
+    }
+    let acceleration = -2 * OMEGA * crossTrackSpeed - OMEGA ** 2 * crossTrack;
+    if (input.onCourse) {
+        acceleration += curveAcceleration(input, speed);
+    }
+    return MathUtils.clamp(bankOf(acceleration), -MAX_BANK_ANGLE, MAX_BANK_ANGLE);
 }
 
 /**
- * The aircraft aims at the point on the path this far ahead: the join of the KLN 89 trainer fits
- * atan(XTK / (GS x 30 s)) at 119 and 239 kt (checked in the KLN 89 trainer, 2026-10-19)
+ * The track at which the law asks for no bank, apart from the one of a turn or an arc, at most 45 degrees off the course; off course with the course
+ * behind the course itself. The program has no such value (the design's call, 7.5). The ground speed must be above MIN_STEERING_GROUNDSPEED
  */
-export const LOOK_AHEAD_TIME: Seconds = 30;
-/** From far off the intercept builds up to about 45 degrees and does not exceed it (checked in the KLN 89 trainer, 2026-10-19) */
-export const MAX_INTERCEPT_ANGLE: Degrees = 45;
-/** Degrees of bank per degree of track error: autopilot/lnav/LNavRollSteerComputer.ts, getDesiredBankAngleForTrack */
-export const BANK_GAIN = 1.25;
+export function courseToSteer(input: SteeringInput): Degrees {
+    if (isCourseBehind(input)) {
+        return NavMath.normalizeHeading(input.course);
+    }
+    const speed = UnitType.KNOT.convertTo(input.groundspeed, UnitType.MPS);
+    const sine = OMEGA * UnitType.NMILE.convertTo(input.crossTrack, UnitType.METER) / (2 * speed);
+    const intercept = Math.abs(sine) >= SIN_MAX_INTERCEPT ? Math.sign(sine) * MAX_INTERCEPT_ANGLE : UnitType.RADIAN.convertTo(Math.asin(sine), UnitType.DEGREE);
+    return NavMath.normalizeHeading(input.course - intercept);
+}
+
 /**
- * Beyond this track error the turn direction is latched (the roll steering design, section 4B step 6, which leaves
- * the value between about 135 and 150 to the builder)
+ * Off course only, a deliberate decision of the maintainer (2026-12-30) to follow the trainer's program to the letter: do not extend it to on course.
+ * It shows where the next leg is steered on (NavState.steeringPath) and lies behind while the state, which belongs to the path of the cross track, says on
+ * course. The unit then banks gently at first (6 to 13 degrees for about 23 s in S10 of rollSteering.test.ts, which holds it), and with up to 25 degrees
+ * once the state is off course. It can go the long way round (S10); at higher speeds and in most turns of no size it still goes the short way
  */
-export const TURN_LATCH_ANGLE: Degrees = 150;
+function isCourseBehind(input: SteeringInput): boolean {
+    return !input.onCourse && Math.abs(NavMath.diffAngle(input.course, input.track)) > 90;
+}
 
 /**
- * The roll steering law of the roll steering design, section 4B: one continuous law from the path to the bank. It is
- * a pure function, so the latch comes in and goes out with the command. The ground speed must be positive (the
- * controller gives no command below 5 kt). All angles are true; a positive bank is left.
- * @param path The path the unit navigates on (NavPageState.steeringPath)
- * @param position The aircraft's position
- * @param groundspeed The ground speed
- * @param trackTrue The ground track
- * @param latch The latch of the previous calculation on the same path, null otherwise
- * @param turnCircle Whether the path is the circle of an anticipated turn (turnStack[0] of NavCalculator), not a DME arc
- * or a leg: the command then never banks against the turn
+ * How fast the cross track grows, m/s: not from the present track, but from the one of the calculation before and what the heading has turned
+ * since. It is worked out anew in every calculation, so nothing adds up, and a drift angle and the kind of north cancel. It is probably meant for a
+ * receiver whose velocity lags (read and flown in the trainer; the report, section 9)
+ * @param input
+ * @param speed the ground speed, m/s
  */
-export function rollSteeringCommand(path: GeoCircle, position: LatLonInterface, groundspeed: Knots,
-                                    trackTrue: Degrees, latch: TurnLatch, turnCircle = false): RollSteeringCommand {
-    // XTK positive right of the path, and the DTK of the path abeam the aircraft, so that a curved path has its local DTK
-    const xtk = UnitType.GA_RADIAN.convertTo(path.distance(position), UnitType.NMILE);
-    // #433: on the center of a DME arc no point of the path is abeam: the track then counts as the DTK, and the intercept
-    // turns toward the arc
-    const dtk = dtkAtClosest(path, position) ?? trackTrue;
-
-    // LNavComputer.ts: the course to steer is the DTK less an intercept toward the path. The intercept aims at the point
-    // LOOK_AHEAD_TIME ahead on the path, at most MAX_INTERCEPT_ANGLE (the trainer, see the constants)
-    const lookAhead = groundspeed * LOOK_AHEAD_TIME / HOURS_TO_SECONDS;
-    const intercept = Math.min(MAX_INTERCEPT_ANGLE, Math.atan(Math.abs(xtk) / lookAhead) * Avionics.Utils.RAD2DEG);
-    const courseToSteer = NavMath.normalizeHeading(dtk - Math.sign(xtk) * intercept);
-
-    const trackError = NavMath.diffAngle(trackTrue, courseToSteer);
-    let turn: 'left' | 'right';
-    let nextLatch: TurnLatch = null;
-    if (Math.abs(trackError) > TURN_LATCH_ANGLE) {
-        // The course to steer is nearly behind: the turn is the shorter way to it when |e| first exceeds the latch angle
-        // (the intercept offset already lies in the course to steer), and it is held while e passes through 180 and XTK
-        // changes its sign during the turn (the roll steering design, section 4B (amended 2026-10-19): a turn toward the
-        // side of the path would turn the long way after a Direct To behind, where the aircraft starts on the path)
-        turn = latch ?? (trackError < 0 ? 'left' : 'right');
-        nextLatch = turn;
-    } else {
-        turn = trackError < 0 ? 'left' : 'right';
+function bridgedCrossTrackSpeed(input: SteeringInput, speed: number): number {
+    const {previous, course, track, heading} = input;
+    if (previous === null) {
+        return speed * sinDeg(track - course);
     }
+    return UnitType.KNOT.convertTo(previous.groundspeed, UnitType.MPS) * sinDeg(previous.track - course) + speed * sinDeg(heading - previous.heading);
+}
 
-    // LNavRollSteerComputer.ts getDesiredBankAngleForTrack
-    let bankAngle = Math.min(BANK_GAIN * Math.abs(trackError), MAX_BANK_ANGLE) * (turn === 'left' ? 1 : -1);
-
-    // LNavRollSteerComputer.ts adjustDesiredBankAngleForTurn, without its XTK rate controller: the bank a turn circle or a
-    // DME arc needs at this ground speed, in full on the path and fading out within one turn radius at MAX_BANK_ANGLE
-    if (!path.isGreatCircle()) {
-        const radius = UnitType.GA_RADIAN.convertTo(FlightPathUtils.getTurnRadiusFromCircle(path), UnitType.METER);
-        const turnBank = NavMath.bankAngle(groundspeed, radius) * (FlightPathUtils.getTurnDirectionFromCircle(path) === 'left' ? 1 : -1);
-        const radiusAtMaxBank = UnitType.METER.convertTo(NavMath.turnRadius(groundspeed, MAX_BANK_ANGLE), UnitType.NMILE);
-        bankAngle += Math.max(1 - Math.abs(xtk) / radiusAtMaxBank, 0) * turnBank;
+/** V² / R of the turn while its bank is on, otherwise of the DME arc, positive to the right */
+function curveAcceleration({turn, arc, groundspeed}: SteeringInput, speed: number): number {
+    const curve = turn !== null && isTurnBankOn(turn, groundspeed, speed) ? turn : arc;
+    if (curve === null) {
+        return 0;
     }
+    return centripetal(curve.radius, speed) * (curve.direction === 'right' ? 1 : -1);
+}
 
-    bankAngle = MathUtils.clamp(bankAngle, -MAX_BANK_ANGLE, MAX_BANK_ANGLE);
+/** Judged anew in every calculation, so an edit of the flight plan that takes the turn away takes its bank too */
+function isTurnBankOn(turn: SteeringTurn, groundspeed: Knots, speed: number): boolean {
+    const lead: Seconds = Math.min(bankOf(centripetal(turn.radius, speed)), MAX_BANK_ANGLE) / BANK_PER_SECOND_OF_LEAD;
+    const leadDistance: NauticalMiles = groundspeed / HOURS_TO_SECONDS * lead;
+    return turn.toStart <= leadDistance && turn.toEnd > leadDistance;
+}
 
-    // The roll steering design, section 4B (amended 2026-10-19): an aircraft inside an anticipated turn near its start
-    // lies inside the circle, and the law would steer it out to the circle first, a bank against the turn (#100). On a turn
-    // circle that side is held at 0 instead; the circle then comes to the aircraft as the turn goes on
-    if (turnCircle && bankAngle * (FlightPathUtils.getTurnDirectionFromCircle(path) === 'left' ? 1 : -1) < 0) {
-        bankAngle = 0;
-    }
+function centripetal(radius: NauticalMiles, speed: number): number {
+    return speed ** 2 / UnitType.NMILE.convertTo(radius, UnitType.METER);
+}
 
-    return {
-        bankAngle,
-        courseToSteer,
-        latch: nextLatch,
-    };
+function bankOf(acceleration: number): Degrees {
+    return UnitType.RADIAN.convertTo(Math.atan(acceleration / G), UnitType.DEGREE);
+}
+
+function sinDeg(angle: Degrees): number {
+    return Math.sin(UnitType.DEGREE.convertTo(angle, UnitType.RADIAN));
 }

@@ -12,8 +12,9 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
   receives. One `EventBus` is shared by everything, except the GPS receiver's private bus that syncs nothing (#463).
   User settings are saved per aircraft model under the key `"<ATC MODEL>.profile_1"`.
 - **Ticks** (`TickController`, in the core as `@klncore/TickController`): the display runs at 4 Hz (blink = every 4th
-  tick), the calculations at 1 Hz through an ordered list of tickables, the fast task at 10 Hz (`FastNavigation`: it carries
-  the XTK forward between the calculations and moves the ramps of the CDI scale, #643), and the XTK output filter at 16 Hz.
+  tick), the calculations at 1 Hz through an ordered list of tickables, the fast tasks at 10 Hz (`FastNavigation`: it carries
+  the XTK forward between the calculations and moves the ramps of the CDI scale, #643; `RollCommandTick`: it sends the roll command behind its limiter,
+  #702), and the XTK output filter at 16 Hz.
   They run only while powered and not hot-swap-disabled.
   **DOM changes happen only inside display ticks** (`tick(blink)`/`redraw()`); input handlers only change state. This
   emulates the slow CRT.
@@ -63,6 +64,8 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
       since the KLN 89's session 18), and so is `moveArcEntry`, which moves a DME arc's entry (`ArcEntryMove.ts`, since
       the KLN 89's session 19b; its callers publish `NO INTRCEPT`).
     - The core's `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
+    - `RollSteeringController.ts` (1 Hz) with `RollSteeringLaw.ts` and `RollCommandLimiter.ts` (10 Hz) in `services/`: the bank for an autopilot,
+      `L:KLN90B_RollCommand` (#702).
     - The core's `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint
       1000 NM away. Its messages reach the status line through `NAV_MESSAGES` of `KLN90BCore`.
     - The core's `SidStar.ts` (`klncore/src/data/navdata/`, moved there for the KLN 89 in its session 18): converts SDK

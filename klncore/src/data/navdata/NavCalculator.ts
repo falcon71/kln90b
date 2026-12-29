@@ -1,6 +1,6 @@
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {NavSensors} from "./NavSensors";
-import {FROM, NavMode, NavState, TO} from "../NavState";
+import {FROM, NavMode, NavState, SteeringTurn, TO} from "../NavState";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
 import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {NavPlaneSettings} from "../../settings/NavPlaneSettings";
@@ -14,7 +14,7 @@ import {distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, MIN_TURN_ANGLE, moreThanHalfCircleAhead, plannedBank, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, alongTurnToEnd, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, MIN_TURN_ANGLE, moreThanHalfCircleAhead, plannedBank, turnLead} from "./SequencingGeometry";
 
 
 /**
@@ -147,8 +147,9 @@ export class NavCalculator implements CalcTickable {
         this.legStarted = false;
         nav.legChangeDtkDelta = null;
         this.onArc = false;
-        const hasMoved = this.updatePosition();
+        this.updatePosition();
         nav.xtkSpeed = 0; //#643: every calculation that ends early has none
+        nav.steeringTurn = null; //#702: nor a turn
         if (nav.isSelfTestActive) {
             //The fixed values are magnetic, by the variation the outputs write them with (setOutput)
             const selfTestMagvar = this.magvar.getNavigationMagvar();
@@ -193,6 +194,7 @@ export class NavCalculator implements CalcTickable {
         const activeWaypoint = nav.activeWaypoint;
         const fromLegBefore = activeWaypoint.getFromLeg();
         const turnBefore = activeWaypoint.turnStack[activeWaypoint.turnStack.length - 1];
+        let turnAhead: SteeringTurn | null = null; //#702: the turn at the active waypoint, while it has not started
 
         //waypoint sequencing
         if (this.modeController.isObsModeActive()) {
@@ -306,6 +308,9 @@ export class NavCalculator implements CalcTickable {
                     const arcAbandoned = !legPath.isGreatCircle()
                         && moreThanHalfCircleAhead(legPath, fromLeg.wpt, toLeg.wpt, this.sensors.in.gps.coords);
                     if (toLeg.fixType !== KLNFixType.MAP && !activeWaypoint.ownTurnStarted && !arcAbandoned && !arcNotReached) {
+                        if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD && !beyondLimit && turnAngle >= MIN_TURN_ANGLE) {
+                            turnAhead = {radius: turnRadius, direction: turnDirection, toStart: along - lead, toEnd: Infinity};
+                        }
                         const atLead = activeWaypoint.turnPlan === TurnPlan.AT_LEAD
                             && along <= start + tickDistance; //Distance is within the next tick, we rather start the turn a little too early than too late
                         //#591: on an arc the end fix must also have been reached along it. Off the circle TO/FROM reads FROM from
@@ -413,6 +418,7 @@ export class NavCalculator implements CalcTickable {
         let shown = leg;
         if (activeWaypoint.getFromLeg() !== fromLegBefore || activeWaypoint.turnStack[activeWaypoint.turnStack.length - 1] !== turnBefore) {
             this.onArc = false;
+            turnAhead = null; //A turn that has started is on the stack; the one at the next waypoint is worked out in the next calculation
             const after = this.updateActiveLeg(true);
             if (after === null) {
                 this.setLegChangeDtkDelta(previousDtk);
@@ -426,9 +432,10 @@ export class NavCalculator implements CalcTickable {
         //#373, #100: the path roll steering follows, taken after the sequencing of this tick (which may have changed the
         //leg), so that a turn pushed in this tick is steered in this tick
         nav.steeringPath = this.steeringPath(shown.legPath);
+        nav.steeringTurn = this.steeringTurn(turnAhead);
 
         this.updateOnCourse(shown.legPath);
-        if (hasMoved) {
+        if (!nav.isPositionHeld) {
             this.updateXtkSpeed(shown.legPath);
         }
 
@@ -628,9 +635,9 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * The path roll steering follows (the roll steering design, docs/superpowers/specs/2026-10-19-roll-steering-design.md,
-     * section 4A). Without a turn it is the leg path. During a turn, including the lead-in before it, it is the turn
-     * circle (turnStack[0]), so that the bank is established when the circle begins. More than one radius from the circle
+     * The path roll steering follows: the one the cross track is measured to, the leg, in the roll-in still the inbound leg, or the turn's
+     * circle (#702, the program of the KLN 89 trainer, 2026-12-29; the bank of the turn does not wait for the circle, steeringTurn). Two exceptions
+     * are the design's call (docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4A). More than one radius from the circle
      * the turn is no path to follow: beyond its center the closest point lies on the far side, where the circle runs
      * backward, and farther outside the circle steering back to it is a detour. The aircraft then steers on the next leg
      * (pathForDtk) until the turn ends. An abeam turn steers on the next leg from its start (TurnStackEntry.abeamTurn)
@@ -644,7 +651,43 @@ export class NavCalculator implements CalcTickable {
         if (Math.abs(turn.path.distance(this.sensors.in.gps.coords)) > FlightPathUtils.getTurnRadiusFromCircle(turn.path)) {
             turn.steerOnPathForDtk = true;
         }
-        return turn.steerOnPathForDtk ? turn.pathForDtk : turn.path;
+        return turn.steerOnPathForDtk ? turn.pathForDtk : turnStack[turnStack.length - 1].path;
+    }
+
+    /**
+     * #702: the turn whose bank roll steering adds. While a turn is flown it is that one, also when the next waypoint's is near. None where the
+     * next leg is steered on (steeringPath): the bank of the circle would push the aircraft off that leg. Taken after steeringPath
+     * @param ahead the anticipated turn at the active waypoint, null when it has none
+     */
+    private steeringTurn(ahead: SteeringTurn | null): SteeringTurn | null {
+        const turnStack = this.navState.activeWaypoint.turnStack;
+        if (turnStack.length === 0) {
+            return ahead;
+        }
+        const {path, switchPoint, turnBisector, steerOnPathForDtk} = turnStack[0];
+        if (steerOnPathForDtk || turnBisector === undefined) {
+            return null;
+        }
+        const turnAngle = Math.abs(NavMath.diffAngle(turnBisector.inboundDtk, turnBisector.nextDtk));
+        if (turnAngle < MIN_TURN_ANGLE) {
+            return null;
+        }
+        const pos = this.sensors.in.gps.coords;
+        const radius = UnitType.GA_RADIAN.convertTo(FlightPathUtils.getTurnRadiusFromCircle(path), UnitType.NMILE);
+        let toStart: NauticalMiles;
+        let toEnd = Infinity;
+        if (turnStack.length > 1) {
+            //The roll-in, which is ours
+            const rollIn = turnStack[turnStack.length - 1];
+            toStart = alongTrackDistance(rollIn.path, rollIn.switchPoint, pos);
+        } else {
+            const left = alongTurnToEnd(path, turnAngle, switchPoint, pos);
+            toStart = left - UnitType.DEGREE.convertTo(turnAngle, UnitType.RADIAN) * radius;
+            if (toStart <= 0) {
+                toEnd = left;
+            }
+        }
+        return {radius, direction: FlightPathUtils.getTurnDirectionFromCircle(path), toStart, toEnd};
     }
 
     /**
@@ -748,17 +791,16 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * #643: remembers the position of this calculation. Whether it is another one than in the calculation before: the receiver holds it while the
-     * sim is paused, but keeps the ground speed and the track, and the needle must not creep then (the design's call). The first calculation of a
-     * pause still sees the movement up to it
+     * #643: remembers the position of this calculation, and whether it is the one of the calculation before: the receiver holds it while the
+     * sim is paused, but keeps the ground speed and the track, and neither the needle nor the roll command (#702) must go on then (the design's
+     * call). The first calculation of a pause still sees the movement up to it
      */
-    private updatePosition(): boolean {
+    private updatePosition(): void {
         const nav = this.navState;
         const pos = this.sensors.in.gps.coords;
-        const hasMoved = pos.lat !== nav.calculatedLat || pos.lon !== nav.calculatedLon;
+        nav.isPositionHeld = pos.lat === nav.calculatedLat && pos.lon === nav.calculatedLon;
         nav.calculatedLat = pos.lat;
         nav.calculatedLon = pos.lon;
-        return hasMoved;
     }
 
     /**

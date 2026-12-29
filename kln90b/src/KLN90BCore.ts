@@ -144,6 +144,7 @@ import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {FastNavigation} from "@klncore/services/FastNavigation";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
+import {RollCommandLimiter, RollCommandTick} from "./services/RollCommandLimiter";
 import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
 import {KlnEfbLoader} from "@klncore/services/KlnEfbLoader";
 import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
@@ -569,6 +570,8 @@ export class KLN90BCore {
         //#589: STA 5's RAIM prediction, one prediction per calculation tick, ticked right after the receiver
         const raimSeries = new RaimPredictionSeries(sensors.in.gps.raimPrediction);
 
+        const rollCommandLimiter = new RollCommandLimiter(memory.navPage);
+
         this.tickManager.addCalculations(
             [
                 sensors,
@@ -597,9 +600,10 @@ export class KLN90BCore {
                 integrity.aprModeInhibited,
                 integrity.pressGpsApr,
                 this.messageHandler,
-                new RollSteeringController(sensors, memory, this.planeSettings),
+                new RollSteeringController(sensors, memory, rollCommandLimiter),
             ], [
                 new FastNavigation(memory.navPage, sensors.out),
+                new RollCommandTick(memory.navPage, rollCommandLimiter, sensors.out),
             ], [
                 new SignalOutputFillterTick(sensors.out),
             ]);
