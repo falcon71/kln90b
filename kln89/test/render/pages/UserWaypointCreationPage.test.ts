@@ -441,6 +441,19 @@ describe('the creation of a user waypoint from an untyped ident field', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //The KLN 89 trainer, 2026-12-29, against the test above. Both forms
+    it.fails.each([['L/L', 0], ['R/D', 1]])('CLR on the %s form without an open entry ends the creation (#693)', async (_, clicks) => {
+        const {unit} = await fieldUnit(SET1);
+        await enterZqe(unit, SET1);
+        unit.panel.outer(clicks);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' ZQE            ');
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+    });
+
     it('the pulled inner knob with the cursor on an ident cell scans within the prefix; a stored waypoint goes to its approval', async () => {
         const {unit, props} = await fieldUnit(SET1);
         const count = userWaypointCount(props);
