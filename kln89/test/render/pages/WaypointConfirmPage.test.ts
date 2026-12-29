@@ -439,6 +439,16 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //The KLN 89 trainer, 2026-12-29: APT 7 and APT 8 follow APT 6 in the approval too
+    it.fails('goes on from APT 6 to APT 7 (#691)', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        await turnTo(unit, 6);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT 7 ');
+    });
+
     it('takes every click of a fast turn, also between two display ticks', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ZBAA');

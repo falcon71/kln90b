@@ -3396,4 +3396,4 @@ buffer).
 - **CRSR on the second sub-page of APT 4 stays on it:** the same runways with the cursor on the ident; after a second CRSR the inner knob goes on to APT 5.
 - CLR there returns to the Direct To page with an empty field, ENT flies the Direct To, both as from APT 1.
 - Not read: the outer knob from a later sub-page; an airport with SIDs and STARs; the keys on the lists of APT 7 and APT 8 in the approval.
-- Outcome: #638 confirmed.
+- Outcome: #638 confirmed. #691 filed for APT 7 and APT 8.
