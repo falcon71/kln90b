@@ -1,4 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
+import {Facility, FixTypeFlags} from '@microsoft/msfs-sdk';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {pointFrom} from '@klncore/testing/flight/geo';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {bootUnit, HeadlessUnit, moveAircraft, settle, untilCalcTick} from '../../harness/boot';
 import {approachWorld} from '../../harness/fixtures';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
@@ -12,10 +17,10 @@ import {NavMode} from '../../../src/data/VolatileMemory';
 // The step-down fix lets "no re-activation past the FAF" bite.
 
 /** Boots `nm` NM north of KPRC and loads the approach from APT 8 */
-async function approachLoaded(nm: number) {
+async function approachLoaded(nm: number, extra: Facility[] = []) {
     const w = approachWorld();
     const unit = await bootUnit({
-        facilities: w.facilities, position: w.north(nm),
+        facilities: [...w.facilities, ...extra], position: w.north(nm),
         panelXml: panelXml(APR_ARM_SWITCH),
         storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false},
     });
@@ -425,12 +430,14 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
         await flyTo(w, unit, 5 + 1.5);
         expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
         expect(nav(unit).xtkScale).toBeLessThan(1);
+        expect(nav(unit).approachActiveLeg).not.toBeNull();
 
         await unit.panel.powerCycle({offSeconds: 10});
 
         expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
         expect(nav(unit).xtkScale).toBe(5);
         expect(nav(unit).cdiScale.settled).toBe(true);
+        expect(nav(unit).approachActiveLeg).toBeNull(); // #670
     });
 
     // 6-1: 1.5 NM before the FAF, heading toward it, the press cancels ACTV to ARM at +-1. What follows, the return to
@@ -623,5 +630,183 @@ describe('ACTV before the FAF after a cancel (characterization)', () => {
         expect(activeIdent(unit)).toBe('FAFAA');
         await expectBackToTheLaw(unit);
         expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
+    });
+});
+
+describe('another approach loaded over the active one (#670)', () => {
+    /** KSUN `nm` NM east of KPRC with an approach from the north like KPRC's: the FAF 5 NM north of the MAP at the airport */
+    function otherAirport(nm: number): Facility[] {
+        const base = airport('KSUN', 47.0, 8.0);
+        const at = pointFrom(base, 90, nm);
+        const fix = (ident: string, north: number) => {
+            const pos = pointFrom(at, 0, north);
+            return intersection(ident, pos.lat, pos.lon);
+        };
+        const [iaf, faf, map] = [fix('SUNIA', 10), fix('SUNFA', 5), fix('SUNMA', 0)];
+        const koth = withProcedures(airport('KSUN', at.lat, at.lon), {
+            approaches: [approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '18',
+                transitions: [{name: 'SUNIA', legs: [Leg.IF(iaf, FixTypeFlags.IAF)]}],
+                final: [Leg.TF(faf, FixTypeFlags.FAF), Leg.TF(map, FixTypeFlags.MAP)],
+            })],
+        });
+        return [koth, iaf, faf, map];
+    }
+
+    /** Approach active on KPRC's approach 1.5 NM before the FAF by a Direct To it (6-10), with KSUN `nm` NM east of it */
+    async function directToFafBesideKsun(nm: number) {
+        const {w, unit} = await approachLoaded(7.5, otherAirport(nm));
+        expect(await scaleAfter(unit, 31)).toBe(1);
+        await flyTo(w, unit, 5 + 1.5);
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'FAFAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(nav(unit).activeWaypoint.isDctNavigation()).toBe(true);
+        expect(nav(unit).activeWaypoint.getActiveFplIdx()).toBeGreaterThanOrEqual(0);
+        expect(nav(unit).navmode).toBe(NavMode.APR_LEG); // The control: a Direct To the FAF of the approach in FPL 0 goes active
+        return {w, unit};
+    }
+
+    // The Direct To stays on FAFAA, which is no longer in FPL 0, and no FAF of the new approach is active (6-10). With the airport behind the
+    // approach deleted, its MAP is the last leg, and the unit was back in ACTV for the new approach
+    it.each([['with its airport behind it', false], ['with the MAP as the last leg', true]])(
+        'stays in ARM with a Direct To on the FAF of the replaced approach, %s', async (_name, deleteAirport) => {
+            const {unit} = await directToFafBesideKsun(20);
+
+            await replaceByKsun(unit);
+            if (deleteAirport) {
+                const fpl0 = unit.props.memory.fplPage.flightplans[0];
+                fpl0.deleteLeg(fpl0.getLegs().length - 1);
+            }
+
+            expect(activeIdent(unit)).toBe('FAFAA');
+            expect(nav(unit).activeWaypoint.getActiveFplIdx()).toBe(-1);
+            for (let i = 0; i < 10; i++) {
+                await vi.advanceTimersByTimeAsync(1000);
+                expect(nav(unit).navmode, `calculation ${i + 1}`).toBe(NavMode.ARM_LEG);
+            }
+        });
+
+    // B-1: the reminder asks for the FAF, which the Direct To still points at after the load
+    it('does not show ARM GPS APPROACH for the FAF of the replaced approach', async () => {
+        const {unit} = await directToFafBesideKsun(60);
+
+        await replaceByKsun(unit);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect([activeIdent(unit), nav(unit).navmode, nav(unit).activeWaypoint.getActiveFplIdx()]).toEqual(['FAFAA', NavMode.ENR_LEG, -1]);
+        expect(nav(unit).distToActive).toBeLessThanOrEqual(3); // The precondition: near enough for the reminder
+        expect(messageLines(unit)).not.toContainEqual(['ARM GPS APPROACH']);
+    });
+
+    it('shows ARM GPS APPROACH with the Direct To on the FAF that is in FPL 0', async () => {
+        const {unit} = await directToFafBesideKsun(60);
+
+        unit.send('KLN90B_ApprArm_Push'); // To ARM
+        unit.send('KLN90B_ApprArm_Push'); // Disarmed
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect([nav(unit).navmode, nav(unit).activeWaypoint.isDctNavigation()]).toEqual([NavMode.ENR_LEG, true]);
+        expect(messageLines(unit)).toContainEqual(['ARM GPS APPROACH']);
+    });
+
+    /** Approach active on KPRC's approach at +-0.3, 1 NM past the FAF, with KSUN `nm` NM east of it */
+    async function activeBesideKsun(nm: number) {
+        const {w, unit} = await approachLoaded(7.5, otherAirport(nm));
+        expect(await scaleAfter(unit, 31)).toBe(1);
+        await flyTo(w, unit, 5 + 1.95);
+        await flyTo(w, unit, 4);
+        expect(await scaleAfter(unit, 5)).toBe(0.3);
+        expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
+        return {w, unit};
+    }
+
+    /** Loads KSUN's approach from APT 8 over KPRC's, up to the calculation that leaves approach active */
+    async function replaceByKsun(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.loadProcedure('APT 8', {ident: 'KSUN'}); // The unit asks before it replaces the approach (#274)
+        await unit.panel.cursor('R');
+        expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
+        unit.send('KLN90B_ENT_Push'); // APPROVE?
+        await untilMode(unit, NavMode.ENR_LEG);
+        expect(fplIdents(unit)).toEqual(['ENRAA', 'KPRC', 'SUNIA', 'SUNFA', 'SUNMA', 'KSUN']);
+    }
+
+    // The design of 2026-12-29, section 6 (the KLN 89 trainer, 2026-12-29): en route for one calculation, the scale on its way to 5, then
+    // armed again and on its way to 1
+    it('goes to ENR for one calculation and then to ARM, the scale to 1, within 30 NM of the new airport', async () => {
+        const {unit} = await activeBesideKsun(20);
+
+        await replaceByKsun(unit);
+
+        expect(nav(unit).xtkScale).toBe(0.3); // No jump
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
+        const armedAt = 0.3 + (5 - 0.3) / 30; // One second of the ramp to 5
+        await expectRamp(unit, armedAt, (armedAt + 1) / 2, 1);
+        expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
+    });
+
+    it('stays in ENR and ramps to +-5 when the new airport is 60 NM away', async () => {
+        const {unit} = await activeBesideKsun(60);
+
+        await replaceByKsun(unit);
+
+        await expectRamp(unit, 0.3, 2.65, 5);
+        expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
+    });
+
+    // The approach is the same one: it only moves down in the plan
+    it('stays active when an en route waypoint is inserted in front of the approach', async () => {
+        const {w, unit} = await activeBesideKsun(20);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        const pos = w.north(30);
+
+        fpl0.insertLeg(1, {wpt: intersection('ENRBB', pos.lat, pos.lon), type: KLNLegType.USER});
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(fplIdents(unit).slice(0, 3)).toEqual(['ENRAA', 'ENRBB', 'IAFAA']);
+        expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
+        expect(nav(unit).xtkScale).toBe(0.3);
+    });
+
+    // The first waypoint may go to make room (4-4, C-1), and the approach is still the same one
+    it('stays active when the first waypoint of the approach goes to make room for an entry in a full FPL 0', async () => {
+        const {w, unit} = await activeBesideKsun(20);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        await unit.panel.selectPage('L', 'NAV 1'); // FPL 0 on the screen would not show the edits made behind it
+        // The approach's 5 waypoints, KPRC, 28 more en route ones and 11 of a STAR: 45 in all, 29 of them en route
+        fpl0.deleteLeg(0);
+        const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: w.kprc};
+        const fix = (ident: string, i: number) => {
+            const pos = pointFrom(w.kprc, 180, 20 + i);
+            return intersection(ident + String(i).padStart(2, '0'), pos.lat, pos.lon);
+        };
+        fpl0.startBatchInsert();
+        for (let i = 0; i < 28; i++) {
+            fpl0.insertLeg(6 + i, {wpt: fix('ENR', i), type: KLNLegType.USER});
+        }
+        for (let i = 0; i < 11; i++) {
+            fpl0.insertLeg(34 + i, {wpt: fix('STA', i), ...star});
+        }
+        fpl0.finishBatchInsert();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect([nav(unit).navmode, activeIdent(unit), fpl0.getLegs().length]).toEqual([NavMode.APR_LEG, 'SDFAA', 45]);
+
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'ENR00');
+        await unit.panel.inner('L', 1);
+        expect(unit.panel.focused('L').text).toBe('CONTINUE?');
+        await unit.panel.ent();
+        expect(fplIdents(unit).slice(0, 5)).toEqual(['IFAAA', 'FAFAA', 'SDFAA', 'MAPAA', 'KPRC']); // IAFAA is gone
+        for (let i = 0; i < 12; i++) {
+            await vi.advanceTimersByTimeAsync(250);
+            expect(nav(unit).navmode, `display tick ${i + 1}`).toBe(NavMode.APR_LEG);
+        }
+
+        expect(nav(unit).xtkScale).toBe(0.3);
+        expect(unit.errors).toEqual([]);
     });
 });

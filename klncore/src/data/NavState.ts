@@ -77,6 +77,7 @@ export class NavState {
     /** The CDI scale and its rules. ModeController sets the step of the mode and runs the law of approach active */
     public readonly cdiScale: CdiScale = new CdiScale();
     public approachDisarmedLeg: KLNFlightplanLeg | null = null; //KLN 90B 6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
+    public approachActiveLeg: KLNFlightplanLeg | null = null; //The leg of the MAP of the approach for which approach active began (#670)
     /**
      * #453, KLN 90B 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
      * active, within 2 NM). It drives RAIM NOT AVAILABLE APR MODE INHIBITED
@@ -147,6 +148,7 @@ export class NavState {
         this.navmode = NavMode.ENR_LEG;
         this.cdiScale.resetForPowerOn(); //A power-up starts at 5 NM, a NAV flag keeps the scale (#159)
         this.approachDisarmedLeg = null; //The legs of a short power-off stay in FPL 0, the disarm does not (#139)
+        this.approachActiveLeg = null; //Approach active ends with the power-off (#670)
         //#453: the integrity state of the approach belongs to the mode, which starts again in ENR-LEG
         this.aprIntegrityInhibit = false;
         this.aprIntegrityCheckTime = 0;

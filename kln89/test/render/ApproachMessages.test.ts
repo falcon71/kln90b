@@ -8,7 +8,7 @@ import {setFlightplan} from '../harness/flightplan';
 import {destination, Position} from '../harness/geo';
 import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {temporary} from '../harness/navigation';
-import {approachWorld, setApproach} from '../harness/approaches';
+import {approachWorld, setApproach, loadApproachByPanel} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
 import {Alt1Page, Alt2Page} from '../../src/pages/AltPage';
 import {MessagePage} from '../../src/pages/MessagePage';
@@ -105,6 +105,24 @@ describe('Arm GPS Approach (KLN 89 B-1; the trainer program\'s text)', () => {
         await moveFromUg(unit, 180, 3.5);
         expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
         expect(listed(props)).toEqual([SET_BARO]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // #670: the Direct To stays on UG, the FAF of an approach that FPL 0 no longer holds
+    it('leaves when another approach is loaded and the Direct To stays on the removed FAF', async () => {
+        const {unit, props, at} = await approachUnit(180, 2.5);
+        await activate(unit, props, at, FAF_IDX);
+        unit.panel.apprArm();
+        await unit.ticks(SECOND);
+        expect(listed(props)).toContain(ARM_GPS_APPROACH); // The precondition: with UG the FAF of the approach in FPL 0
+
+        await loadApproachByPanel(unit, approachWorld().kauw, 2); // More than 30 NM away, so nothing arms
+        await unit.ticks(2 * SECOND);
+
+        const nav = props.memory.nav;
+        expect([nav.navmode, nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident, nav.activeWaypoint.getActiveFplIdx()]).toEqual([NavMode.ENR_LEG, 'UG', -1]);
+        expect(nav.distToActive).toBeLessThanOrEqual(3); // The precondition: near enough for the reminder
+        expect(listed(props)).not.toContain(ARM_GPS_APPROACH);
         expect(unit.errors).toEqual([]);
     });
 });

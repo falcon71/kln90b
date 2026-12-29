@@ -186,6 +186,8 @@ Each unit keeps its own turning direction: clockwise is tighter on the KLN 89 an
   same result where the case comes up there. The rule stays as the safety net it is.
 - **#670:** the approach active mode remembers the first leg of the approach it became active for, as the disarm does. When FPL 0 holds another one, the unit goes to en route. The next calculation arms it again within 30 NM
   of the new airport; beyond, it stays en route. So the scale starts toward 5 for a second and then goes to 1 (flown).
+  Changed on 2026-12-30, after the final review: the mode remembers the leg of the approach's MAP, not the first leg, and ends when FPL 0 no longer holds it. A full FPL 0 may give up the first leg
+  to make room while a later one is active, and the approach is still the same one then.
 - Unchanged: a GPS APR press or a Direct To the FAF before the FAF gives approach arm for one calculation, and active again (#162, #163). The scale then starts toward 1 and the law takes over.
 - Approach arm when the approach is replaced stays as it is.
 

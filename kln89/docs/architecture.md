@@ -883,7 +883,13 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   keeps the approach disarmed until the next press (#139), in ACTV it returns to ARM; in OBS mode the
   same between en route and ARM. In ACTV before the FAF the next calculation activates again, the open #162 (ruling R7
   of session 19a). Every Direct To flown on the Direct To page calls `deactivateApproach()`, APR ACTV back to ARM (5-4
-  step 5; UI 9); OBS in ACTV goes to ARM too, and the approach's deletion to en route. **The scale** is the core's
+  step 5; UI 9); OBS in ACTV goes to ARM too, and the approach's deletion to en route. So does another approach loaded in
+  ACTV: `nav.approachActiveLeg` holds the leg of the MAP of the approach for which ACTV began, and ACTV ends when FPL 0 no
+  longer holds that leg (#670). A full FPL 0 that gives up the first approach waypoint to make room keeps it, so ACTV
+  stays. The next calculation arms another approach within 30 NM of the new airport (the trainer, 2026-12-29, which flew the load of another approach). The same approach
+  loaded again counts as another one, which is our inference, not flown; past the FAF such a load leaves the unit in ARM.
+  A Direct To that stays on the FAF of the removed approach neither activates again nor lists `Arm GPS Approach`:
+  `getActiveFafLeg` returns only a FAF that is a leg of FPL 0. **The scale** is the core's
   `CdiScale` (`nav.cdiScale`; `nav.xtkScale` reads the scale in use) with the trainer's rules (2026-12-29): at every one of
   these changes it ramps to the new mode's 5.0 or 1.0 in 30 s from where it is, also when no MAP lies ahead in ACTV
   (#671). A new step the pilot chose already stays, and so does a tighter one than both, as 0.3 at a disarm. In ACTV the

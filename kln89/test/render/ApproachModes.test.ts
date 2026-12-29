@@ -2,21 +2,22 @@ import {describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {NavMode} from '@klncore/data/NavState';
 import {NavEvents} from '@klncore/data/navdata/NavEvents';
-import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
+import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../harness/boot';
-import {mainPage, poweredUnit, START_UP_MS, startedUnit, scratchpad} from '../harness/pages';
+import {mainPage, poweredUnit, press, START_UP_MS, startedUnit, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
-import {setFlightplan} from '../harness/flightplan';
+import {flightplanCursor, insertLegs, setFlightplan, showFpl0} from '../harness/flightplan';
 import {destination, fromTo, Position} from '../harness/geo';
 import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {temporary} from '../harness/navigation';
-import {approachWorld, setApproach} from '../harness/approaches';
+import {approachWorld, loadApproachByPanel, setApproach} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
 import {MessagePage} from '../../src/pages/MessagePage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {DataBasePage} from '../../src/pages/startup/DataBasePage';
 import {DirectToPage} from '../../src/pages/DirectToPage';
+import {FplMakeRoomPage} from '../../src/pages/FplMakeRoomPage';
 import {NearestMenuPage} from '../../src/pages/NearestMenuPage';
 import {Set1Page} from '../../src/pages/Set1Page';
 import {pageRows, showPage} from '../harness/waypointPages';
@@ -28,6 +29,9 @@ const FAF_IDX = 2;
 
 /** One calculation tick in display ticks: 1 s */
 const SECOND = CALC_TICK;
+
+/** Turns the outer knob to a numbered row of FPL 0 */
+const {walkTo} = flightplanCursor(() => null);
 
 /** The last value the unit wrote to a SimVar, undefined if it never wrote it; a bool as 1 or 0 */
 function written(name: string): number | string | undefined {
@@ -269,6 +273,165 @@ describe('the MAP is no longer ahead in ACTV (#671)', () => {
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
         await expectRamp(unit, props, 0.3, 0.65, 1);
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('another approach loaded over the active one (#670)', () => {
+    /**
+     * Approach active on KUGN's NDB 23, entered by the unit itself 1.5 NM before the FAF UG on the final course: the scale at the
+     * 0.825 of its law
+     * @param direct true with a Direct To UG, false with the plan's leg to the IAF copy of UG
+     */
+    async function activeBeforeUg(direct = false) {
+        const world = approachWorld();
+        const course = fromTo(world.ug, world.rw23).bearing;
+        const before = (nm: number) => destination(world.ug, course + 180, nm);
+        const {unit, props, at} = await approachUnit(20);
+        const nav = props.memory.nav;
+        moveAircraft(before(2.5).lat, before(2.5).lon);
+        await unit.ticks(SECOND);
+        if (direct) {
+            await fafActive(unit, props, before(2.5));
+        } else {
+            nav.activeWaypoint.activateFpl0();
+        }
+        await unit.ticks(31 * SECOND);
+        expect([nav.activeWaypoint.getActiveFafLeg()?.wpt.icaoStruct.ident, nav.activeWaypoint.isDctNavigation()]).toEqual(['UG', direct]);
+        expect([nav.navmode, nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 100);
+        moveAircraft(before(1.5).lat, before(1.5).lon);
+        await unit.ticks(7 * SECOND);
+        expect(nav.navmode).toBe(NavMode.APR_LEG);
+        expect(nav.xtkScale).toBeCloseTo(0.825, 2);
+        return {unit, props, world};
+    }
+
+    /** Loads over the active approach by the panel, up to the calculation that leaves approach active */
+    async function replace(unit: HeadlessUnit, props: PageProps, airport: ReturnType<typeof approachWorld>['kenw'], approachNumber: number): Promise<void> {
+        props.memory.nav.integrityFlag = true; // The flag of approach active goes with the mode
+        await loadApproachByPanel(unit, airport, approachNumber);
+        for (let i = 0; i < SECOND && props.memory.nav.navmode === NavMode.APR_LEG; i++) {
+            await unit.ticks();
+        }
+        expect([props.memory.nav.navmode, props.memory.nav.integrityFlag]).toEqual([NavMode.ENR_LEG, false]);
+    }
+
+    // The design of 2026-12-29, section 6 (the KLN 89 trainer, 2026-12-29): en route for one calculation, the scale on its way to 5, then
+    // armed again and on its way to 1
+    it('goes to en route for one calculation and then to ARM, the scale to 1.0, within 30 NM of the new airport', async () => {
+        const {unit, props, world} = await activeBeforeUg();
+        const nav = props.memory.nav;
+        const scale = nav.xtkScale;
+
+        await replace(unit, props, world.kenw, 1);
+
+        expect(nav.xtkScale).toBeCloseTo(scale, 3); // No jump
+        await unit.ticks(SECOND);
+        expect(nav.navmode).toBe(NavMode.ARM_LEG);
+        const armedAt = scale + (5 - scale) / 30; // One second of the ramp to 5
+        await expectRamp(unit, props, armedAt, (armedAt + 1) / 2, 1);
+        expect(nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('stays en route and ramps to 5.0 when the new airport is beyond 30 NM', async () => {
+        const {unit, props, world} = await activeBeforeUg();
+        const nav = props.memory.nav;
+        const scale = nav.xtkScale;
+
+        await replace(unit, props, world.kauw, 2); // KAUW, more than 100 NM away; a circling approach, without an IAF list
+
+        await expectRamp(unit, props, scale, (scale + 5) / 2, 5);
+        expect(nav.navmode).toBe(NavMode.ENR_LEG);
+        expect(nav.approachActiveLeg).toBeNull(); // No old leg object is kept once the mode is left
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The Direct To stays on UG, which is no longer in FPL 0, and no FAF of the new approach is active (5-4). Before, the unit was back in
+    // ACTV for the new approach two calculations after the load
+    it('stays in ARM with a Direct To on the FAF of the replaced approach', async () => {
+        const {unit, props, world} = await activeBeforeUg(true);
+        const nav = props.memory.nav;
+
+        await replace(unit, props, world.kenw, 1);
+
+        expect([nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident, nav.activeWaypoint.getActiveFplIdx()]).toEqual(['UG', -1]);
+        for (let i = 0; i < 10; i++) {
+            await unit.ticks(SECOND);
+            expect(nav.navmode, `calculation ${i + 1}`).toBe(NavMode.ARM_LEG);
+            expect(nav.aprIntegrityInhibit, `calculation ${i + 1}`).toBe(false); // The gate stopped checking, so no inhibit is left
+            nav.aprIntegrityInhibit = true;
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The legs of a load are new objects, so the same approach loaded again is another one
+    it('counts the same approach loaded again as another one', async () => {
+        const {unit, props, world} = await activeBeforeUg();
+
+        await replace(unit, props, world.kugn, 1);
+
+        await unit.ticks(SECOND);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes active with a Direct To on the FAF that is in FPL 0', async () => {
+        const {unit, props} = await activeBeforeUg(true);
+
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBeGreaterThanOrEqual(0);
+        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The approach is the same one: it only moves down in the plan
+    it('stays active when an en route waypoint is inserted in front of the approach', async () => {
+        const {unit, props, world} = await activeBeforeUg();
+        const nav = props.memory.nav;
+        const scale = nav.xtkScale;
+
+        props.memory.flightplans[0].insertLeg(0, {wpt: world.c29, type: KLNLegType.USER});
+        await unit.ticks(3 * SECOND);
+
+        expect(props.memory.flightplans[0].getLegs()[0].wpt.icaoStruct.ident).toBe('C29');
+        expect(nav.navmode).toBe(NavMode.APR_LEG);
+        expect(nav.xtkScale).toBeCloseTo(scale, 3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The fix flown over may go to make room (4-5, C-1), and the approach is still the same one
+    it('stays active when the first waypoint of the approach goes to make room for an entry in a full FPL 0', async () => {
+        const {unit, props, world} = await activeBeforeUg(true);
+        const nav = props.memory.nav;
+        const scale = nav.xtkScale;
+        const fpl = props.memory.flightplans[0];
+        const approach = fpl.getLegs().slice(1, 5);
+        // `[1 UGi 2 UGf 3 RW23m 4 UGh] 5:KUGN 6:C29 .. 22:KNOA [ARR1 23 to 34] 35:KMKE`: 35 waypoints, 19 of them en route
+        fpl.deleteLeg(0);
+        const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: world.kmke};
+        insertLegs(props, 5, [
+            ...Array.from({length: 17}, (_, i) => ({wpt: i % 2 === 0 ? world.c29 : world.knoa, type: KLNLegType.USER})),
+            ...Array.from({length: 12}, (_, i) => ({wpt: i % 2 === 0 ? world.mk : world.gm, ...star})),
+            {wpt: world.kmke, type: KLNLegType.USER},
+        ]);
+        await unit.ticks(SECOND);
+        expect([nav.navmode, nav.activeWaypoint.getActiveFplIdx(), fpl.getLegs().length]).toEqual([NavMode.APR_LEG, 1, 35]);
+
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '6');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'ent');
+        expect(fpl.getLegs().slice(0, 3)).toEqual(approach.slice(1)); // UGi is gone
+        for (let i = 0; i < 3 * SECOND; i++) {
+            await unit.ticks();
+            expect(nav.navmode, `display tick ${i + 1}`).toBe(NavMode.APR_LEG);
+        }
+
+        expect(nav.xtkScale).toBeCloseTo(scale, 3);
         expect(unit.errors).toEqual([]);
     });
 });

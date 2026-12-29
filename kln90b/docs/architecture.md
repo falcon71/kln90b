@@ -1245,10 +1245,16 @@ sim.
 - Auto-arm happens within 30 NM of the approach airport (the `parentFacility` of the first APP leg). A press while armed
   disarms: the first APP leg is kept in `navPage.approachDisarmedLeg`, and the auto-arm skips that approach until the next press,
   or until the legs are another object (the approach was removed, replaced or loaded again). A power-up clears it.
-- ARM becomes APR when the FAF is active (or the IAF copy of a fix that is IAF and FAF, `ActiveWaypoint.getActiveFafLeg()`),
-  within 2 NM, the MAP is ahead, the track is within 110 deg of FAF to MAP and the integrity gate below passes. APR
+- ARM becomes APR when the FAF is active (or the IAF copy of a fix that is IAF and FAF, `ActiveWaypoint.getActiveFafLeg()`)
+  and is a leg of FPL 0 (#670: a Direct To can stay on the FAF of a removed approach, which `getActiveFafLeg` does not
+  return, so ARM GPS APPROACH does not ask for it either; without an active leg in FPL 0 there is no MAP ahead), within 2 NM, the MAP is ahead, the track is within 110 deg of FAF to MAP and the integrity gate below passes. APR
   goes back to ARM at a GPS APR press, a Direct To and OBS, and when no MAP lies ahead (#671), to ENR when the approach is
   gone.
+- **APR belongs to one approach** (#670): `setMode` keeps the leg of the MAP in `navPage.approachActiveLeg` while the mode
+  lasts. When FPL 0 no longer holds it, the unit goes to ENR, and the next calculation arms it within 30 NM of the new
+  airport (the KLN 89 trainer, 2026-12-29, which flew the load of another approach). The same approach loaded again
+  counts as another one, since its legs are new objects: that is our inference, not flown. Past the FAF such a load
+  leaves the unit in ARM. A full FPL 0 that gives up the first approach waypoint to make room keeps the MAP, so APR stays.
 - **The ACTV integrity gate** (`ModeController.checkApproachIntegrity`, #453, 6-3, 6-20): ACTV also needs RAIM available
   now for the approach limit of 0.3 NM and predicted available at the FAF and at the MAP for their ETAs (`predictRaim`
   on `gps.raimPrediction`, with the altitude row when the unit has an altitude input, as the live solution and STA 5

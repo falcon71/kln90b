@@ -192,6 +192,19 @@ describe('ModeController sets the step of the CDI scale', () => {
         expect(nav.state.xtkScale).toBeCloseTo(3, 6);
     });
 
+    // #670: the MAP is the last leg here, which a lookup from the index -1 of a Direct To outside FPL 0 would still find
+    it('has no MAP ahead in approach active without an active leg in FPL 0', () => {
+        const nav = nearApproach(6);
+        const at = pointFrom(APT, 0, 10);
+        const outside = intersection('OUTSD', at.lat, at.lon);
+        nav.state.activeWaypoint.directTo(outside, outside);
+        nav.state.navmode = NavMode.APR_LEG;
+
+        ticks(nav, 1);
+
+        expect(nav.state.navmode).toBe(NavMode.ARM_LEG);
+    });
+
     it('5 NM during the self-test, also with a key of the aircraft', () => {
         const nav = nearApproach(20);
         nav.state.isSelfTestActive = true;

@@ -417,6 +417,19 @@ describe('ActiveWaypoint.getActiveFafLeg', () => {
         expect(aw.getActiveFafLeg()).toBeNull();
     });
 
+    // #670: the Direct To stays on the leg object, which FPL 0 no longer holds
+    it('returns null while a Direct To is on a FAF that was removed from FPL 0', () => {
+        const faf = app(B, KLNFixType.FAF);
+        const aw = activeAtB([user(A), faf, app(C, KLNFixType.MAP)]);
+        aw.directToFlightplanIndex(A, 1);
+        expect(aw.getActiveFafLeg()).toBe(faf); // Precondition: a Direct To the FAF of FPL 0 counts
+
+        aw.fpl0.removeProcedure(KLNLegType.APP);
+
+        expect([aw.getActiveLeg(), aw.getActiveFplIdx()]).toEqual([faf, -1]); // Precondition: the Direct To goes on
+        expect(aw.getActiveFafLeg()).toBeNull();
+    });
+
     it('returns null while a leg that is neither IAF nor FAF is active (characterization, #129)', () => {
         const aw = activeAtB([user(A), app(B, KLNFixType.MAP)]);
 

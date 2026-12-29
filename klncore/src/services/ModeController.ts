@@ -130,6 +130,8 @@ export class ModeController implements CalcTickable {
      */
     private setMode(mode: NavMode): void {
         this.navState.navmode = mode;
+        //#670: approach active belongs to the approach it began for, kept only as long as the mode lasts
+        this.navState.approachActiveLeg = mode === NavMode.APR_LEG ? this.getApproachMapIfAhead() : null;
         this.navState.cdiScale.setUnitStep(this.unitStep());
     }
 
@@ -509,6 +511,10 @@ export class ModeController implements CalcTickable {
             case NavMode.APR_LEG:
                 if (apt === null) {
                     this.setMode(NavMode.ENR_LEG);
+                } else if (this.isApproachReplaced()) {
+                    //Another approach in FPL 0: en route, from where the next calculation arms it within 30 NM of its airport (the
+                    //KLN 89 trainer, 2026-12-29, #670)
+                    this.setMode(NavMode.ENR_LEG);
                 } else if (this.getApproachMapIfAhead() === null) {
                     //This shouldn't really happen, but users are evil so better check... The scale ramps from 0.30 to 1 (#671). The KLN 89
                     //trainer has no such rule (2026-12-29): with a Direct To past the MAP that is canceled it comes to the same
@@ -699,6 +705,16 @@ export class ModeController implements CalcTickable {
 
 
     /**
+     * Whether FPL 0 no longer holds the approach that approach active began for, told by the leg of its MAP. A load makes new leg objects,
+     * also the load of the same approach, while an edit around the approach keeps them. Not the first leg: a full FPL 0 may give that up to
+     * make room once it is flown (roomSteps), and the MAP is still ahead then (#670)
+     */
+    private isApproachReplaced(): boolean {
+        const active = this.navState.approachActiveLeg;
+        return active !== null && !this.fpl0.getLegs().includes(active);
+    }
+
+    /**
      * If there is an approach in the Flightplan, then this will return the corresponding airport. Null otherwise
      */
     private getApproachApt(): AirportFacility | null {
@@ -710,10 +726,14 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * Returns the MAP, but only if it is still ahead of the plane
+     * Returns the MAP, but only if it is still ahead of the plane: none without an active waypoint in FPL 0
      * @private
      */
     private getApproachMapIfAhead(): KLNFlightplanLeg | null {
-        return this.fpl0.getLegs().slice(this.navState.activeWaypoint.getActiveFplIdx()).find(leg => leg.fixType === KLNFixType.MAP) ?? null;
+        const activeIdx = this.navState.activeWaypoint.getActiveFplIdx();
+        if (activeIdx === -1) {
+            return null;
+        }
+        return this.fpl0.getLegs().slice(activeIdx).find(leg => leg.fixType === KLNFixType.MAP) ?? null;
     }
 }
