@@ -2514,8 +2514,9 @@ to 14). One class per slot, each with the mode field's stop; the class comments 
   of SET 8 and `Mach`, and while a heading arrives `Headwind` or `Tailwind` (the groundspeed less the TAS, as CAL 7)
   and `Wind` with the true direction and the speed from the core's `Wind.ts` with the input's heading made true;
   without a heading rows 2 and 3 are blank, without a fix the wind is dashed. The second has `SAT` and `TAT` and
-  `Prs` and `Den`, the density altitude of the core's arithmetic, both rounded by CAL 5's `resultValue`. A value that
-  does not fit or is missing is dashed over its cells.
+  `Prs` and `Den`, the density altitude of the core's arithmetic, both to the nearest 100 ft (CAL 5's `resultValue`),
+  or in meters the unrounded feet converted to the nearest 10 m (the KLN 89 trainer, 2026-12-29). A value that does
+  not fit or is missing is dashed over its cells.
 
 ## UI 10. The waypoint pages and ident entry
 

@@ -235,6 +235,32 @@ describe('the second air data page', () => {
         expect(rows(unit)[2]).toBe('Prs       2650m ');
     });
 
+    // The KLN 89 trainer, 2026-12-29: in meters the unrounded feet converted to the nearest 10 m, not the hundreds of feet
+    it.each<[number, string, string]>([
+        [4940, '4900', '1510'], // 1505.7 m; 4900 ft would be 1490 m
+        [4960, '5000', '1510'], // 1511.8 m; 5000 ft would be 1520 m
+        [8749, '8700', '2670'], // 2666.7 m
+        [-40, '0', '-10'], // -12.2 m
+        [-10, '0', '0'], // -3.0 m
+    ])('rounds Prs of %i ft to the nearest 100 ft, or 10 m', async (pressure, feet, meters) => {
+        const {unit, props} = await airUnit('OTH 8', {...AIR, pressure});
+        expect(rows(unit)[2]).toBe(line('Prs', feet, 13, 'ft'));
+        props.userSettings.getSetting('altitudeUnit').set('m');
+        await unit.ticks();
+        expect(rows(unit)[2]).toBe(`Prs${meters.padStart(11, ' ')}m `);
+    });
+
+    it.each<[number, number, string, string]>([
+        [8700, 5, '9500', '2910'], // Den 9544 ft = 2909.1 m; 9500 ft would be 2900 m
+        [0, 10, '-600', '-180'], // Den -599 ft = -182.7 m
+    ])('rounds Den of %i ft and %i C to the nearest 100 ft, or 10 m', async (pressure, sat, feet, meters) => {
+        const {unit, props} = await airUnit('OTH 8', {...AIR, pressure, sat});
+        expect(rows(unit)[3]).toBe(line('Den', feet, 13, 'ft'));
+        props.userSettings.getSetting('altitudeUnit').set('m');
+        await unit.ticks();
+        expect(rows(unit)[3]).toBe(`Den${meters.padStart(11, ' ')}m `);
+    });
+
     it('dashes missing values and a value too wide (trainer dashes; a call for too wide)', async () => {
         const {unit, props} = await airUnit('OTH 8', AIR);
         props.airdata.sat = null;

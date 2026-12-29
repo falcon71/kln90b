@@ -90,7 +90,7 @@ function roundResult(feet: Feet): Feet {
 /**
  * A result's whole number: the feet rounded to 100 ft, or in meters of SET 8 those feet converted to the nearest 10 m
  * (design of session 15, section 13; the trainer, 2026-12-09, section 10, low: Prs in meters moved in steps of 100 ft).
- * CAL 4's Prs, CAL 5's Den and the air data page's Prs and Den (4-46)
+ * CAL 4's Prs and CAL 5's Den, and in feet the air data page's Prs and Den (4-46)
  */
 export function resultValue(feet: Feet, unitFormat: UnitFormat): number {
     const rounded = roundResult(feet);

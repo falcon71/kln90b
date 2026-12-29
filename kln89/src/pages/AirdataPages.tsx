@@ -172,7 +172,8 @@ export class Airdata1Page extends AirdataPage {
  * row 3  |Den      10500ft |   the same
  * ```
  *
- * Prs and Den are rounded to the nearest 100 ft, or to the nearest 10 m of SET 8 (4-46; CAL 5's rounding, resultValue).
+ * Prs and Den are rounded to the nearest 100 ft (4-46), or in meters of SET 8 the unrounded feet are converted to the
+ * nearest 10 m (the KLN 89 trainer, 2026-12-29), unlike the CAL pages' results (resultValue), which round the feet first.
  * Den is the density altitude of the pressure altitude and the SAT by the core's arithmetic that CAL 5 uses. A value that
  * does not fit its cells, or that is missing, is dashed over its cells. No field of its own.
  */
@@ -187,7 +188,9 @@ export class Airdata2Page extends AirdataPage {
         const unitFormat = props.unitFormat;
         const unit = unitFormat.altitudeUnit();
         const temperature = (value: number | null) => cells(whole(value === null ? null : Math.abs(value), 999) === null ? null : String(Math.round(value as number)), 11, 13);
-        const altitude = (feet: number | null) => cells(feet === null || !Number.isFinite(feet) ? null : String(resultValue(feet, unitFormat)), 9, 13);
+        //In feet resultValue's rounding; in meters not by way of the hundreds of feet
+        const value = (feet: number) => unit === 'm' ? Math.round(unitFormat.altitude(feet) / 10) * 10 : resultValue(feet, unitFormat);
+        const altitude = (feet: number | null) => cells(feet === null || !Number.isFinite(feet) ? null : String(value(feet)), 9, 13);
         const pressure = airdata.pressureAltitude;
         const density = pressure === null || airdata.sat === null ? null : pressureAlt2DensityAlt(pressure, airdata.sat);
         return [
