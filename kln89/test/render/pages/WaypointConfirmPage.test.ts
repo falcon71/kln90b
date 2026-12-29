@@ -186,6 +186,17 @@ describe('the approval of a waypoint', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //The KLN 89 trainer, 2026-12-29: however the approval ends. The tests around it pin the VOR 2 of today
+    it.fails('leaves the type on the page the approval was on, not on the one it was left on before (#692)', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'BAE');
+        unit.panel.outer(1);
+        await unit.ticks();
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('VOR 1 ');
+    });
+
     it('counts the outer knob counter-clockwise from the approval\'s type too', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'ADAME');
