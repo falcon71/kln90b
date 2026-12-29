@@ -3,6 +3,7 @@ import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
+import {EVT_ENT, EVT_MSG} from '../../../src/HEvents';
 import {MainPage} from '../../../src/pages/MainPage';
 import {DuplicateWaypointPage} from '../../../src/pages/left/DuplicateWaypointPage';
 import {AltPage} from '../../../src/pages/left/AltPage';
@@ -80,6 +81,19 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         const unit = await approval();
         await readMessages(unit);
         await expectNormalPage(unit);
+    });
+
+    it.fails('MSG ends the entry also while its ident is still looked up (#697)', async () => {
+        const unit = await boot();
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'KBBB');
+        unit.send(EVT_ENT);
+        unit.send(EVT_MSG);
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.msg();
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
     });
 
     it('MSG: the waypoint page stays on its sub-page, and the knob goes on from there', async () => {
