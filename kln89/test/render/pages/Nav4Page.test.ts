@@ -8,7 +8,7 @@ import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan, idents} from '../../harness/flightplan';
 import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at} from '../../harness/geo';
-import {CALC_TICK, moveAircraft} from '../../harness/nearest';
+import {CALC_TICK, moveAircraft, moveUntilCalcTick} from '../../harness/nearest';
 import {MAP_HOME, mapPixelPoint, mapWaypoints, testDatabase} from '../../harness/navdata';
 import {mapRows, part, VOR_BOX} from '../../harness/render/map';
 import {pageRows, showPage} from '../../harness/waypointPages';
@@ -667,6 +667,20 @@ describe('NAV 4: status row 3 (the KLN 89 trainer, 2026-12-08, section 5, F5, du
             await offCourse(unit, props, nm);
             expect(row3(unit)).toBe(`>${text}${XTK_RIGHT}`);
         }
+    });
+
+    // The trainer, 2026-12-29: this field changes once a second, as every other text, while NAV 1's bar and `Fly` move ten times a second (#643)
+    it('the cross-track of the calculation until the next one', async () => {
+        const {unit, props} = await nav4({row3: 2});
+        await offCourse(unit, props, 0.15);
+        await moveUntilCalcTick(unit, props, here(props), 360, 45);
+        await unit.ticks();
+        const carried = props.memory.nav.xtkCarried!;
+        expect(row3(unit)).toBe(`>0.15${XTK_LEFT}`);
+        await unit.ticks();
+
+        expect(row3(unit)).toBe(`>0.15${XTK_LEFT}`);
+        expect(props.memory.nav.xtkCarried! - carried).toBeGreaterThan(0.01); // Precondition: it would show in the hundredths
     });
 
     it('the cross-track in the unit of SET 8, as NAV 1\'s Fly (a call of the design, 8.6: the field shows no unit)', async () => {

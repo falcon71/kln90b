@@ -5,6 +5,7 @@ import {KLNMagvar, MagvarState} from '../../src/data/navdata/KLNMagvar';
 import {NavMode, NavState} from '../../src/data/NavState';
 import {Flightplan, FlightplanSizes} from '../../src/data/flightplan/Flightplan';
 import {ModeController} from '../../src/services/ModeController';
+import {FastNavigation} from '../../src/services/FastNavigation';
 import {CoreUserSettingsTypes} from '../../src/settings/CoreUserSettings';
 import {NavPlaneSettings} from '../../src/settings/NavPlaneSettings';
 import {GpsGeometry} from '../../src/gps/GpsSolution';
@@ -100,6 +101,10 @@ export class RecordingNavOutputs implements NavOutputs {
         this.record('setXTK', [xtk, scaling]);
     }
 
+    setCarriedXtk(xtk: NauticalMiles | null, scaling: NauticalMiles): void {
+        this.record('setCarriedXtk', [xtk, scaling]);
+    }
+
     setToFrom(toFrom: boolean | null, onArc: boolean): void {
         this.record('setToFrom', [toFrom, onArc]);
     }
@@ -184,8 +189,11 @@ export interface FakeNav {
     /** Moves the aircraft; nothing is calculated until tick() */
     move(lat: number, lon: number): void;
 
-    /** One calculation tick of the engine: the mode controller, then the calculation */
+    /** One calculation tick of the engine: the mode controller, then the calculation. No fast run and no ramp of the CDI scale comes with it */
     tick(): void;
+
+    /** One run of the fast task, 0.1 s: the carried cross track and a ramp of the CDI scale (#643) */
+    tickFast(): void;
 }
 
 /**
@@ -210,6 +218,7 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
     const magvarState: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
     const magvar = options.magvar !== undefined ? options.magvar(() => gps.coords, magvarState) : new KLNMagvar(() => gps.coords, magvarState);
     const modeController = new ModeController(bus, state, fpl0, planeSettings, sensors, magvar);
+    const fastNavigation = new FastNavigation(state, outputs);
     const calculator = new NavCalculator(sensors, state, magvar, settings, modeController, planeSettings);
 
     return {
@@ -226,6 +235,9 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
         tick(): void {
             modeController.tick();
             calculator.tick();
+        },
+        tickFast(): void {
+            fastNavigation.tick();
         },
     };
 }

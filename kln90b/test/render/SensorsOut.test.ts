@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {establishOnCourse} from '@klncore/testing/nav/onCourse';
-import {BootOptions, bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle, untilCalcTick} from '../harness/boot';
+import {BootOptions, bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, moveUntilCalcTick, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {approachWorld, legWorld, standardRoute, variationNear} from '../harness/fixtures';
 import {savedFlightplan} from '../harness/storage';
@@ -8,9 +8,10 @@ import {APR_ARM_SWITCH, HEADING_INPUT, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS, pan
 import {activeIdent, turnStackLength} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {NavMode} from '../../src/data/VolatileMemory';
-import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
+import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {blinkCycle} from '../harness/render/blink';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
+import {countAllocations, noAllocations} from '@klncore/testing/gps/allocation';
 import {GpsGeometry, Raim, raimStatus} from '@klncore/gps/GpsSolution';
 
 // Public contract: the LVar is documented in LVars.ts (ARINC label 261, bit 24, GPS integrity: 1 = fail, true when there is
@@ -986,7 +987,8 @@ describe('L:KLN90B_XTK, the ARINC 429 cross track (public contract) (#158)', () 
         await untilCalcTick(unit);
 
         expect(unit.props.memory.navPage.xtkToActive).toBeCloseTo(-1, 3); // Precondition: the unit has the new position
-        expect(unit.env.sim.get('L:KLN90B_XTK', 'nautical miles')).toBeCloseTo(-1, 3);
+        //Within the 0.3 s it may have been carried on since, at the 120 kt of the jump's track (#643, the design of 2026-12-29, 4.3)
+        expect(Math.abs(unit.env.sim.get('L:KLN90B_XTK', 'nautical miles') + 1)).toBeLessThan(0.011);
         expect(unit.env.sim.get('GPS WP CROSS TRK', 'nautical miles')).toBeLessThan(0.4);
 
         // Sibling: the smoothed output gets there too, 12 τ later
@@ -1003,6 +1005,261 @@ describe('L:KLN90B_XTK, the ARINC 429 cross track (public contract) (#158)', () 
 
         expect(unit.env.sim.get('L:KLN90B_XTK', 'nautical miles')).toBe(0);
     });
+});
+
+// #643: between the calculations the cross track is carried forward ten times a second and goes to L:KLN90B_XTK and, through the D-bar's filter, to
+// GPS WP CROSS TRK (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, sections 4 and 5.5). The steps of GPS WP CROSS TRK are
+// held by a flight (crossTrackCarry.test.ts). At 360 kt and 30 degrees off the leg the cross track changes by 0.05 NM a second
+describe('the outputs of the cross track between two calculations (public contract) (#643)', () => {
+    const {kaaa, abc, kbbb} = standardRoute();
+    const onLeg = pointBefore(kaaa, abc, 20);
+    const legCourse = courseDeg(onLeg, abc);
+    const XTK = 'L:KLN90B_XTK';
+
+    /** ABC active, `right` NM right of the leg to it, flying `off` degrees right of its course; a calculation has just run */
+    async function crossing(right: number, off: number, xml?: string): Promise<HeadlessUnit> {
+        const at = pointFrom(onLeg, legCourse + (right >= 0 ? 90 : -90), Math.abs(right));
+        const unit = await bootOnStandardRoute({position: at, magvar: 0, panelXml: xml, storage: {turnAnticipation: false}});
+        await moveUntilCalcTick(unit, at, {groundspeedKt: 360, trackTrue: (legCourse + off + 360) % 360});
+        return unit;
+    }
+
+    /** The values written to a SimVar since the mark, in the unit they were written in */
+    const since = (unit: HeadlessUnit, mark: number, name: string) =>
+        unit.env.sim.writes.slice(mark).filter(w => w.name === name.toUpperCase()).map(w => w.value as number);
+
+    it.each([[1, 30, 0.005], [-1, -30, -0.005]])('L:KLN90B_XTK moves on every 0.1 s, %d NM right of the leg, and keeps its sign', async (right, off, step) => {
+        const unit = await crossing(right, off);
+        const mark = unit.env.sim.writes.length;
+        const distances = unit.env.sim.writeCount('GPS WP DISTANCE');
+        await vi.advanceTimersByTimeAsync(700);
+
+        expect(unit.env.sim.writeCount('GPS WP DISTANCE')).toBe(distances); // Precondition: no calculation meanwhile
+        const values = since(unit, mark, XTK);
+        expect(values).toHaveLength(7);
+        expect(Math.abs(values[0] - right)).toBeLessThan(0.03);
+        for (let i = 1; i < values.length; i++) {
+            expect(values[i] - values[i - 1]).toBeCloseTo(step, 4);
+        }
+    });
+
+    it('GPS WP CROSS TRK follows it with the opposite sign', async () => {
+        const unit = await crossing(1, 30);
+        const mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(700);
+
+        const values = since(unit, mark, 'GPS WP CROSS TRK').map(meters => meters / 1852);
+        expect(values.length).toBeGreaterThan(8);
+        for (let i = 1; i < values.length; i++) {
+            expect(values[i]).toBeLessThan(values[i - 1]);
+        }
+        //The filter lags a steady change by its time constant, 0.24 s: 0.012 NM. Settled on the value of the calculation it would be 0.03 off
+        expect(Math.abs(values[values.length - 1] + unit.env.sim.get(XTK, 'nautical miles') - 0.012)).toBeLessThan(0.007);
+    });
+
+    it('setCarriedXtk allocates nothing on its way to the sim', async () => {
+        const unit = await crossing(1, 30);
+        const out = unit.props.sensors.out;
+        const written: string[] = [];
+        const original = SimVar.SetSimVarValue;
+        let counts: Record<string, number>;
+        try {
+            SimVar.SetSimVarValue = ((name: string) => {
+                written[written.length] = name;
+            }) as unknown as typeof SimVar.SetSimVarValue;
+            ({counts} = countAllocations(() => out.setCarriedXtk(0.5, 1)));
+        } finally {
+            SimVar.SetSimVarValue = original;
+        }
+
+        expect(written).toEqual([XTK, 'GPS CDI SCALING']); // Precondition: the whole path ran
+        expect(counts).toEqual(noAllocations());
+    });
+
+    // #407: the outputs of a calculation leave together, not with the next run of the fast task
+    it('the calculation itself sends both, too', async () => {
+        const unit = await crossing(1, 30);
+        vi.spyOn(unit.props.sensors.out, 'setCarriedXtk').mockImplementation(() => undefined);
+        const left = pointFrom(onLeg, legCourse - 90, 0.5);
+        unit.env.sim.set('PLANE LATITUDE', 'degrees', left.lat);
+        unit.env.sim.set('PLANE LONGITUDE', 'degrees', left.lon);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.env.sim.get(XTK, 'nautical miles')).toBeCloseTo(-0.5, 2);
+        expect(unit.env.sim.get('GPS WP CROSS TRK', 'nautical miles')).toBeCloseTo(0.5, 2);
+    });
+
+    // The position held and the ground speed kept is a paused sim
+    it('nothing moves in a paused sim', async () => {
+        const unit = await crossing(1, 30);
+        await vi.advanceTimersByTimeAsync(3000);
+        const mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(3000);
+
+        const values = since(unit, mark, XTK);
+        expect(values.length).toBeGreaterThan(20);
+        expect(new Set(values).size).toBe(1);
+        expect(values[0]).toBeCloseTo(1, 2);
+        const deviations = since(unit, mark, 'GPS WP CROSS TRK');
+        expect(Math.max(...deviations) - Math.min(...deviations)).toBeLessThan(0.1); // Meters: the filter's last settling
+    });
+
+    it('GPS CDI SCALING goes out with each calculation, and between them only when the scale has changed', async () => {
+        const unit = await crossing(1, 30);
+        let mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(since(unit, mark, 'GPS CDI SCALING')).toEqual([9260, 9260, 9260, 9260, 9260]);
+
+        // The mode controller would set the step of en route again
+        vi.spyOn(unit.props.modeController, 'tick').mockImplementation(() => undefined);
+        unit.props.memory.navPage.cdiScale.setUnitStep(1);
+        mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(5000);
+
+        const scales = since(unit, mark, 'GPS CDI SCALING');
+        const distinct = [...new Set(scales)];
+        expect(distinct.length).toBeGreaterThanOrEqual(49); // 4 NM in 300 steps
+        for (let i = 1; i < distinct.length; i++) {
+            expect((distinct[i - 1] - distinct[i]) / 1852).toBeCloseTo(4 / 300, 6);
+        }
+        // The flags and the constants belong to the calculation
+        expect(since(unit, mark, 'GPS IS ACTIVE WAY POINT')).toHaveLength(5);
+        expect(since(unit, mark, 'GPS IS ACTIVE FLIGHT PLAN')).toHaveLength(5);
+        expect(since(unit, mark, 'GPS VERTICAL ERROR')).toHaveLength(5);
+    });
+
+    // The null-state pass of a failed port changes no state (#458): the scale of 5 NM it stands for is not taken for the one last sent
+    it('a null state of another port does not send the scale again', async () => {
+        const unit = await crossing(1, 30);
+        unit.props.memory.navPage.cdiScale.click(true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.env.sim.get('GPS CDI SCALING', 'nautical miles')).toBeCloseTo(1, 6); // Precondition
+        await untilCalcTick(unit);
+        const mark = unit.env.sim.writes.length;
+        unit.props.failures.fail('arinc429Out');
+        await vi.advanceTimersByTimeAsync(600);
+
+        expect(since(unit, mark, 'GPS CDI SCALING')).toEqual([]);
+    });
+
+    it('a failed ARINC 429 port sends no carried value, and the analog deviation goes on', async () => {
+        const unit = await crossing(1, 30);
+        unit.props.failures.fail('arinc429Out');
+        const mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(600);
+
+        expect(since(unit, mark, XTK)).toEqual([]);
+        const values = since(unit, mark, 'GPS WP CROSS TRK');
+        expect(values[values.length - 1]).toBeLessThan(values[0] - 10); // Meters
+    });
+
+    it('with Output.WriteGPSSimVars off only the LVar goes out, also while the scale changes', async () => {
+        const unit = await crossing(1, 30, panelXml(NO_GPS_SIMVARS));
+        unit.props.memory.navPage.cdiScale.setUnitStep(1);
+        const mark = unit.env.sim.writes.length;
+        await vi.advanceTimersByTimeAsync(600);
+
+        expect(unit.props.memory.navPage.xtkScale).toBeLessThan(5); // Precondition
+        expect(since(unit, mark, XTK)).toHaveLength(6);
+        expect(unit.env.sim.writes.filter(w => w.name.startsWith('GPS '))).toEqual([]);
+    });
+
+    // #407: 1 NM right of the leg, the aircraft jumps past the abeam line of ABC, where the leg to KBBB begins. The two legs' cross tracks are
+    // more than 0.15 NM apart there, and a carried value is at most 0.06 NM old
+    it('at a sequencing the new waypoint and the cross track of its leg go out together', async () => {
+        const unit = await crossing(1, 30);
+        const arrival = finalCourseDeg(kaaa, abc);
+        const at = pointFrom(pointFrom(abc, arrival, 0.05), arrival + 90, 1);
+        const [oldLeg, newLeg] = [crossTrackNm(at, abc, arrival), crossTrackNm(at, abc, courseDeg(abc, kbbb))];
+        expect(Math.abs(oldLeg - newLeg)).toBeGreaterThan(0.15); // Precondition
+        await moveAircraft(unit, pointFrom(at, arrival + 180, 0.2), {groundspeedKt: 360, trackTrue: arrival});
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition
+        unit.env.sim.set('PLANE LATITUDE', 'degrees', at.lat);
+        unit.env.sim.set('PLANE LONGITUDE', 'degrees', at.lon);
+
+        const seen = new Set<unknown>();
+        for (let ms = 0; ms < 1500; ms += 10) {
+            await vi.advanceTimersByTimeAsync(10);
+            const ident = unit.env.sim.get('GPS WP NEXT ID', 'string');
+            const xtk = unit.env.sim.get(XTK, 'nautical miles');
+            seen.add(ident);
+            expect(Math.abs(xtk - (ident === 'ABC' ? oldLeg : newLeg)), `${ident} after ${ms} ms: ${xtk}`).toBeLessThan(0.07);
+        }
+        expect(seen).toEqual(new Set(['ABC', 'KBBB']));
+    });
+
+    // The Hot Swapping wiki page. Until the first calculation the D-bar's filter holds the value it had, as before #643
+    it('after a hot swap the first second carries nothing on', async () => {
+        const unit = await crossing(1, 30);
+        const sim = unit.env.sim;
+        await vi.advanceTimersByTimeAsync(300);
+        sim.set('L:KLN90B_Disabled', 'bool', true);
+        await vi.advanceTimersByTimeAsync(200);
+        const away = pointFrom(pointFrom(onLeg, legCourse, 4), legCourse - 90, 2);
+        sim.set('PLANE LATITUDE', 'degrees', away.lat);
+        sim.set('PLANE LONGITUDE', 'degrees', away.lon);
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        const mark = sim.writes.length;
+        const distances = sim.writeCount('GPS WP DISTANCE');
+        sim.set('L:KLN90B_Disabled', 'bool', false);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(sim.writeCount('GPS WP DISTANCE')).toBe(distances); // Precondition: no calculation yet
+        expect(since(unit, mark, XTK)).toEqual([]);
+        const deviations = since(unit, mark, 'GPS WP CROSS TRK');
+        expect(deviations.length).toBeGreaterThan(8);
+        expect(Math.max(...deviations) - Math.min(...deviations)).toBeLessThan(0.01); // Meters
+
+        await vi.advanceTimersByTimeAsync(300);
+        expect(sim.get(XTK, 'nautical miles')).toBeCloseTo(-2, 1);
+    });
+});
+
+// The design, 5.6: a NAV flag changes neither the scale nor its ramp (#159), and the first value after it is the new one
+describe('a fix lost during a ramp of the CDI scale (#643)', () => {
+    it('sends no cross track and the scale of the ramp, which is over when the fix is back', async () => {
+        const w = approachWorld();
+        const unit = await inMode(NavMode.ARM_LEG);
+        const sim = unit.env.sim;
+        const nav = unit.props.memory.navPage;
+        const gps = unit.props.sensors.in.gps;
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(nav.xtkScale).toBe(1); // Precondition
+        const beside = (nm: number) => pointFrom(w.north(20), 90, nm); // Left of the course south
+        await moveAircraft(unit, beside(1), {groundspeedKt: 120, trackTrue: 180});
+        expect(sim.get('L:KLN90B_XTK', 'nautical miles')).toBeCloseTo(-1, 2); // Precondition
+
+        unit.props.modeController.armApproachPressed(); // En route again: 1 to 5 NM in 30 s
+        await vi.advanceTimersByTimeAsync(10_000);
+        const valid = vi.spyOn(gps, 'isValid').mockReturnValue(false);
+        await untilCalcTick(unit);
+        const mark = sim.writes.length;
+        await vi.advanceTimersByTimeAsync(10_000);
+        const flagged = sim.writes.slice(mark);
+        expect(new Set(flagged.filter(w => w.name === 'L:KLN90B_XTK').map(w => w.value))).toEqual(new Set([0]));
+        expect(sim.get('GPS CDI SCALING', 'nautical miles')).toBeCloseTo(1 + 4 * 20 / 30, 0);
+        expect(new Set(flagged.filter(w => w.name === 'GPS CDI SCALING').map(w => w.value)).size).toBeGreaterThan(95);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(sim.get('GPS CDI SCALING', 'nautical miles')).toBeCloseTo(5, 6);
+        const back = beside(3);
+        sim.set('PLANE LATITUDE', 'degrees', back.lat);
+        sim.set('PLANE LONGITUDE', 'degrees', back.lon);
+        await vi.advanceTimersByTimeAsync(3000); // The receiver itself follows
+        valid.mockRestore();
+        const returned = sim.writes.length;
+        await untilCalcTick(unit);
+        await vi.advanceTimersByTimeAsync(700);
+
+        const values = sim.writes.slice(returned).filter(w => w.name === 'L:KLN90B_XTK').map(w => w.value as number);
+        const first = values.findIndex(v => v !== 0);
+        expect(first).toBeGreaterThanOrEqual(0);
+        expect(values[first]).toBeCloseTo(-3, 2);
+        for (const value of values.slice(first)) {
+            expect(Math.abs(value + 3)).toBeLessThan(0.04); // At most a second of flight on from there
+        }
+        expect(sim.get('GPS CDI SCALING', 'nautical miles')).toBeCloseTo(5, 6);
+    }, 60_000);
 });
 
 // The D-bar filter's capacitor discharges while the unit is off, so after a power cycle GPS WP CROSS TRK starts from 0

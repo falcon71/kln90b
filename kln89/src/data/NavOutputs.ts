@@ -37,6 +37,8 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     private dtkTrue: Degrees | null = null;
 
     private readonly xtkFilter = new SignalOutputFilter();
+    /** The scale last written to GPS CDI SCALING, NM (setCarriedXtk) */
+    private writtenScaling: NauticalMiles | null = null;
 
     /** Whether the tone generator's pattern sounds; one part of the altitude alert output (setAltitudeAlert) */
     private alertPatternActive = false;
@@ -120,14 +122,34 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     public setXTK(xtk: NauticalMiles | null, scaling: number): void {
-        this.xtkFilter.setValue(xtk === null ? 0 : -xtk, scaling);
+        this.setFilterInput(xtk, scaling);
         this.writeGpsXtk(xtk, scaling);
     }
 
-    private writeGpsXtk(xtk: NauticalMiles | null, scaling: number): void {
+    /**
+     * #643: the cross track between two calculations: the D-bar's input ten times a second, and the scale only when it changed. The rest of
+     * writeGpsXtk belongs to the calculation
+     */
+    public setCarriedXtk(xtk: NauticalMiles | null, scaling: NauticalMiles): void {
+        this.setFilterInput(xtk, scaling);
+        if (scaling !== this.writtenScaling) {
+            this.writeGpsScaling(scaling);
+        }
+    }
+
+    private setFilterInput(xtk: NauticalMiles | null, scaling: NauticalMiles): void {
+        this.xtkFilter.setValue(xtk === null ? 0 : -xtk, scaling);
+    }
+
+    private writeGpsScaling(scaling: NauticalMiles): void {
         //Real unit: the scale of the lateral deviation, P892-11 +L against P892-12 +R (IM 1-3, 2-6). No pin and no RS-232
         //item sends the scale as a value: it is how far off course the D-bar's full deflection stands
+        this.writtenScaling = scaling;
         this.interconnect.gps(this.interconnect.analogNav).write('GPS CDI SCALING', SimVarValueType.Meters, UnitType.NMILE.convertTo(scaling, UnitType.METER));
+    }
+
+    private writeGpsXtk(xtk: NauticalMiles | null, scaling: number): void {
+        this.writeGpsScaling(scaling);
         //Real unit: the lateral superflag, P892-9: near the bus voltage while the deviation is valid, 3.5 V or less when
         //it is not (IM 1-3, 2-6). Both SimVars stand for it, as the KLN 90B's SensorsOut writes both
         const superflag = this.interconnect.gps(this.interconnect.superflag);

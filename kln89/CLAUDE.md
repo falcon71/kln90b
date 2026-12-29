@@ -83,8 +83,8 @@ A change of behavior, wiring or a decision is written into its reference file in
   everything and publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the one services bag every page
   and control receives.
 - The core's `TickController` runs the display at 250 ms (every fourth tick is the dark phase of a flash), the
-  calculations at 1 s through an ordered list of tickables (`InputsTick` first, the message handler last), and the
-  signal output at 16 Hz. They run only while the unit is powered and not disabled for hot swapping.
+  calculations at 1 s through an ordered list of tickables (`InputsTick` first, the message handler last), the fast
+  task at 10 Hz (`FastNavigation`, #643), and the signal output at 16 Hz. They run only while the unit is powered and not disabled for hot swapping.
 - Input: H event → `KLN89B.onInteractionEvent` → `KLN89BCore` → `PageManager` → `MainPage`, which keeps a page
   stack for the page area and an overlay stack for full-screen pages.
 - `PageTrees.ts` has the one tree of page types; `PageTreeController` walks it. Every slot is a class of its own.

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, MINIMAL_PANEL_XML, moveAircraft, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, MINIMAL_PANEL_XML, moveAircraft, moveUntilCalcTick, settle, untilCalcTick} from '../../../harness/boot';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
 import {savedFlightplan} from '../../../harness/storage';
@@ -113,6 +113,29 @@ describe('NAV 3 page, the cross track below 1 NM (#231)', () => {
         await nav3OnLeg(0.3);
 
         expect(Screen.read().rows('L')[3]).toBe('FLY L0.30nm');
+    });
+});
+
+// A real unit's Super NAV 5 changes its cross track with its other fields (the CV580 video, 15:22), and the KLN 89 trainer's NAV 4 changes its
+// once a second (2026-12-29), so the text shows the calculated value and only the bar of NAV 1 the carried one (#643)
+describe('NAV 3 page, the cross track between two calculations (#643)', () => {
+    it('stands still until the next calculation', async () => {
+        const unit = await nav3OnLeg(0.3);
+        const at = pointFrom(west(30), 180, 0.3);
+        await moveUntilCalcTick(unit, at, {groundspeedKt: 360, trackTrue: 135});
+        await vi.advanceTimersByTimeAsync(250);
+        const carried = unit.props.memory.navPage.xtkCarried!;
+        expect(Screen.read().rows('L')[3]).toBe('FLY L0.30nm');
+        await vi.advanceTimersByTimeAsync(250);
+        expect(Screen.read().rows('L')[3]).toBe('FLY L0.30nm');
+        expect(unit.props.memory.navPage.xtkCarried! - carried).toBeGreaterThan(0.01); // Precondition: it would show in the hundredths
+
+        const next = pointFrom(at, 135, 0.1);
+        unit.env.sim.set('PLANE LATITUDE', 'degrees', next.lat);
+        unit.env.sim.set('PLANE LONGITUDE', 'degrees', next.lon);
+        await untilCalcTick(unit);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(Screen.read().rows('L')[3]).toBe('FLY L0.37nm');
     });
 });
 

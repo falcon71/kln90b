@@ -1,5 +1,7 @@
 import {Facility} from '@microsoft/msfs-sdk';
+import {vi} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
+import {destination, Position} from './geo';
 import {HeadlessUnit} from './boot';
 import {mainPage} from './pages';
 import {showPage} from './waypointPages';
@@ -36,4 +38,27 @@ export async function showNearest(unit: HeadlessUnit, type: NearestType, rank: n
 export function moveAircraft(lat: number, lon: number): void {
     coreSimEnv().sim.set('PLANE LATITUDE', 'degrees', lat);
     coreSimEnv().sim.set('PLANE LONGITUDE', 'degrees', lon);
+}
+
+/**
+ * Moves the aircraft to the position on the true track at the ground speed, two seconds of flight after a jump with their calculations, and returns right after the
+ * second one, up to one display tick after it: the cross track is then carried forward for the 750 ms to the next one (#643), which sees the
+ * position held, as in a paused sim, and carries it no further
+ */
+export async function moveUntilCalcTick(unit: HeadlessUnit, props: PageProps, to: Position, groundspeedKt: number, trackTrue: number): Promise<void> {
+    coreSimEnv().sim.set('GROUND VELOCITY', 'knots', groundspeedKt);
+    for (const secondsBefore of [2, 1]) {
+        const before = destination(to, trackTrue + 180, secondsBefore * groundspeedKt / 3600);
+        moveAircraft(before.lat, before.lon);
+        await unit.ticks(CALC_TICK);
+    }
+    moveAircraft(to.lat, to.lon);
+    const calculation = vi.spyOn(props.modeController, 'tick');
+    for (let i = 0; calculation.mock.calls.length === 0; i++) {
+        if (i >= CALC_TICK) {
+            throw new Error('moveUntilCalcTick: no calculation tick within one second');
+        }
+        await unit.ticks();
+    }
+    calculation.mockRestore();
 }

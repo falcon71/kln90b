@@ -4,7 +4,11 @@ import {ErrorEvent} from "./ErrorEvent";
 
 export const TICK_TIME_DISPLAY = 250;
 export const TICK_TIME_CALC = 1000;
+export const TICK_TIME_FAST = 100;
 export const TICK_TIME_SIGNALS = 1000 / 16;
+
+/** The most runs of the fast task at once. What is due beyond that, after the sim stalled, is dropped, so that no burst follows a stall */
+const MAX_FAST_RUNS = 5;
 
 
 export interface DisplayTickable {
@@ -23,8 +27,18 @@ export interface CalcTickable {
 /**
  * The CRT timing and the video named below are evidence of the KLN 90B. For the KLN 89 the calculation rate is known: the
  * trainer's program, which comes from the unit's software, starts the task with the distance, the DTK, the sequencing and the alert every
- * 1024 ticks of 1/1024 s (2026-12-28, docs/kln89-trainer-record.md). A faster task there carries the XTK forward about 10 times a
- * second, which is not modeled: where it goes is open (#643). The display rate of the KLN 89 is an assumption.
+ * 1024 ticks of 1/1024 s (2026-12-28, docs/kln89-trainer-record.md). The display rate of the KLN 89 is an assumption.
+ *
+ * The fast task carries the cross track forward between two calculations (#643, FastNavigation). What is known of it:
+ * - KLN 89: read in the trainer's program and flown there (2026-12-29, docs/kln89-trainer-record.md). It runs every 0.1 s and is the unit's
+ *   own code.
+ * - KLN 90B: only hints, and nothing against it. The filter of its needle was made faster than the KLN 90A's (SignalOutputFilter), the
+ *   KLN 89's program goes back to its time, and that program works out a bank command the KLN 89 has no output for. It has the task so that
+ *   both units stay alike (the maintainer, 2026-12-29).
+ *
+ * Coherent GT fires a timer late, with the sim's frames, and counts the next period from there. Read in the sim on 2026-12-30: at 60, 30 and 20 fps
+ * the timer of 100 ms came every 114, 133 and 147 ms (the median) and the one of 1000 ms every 1.01, 1.02 and 1.03 s. The fast task takes every
+ * run for 0.1 s, so its loop makes up for the runs that are due (onFastTimer).
  *
  * The KLN 90B is an old and slow device. The display lags visibly and calculations are slow. This class drives
  * the internal tick.
@@ -39,15 +53,17 @@ export interface CalcTickable {
  * screen is higher, it appears that the calculations are done once per second. The video is the only direct evidence of the KLN 90B.
  * The "1 Hz repetition rate" in the notes of the main module schematic (maintenance manual page 2105, PDF page 189) is
  * not about the software: those notes rate the protected traces for test pulses (lightning transients), repeated once
- * per second. The D-bar filter (see SignalOutputFilter) fits a slow update rate, but does not prove it either: its time
- * constant of 0.24 s rounds off 1 Hz steps without hiding them.
+ * per second.
  */
 export class TickController {
 
     private blink = 0;
     private displayIntervallID: number = 0;
     private calcIntervallID: number = 0;
+    private fastIntervallID: number = 0;
     private signalsIntervallID: number = 0;
+    /** Up to when the runs of the fast task have been given, in ms of the clock */
+    private fastTime = 0;
 
     private isEnabled = true;
     private isPowered = false;
@@ -57,9 +73,11 @@ export class TickController {
      * @param bus
      * @param displayTickables The display runs at 4hz
      * @param calcTickables Sensonrs and calculations run at 1hz
+     * @param fastTickables What the software moves on between two calculations runs at 10hz (see FastNavigation), on average over the clock. They
+     * allocate nothing and read no SimVar
      * @param signalTickables Analog filtered signals by circuitry, like the deviation bar signal (see SignalOutputFilter)
      */
-    constructor(private readonly bus: EventBus, private readonly displayTickables: DisplayTickable[], private readonly calcTickables: CalcTickable[], private readonly signalTickables: CalcTickable[]) {
+    constructor(private readonly bus: EventBus, private readonly displayTickables: DisplayTickable[], private readonly calcTickables: CalcTickable[], private readonly fastTickables: CalcTickable[], private readonly signalTickables: CalcTickable[]) {
 
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(this.handlePowerChange.bind(this));
     }
@@ -72,8 +90,9 @@ export class TickController {
      * A unit that is disabled for hot swapping since its load may have been powered on before (#609). Its calculations
      * missed the stop, so they are told of it here, as if the unit had been disabled now.
      */
-    public addCalculations(calcTickables: CalcTickable[], signalTickables: CalcTickable[]): void {
+    public addCalculations(calcTickables: CalcTickable[], fastTickables: CalcTickable[], signalTickables: CalcTickable[]): void {
         this.calcTickables.push(...calcTickables);
+        this.fastTickables.push(...fastTickables);
         this.signalTickables.push(...signalTickables);
         if (!this.isEnabled) {
             for (const tickable of calcTickables) {
@@ -122,6 +141,34 @@ export class TickController {
         }
     }
 
+    /**
+     * The timer of the fast loop: as many runs as are due by the clock, because it comes every 114 to 147 ms (the class comment). The rest of a
+     * period is kept for the next time, so there are ten runs a second. A clock that was set back starts the count anew
+     */
+    private onFastTimer(): void {
+        const now = Date.now();
+        const due = Math.floor((now - this.fastTime) / TICK_TIME_FAST);
+        if (due < 0) {
+            this.fastTime = now;
+            return;
+        }
+        this.fastTime += due * TICK_TIME_FAST;
+        for (let run = 0; run < due && run < MAX_FAST_RUNS; run++) {
+            this.tickFast();
+        }
+    }
+
+    /** One run of the fast task, 0.1 s */
+    public tickFast(): void {
+        for (let i = 0; i < this.fastTickables.length; i++) { //Without the iterator of a for-of, which would be allocated in every run
+            try {
+                this.fastTickables[i].tick();
+            } catch (e) {
+                this.handleError(e);
+            }
+        }
+    }
+
     public tickSignals(): void {
         for (const tickable of this.signalTickables) {
             try {
@@ -155,6 +202,8 @@ export class TickController {
             console.log("starting ticks");
             this.displayIntervallID = window.setInterval(this.tickDisplay.bind(this), TICK_TIME_DISPLAY);
             this.calcIntervallID = window.setInterval(this.tickCalc.bind(this), TICK_TIME_CALC);
+            this.fastTime = Date.now();
+            this.fastIntervallID = window.setInterval(this.onFastTimer.bind(this), TICK_TIME_FAST);
             this.signalsIntervallID = window.setInterval(this.tickSignals.bind(this), TICK_TIME_SIGNALS);
         } else {
             console.log("ending ticks");
@@ -163,6 +212,7 @@ export class TickController {
             }
             window.clearInterval(this.displayIntervallID);
             window.clearInterval(this.calcIntervallID);
+            window.clearInterval(this.fastIntervallID);
             window.clearInterval(this.signalsIntervallID);
         }
     }

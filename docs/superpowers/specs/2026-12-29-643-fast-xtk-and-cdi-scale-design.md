@@ -83,8 +83,10 @@ so that the first second after the return does not carry an old value.
 
 ### 4.2 The loop
 `TickController` gets a fourth list, run every 100 ms, on the same conditions as the others. The 16 Hz list stays what it is: the emulation of the analog circuit **[M]**.
-The carry uses fixed steps of 0.1 s, as the trainer and as our other counters do **[call]**. If the sim delays the timer, the value falls a little short until the next calculation corrects it.
-Under time acceleration it covers only part of each second, and the rest is the step of today.
+The carry uses fixed steps of 0.1 s, as the trainer and as our other counters do **[call]**. Under time acceleration it covers only part of each second, and the rest is the step of today.
+Changed on 2026-12-30: this section said that a delayed timer only lets the value fall a little short until the next calculation. The sim delays it at every fire: read on the ground that day, the timer of 100 ms
+came every 114, 133 and 147 ms (the median) at 60, 30 and 20 fps, with 9.1, 8.1 and 7.8 runs a second on average, so the ramps of the scale and the limiter of 7.3 would have been too slow all the time. The loop therefore works out from the clock how many
+runs of 0.1 s are due, runs the list that often and keeps the remainder. At most five runs come at once; what is due beyond that after a stall is dropped.
 
 The calculation still writes all its outputs at once (#407). In the trainer the needle follows a new leg up to 0.1 s after the calculation; that delay is not modeled **[call]**.
 

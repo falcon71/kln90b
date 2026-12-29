@@ -292,8 +292,8 @@ describe('a power-off during the start-up', () => {
         const timersOff = vi.getTimerCount();
         unit.panel.power();
         await to(5000);
-        // The three loops of the tick controller and the start-up's timer
-        expect(vi.getTimerCount()).toBe(timersOff + 4);
+        // The four loops of the tick controller (the fast one since #643) and the start-up's timer
+        expect(vi.getTimerCount()).toBe(timersOff + 5);
         unit.panel.power();
         expect(unit.screen.text()).toEqual(BLANK_SCREEN);
         expect(unit.screen.mask()).toEqual(ALL_NORMAL);

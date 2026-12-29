@@ -32,9 +32,9 @@ export function lvarNames(prefix: string) {
 
         INTEGRITY_WARNING: `L:${prefix}IntegrityWarn`, //ARINC label 261 bit 24 (GPS integrity): true when integrity fails, i.e. no valid fix or RAIM unavailable at the alert limit of the current flight phase (#453)
 
-        // Number, nautical miles, positive = fly left. The cross track of ARINC label 116, for EFIS displays. Being digital, it
-        // changes once per second and is not smoothed like the analog deviation bar, which GPS WP CROSS TRK follows. 0 without an
-        // active waypoint. Please see https://github.com/falcon71/kln90b/wiki/CDI--HSI for details
+        // Number, nautical miles, positive = fly left. The cross track of ARINC label 116, for EFIS displays. The unit measures it once
+        // per second and carries it forward every 0.1 s in between, as the KLN 89's software does; for the KLN 90B there are only hints
+        // of that (TickController, #643). Being digital, it is not smoothed like the analog deviation bar, which GPS WP CROSS TRK follows. 0 without an active waypoint. Please see https://github.com/falcon71/kln90b/wiki/CDI--HSI for details
         XTK: `L:${prefix}XTK`,
 
         //External annunciators, see https://github.com/falcon71/kln90b/wiki/External-Annunciators for details

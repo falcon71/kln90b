@@ -153,3 +153,8 @@ before you change what the unit does in an area it names,** and add a decision h
   2026-12-29, not flown). The guides' notes (KLN 89 4-41, KLN 90B 5-38) forbid only a scale less sensitive than the one the
   unit has chosen, and that is 5 NM there. A state of the trainer in which no click does
   anything, after approach active came back without its 5 s, is taken for a leftover and left out.
+- **The cross track is carried forward ten times a second between the calculations** (the trainer, 2026-12-29; #643; section 4 of the same
+  design): NAV 1's bar and `Fly` and the D-bar follow it, NAV 4's row 3 and the engine's decisions keep the calculated value, as in the trainer.
+  Calls of the design: a new leg shows in every place with its calculation, without the 0.1 s its needle takes in the trainer, and nothing is
+  carried while the position stands still, so that the needle does not creep on in a paused sim. **The filter of the D-bar stays:** that the
+  unit has the circuit is an inference from the KLN 94's, and the trainer's software smooths nothing.

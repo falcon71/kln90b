@@ -418,7 +418,7 @@ what one test of the file wrote for the next. A unit test that writes either res
 manager and the repository are singletons bound to the first bus that reaches them, so a unit file that needs both uses
 one `EventBus` for all its tests (`UserWaypointPersistor.test.ts`).
 
-**A path that must allocate nothing** (the 16 Hz D-bar write, #459) is held with `countAllocations(fn)`
+**A path that must allocate nothing** (the 16 Hz D-bar write, #459, and the fast task, #643) is held with `countAllocations(fn)`
 (`klncore/testing/gps/allocation.ts`). It runs `fn` and returns `{result, counts}`: the calls of the built-ins that build an
 array, take a closure or iterate (`Array.prototype` `find`, `filter`, `map`, `slice`, `concat`, `some`, `forEach`,
 `Array.from`, and the iterators of arrays, sets and maps, so a spread or a `for…of` counts too). Assert
@@ -525,7 +525,9 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   jumps to the target. Afterwards the position holds, which is a paused sim: the unit keeps the last track (see
   `test/render/harness/moveAircraft.test.ts`). Only the calculation tick reads the position, so the order of these ticks
   relative to a display tick does not matter. A held position with ground speed can sequence the leg, so keep the
-  aircraft away from the next waypoint or boot with `storage: {turnAnticipation: false}`.
+  aircraft away from the next waypoint or boot with `storage: {turnAnticipation: false}`. A held position also carries no
+  cross track forward (#643), from the second calculation on that sees it: the first one still sees the jump. **`moveUntilCalcTick(unit, point, {groundspeedKt, trackTrue})`** (`boot.ts`) returns right after the
+  calculation that saw the aircraft arrive, so that the next 750 ms show the carried cross track.
 - **`storedSetting(unit, name)`** (`storage.ts`) returns the parsed value the unit saved under a user setting, and
   `undefined` for a key never saved. The unit saves a moment after the change, so advance the clock first. Use it instead
   of building the `persistent-setting.<model>.profile_1.` key by hand.
@@ -900,10 +902,15 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   read (`FakeSim.beforeRead`), so a read sees the position of its own sim time, as in the sim (#457). The instrument's
   own 16 Hz signal loop (the XTK output filter) also runs every 62 ms, which matters for any future test of filter
   timing.
+- **The 10 Hz loop** (`FastNavigation`, #643) runs every 100 ms, ten times in a second. At the shared second the calculation runs first, as
+  for the display, so right after it the carried cross track is already 0.1 s ahead of the calculated one, and a ramp of the CDI
+  scale 0.1 s old. A display tick that shows a calculation can come up to three runs after it: a test reads `xtkToActive` for the
+  exact value of a calculation, and measures a ramp from the scale it finds, not from the step it started at. A unit that is moved by hand
+  gets a speed of the cross track from every jump, until a second calculation sees the same position.
 - **The XTK output follows the D-bar filter** (#158): `GPS WP CROSS TRK` is the deviation through an RC low-pass with
   τ = 0.24 s (`klncore/src/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
   3 s to settle to 4 decimals. Read it once it has settled (the self-test test in `NavCalculator.test.ts` reads it 30 s
-  in), read `L:KLN90B_XTK` or `navPage.xtkToActive`, which are not smoothed, or test the filter itself at the unit
+  in), read `L:KLN90B_XTK` (the carried value) or `navPage.xtkToActive` (the calculated one), which are not smoothed, or test the filter itself at the unit
   stage, as `klncore/test/unit/services/SignalOutputFilter.test.ts` does: only `Date` is faked
   (`vi.useFakeTimers({toFake: ['Date']})`), a value is set every 1000 ms and the output sampled every 62 ms.
 - **A booted engine-running unit starts with the MSG annunciator lit only with `fastGpsAcquisition: false`.** Empty

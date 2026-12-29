@@ -12,8 +12,9 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
   receives. One `EventBus` is shared by everything, except the GPS receiver's private bus that syncs nothing (#463).
   User settings are saved per aircraft model under the key `"<ATC MODEL>.profile_1"`.
 - **Ticks** (`TickController`, in the core as `@klncore/TickController`): the display runs at 4 Hz (blink = every 4th
-  tick), the calculations at 1 Hz through an ordered list of tickables, and the XTK output filter at 16 Hz. They run
-  only while powered and not hot-swap-disabled.
+  tick), the calculations at 1 Hz through an ordered list of tickables, the fast task at 10 Hz (`FastNavigation`: it carries
+  the XTK forward between the calculations and moves the ramps of the CDI scale, #643), and the XTK output filter at 16 Hz.
+  They run only while powered and not hot-swap-disabled.
   **DOM changes happen only inside display ticks** (`tick(blink)`/`redraw()`); input handlers only change state. This
   emulates the slow CRT.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long 1 Hz calculation tick is a

@@ -1,8 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit} from '../../../harness/boot';
+import {bootUnit, moveUntilCalcTick} from '../../../harness/boot';
 import {showSuperNav5, superNav5OnLeg, SuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
 import {SuperNav5Field1} from '../../../../src/settings/KLN90BUserSettings';
+import {pointFrom} from '@klncore/testing/flight/geo';
+import {legWorld} from '../../../harness/fixtures';
 
 // SuperNav5Field1Selector: the fifth line of the Super NAV 5 left column (left[4] of SuperNav5.read()): ETE, XTK or
 // VNAV, chosen with the left cursor and saved as the setting superNav5Field1. SuperNav5Page.test.ts holds the choices
@@ -74,6 +76,19 @@ describe('Super NAV 5 field 1', () => {
     it('shows a cross track of 0.32 NM as .32NM (6-8)', async () => {
         await superNav5OnLeg({westNm: 30, rightNm: 0.32, storage: {superNav5Field1: SuperNav5Field1.XTK}});
         expect(field1().slice(0, 5)).toBe('.32NM');
+    });
+
+    // The CV580 video, 15:22: the cross track changes with the other fields, once a calculation, also while NAV 1's bar moves on (#643)
+    it('keeps the cross track of the calculation until the next one (#643)', async () => {
+        const unit = await superNav5OnLeg({westNm: 30, rightNm: 0.32, storage: {superNav5Field1: SuperNav5Field1.XTK}});
+        await moveUntilCalcTick(unit, pointFrom(legWorld().west(30), 180, 0.32), {groundspeedKt: 360, trackTrue: 135});
+        await vi.advanceTimersByTimeAsync(250);
+        const carried = unit.props.memory.navPage.xtkCarried!;
+        expect(field1().slice(0, 5)).toBe('.32NM');
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(field1().slice(0, 5)).toBe('.32NM');
+        expect(unit.props.memory.navPage.xtkCarried! - carried).toBeGreaterThan(0.01); // Precondition: it would show in the hundredths
     });
 
     // The sibling of the tests below: 0.994, 0.996, 9.94 and 9.97 NM right of the course are reached

@@ -128,6 +128,8 @@ export class SensorsOut {
     public obsOut: number | null = null;
 
     private xtkFilter = new SignalOutputFilter();
+    /** The scale the ticks or reset() last sent to GPS CDI SCALING, NM (setCarriedXtk). A null state alone does not touch it */
+    private writtenScaling: NauticalMiles | null = null;
 
     constructor(private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect, public readonly audioGenerator: AudioGenerator, private readonly hardware: Hardware,
                 private readonly dbar: DbarOutput = EXACT_DBAR) {
@@ -186,6 +188,25 @@ export class SensorsOut {
     }
 
     public setXTK(xtk: number | null, scaling: number) {
+        this.writeXtk(xtk, scaling);
+        this.writeGpsXtk(xtk, scaling);
+        this.writtenScaling = scaling;
+    }
+
+    /**
+     * #643: the cross track between two calculations: what follows it ten times a second, and the scale only when it changed. The rest of
+     * writeGpsXtk belongs to the calculation
+     */
+    public setCarriedXtk(xtk: NauticalMiles | null, scaling: NauticalMiles): void {
+        this.writeXtk(xtk, scaling);
+        if (scaling !== this.writtenScaling) {
+            this.writeGpsScaling(scaling);
+            this.writtenScaling = scaling;
+        }
+    }
+
+    /** The digital cross track and the input of the D-bar's filter */
+    private writeXtk(xtk: NauticalMiles | null, scaling: NauticalMiles): void {
         //The LVar is an output of the unit (ARINC 429 label 116), independent of the GPS SimVars
         //Real unit: the cross track, either
         //- ARINC 429 transmitter, label 116 cross track distance: BNR, bits 14-28 nm with a 128/32768 nm LSB (bits 11-13 an
@@ -195,19 +216,21 @@ export class SensorsOut {
         //  (Installation manual A-5)
         this.interconnect.arinc429Tx.write(this.options.lvars.XTK, SimVarValueType.NM, xtk ?? 0);
         this.xtkFilter.setValue(xtk === null ? 0 : -xtk, scaling);
-        this.writeGpsXtk(xtk, scaling);
     }
 
-    private writeGpsXtk(xtk: number | null, scaling: number) {
-        const gpsAnalogNav = this.interconnect.gps(this.interconnect.analogNav);
-        const gpsSuperflag = this.interconnect.gps(this.interconnect.superflag);
-        const gpsSim = this.interconnect.gps(this.interconnect.sim);
+    private writeGpsScaling(scaling: NauticalMiles): void {
         //Real unit: the CDI scale, either
         //- analog: the deviation voltage of P901 pin 22 against pin 25 is 30, 150 or 500 mV per nm for a full scale of 5,
         //  1 or 0.3 nm (Installation manual 1-7)
         //- ARINC 429 transmitter, label 326 lateral deviation scale factor: BNR, bits 14-28 full-scale deflection in nm
         //  with a 128/32768 nm LSB (GAMA 11 page 24)
-        gpsAnalogNav.write('GPS CDI SCALING', SimVarValueType.Meters, UnitType.NMILE.convertTo(scaling, UnitType.METER));
+        this.interconnect.gps(this.interconnect.analogNav).write('GPS CDI SCALING', SimVarValueType.Meters, UnitType.NMILE.convertTo(scaling, UnitType.METER));
+    }
+
+    private writeGpsXtk(xtk: number | null, scaling: number) {
+        const gpsSuperflag = this.interconnect.gps(this.interconnect.superflag);
+        const gpsSim = this.interconnect.gps(this.interconnect.sim);
+        this.writeGpsScaling(scaling);
         //Real unit: fictional, no output says whether there is an active waypoint. The nearest are the NAV flag (P901 pin
         //19 against pin 25, flag in view below 50 mV), the NAV superflag (P901 pin 18, invalid below 3.5 V) (Installation
         //manual 1-7, 2-5) and ARINC 429 label 275 bit 29 HSI valid, 0 = nav warning (GAMA 11 page 19). They go out on the
@@ -700,6 +723,7 @@ export class SensorsOut {
         this.setGpsOverriden();
         //No deviation for the D-bar filter to settle to, and no OBS course
         this.xtkFilter.setValue(0, 5);
+        this.writtenScaling = 5;
         this.obsOut = null;
         this.writeGpsNullState();
         this.writeDigitalLVarNullState();

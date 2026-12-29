@@ -3,13 +3,13 @@ import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {FROM, NavMode, TO} from '@klncore/data/NavState';
 import {HeadlessUnit} from '../../harness/boot';
-import {flashLooks, loseFix, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, loseFix, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {showPage} from '../../harness/waypointPages';
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
 import {destination, fromTo, Position} from '../../harness/geo';
-import {CALC_TICK, moveAircraft} from '../../harness/nearest';
+import {CALC_TICK, moveAircraft, moveUntilCalcTick} from '../../harness/nearest';
 import {deviationText} from '../../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../../harness/render/deviation';
 import {testDatabase} from '../../harness/navdata';
@@ -385,7 +385,9 @@ describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; #660)', () => 
         unit.panel.apprArm();
         await unit.ticks(3 * CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
-        expect(page(unit)[1]).toBe('>CDI Scale:.37nm'); // 0.30 + 0.70 x 3 / 30
+        //0.30 + 0.70 x 2.3 / 30: the ramp runs from the switch on, ten times a second (#643, the design of 2026-12-29, 4.2), and the field shows the
+        //last calculation's scale
+        expect(page(unit)[1]).toBe('>CDI Scale:.35nm');
     });
 
     // The mode changes with a key or a calculation, and the page is drawn with the next display tick
@@ -425,6 +427,96 @@ describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; #660)', () => 
             await unit.ticks(6 * CALC_TICK);
             expect([nav.navmode, nav.xtkScale]).toEqual([NavMode.APR_LEG, 0.3]);
             expect(page(unit)[1]).toBe('>CDI Scale .30nm');
+        }
+    });
+});
+
+// The trainer, 2026-12-29 (docs/kln89-trainer-data/2026-12-29/report-643-rates.md): the bar and `Fly` move ten times a second, by the speed of the
+// cross track of the last calculation. At 360 kt and 45 degrees off the course north it changes by 0.07 NM a second (#643)
+describe('NAV 1, line 2 between two calculations (the trainer, 2026-12-29; #643)', () => {
+    const line = (unit: HeadlessUnit) => page(unit)[1];
+    const bar = (unit: HeadlessUnit) => decodeDeviation(Array.from(line(unit)).slice(3, 14).join('')).barColumn;
+
+    /** `nm` right of a course north, flying 45 degrees to the right of it, on the 0.3 NM scale; a calculation has just run */
+    async function crossing(nm: number, shownByClr = 0): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await poweredUnit();
+        await offCourse(unit, props, nm);
+        if (shownByClr > 0) {
+            unit.panel.crsr();
+        }
+        for (let i = 0; i < shownByClr; i++) {
+            unit.panel.clr();
+        }
+        props.memory.nav.cdiScale.click(true);
+        props.memory.nav.cdiScale.click(true);
+        await moveUntilCalcTick(unit, props, here(props), 360, 45);
+        expect(props.memory.nav.xtkScale).toBe(0.3); // Preconditions
+        expect(props.memory.nav.xtkToActive).toBeCloseTo(nm, 2);
+        return {unit, props};
+    }
+
+    it('the bar moves with every display tick', async () => {
+        const {unit, props} = await crossing(0);
+        const calculated = props.memory.nav.xtkToActive;
+        await unit.ticks();
+        const first = bar(unit)!;
+        await unit.ticks();
+
+        expect(props.memory.nav.xtkToActive).toBe(calculated); // Precondition: no calculation between the two
+        // 0.25 s are 0.018 NM and two dots of 35 for 0.3 NM. Right of the course and flying away: the bar goes left
+        expect(first - bar(unit)!).toBeGreaterThanOrEqual(1);
+        expect(first - bar(unit)!).toBeLessThanOrEqual(3);
+        expect(first).toBeLessThan(0);
+    });
+
+    it('Fly counts with every display tick, and changes its letter on the course', async () => {
+        const {unit} = await crossing(-0.03, 1);
+        const shown: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            await unit.ticks();
+            shown.push(line(unit));
+        }
+        // From 0.03 NM left of the course on by 0.018 NM a display tick, up to 0.3 s after the calculation
+        expect(shown[0]).toMatch(/^> Fly R  0\.0[01]nm $/);
+        expect(shown[2]).toMatch(/^> Fly L  0\.0[2-4]nm $/);
+        expect(new Set(shown).size).toBe(3);
+    });
+
+    // The receiver holds the position in a paused sim and keeps the ground speed
+    it('stands still in a paused sim', async () => {
+        const {unit} = await crossing(0.05);
+        await unit.ticks(2 * CALC_TICK);
+        const shown = new Set<string>();
+        for (let i = 0; i < 3 * CALC_TICK; i++) {
+            await unit.ticks();
+            shown.add(line(unit));
+        }
+        expect(shown.size).toBe(1);
+        expect(decodeDeviation(Array.from([...shown][0]).slice(3, 14).join('')).barColumn).toBeLessThan(0);
+    });
+
+    // #407: 1 NM left of the leg the aircraft passes KAUG's abeam line, where the leg to KPIH begins, right on the line of that leg
+    it('at a sequencing the new leg and its cross track show in the same display tick', async () => {
+        const {unit, props} = await poweredUnit();
+        props.userSettings.getSetting('turnAnticipation').set(false);
+        await planLeg(unit, props);
+        const kaug = destination(HOME, 0, 20);
+        const beside = destination(kaug, 270, 1);
+        const at = (north: number) => destination(beside, north >= 0 ? 0 : 180, Math.abs(north));
+        await moveUntilCalcTick(unit, props, at(-0.08), 360, 0);
+        moveAircraft(at(0.02).lat, at(0.02).lon);
+
+        const shown: [string, number | null][] = [];
+        for (let i = 0; i < 2 * CALC_TICK; i++) {
+            await unit.ticks();
+            shown.push([page(unit)[0].trim(), bar(unit)]);
+        }
+
+        // 1 NM of the 5 NM scale are 7 dots
+        expect(shown[0]).toEqual([`KBGR   ${ACTIVE_ARROW} KAUG`, 7]);
+        expect(shown[shown.length - 1]).toEqual([`KAUG   ${ACTIVE_ARROW} KPIH`, 0]);
+        for (const [leg, column] of shown) {
+            expect(Math.abs(column! - (leg.startsWith('KBGR') ? 7 : 0)), leg).toBeLessThanOrEqual(1);
         }
     });
 });

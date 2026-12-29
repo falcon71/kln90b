@@ -495,3 +495,15 @@ export async function moveAircraft(unit: HeadlessUnit, to: { lat: number; lon: n
     sim.set('PLANE LONGITUDE', 'degrees', to.lon);
     await vi.advanceTimersByTimeAsync(1000);
 }
+
+/**
+ * As moveAircraft, with the last second flown at the ground speed, but it returns right after the calculation that saw the aircraft arrive, up to one display tick after it: the cross track is
+ * then carried forward for the 750 ms to the next one (#643), which sees the position held, as in a paused sim, and carries it no further
+ */
+export async function moveUntilCalcTick(unit: HeadlessUnit, to: { lat: number; lon: number },
+                                        o: { groundspeedKt: number; trackTrue: number }): Promise<void> {
+    await moveAircraft(unit, pointFrom(to, (o.trackTrue + 180) % 360, o.groundspeedKt / 3600), o);
+    unit.env.sim.set('PLANE LATITUDE', 'degrees', to.lat);
+    unit.env.sim.set('PLANE LONGITUDE', 'degrees', to.lon);
+    await untilCalcTick(unit);
+}

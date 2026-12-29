@@ -220,23 +220,31 @@ disabled nothing claims it, since `SensorsOut.reset()` skips its claim on a powe
 ## Core 2. Tick loops (`klncore/src/TickController.ts`)
 
 `TickController` is in the core, imported as `@klncore/TickController`, and so are its tests
-(`klncore/test/unit/TickController.test.ts`). `TickController(bus, displayTickables, calcTickables, signalTickables)`
-runs three `window.setInterval` loops. **They only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
-powered, and appends the calculation and signal tickables with `addCalculations` once their services exist, so the
+(`klncore/test/unit/TickController.test.ts`). `TickController(bus, displayTickables, calcTickables, fastTickables, signalTickables)`
+runs its loops with `window.setInterval`. **They only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
+powered, and appends the calculation, fast and signal tickables with `addCalculations` once their services exist, so the
 Turn-On page ticks during the boot (#416).
 
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
 | `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_FAST = 100` ms (10 Hz)        | `CalcTickable.tick()`; allocates nothing and reads no SimVar                 | `FastNavigation`, which carries the XTK forward between two calculations and moves the ramps of the CDI scale (#643)                                                                                             |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
   measures the time between its ticks. `FailureTrigger` and `FailureDetector` use it to drop their reference time, so
   the time the unit was off never counts (#458). `addCalculations` calls it at once while the controller is disabled:
   the calculations of a unit that is disabled at the load missed the stop (#609).
+- **The fast loop makes up for its late timer.** Coherent GT fires a timer late, with the sim's frames, and counts the next period from there: at
+  60, 30 and 20 fps the timer of 100 ms came every 114, 133 and 147 ms (the median) and the one of 1000 ms every 1.01, 1.02 and 1.03 s (read in
+  the sim, 2026-12-30). The fast tickables take a run for 0.1 s, so the loop runs its list as often as is due by `Date.now()` and
+  keeps the remainder: ten runs a second on average, at most five at once. What is due beyond that after a stall is dropped, and a start of the
+  loops or a clock that was set back starts the count anew (#643).
 - Rationale is given in the class doc: the real unit has a CRT redrawn line by line (maintenance manual p.43) and does
-  its calculations at 1 Hz (from a video; for the KLN 89 read in the trainer's program, 2026-12-28; its faster XTK is #643). The 16 Hz loop emulates the analog D-bar driver through the core's
+  its calculations at 1 Hz (from a video; for the KLN 89 read in the trainer's program, 2026-12-28). The 10 Hz loop is the fast task of the KLN 89's
+  software (read and flown in the trainer, 2026-12-29); for the KLN 90B there are only hints of one, and it has the task so that both units stay
+  alike (the maintainer, 2026-12-29, #643; the design `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`). The 16 Hz loop emulates the analog D-bar driver through the core's
   `services/SignalOutputFilter`: the PWM deviation, clamped to two full scales, through the RC low-pass of the main
   module (51.1 kΩ × 4.7 µF, τ = 0.24 s; the class doc has the reading of the schematic). It filters the deviation in
   full scales and gives it back on the current scale, so it never overshoots and a scale change moves the needle
@@ -254,8 +262,9 @@ Turn-On page ticks during the boot (#416).
   every 60 s.
 - Separate intervals: `SimVarSync` runs every 100 ms and always runs, even when powered off. `BrightnessManager` uses
   `Wait.awaitDelay` loops.
-- Many quantities are integrated as `x += TICK_TIME_CALC/1000`: the flight timer, GPS time in take-home mode and the XTK
-  scale ramp. They assume the interval really fires at 1 Hz, so sim-rate or pause effects are not modelled.
+- Many quantities are integrated as `x += TICK_TIME_CALC/1000`: the flight timer and GPS time in take-home mode. The carried
+  XTK and the ramps of the CDI scale do the same with `TICK_TIME_FAST`. They assume that the time runs at that rate, so sim-rate
+  effects are not modelled, and the 1 Hz ones also not the 1 to 3 % by which the timer comes late.
 
 ## Core 3. Sensors and GPS simulation
 
@@ -731,7 +740,8 @@ on them.
           while the position stays valid, and once the fix and RAIM are back the bit is 0 although the navigation stays
           flagged until GPS APR.
         - `L:KLN90B_XTK` (#158): the ARINC 429 label 116 cross track in NM, positive = fly left, 0 without an
-          active waypoint. Not smoothed, unlike `GPS WP CROSS TRK`.
+          active waypoint. Carried forward ten times a second between the calculations (#643) and not smoothed, unlike
+          `GPS WP CROSS TRK`.
         - `L:KLN90B_MsgLight`, `L:KLN90B_WptLight`, `L:KLN90B_AnnunTest` (deprecated, #451: the lamp outputs light every
           lamp on the self-test themselves).
         - `L:KLN90B_AlertVolume` (#197): the SET 9 alert volume, 0 to 99, written by `AudioGenerator` at boot and on
@@ -846,6 +856,9 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
 - `GPS WP CROSS TRK` is written at 16 Hz from the filter by `setFilteredOutputs`, through the gate of its own. `setXTK`
   feeds the filter whatever `writeGPSSimVars` says, so the deviation starts from the current value when the option is
   switched on.
+- Between two calculations `FastNavigation` calls `setCarriedXtk` ten times a second (#643): the filter's input,
+  `L:KLN90B_XTK`, and `GPS CDI SCALING` only when the scale is another one than last written. The active flags and the vertical
+  constants go out with `setXTK` alone.
 - The OBS mode is set through key events `K:GPS_OBS_ON/OFF`, because the `GPS OBS ACTIVE` SimVar is effectively
   read-only. This happens only when **no** external LEG/OBS switch is installed. With a switch installed, `SimVarSync`
   *reads* `GPS OBS ACTIVE` and calls `modeController.setExternalObsMode`.
@@ -1046,6 +1059,14 @@ sim.
   So a turn start or a sequencing shows its new leg (ident, distance, bearing, ETE, DTK, XTK, TO/FROM) on the pages
   and in every output in its own calculation, as the KLN 89 trainer does (2026-10-27, no lag, #407). The steering path
   and `setOutput` come last.
+- **The carried XTK (#643).** `updateXtkSpeed` works out how fast the XTK changes, `navPage.xtkSpeed` in NM per second: the ground
+  speed times the sine of the track less the course of the path the XTK is measured to (`courseOfPath`, as for the on-course state).
+  It is 0 while flagged, in the self-test, without a track, and when the position is exactly the one of the calculation before,
+  because the receiver holds it in a paused sim but keeps the ground speed. That stops the needle from the second calculation of a pause
+  on; the first one still sees the movement up to it. `setOutput` sets `navPage.xtkCarried` to `xtkToActive`, and
+  `FastNavigation` adds the speed times 0.1 s to it in every fast tick. NAV 1, Super NAV 1, the D-bar and `L:KLN90B_XTK` use the
+  carried value; NAV 3, Super NAV 5, the turns, the sequencing, the alert and the roll steering the calculated one. After the ticks
+  stopped, and after the self-test, the fast task sends nothing until the next calculation (`xtkAwaitsCalculation`).
 - It handles self-test and GPS-invalid by flagging all values to null. If there is no active leg it calls
   `activateFpl0()`. A flag does not change `navPage.xtkScale` (#159), and a power-up sets 5 NM again in
   `VolatileMemory.reset`. The self-test writes its fixed deviation on the 5 NM scale.
@@ -1236,7 +1257,8 @@ sim.
       tighter than both the old and the new one.
     - In APR it is 0.30 + 0.35 x the direct distance to the active FAF, at most 5, and 0.30 without one (`updateLaw`, in
       every calculation). At the activation a wider scale goes to that law in a straight line in 5 s.
-    - The changes move on once a calculation (`advance`), also behind a step the pilot has set meanwhile and holds.
+    - The changes move on in the fast tick, ten times a second (`advance`, called by `FastNavigation`, #643), also behind a step the pilot has
+      set meanwhile and holds, and behind a NAV flag. The law follows in each calculation.
     - The knob on the scale field (`click`, #660) sets the chosen step or a tighter one at once. A click to a wider one goes
       back to the change under way, and without a change sets it, but nothing wider than the mode allows. So in ARM beyond
       30 NM the pilot can choose 5 again after leaving it: the KLN 89 trainer's program allows it (read, 2026-12-29, not
@@ -2302,7 +2324,7 @@ read as V2 whatever `userDataFormat` says.
 
 ### Tick / redraw discipline (important)
 
-- `TickController` (`@klncore/TickController`): display tick 4 Hz (`TICK_TIME_DISPLAY=250`), calc tick 1 Hz, signals at 16 Hz.
+- `TickController` (`@klncore/TickController`): display tick 4 Hz (`TICK_TIME_DISPLAY=250`), calc tick 1 Hz, fast tick 10 Hz, signals at 16 Hz.
 - **The rule: DOM changes happen only inside `tick`/`redraw`, never in input handlers.** This emulates the slow CRT.
   Handlers mutate fields such as `textDisplay.text = ...`, `requiresRedraw = true` or `rerenderXxx = true`, and the next
   tick writes the DOM.

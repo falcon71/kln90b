@@ -150,13 +150,13 @@ async function flyToActv(flight: Flight): Promise<void> {
 /**
  * The ramp out of ARM or ACTV, from the moment the mode changed on: the scale in use there, halfway after 15 s and at the new mode's step after
  * 30 s, where the scale jumped to 1.0 or 5.0 at once before (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 5.2;
- * flown in the trainer, 2026-12-29)
+ * flown in the trainer, 2026-12-29). The ramp moves ten times a second and can be up to a second old here (#643)
  */
 async function flyRamp(flight: Flight, navmode: NavMode, to: 1 | 5): Promise<void> {
     const from = flight.nav.xtkScale;
     expect(from).not.toBe(to);
     await flight.fly(15);
-    expect(flight.nav.xtkScale).toBeCloseTo((from + to) / 2, 3);
+    expect(Math.abs(flight.nav.xtkScale - (from + to) / 2)).toBeLessThan((to - from) / 60 + 0.001);
     await flight.fly(15);
     expect([mode(flight), flight.nav.xtkScale]).toEqual([navmode, to]);
 }
@@ -192,7 +192,7 @@ describe('a full approach: KMKE NDB 01L from 40 NM (5-2 to 5-4)', () => {
             await flight.fly(1);
             samples.push(flight.nav.xtkScale);
         }
-        expect(samples[0]).toBe(5);
+        expect(samples[0]).toBeGreaterThan(5 - 4 / 30); // The ramp moves ten times a second, also in the display tick that shows ARM (#643)
         for (let s = 1; s <= 29; s++) {
             expect(samples[s]).toBeLessThan(samples[s - 1]);
         }
@@ -336,9 +336,12 @@ describe('the cancels of the approach modes (5-3, 5-4, 5-9, 3-35)', () => {
         expect(mode(flight)).toBe(NavMode.ARM_LEG);
         // Each press is checked at once and again after a calculation, which would arm an approach en route again
         flight.unit.panel.apprArm();
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ENR_LEG, 5]);
+        expect(mode(flight)).toBe(NavMode.ENR_LEG);
+        const pressedAt = flight.nav.xtkScale; // Less than a second into the ramp of the arming, which moves ten times a second (#643)
+        expect(pressedAt).toBeGreaterThan(5 - 4 / 30);
         await flight.fly(1);
-        expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ENR_LEG, 5]);
+        expect(mode(flight)).toBe(NavMode.ENR_LEG);
+        expect(flight.nav.xtkScale).toBeGreaterThan(pressedAt);
         expect(lamps()).toEqual([0, 0]);
         expect(approachMessages(flight)).not.toContain(ARM_GPS_APPROACH);
 
@@ -394,7 +397,7 @@ describe('the cancels of the approach modes (5-3, 5-4, 5-9, 3-35)', () => {
         await deleteApproachByPanel(flight.unit);
         await flight.flyUntil(() => mode(flight) === NavMode.ENR_LEG, {timeout: 1, description: 'en route'});
         expect(flight.props.memory.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['APENT', 'KMKE']);
-        expect(flight.nav.xtkScale).toBeLessThanOrEqual(1);
+        expect(flight.nav.xtkScale).toBeLessThan(1 + 4 / 30); // No jump: at most a second of the ramp (#643)
         await flyRamp(flight, NavMode.ENR_LEG, 5);
         expect(lamps()).toEqual([0, 0]);
     });
@@ -405,7 +408,7 @@ describe('the cancels of the approach modes (5-3, 5-4, 5-9, 3-35)', () => {
         await deleteApproachByPanel(flight.unit);
         await flight.flyUntil(() => mode(flight) === NavMode.ENR_LEG, {timeout: 1, description: 'en route'});
         expect(flight.props.memory.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['APENT', 'KMKE']);
-        expect(flight.nav.xtkScale).toBeLessThanOrEqual(1);
+        expect(flight.nav.xtkScale).toBeLessThan(1 + 4 / 30); // No jump: at most a second of the ramp (#643)
         await flyRamp(flight, NavMode.ENR_LEG, 5);
         expect(lamps()).toEqual([0, 0]);
     });

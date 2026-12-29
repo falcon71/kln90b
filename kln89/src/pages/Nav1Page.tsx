@@ -202,10 +202,13 @@ export class Nav1Page extends FourLinePage {
         return {from: padIdent(from === null ? '' : from.icaoStruct.ident, LEAD_CELLS), symbol: ' ', arrow: ACTIVE_ARROW, ident};
     }
 
-    /** Line 2's indicator, fifteen cells: two blanks, the eleven cells of the indicator, two blanks */
+    /**
+     * Line 2's indicator, fifteen cells: two blanks, the eleven cells of the indicator, two blanks. The bar and `Fly` show the cross track
+     * carried forward between the calculations (the trainer, 2026-12-29, #643); NAV 4's text the calculated one
+     */
     private indicator(): string {
         const nav = this.props.memory.nav;
-        return `  ${deviationText(nav.xtkToActive, nav.toFrom, nav.xtkScale)}  `;
+        return `  ${deviationText(nav.xtkCarried, nav.toFrom, nav.xtkScale)}  `;
     }
 
     /**
@@ -213,7 +216,7 @@ export class Nav1Page extends FourLinePage {
      * letter kept at zero (the trainer), `-` without a value; the value in the unit of SET 8
      */
     private fly(): string {
-        const xtk: NauticalMiles | null = this.props.memory.nav.xtkToActive;
+        const xtk: NauticalMiles | null = this.props.memory.nav.xtkCarried;
         const unitFormat: UnitFormat = this.props.unitFormat;
         const direction = xtk === null ? '-' : xtk >= 0 ? 'L' : 'R';
         const value = formatFly(xtk === null ? null : unitFormat.distance(Math.abs(xtk)));

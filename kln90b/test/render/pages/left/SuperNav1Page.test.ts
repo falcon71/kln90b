@@ -1,7 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, moveUntilCalcTick, settle} from '../../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {activeIdent} from '../../../harness/readers';
+import {hold} from '../../../harness/navState';
 import {Screen} from '../../../harness/render/screen';
 import {variationNear} from '../../../harness/fixtures';
 import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
@@ -199,5 +200,30 @@ describe('Super NAV 1 page after the approach is deleted under a Direct To (6-6,
         await superNav1(unit);
 
         expect(Screen.read().row(0).split('\u203a')[1].trimEnd()).toBe('FAFAA');
+    });
+});
+
+// As NAV 1's (Nav1Page.test.ts), the same bar over the whole screen
+describe('Super NAV 1, the deviation bar between two calculations (#643)', () => {
+    it('moves with every display tick, while DIS stands still', async () => {
+        const unit = await onLeg(30, 360);
+        unit.props.memory.navPage.cdiScale.click(true);
+        unit.props.memory.navPage.cdiScale.click(true);
+        await moveUntilCalcTick(unit, west(30), {groundspeedKt: 360, trackTrue: 135});
+        await vi.advanceTimersByTimeAsync(250);
+        const before = untrimmedRows();
+        await vi.advanceTimersByTimeAsync(250);
+        const after = untrimmedRows();
+
+        expect(after[2]).toBe(before[2]); // Precondition: no calculation between the two
+        expect(after[1]).not.toBe(before[1]);
+    });
+
+    it('is built with the carried cross track', async () => {
+        const unit = await onLeg(30, 360);
+        hold(unit.props.memory.navPage, 'xtkToActive', 0.2);
+        hold(unit.props.memory.navPage, 'xtkCarried', 0.1);
+
+        expect(new SuperNav1Page(unit.props).children.get('cdi').deviation).toBe(0.1);
     });
 });

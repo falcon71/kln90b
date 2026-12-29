@@ -82,8 +82,12 @@ describe('ModeController sets the step of the CDI scale', () => {
         return nav;
     }
 
+    /** `count` calculations, each after the second of fast runs before it, which move a ramp of the scale on (#643) */
     function ticks(nav: FakeNav, count: number): void {
         for (let i = 0; i < count; i++) {
+            for (let run = 0; run < 10; run++) {
+                nav.tickFast();
+            }
             nav.tick();
         }
     }

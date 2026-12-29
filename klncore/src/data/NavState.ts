@@ -51,7 +51,23 @@ export class NavState {
     public activeWaypoint: ActiveWaypoint;
     public navmode: NavMode = NavMode.ENR_LEG;
 
+    /** The cross track as the last calculation measured it, positive right of the course. Everything that decides reads this one */
     public xtkToActive: NauticalMiles | null = null;
+    /**
+     * #643: the cross track carried forward between two calculations by FastNavigation, for the needles and the outputs. Each calculation
+     * sets it to xtkToActive
+     */
+    public xtkCarried: NauticalMiles | null = null;
+    /** #643: how fast the cross track changes, NM per second, positive to the right (NavCalculator.updateXtkSpeed) */
+    public xtkSpeed: number = 0;
+    /**
+     * #643: the outputs hold what the fast task must not write over until the next calculation: the fixed values of the self-test, or after a
+     * stop of the ticks (power off, hot swap) their null state or another unit's values
+     */
+    public xtkAwaitsCalculation: boolean = false;
+    /** #643: the position the last calculation read, null before the first one of a power-on. The receiver holds it while the sim is paused */
+    public calculatedLat: Degrees | null = null;
+    public calculatedLon: Degrees | null = null;
     public distToActive: NauticalMiles | null = null;
     public eteToActive: Seconds | null = null;
     public distToDest: NauticalMiles | null = null;
@@ -158,6 +174,11 @@ export class NavState {
         this.obsTrue = 0;
         //The derived values are recomputed by the first calculation tick
         this.xtkToActive = null;
+        this.xtkCarried = null;
+        this.xtkSpeed = 0;
+        this.xtkAwaitsCalculation = false;
+        this.calculatedLat = null;
+        this.calculatedLon = null;
         this.distToActive = null;
         this.eteToActive = null;
         this.distToDest = null;

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, moveUntilCalcTick, settle} from '../../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
 import {MainPage} from '../../../../src/pages/MainPage';
@@ -7,6 +7,7 @@ import {Nav1Page} from '../../../../src/pages/left/Nav1Page';
 import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {activeIdent} from '../../../harness/readers';
+import {hold} from '../../../harness/navState';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {variationNear} from '../../../harness/fixtures';
 import {NavMode, TO} from '../../../../src/data/VolatileMemory';
@@ -377,6 +378,59 @@ describe('NAV 1 deviation bar', () => {
         await leftOfCourse(0.55);
 
         expect(Screen.read().rows('L')[1]).toBe('ηηηηηΥΑηηηη');
+    });
+});
+
+// #643: the KLN 89 trainer carries the cross track of NAV 1 forward ten times a second between the calculations (2026-12-29); the KLN 90B has the
+// same by analogy (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 4.3). At 360 kt and 45 degrees across the leg it
+// changes by 0.07 NM a second, more than one of the bar's ten steps on the 0.3 NM scale
+describe('NAV 1, the deviation bar between two calculations (#643)', () => {
+    const bar = () => Screen.read().rows('L')[1];
+    const dis = () => Screen.read().rows('L')[2];
+
+    async function crossingLeg(): Promise<HeadlessUnit> {
+        const unit = await onLeg(30, 360);
+        const scale = unit.props.memory.navPage.cdiScale;
+        scale.click(true);
+        scale.click(true);
+        expect(unit.props.memory.navPage.xtkScale).toBe(0.3); // Precondition
+        await moveUntilCalcTick(unit, west(30), {groundspeedKt: 360, trackTrue: 135});
+        return unit;
+    }
+
+    it('moves with every display tick, while DIS stands still', async () => {
+        await crossingLeg();
+        await vi.advanceTimersByTimeAsync(250);
+        const [bar1, dis1] = [bar(), dis()];
+        await vi.advanceTimersByTimeAsync(250);
+        const [bar2, dis2] = [bar(), dis()];
+
+        expect(dis2).toBe(dis1); // Precondition: no calculation between the two
+        expect(bar2).not.toBe(bar1);
+        // Right of the course and flying away from it: the bar goes left
+        expect(bar2.search(/[^η]/)).toBeLessThanOrEqual(bar1.search(/[^η]/));
+        expect(bar2.search(/[^η]/)).toBeLessThan(5);
+    });
+
+    // The position held and the ground speed kept is a paused sim
+    it('stands still in a paused sim', async () => {
+        await crossingLeg();
+        await vi.advanceTimersByTimeAsync(2000);
+        const shown = new Set<string>();
+        for (let i = 0; i < 12; i++) {
+            await vi.advanceTimersByTimeAsync(250);
+            shown.add(bar());
+        }
+        expect(shown.size).toBe(1);
+    });
+
+    // A selection runs a display tick after the page is built, which would redraw the value, so the page is built here
+    it('is built with the carried cross track', async () => {
+        const unit = await onLeg(30, 360);
+        hold(unit.props.memory.navPage, 'xtkToActive', 0.2);
+        hold(unit.props.memory.navPage, 'xtkCarried', 0.1);
+
+        expect(new Nav1Page(unit.props).children.get('cdi').deviation).toBe(0.1);
     });
 });
 

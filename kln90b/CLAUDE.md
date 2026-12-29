@@ -88,7 +88,8 @@ GPS, failures, navigation, navdata, inputs, UI, rendering, input). To find your 
   `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the single services bag every page and control receives.
   `KLN90BPlatform` supplies navdata, the facility repository and the EFB route manager (tests pass fakes).
 - **Ticks** (the core's `TickController`): the display at 4 Hz (blink = every 4th tick), the calculations at 1 Hz
-  through an ordered list of tickables, the XTK output filter at 16 Hz, only while powered and not disabled.
+  through an ordered list of tickables, the fast task at 10 Hz (`FastNavigation`, #643), the XTK output filter at 16 Hz,
+  only while powered and not disabled.
   **DOM changes happen only inside display ticks** (`tick(blink)`/`redraw()`); input handlers only change state.
 - **Tick cost is the sim's frame time** (the root file): measure a tick's worst case, throttle expensive work, and
   reuse cached objects in hot paths.

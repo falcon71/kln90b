@@ -50,7 +50,16 @@ export interface NavOutputs {
 
     setGpsOverriden(): void;
 
+    /** The cross track of a calculation, with everything that goes out with it */
     setXTK(xtk: NauticalMiles | null, scaling: number): void;
+
+    /**
+     * #643: the cross track carried forward between two calculations, ten times a second (FastNavigation): the input of the deviation bar's filter
+     * and the unit's digital cross track, and the scale when it changed. It allocates nothing and reads no SimVar
+     * @param xtk null while flagged
+     * @param scaling the scale in use, NM at full deflection
+     */
+    setCarriedXtk(xtk: NauticalMiles | null, scaling: NauticalMiles): void;
 
     /**
      * @param toFrom TO, FROM or null while flagged

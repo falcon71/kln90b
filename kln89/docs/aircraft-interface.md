@@ -199,8 +199,8 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 | SimVar | Meaning | Real output |
 |---|---|---|
 | `GPS OVERRIDDEN` | The unit's claim of the GPS SimVars | fictional |
-| `GPS WP CROSS TRK` | The cross track, filtered as the D-bar's circuit, 16 times a second | lateral deviation (IM 1-3, 2-6) |
-| `GPS CDI SCALING` | The CDI's full scale | lateral deviation |
+| `GPS WP CROSS TRK` | The cross track, measured once a second and carried forward every 0.1 s in between, filtered as the D-bar's circuit and written 16 times a second | lateral deviation (IM 1-3, 2-6) |
+| `GPS CDI SCALING` | The CDI's full scale, once a second and every 0.1 s while it changes | lateral deviation |
 | `GPS IS ACTIVE WAY POINT`, `GPS IS ACTIVE FLIGHT PLAN` | Valid lateral guidance | lateral superflag (IM 1-3, 2-6) |
 | `GPS WP DESIRED TRACK` | The desired track, magnetic; the selected course in OBS mode | RS-232 item I |
 | `GPS WP TRACK ANGLE ERROR` | The desired track less the track | fictional |

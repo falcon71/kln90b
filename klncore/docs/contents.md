@@ -29,7 +29,8 @@ support, to see what already exists,** and add a line when something moves in.
   (`geo.ts`). A unit's `Flight` boots the unit and
   flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
   `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
-  empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test.
+  empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test: `tick()` is one
+  calculation, `tickFast()` one run of the fast task, without which no ramp of the CDI scale moves (#643).
   `testing/nav/onCourse.ts` puts it on course (`establishOnCourse`, #614), as an aircraft is that flew the leg before the test
   begins: a unit that has just started anticipates no turn yet.
   `testing/nav/msaGrid.ts` gives an `MSA` service over a test grid of named 1-degree cells (`msaOf`), or puts one into a
@@ -85,7 +86,8 @@ support, to see what already exists,** and add a line when something moves in.
   condition that has held without a break for a duration, on the time the caller passes in), and `CountryMap.ts`, the
   states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
-- `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
+- `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation as calculated, `xtkToActive`, and carried
+  forward, `xtkCarried`, with its speed, the distances, the
   approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
   start-up, and the CDI scale, `cdiScale`), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint` and the airspace alert's warned and entered areas (`airspaceWarned`, `airspaceEntered`). The KLN
@@ -218,7 +220,7 @@ support, to see what already exists,** and add a line when something moves in.
   and a straight leg (`arcTurn`, #605), the distance along a leg and from the bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
   ahead or the aircraft is before its start, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint
   alert is steady and whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation
-  tick: the DTK, the XTK and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it
+  tick: the DTK, the XTK, its speed and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it
   writes. `NavSensors.ts`
   declares what the engine reads and writes, `NavInputs` (the receiver as `NavGps`, the indicator's course, the air
   data) and `NavOutputs`, which each unit implements (the KLN 90B's `Sensors` as it is, the KLN 89's
@@ -229,7 +231,8 @@ support, to see what already exists,** and add a line when something moves in.
   client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks the sim for
   the time zone at a position (`GET_TIMEZONE_INFO`). `services/SignalOutputFilter.ts` is the analog filter of the
   deviation bar signal (KLN 90B maintenance manual 34-50-14) and `SignalOutputFillterTick.ts` the signal tick that
-  drives a unit's filtered outputs. `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG
+  drives a unit's filtered outputs. `services/FastNavigation.ts` is the fast task of both units, every 0.1 s: it carries the XTK forward
+  between two calculations, moves the ramps of the CDI scale on and hands both to `NavOutputs.setCarriedXtk` (#643). `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG
   and OBS) with the approach gate and its integrity checks, and keeps the OBS course, held true, whose variation it
   asks of `KLNMagvar.getMagvarForObs` and never chooses itself, so that a unit's subclass decides it;
   `setExternalObsMode`

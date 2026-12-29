@@ -48,7 +48,7 @@ export class Nav1Page extends SixLineHalfPage {
             from: new TextDisplay(IcaoFixedLength.getFromIdentFromFacility(from)),
             activeArrow: new ActiveArrow(to?.icaoStruct ?? null, navState),
             to: new TextDisplay(IcaoFixedLength.getIdentFromFacility(to)),
-            cdi: new DeviationBar(navState.xtkToActive, navState.toFrom, navState.xtkScale),
+            cdi: new DeviationBar(navState.xtkCarried, navState.toFrom, navState.xtkScale),
             dist: new DistanceDisplay(4, navState.distToActive),
             speed: new SpeedDisplay(this.props.sensors.in.gps.isValid() ? this.props.sensors.in.gps.groundspeed : null),
             ete: new DurationDisplay(navState.eteToActive),
@@ -84,7 +84,7 @@ export class Nav1Page extends SixLineHalfPage {
         this.children.get("to").text = IcaoFixedLength.getIdentFromFacility(to);
 
         this.children.get("cdi").xtkScale = navState.xtkScale;
-        this.children.get("cdi").deviation = navState.xtkToActive;
+        this.children.get("cdi").deviation = navState.xtkCarried; //Moves between the calculations as the KLN 89's does (the trainer, 2026-12-29, #643)
         this.children.get("cdi").to = navState.toFrom;
         this.children.get("dist").distance = navState.distToActive;
         this.children.get("speed").speed = this.props.sensors.in.gps.isValid() ? this.props.sensors.in.gps.groundspeed : null;

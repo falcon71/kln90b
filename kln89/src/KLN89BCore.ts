@@ -96,6 +96,7 @@ import {CourseMessage} from "./data/CourseMessage";
 import {ModeMessages} from "./data/ModeMessages";
 import {BusMonitor} from "./data/BusMonitor";
 import {FlightTimer} from "./data/FlightTimer";
+import {FastNavigation} from "@klncore/services/FastNavigation";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {LastWaypoints} from "./data/LastWaypoints";
 import {Trip} from "./data/Trip";
@@ -547,7 +548,7 @@ export class KLN89BCore {
             //Real unit: fictional, the photocell in the bezel's upper left (3-9), inside the unit, so no port of Interconnect
             return SimVar.GetSimVarValue("AMBIENT LIGHT SENSOR", SimVarValueType.Number) as number;
         });
-        this.tickController = new TickController(this.bus, [this.pageManager, brightness], [], []);
+        this.tickController = new TickController(this.bus, [this.pageManager, brightness], [], [], []);
         this.tickController.setEnabled(!this.hardware.isDisabled); //The KLN 90B's #609: before the power-on below
 
         this.hEventPublisher.startPublish();
@@ -810,7 +811,7 @@ export class KLN89BCore {
         };
 
         //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
-        //course messages and the messages; the D-bar output at 16 Hz
+        //course messages and the messages; between the calculations the fast task at 10 Hz, and the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, fuelComputer, magvar),
             raimSeries,
@@ -841,6 +842,8 @@ export class KLN89BCore {
             ...receiverMessages,
             ...approachMessages,
             this.messageHandler,
+        ], [
+            new FastNavigation(memory.nav, navOutputs),
         ], [
             new SignalOutputFillterTick(navOutputs),
         ]);

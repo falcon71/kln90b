@@ -193,7 +193,9 @@ and [font.md](font.md) the display's.
   again at each check), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
   timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
   variation (`data/ModeMessages.ts`), the core's data base and RAIM messages, the core's approach messages
-  (`klncore/src/data/ApproachMessages.ts` and `ReceiverIntegrityMessages.ts`), and last the message handler. The signal
+  (`klncore/src/data/ApproachMessages.ts` and `ReceiverIntegrityMessages.ts`), and last the message handler. Between
+  the calculations the core's `FastNavigation` carries the cross track forward every 0.1 s and moves the ramps of the CDI
+  scale (the trainer, 2026-12-29, #643); NAV 1's bar and `Fly` and the D-bar use the carried value (`memory.nav.xtkCarried`). The signal
   tick of 16 Hz writes
   `GPS WP CROSS TRK`
   through the core's `SignalOutputFilter`. The inputs read through the unit's `Interconnect` (`src/Interconnect.ts`, the

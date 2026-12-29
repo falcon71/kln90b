@@ -7,6 +7,7 @@ import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {directTo} from '../harness/navigation';
 import {showPage} from '../harness/waypointPages';
+import {moveAircraft, moveUntilCalcTick} from '../harness/nearest';
 import {setFlightplan} from '../harness/flightplan';
 import {approachWorld, setApproach} from '../harness/approaches';
 import {NavMode} from '@klncore/data/NavState';
@@ -137,6 +138,38 @@ describe('hot swap', () => {
         expect(writeCount('GPS WP DISTANCE')).toBeGreaterThan(distances + 1);
         expect(Number(written('GPS WP DISTANCE'))).toBeGreaterThan(30000);
         expect(unit.errors).toEqual([]);
+    });
+
+    // #643: the null state of the resume stands until the first calculation; the cross track of a minute ago is not carried on over it
+    it('the first second after the resume sends no deviation of the time before', async () => {
+        const {unit, props} = await navigatingUnit();
+        const sim = coreSimEnv().sim;
+        const start = destination(HOME, 0, 2);
+        await moveUntilCalcTick(unit, props, start, 360, 45);
+        expect(props.memory.nav.xtkSpeed).toBeGreaterThan(0.05); // Preconditions
+        expect(Math.abs(Number(written('GPS WP CROSS TRK')))).toBeGreaterThan(1000);
+
+        await setDisabled(unit, true);
+        const away = destination(start, 45, 6);
+        moveAircraft(away.lat, away.lon);
+        await unit.advance(60_000);
+        const from = sim.writes.length;
+        const calculated = props.memory.nav.xtkToActive;
+        await setDisabled(unit, false);
+        await unit.advance(900);
+
+        expect(props.memory.nav.xtkToActive).toBe(calculated); // Precondition: no calculation yet
+        // The filter of the D-bar falls to 0 from the value it stood at
+        const deviations = gpsWritesFrom(from).filter(write => write.name === 'GPS WP CROSS TRK').map(write => Math.abs(Number(write.value)));
+        expect(deviations.length).toBeGreaterThan(10);
+        for (let i = 2; i < deviations.length; i++) {
+            expect(deviations[i]).toBeLessThan(deviations[i - 1]);
+        }
+        expect(deviations[deviations.length - 1]).toBeLessThan(100);
+
+        await unit.ticks(8);
+        expect(Math.abs(Number(written('GPS WP CROSS TRK')) / 1852 + props.memory.nav.xtkToActive!)).toBeLessThan(0.01);
+        expect(props.memory.nav.xtkToActive).toBeGreaterThan(4);
     });
 
     it('a power change while disabled does not claim the GPS, and still writes the L:KLN89 null state', async () => {

@@ -113,7 +113,7 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
     five nearest lists, the SUA list,
     `NearestStateTick`, `ModeController`, `NavCalculator`, `Vnav`, `VnavAlert`, `AltitudeMinimums`, NAV 3's
     `FlightTimer`, the `CourseMessage`, the `ModeMessages`, the core's data base, RAIM and approach messages and last
-    the message handler; and as its signal tickable the
+    the message handler; as its fast tickable the 10 Hz `FastNavigation`; and as its signal tickable the
     16 Hz tick of the D-bar output (Core 2,
     Core 14).
 11. **Ends the boot:** a power-on recorded while the boot waited runs now what a power-on runs (`bootPowerOn`, below),
@@ -195,7 +195,9 @@ while the unit is off, `PowerOnPage` during the start-up and while the boot wait
 ## Core 2. Ticks (`@klncore/TickController`)
 
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s; the
-signal loop at 16 Hz. The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the indicator, then the
+fast loop at 100 ms (`TICK_TIME_FAST`) and the signal loop at 16 Hz. Coherent GT fires the timer of 100 ms only every 114, 133 and 147 ms at 60, 30 and
+20 fps (read in the sim, 2026-12-30), so the fast loop runs its list as often as is due by the clock, ten times a second on average and at most
+five times at once (kln90b/docs/architecture.md, Core 2, has the details). The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the indicator, then the
 heading, then ticks the receiver (Core 12), then the air data (Core 8) and the fuel computer (Core 18): the KLN 90B's
 `SensorsIn` ticks its fuel computer before the air data, and nothing here reads one from the other. Last it ticks
 `KLN89BMagvar` (Core 11) at the receiver's new position, as the KLN 90B ticks its model right after its sensors. The
@@ -212,7 +214,8 @@ messages before the handler asks (design of session 17, section 6; its texts are
 then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's
 `FlightTimer` (UI 9), the `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`,
 which compute the flags of the lasting messages of the modes and the variation, the core's data base and RAIM messages
-and its approach messages, which compute theirs, and last the message handler (UI 13). The signal loop runs the core's
+and its approach messages, which compute theirs, and last the message handler (UI 13). The fast loop runs the core's
+`FastNavigation` (Core 13), a task of the KLN 89's own software (read and flown in the trainer, 2026-12-29). The signal loop runs the core's
 `SignalOutputFillterTick`, which writes the D-bar output (Core 14). The loops run only while the unit is powered and not
 disabled for hot swapping (Core 15), so also while the start-up pages show. The display loop ticks the page manager and
 the `BrightnessManager` (Core 18). The display tick passes `blink`, true on every fourth tick: the dark phase of every
@@ -924,6 +927,13 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   `No Act` / `Wpt` in the scratchpad (C-1) and `noApproach`, the switch without an approach in FPL 0, as `No Apr` /
   `In Fpl` (the program's text; on a unit not approved for approaches the switch always answers so). The unit's own
   messages are UI 13.
+- **The cross track between two calculations** (#643; the trainer, 2026-12-29; the design
+  `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 4): `NavCalculator` also works out how fast the cross
+  track changes (`memory.nav.xtkSpeed`), and `FastNavigation` adds that speed times 0.1 s to `memory.nav.xtkCarried` in every fast
+  tick. The next calculation sets it to `xtkToActive` again. NAV 1's bar and `Fly` and the D-bar show the carried value, NAV 4's row 3 and
+  every decision of the engine the calculated one. Nothing is carried while flagged and at rest, nor in a paused sim from its
+  second calculation on (the first one still sees the movement up to the pause). The same tick moves the
+  ramps of the CDI scale. `test/flight/CrossTrackCarry.test.ts` holds the even movement of `GPS WP CROSS TRK`.
 - `test/render/Navigation.test.ts` flies a Direct To on the booted unit and holds the SimVars, the 16 Hz cross track,
   the null state, the switch and the reset in place, and the outputs of Core 14.
 
@@ -953,7 +963,8 @@ lists them for aircraft developers.
   flight plan index and count, the next and previous waypoint, and the mode (`K:GPS_OBS_ON`/`OFF`,
   `GPS IS APPROACH ACTIVE`, `GPS APPROACH MODE`, 1 armed and 2 active, 3 during the self test). Its magnetic values
   take the variation `NavCalculator` passes, the navigation's (Core 11). `GPS WP CROSS TRK` comes from the core's
-  `SignalOutputFilter`, written by the 16 Hz signal tick. `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
+  `SignalOutputFilter`, written by the 16 Hz signal tick; between two calculations `setCarriedXtk` gives the filter the carried
+  cross track ten times a second, and writes `GPS CDI SCALING` when the scale has changed (#643). `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
   carries a time), `setAnnunTest` writes nothing (the lamp outputs light themselves on the self test), and `setPos`
   leaves the integrity warning unused (an ARINC 429 bit of the KLN 90B).
 - **The TO/FROM output** (`data/ToFromOutput.ts`, `toFromOutput`): `L:KLN90B_HSI_TF_FLAGS` is 0 while the engine's
@@ -1871,8 +1882,8 @@ the one shown, wrapping; the cursor stays.
   carries its suffix, on a plan leg and during a Direct To (`UGi`; the trainer, 2026-12-10, follow-up A; ruling R8 of
   session 18), while the active leg is in FPL 0, as in the status column; the from ident has none. Line 2, a
   `CyclicField` whose texts are functions read at each tick: the deviation indicator (`DeviationIndicator`, cells 3 to
-  13, the bar on the side to fly toward, by `xtkToActive` and `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with
-  the cross track in the unit of SET 8 (`formatFly`: two decimals below 10, one below 100, whole numbers from 100,
+  13, the bar on the side to fly toward, by `xtkCarried` and `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with
+  the carried cross track (Core 13) in the unit of SET 8 (`formatFly`: two decimals below 10, one below 100, whole numbers from 100,
   clamped at 9999, the thresholds on the rounded value), and the CDI scale (4-40, 4-41; design of session 13, section
   9), `CDI Scale:` with the scale in use (`memory.nav.cdiScale.shown`, once a second and at a click) in the unit of SET 8
   (`5.0nm`, `1.0nm`, `.30nm`, `9.3km`, `1.9km`, `.56km`, and on the way between two steps `4.6nm` or `.97nm`). In ACTV the
@@ -3517,7 +3528,8 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
 
 - The ride-through of a power loss for 1.5 s, from the KLN 90B's maintenance manual. It comes with the shared
   `PowerSupply`; no source says the KLN 89B has it.
-- The display tick of 250 ms and the calculation tick of 1 s, the KLN 90B's.
+- The display tick of 250 ms, the KLN 90B's. The calculation tick of 1 s and the fast tick of 0.1 s are the trainer's (2026-12-28,
+  2026-12-29).
 - The cells of the Self Test page's row 1 with an altitude input, read from figure 3-4 (`SelfTestPage.tsx`), and
   dashes for an altitude that is missing, which the figure does not show.
 - The selected course of the Self Test page shows north as `360`, as the KLN 90B shows courses.

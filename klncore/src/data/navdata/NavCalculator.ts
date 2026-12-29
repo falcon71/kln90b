@@ -147,6 +147,8 @@ export class NavCalculator implements CalcTickable {
         this.legStarted = false;
         nav.legChangeDtkDelta = null;
         this.onArc = false;
+        const hasMoved = this.updatePosition();
+        nav.xtkSpeed = 0; //#643: every calculation that ends early has none
         if (nav.isSelfTestActive) {
             //The fixed values are magnetic, by the variation the outputs write them with (setOutput)
             const selfTestMagvar = this.magvar.getNavigationMagvar();
@@ -426,9 +428,18 @@ export class NavCalculator implements CalcTickable {
         nav.steeringPath = this.steeringPath(shown.legPath);
 
         this.updateOnCourse(shown.legPath);
+        if (hasMoved) {
+            this.updateXtkSpeed(shown.legPath);
+        }
 
         this.setLegChangeDtkDelta(previousDtk);
         this.setOutput();
+    }
+
+    /** #643: after the ticks stopped, the first second carries nothing old and writes nothing over the null state of the outputs */
+    public onTicksStopped(): void {
+        this.navState.xtkSpeed = 0;
+        this.navState.xtkAwaitsCalculation = true;
     }
 
     /**
@@ -724,6 +735,33 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
+     * #643: how fast the cross track changes, which FastNavigation carries it forward with: the ground speed across the course of the path it
+     * is measured to (the KLN 89 trainer, 2026-12-29, docs/kln89-trainer-record.md). 0 without a track or a course
+     * @param legPath the path of the active leg
+     */
+    private updateXtkSpeed(legPath: GeoCircle): void {
+        const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
+        const course = this.courseOfPath(legPath);
+        if (track !== null && course !== null) {
+            this.navState.xtkSpeed = this.sensors.in.gps.groundspeed / HOURS_TO_SECONDS * Math.sin(UnitType.DEGREE.convertTo(track - course, UnitType.RADIAN));
+        }
+    }
+
+    /**
+     * #643: remembers the position of this calculation. Whether it is another one than in the calculation before: the receiver holds it while the
+     * sim is paused, but keeps the ground speed and the track, and the needle must not creep then (the design's call). The first calculation of a
+     * pause still sees the movement up to it
+     */
+    private updatePosition(): boolean {
+        const nav = this.navState;
+        const pos = this.sensors.in.gps.coords;
+        const hasMoved = pos.lat !== nav.calculatedLat || pos.lon !== nav.calculatedLon;
+        nav.calculatedLat = pos.lat;
+        nav.calculatedLon = pos.lon;
+        return hasMoved;
+    }
+
+    /**
      * The course of the path that the cross track is measured to, next to the aircraft; null where it has none
      * @param legPath the path of the active leg
      */
@@ -1010,6 +1048,9 @@ export class NavCalculator implements CalcTickable {
         const dtkTrue = nav.isSelfTestActive ? nav.desiredTrack : this.modeController.getDtkOrObsTrue();
         const obsOut = nav.isSelfTestActive ? this.magvar.trueToMag(nav.desiredTrack, magvar) : this.modeController.getDtkOrObsMagnetic();
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
+
+        nav.xtkCarried = nav.xtkToActive; //#643: the fast task goes on from here
+        nav.xtkAwaitsCalculation = nav.isSelfTestActive;
 
         this.sensors.out.setGpsOverriden();
         //The self-test sends fixed values, the scale too

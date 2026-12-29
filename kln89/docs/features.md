@@ -15,7 +15,7 @@ with the engine running also for the saved last waypoint of each waypoint page, 
 boot whose restore hangs fails the self test and goes on with empty plans, their stored slots kept. The first page of
 the frame is APT 5 of the last active waypoint when that is an airport, else NAV 1. The frame has the status
 column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
-to the active waypoint, with the deviation indicator), NAV 2 (the present position from a reference or as coordinates,
+to the active waypoint, with the deviation indicator, which moves on between the calculations, #643), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA at the destination
 of FPL 0 and the flight time), NAV 4 (the moving map: FPL 0's route and waypoints with their labels, the aircraft,
 north, desired track, track or, with a heading input, heading up, the range with AUTO, the menu with the nearest VORs,

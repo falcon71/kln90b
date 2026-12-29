@@ -5,11 +5,12 @@ import {NavMode} from '@klncore/data/NavState';
 import {HOME, powerCycleToFrame, poweredUnit} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {destination, fromTo} from '../harness/geo';
-import {moveAircraft} from '../harness/nearest';
-import {directTo} from '../harness/navigation';
+import {moveAircraft, moveUntilCalcTick} from '../harness/nearest';
+import {directTo, waypointAt} from '../harness/navigation';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit} from '../harness/boot';
 import {DEFAULT_LVARS} from '../../src/LVars';
+import {KLN89BNavOutputs} from '../../src/data/NavOutputs';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -123,12 +124,50 @@ describe('the navigation engine of the KLN 89B', () => {
         expect(Number(written('GPS WP CROSS TRK'))).toBeCloseTo(-xtk * METERS_PER_NM, -1);
     });
 
-    it('without Output.WriteGPSSimVars no GPS SimVar is written', async () => {
+    // The trainer, 2026-12-29: the external needle gets the value carried forward ten times a second (#643). 0.05 NM a second here
+    it('GPS WP CROSS TRK goes on between two calculations, and the scale and the flags go out with the calculation only', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(HOME, 180, 1), waypointAt('NORTH', destination(HOME, 0, 60)));
+        await moveUntilCalcTick(unit, props, destination(HOME, 90, 1), 360, 30);
+        const sim = coreSimEnv().sim;
+        const mark = sim.writes.length;
+        const since = (name: string) => sim.writes.slice(mark).filter(write => write.name === name).map(write => Number(write.value));
+        await unit.advance(700);
+
+        expect(since('GPS WP DISTANCE')).toEqual([]); // Precondition: no calculation meanwhile
+        const values = since('GPS WP CROSS TRK');
+        expect(values.length).toBeGreaterThan(8);
+        for (let i = 1; i < values.length; i++) {
+            expect(values[i]).toBeLessThan(values[i - 1]);
+        }
+        // Right of the course is negative. The filter lags the carried value by 0.24 s, 0.012 NM; the calculated one is 0.035 behind
+        const carried = props.memory.nav.xtkCarried!;
+        expect(carried - props.memory.nav.xtkToActive!).toBeGreaterThan(0.03);
+        expect(Math.abs(values[values.length - 1] / METERS_PER_NM + carried - 0.012)).toBeLessThan(0.007);
+        expect([since('GPS CDI SCALING'), since('GPS IS ACTIVE WAY POINT'), since('GPS VERTICAL ERROR')]).toEqual([[], [], []]);
+    });
+
+    // #407: the outputs of a calculation leave together, not with the next run of the fast task
+    it('the calculation itself sets the deviation, too', async () => {
+        const setCarriedXtk = vi.spyOn(KLN89BNavOutputs.prototype, 'setCarriedXtk').mockImplementation(() => undefined);
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(HOME, 270, 1), zzsh());
+        await unit.ticks(12);
+
+        expect(setCarriedXtk).toHaveBeenCalled(); // Precondition
+        expect(Number(written('GPS WP CROSS TRK')) / METERS_PER_NM).toBeCloseTo(-props.memory.nav.xtkToActive!, 2);
+        expect(props.memory.nav.xtkToActive).toBeGreaterThan(0.9);
+    });
+
+    it('without Output.WriteGPSSimVars no GPS SimVar is written, also not by the fast task while the scale changes', async () => {
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
             panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
         });
         directTo(props, HOME, zzsh());
+        props.memory.nav.cdiScale.setUnitStep(1);
+        await unit.advance(500);
+        expect(props.memory.nav.xtkScale).toBeLessThan(5); // Precondition (#643)
         await unit.ticks(8);
         // The engine runs all the same
         expect(props.memory.nav.distToActive).not.toBeNull();

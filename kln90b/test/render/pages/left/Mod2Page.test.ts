@@ -509,6 +509,7 @@ describe('MOD 2 CDI scale when the unit arms with the page in view', () => {
         await vi.advanceTimersByTimeAsync(3750); // With the cursor and the click before it 4.25 s, so four calculations
         await unit.panel.inner('L', 1);
 
-        expect(unit.panel.focused('L').text).toBe('4.07'); // 7 s into it: 5 - 4 x 7 / 30
+        //7.3 s into it, 5 - 4 x 7.3 / 30: the ramp moves ten times a second since #643 (the design of 2026-12-29, 4.2)
+        expect(unit.panel.focused('L').text).toBe('4.03');
     });
 });

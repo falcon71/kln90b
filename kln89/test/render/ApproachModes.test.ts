@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {NavMode} from '@klncore/data/NavState';
 import {NavEvents} from '@klncore/data/navdata/NavEvents';
@@ -62,15 +62,27 @@ async function fafActive(unit: HeadlessUnit, props: PageProps, at: Position): Pr
 }
 
 /**
- * The ramp of a change of the mode, from the moment it changed on: no jump, `middle` after 15 s and `to` after 30 s, where it stays
+ * The scale is where the ramp from `from` to `to` is less than a second after its start. It moves ten times a second (the design of 2026-12-29,
+ * 4.2, #643) and starts with a key or a calculation some display ticks before the scale is read. Until #643 it moved once a calculation, so that
+ * the test read `from` itself
+ */
+function expectJustStarted(props: PageProps, from: number, to: number): void {
+    const seconds = (props.memory.nav.xtkScale - from) / (to - from) * 30;
+    expect(seconds).toBeGreaterThan(-0.001);
+    expect(seconds).toBeLessThan(1);
+}
+
+/**
+ * The ramp of a change of the mode, from the moment it changed on: no jump, half of the way in 15 s and `to` after 30 s, where it stays
  * (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 5.2; flown in the trainer, 2026-12-29). Before it, the scale
  * jumped to 1.0 or 5.0 at once
  */
-async function expectRamp(unit: HeadlessUnit, props: PageProps, from: number, middle: number, to: number): Promise<void> {
+async function expectRamp(unit: HeadlessUnit, props: PageProps, from: number, to: number): Promise<void> {
     const nav = props.memory.nav;
-    expect(nav.xtkScale).toBeCloseTo(from, 3);
+    expectJustStarted(props, from, to);
+    const start = nav.xtkScale;
     await unit.ticks(15 * SECOND);
-    expect(nav.xtkScale).toBeCloseTo(middle, 3);
+    expect(nav.xtkScale).toBeCloseTo(start + (to - from) / 2, 3);
     await unit.ticks(14 * SECOND);
     expect(nav.xtkScale).not.toBe(to);
     await unit.ticks(SECOND);
@@ -96,10 +108,12 @@ describe('the GPS APR switch (5-2, 5-3; design of session 19a, section 5)', () =
         const {unit, props} = await approachUnit(20);
         await unit.ticks(15 * SECOND);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG); // Armed by the controller inside 30 NM
-        expect(props.memory.nav.xtkScale).toBeCloseTo(3, 3); // The ramp to 1.0 under way
+        const scale = props.memory.nav.xtkScale; // The ramp to 1.0 under way
+        expect(scale).toBeLessThanOrEqual(3);
+        expect(scale).toBeGreaterThan(3 - 4 / 30);
         unit.panel.apprArm();
         expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
-        await expectRamp(unit, props, 3, 4, 5);
+        await expectRamp(unit, props, scale, 5);
         expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
         unit.panel.apprArm();
         await unit.ticks();
@@ -116,7 +130,7 @@ describe('the GPS APR switch (5-2, 5-3; design of session 19a, section 5)', () =
         expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG); // The precondition: ACTV holds with the MAP ahead
         unit.panel.apprArm();
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, props, 0.3, 0.65, 1);
+        await expectRamp(unit, props, 0.3, 1);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
     });
 
@@ -271,7 +285,7 @@ describe('the MAP is no longer ahead in ACTV (#671)', () => {
         }
 
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, props, 0.3, 0.65, 1);
+        await expectRamp(unit, props, 0.3, 1);
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
         expect(unit.errors).toEqual([]);
     });
@@ -326,11 +340,11 @@ describe('another approach loaded over the active one (#670)', () => {
 
         await replace(unit, props, world.kenw, 1);
 
-        expect(nav.xtkScale).toBeCloseTo(scale, 3); // No jump
+        expectJustStarted(props, scale, 5); // No jump
         await unit.ticks(SECOND);
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
         const armedAt = scale + (5 - scale) / 30; // One second of the ramp to 5
-        await expectRamp(unit, props, armedAt, (armedAt + 1) / 2, 1);
+        await expectRamp(unit, props, armedAt, 1);
         expect(nav.navmode).toBe(NavMode.ARM_LEG);
         expect(unit.errors).toEqual([]);
     });
@@ -342,7 +356,7 @@ describe('another approach loaded over the active one (#670)', () => {
 
         await replace(unit, props, world.kauw, 2); // KAUW, more than 100 NM away; a circling approach, without an IAF list
 
-        await expectRamp(unit, props, scale, (scale + 5) / 2, 5);
+        await expectRamp(unit, props, scale, 5);
         expect(nav.navmode).toBe(NavMode.ENR_LEG);
         expect(nav.approachActiveLeg).toBeNull(); // No old leg object is kept once the mode is left
         expect(unit.errors).toEqual([]);
@@ -462,8 +476,42 @@ describe('the CDI scale over the start-up (5.6 of the design of 2026-12-29)', ()
 
         unit.panel.ent();
         await unit.ticks(SECOND);
-        expect(nav.xtkScale).toBe(5); // The calculation in which the ramp starts
-        await expectRamp(unit, props, 5, 3, 1);
+        await expectRamp(unit, props, 5, 1); // From the first calculation after it on
+    });
+});
+
+// The design of 2026-12-29, 4.1 and 5.6: a NAV flag changes neither the scale nor its ramp (the core's #159), and nothing old is carried on after it
+describe('a fix lost during a ramp of the CDI scale (#643)', () => {
+    it('sends no deviation and the scale of the ramp, which is over when the fix is back', async () => {
+        const {unit, props, at} = await approachUnit(20);
+        const nav = props.memory.nav;
+        const sim = coreSimEnv().sim;
+        await unit.ticks(10 * SECOND);
+        expect(nav.navmode).toBe(NavMode.ARM_LEG); // Preconditions: 10 s into the ramp to 1.0, with a deviation
+        expect(nav.xtkScale).toBeCloseTo(5 - 4 * 10 / 30, 0);
+        const before = nav.xtkToActive!;
+        const valid = vi.spyOn(props.gps, 'isValid').mockReturnValue(false);
+        await unit.ticks(SECOND);
+        expect([nav.xtkToActive, nav.xtkCarried]).toEqual([null, null]);
+
+        const mark = sim.writes.length;
+        await unit.ticks(5 * SECOND);
+        const scales = sim.writes.slice(mark).filter(write => write.name === 'GPS CDI SCALING').map(write => write.value as number);
+        expect(new Set(scales).size).toBeGreaterThanOrEqual(49); // It goes on, ten times a second
+        expect(sim.writes.slice(mark).filter(write => write.name === 'GPS IS ACTIVE WAY POINT').map(write => write.value)).toEqual([0, 0, 0, 0, 0]);
+        await unit.ticks(15 * SECOND);
+        expect(written('GPS CDI SCALING')).toBeCloseTo(1852, 6);
+        expect(Math.abs(Number(written('GPS WP CROSS TRK')))).toBeLessThan(0.01);
+
+        valid.mockRestore();
+        const beside = destination(at, 90, 3);
+        moveAircraft(beside.lat, beside.lon);
+        await unit.ticks(3 * SECOND);
+        expect(Math.abs(nav.xtkToActive! - before)).toBeGreaterThan(1); // Precondition: the old value would show
+        expect(nav.xtkCarried).toBe(nav.xtkToActive);
+        expect(Number(written('GPS WP CROSS TRK')) / 1852).toBeCloseTo(-2 * Math.sign(nav.xtkToActive!), 3); // Pegged at two full scales
+        expect(nav.xtkScale).toBe(1);
+        expect(unit.errors).toEqual([]);
     });
 });
 

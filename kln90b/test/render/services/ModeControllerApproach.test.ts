@@ -37,27 +37,53 @@ async function scaleAfter(unit: HeadlessUnit, seconds: number): Promise<number> 
 }
 
 /**
+ * The scale is where a change from `from` to `to` in `duration` seconds is less than a second after its start. A change moves ten times a second
+ * (the design of 2026-12-29, 4.2, #643) and starts with a calculation, up to a display tick or the wait of the test before the scale is read.
+ * Until #643 it moved once a calculation, so that the test read `from` itself
+ */
+function expectJustStarted(unit: HeadlessUnit, from: number, to: number, duration: number): void {
+    const progress = (nav(unit).xtkScale - from) / (to - from) * duration;
+    expect(progress).toBeGreaterThan(-0.001);
+    expect(progress).toBeLessThan(1);
+}
+
+/**
  * The ramp of the design of 2026-12-29 (docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md, 5.2; the KLN 89 trainer,
- * 2026-12-29), from the moment the mode changed on: no jump, the middle after 15 s and the step after 30 s, where it stays. Before it, the
+ * 2026-12-29), from the moment the mode changed on: no jump, half of the way in 15 s and the step after 30 s, where it stays. Before it, the
  * scale jumped to 1 or 5 at every way out of ARM and ACTV
  */
-async function expectRamp(unit: HeadlessUnit, from: number, middle: number, to: number): Promise<void> {
-    expect(nav(unit).xtkScale).toBeCloseTo(from, 3);
-    expect(await scaleAfter(unit, 15)).toBeCloseTo(middle, 3);
+async function expectRamp(unit: HeadlessUnit, from: number, to: number): Promise<void> {
+    expectJustStarted(unit, from, to, 30);
+    const start = nav(unit).xtkScale;
+    expect(await scaleAfter(unit, 15)).toBeCloseTo(start + (to - from) / 2, 3);
     expect(await scaleAfter(unit, 14)).not.toBe(to);
     expect(await scaleAfter(unit, 1)).toBe(to);
     expect(await scaleAfter(unit, 5)).toBe(to);
 }
 
 /**
- * ACTV left for one calculation 1.5 NM before the FAF, from the scale 0.825 of its law: a second of the ramp to 1 (0.831), then in 5 s to the
- * value the law has 5 s later at 120 kt (0.767). No jump to 1. The aircraft stands here, so the law then gives its 0.825 again
+ * The scale that approach active was entered with: it goes from there in a straight line of 5 s to `to`. Read over 4 s from the present on, which
+ * is less than a second into the line (#643, as expectJustStarted)
+ */
+async function lineOfFiveSeconds(unit: HeadlessUnit, to: number): Promise<number> {
+    const start = nav(unit).xtkScale;
+    const after2 = await scaleAfter(unit, 2);
+    const perSecond = (start - after2) / 2;
+    expect(await scaleAfter(unit, 2)).toBeCloseTo(after2 - 2 * perSecond, 6);
+    const entry = to + 5 * perSecond;
+    expect(entry - start).toBeGreaterThan(-0.001);
+    expect(entry - start).toBeLessThan(perSecond);
+    return entry;
+}
+
+/**
+ * ACTV left for one calculation 1.5 NM before the FAF, from the scale 0.825 of its law: up to a second of the ramp to 1 (0.831), then in 5 s to
+ * the value the law has 5 s later at 120 kt (0.767). No jump to 1. The aircraft stands here, so the law then gives its 0.825 again
  */
 async function expectBackToTheLaw(unit: HeadlessUnit): Promise<void> {
-    const reentry = 0.825 + (1 - 0.825) / 30;
-    expect(nav(unit).xtkScale).toBeCloseTo(reentry, 3);
-    expect(await scaleAfter(unit, 2)).toBeCloseTo(reentry - (reentry - 0.7667) * 2 / 5, 3);
-    expect(await scaleAfter(unit, 2)).toBeCloseTo(reentry - (reentry - 0.7667) * 4 / 5, 3);
+    const entry = await lineOfFiveSeconds(unit, 0.7667);
+    expect(entry).toBeGreaterThan(0.8245);
+    expect(entry).toBeLessThan(0.8313);
     expect(await scaleAfter(unit, 1)).toBeCloseTo(0.825, 3);
 }
 
@@ -118,7 +144,7 @@ describe('approach arm and the CDI scale ramp to 1 NM (6-1, 6-3)', () => {
 
         await moveAircraft(unit, w.north(29), {groundspeedKt: 120});
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        expect(nav(unit).xtkScale).toBe(5); // The tick that arms leaves the scale
+        expectJustStarted(unit, 5, 1, 30); // The tick that arms leaves the scale, and the ramp starts there
 
         const mid = await scaleAfter(unit, 15);
         expect(mid).toBeGreaterThan(1.5); // A ramp, not a jump
@@ -171,7 +197,7 @@ describe('approach arm and the CDI scale ramp to 1 NM (6-1, 6-3)', () => {
 
         await moveAircraft(unit, w.north(31), {groundspeedKt: 120});
 
-        await expectRamp(unit, 1, 3, 5);
+        await expectRamp(unit, 1, 5);
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
     });
 
@@ -185,7 +211,7 @@ describe('approach arm and the CDI scale ramp to 1 NM (6-1, 6-3)', () => {
         await untilMode(unit, NavMode.ENR_LEG);
 
         expect(fplIdents(unit)).toEqual(['ENRAA', 'KPRC']);
-        await expectRamp(unit, 1, 3, 5);
+        await expectRamp(unit, 1, 5);
         expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
     });
 });
@@ -200,7 +226,7 @@ describe('GPS APR switch while armed', () => {
         unit.send('KLN90B_ApprArm_Push');
 
         expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
-        await expectRamp(unit, 1, 3, 5);
+        await expectRamp(unit, 1, 5);
         expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
     });
 
@@ -228,7 +254,7 @@ describe('GPS APR switch while armed', () => {
         unit.send('KLN90B_ApprArm_Push');
 
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, 3, 2, 1);
+        await expectRamp(unit, 3, 1);
     });
 
     // 6-1: the press disarms in OBS too, also inside 30 NM
@@ -241,7 +267,7 @@ describe('GPS APR switch while armed', () => {
         unit.send('KLN90B_ApprArm_Push');
 
         expect(nav(unit).navmode).toBe(NavMode.ENR_OBS);
-        await expectRamp(unit, 1, 3, 5);
+        await expectRamp(unit, 1, 5);
         expect(nav(unit).navmode).toBe(NavMode.ENR_OBS);
     });
 
@@ -255,7 +281,7 @@ describe('GPS APR switch while armed', () => {
 
         unit.send('KLN90B_ApprArm_Push');
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, 5, 3, 1);
+        await expectRamp(unit, 5, 1);
     });
 
     // 6-1: the second press arms again in OBS too; 6-1, 6-3: armed inside 30 NM, the scale changes from 5 to 1 over the next 30 s
@@ -270,7 +296,7 @@ describe('GPS APR switch while armed', () => {
 
         unit.send('KLN90B_ApprArm_Push');
         expect(nav(unit).navmode).toBe(NavMode.ARM_OBS);
-        await expectRamp(unit, 5, 3, 1);
+        await expectRamp(unit, 5, 1);
     });
 
     // B-1: with the approach disarmed, the unit reminds the pilot 3 NM before the FAF. The FAF FAFAA is 5 NM north of
@@ -380,7 +406,7 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
 
         unit.send('KLN90B_ApprArm_Push');
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, 0.3, 0.65, 1);
+        await expectRamp(unit, 0.3, 1);
 
         await flyTo(w, unit, 3); // 0.5 NM before SDFAA
         expect(activeIdent(unit)).toBe('SDFAA');
@@ -397,7 +423,7 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
         expect(nav(unit).activeWaypoint.isDctNavigation()).toBe(true);
         expect(activeIdent(unit)).toBe('MAPAA');
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        await expectRamp(unit, 0.3, 0.65, 1);
+        await expectRamp(unit, 0.3, 1);
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
     });
 
@@ -409,7 +435,7 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
         unit.send('KLN90B_ENT_Push');
 
         expect(nav(unit).navmode).toBe(NavMode.ARM_OBS);
-        await expectRamp(unit, 0.3, 0.65, 1);
+        await expectRamp(unit, 0.3, 1);
         expect(nav(unit).navmode).toBe(NavMode.ARM_OBS);
     });
 
@@ -421,7 +447,7 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
         await untilMode(unit, NavMode.ENR_LEG);
 
         expect(fplIdents(unit)).toEqual(['ENRAA', 'KPRC']);
-        await expectRamp(unit, 0.3, 2.65, 5);
+        await expectRamp(unit, 0.3, 5);
     });
 
     // A power-on starts at 5 NM (#159, the KLN 89 trainer, 2026-12-29). Read before its first calculation, which arms the approach again
@@ -487,7 +513,7 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
 
         unit.send('KLN90B_ENT_Push');
         expect(nav(unit).navmode).toBe(NavMode.ARM_OBS);
-        await expectRamp(unit, before, (before + 1) / 2, 1);
+        await expectRamp(unit, before, 1);
 
         await flyTo(w, unit, 5 + 1);
         expect(await scaleAfter(unit, 3)).toBe(1);
@@ -497,12 +523,14 @@ describe('approach active and the CDI scale ramp to 0.3 NM (6-3, 6-11)', () => {
 });
 
 describe('approach arm ramp (characterization)', () => {
-    it('ramps linearly, 4/30 per calculation tick', async () => {
+    it('ramps linearly, 4/30 a second', async () => {
         const {w, unit} = await approachLoaded(40);
         await moveAircraft(unit, w.north(29), {groundspeedKt: 120});
 
-        expect(await scaleAfter(unit, 15)).toBeCloseTo(3, 6);
-        expect(await scaleAfter(unit, 14)).toBeCloseTo(5 - 29 * 4 / 30, 6);
+        expectJustStarted(unit, 5, 1, 30);
+        const start = nav(unit).xtkScale;
+        expect(await scaleAfter(unit, 15)).toBeCloseTo(start - 15 * 4 / 30, 6);
+        expect(await scaleAfter(unit, 14)).toBeCloseTo(start - 29 * 4 / 30, 6);
     });
 });
 
@@ -535,10 +563,7 @@ describe('the law of approach active (the KLN 89 trainer, 2026-12-29)', () => {
         await unit.panel.selectPage('L', 'MOD 1');
         await unit.panel.ent();
         await untilMode(unit, NavMode.APR_LEG);
-        expect(nav(unit).xtkScale).toBe(1);
-
-        expect(await scaleAfter(unit, 2)).toBeCloseTo(1 - (1 - 0.592) * 2 / 5, 3);
-        expect(await scaleAfter(unit, 2)).toBeCloseTo(1 - (1 - 0.592) * 4 / 5, 3);
+        expect(await lineOfFiveSeconds(unit, 0.592)).toBeCloseTo(1, 2);
         expect(await scaleAfter(unit, 1)).toBeCloseTo(0.65, 3);
     });
 
@@ -546,12 +571,18 @@ describe('the law of approach active (the KLN 89 trainer, 2026-12-29)', () => {
     // 0.3 + 0.35 x (1.9 - 0.167) = 0.907. The aircraft stands here, so the law then gives 0.965 for its 1.9 NM (#163)
     it('goes from the arming scale to the law in 5 s when activated before the arming ramp has finished (#163)', async () => {
         const {w, unit} = await approachLoaded(5 + 1.9);
+        expect(nav(unit).navmode).toBe(NavMode.ARM_LEG); // Precondition: the spies see the activation
+        const law = vi.spyOn(nav(unit).cdiScale, 'updateLaw');
+        const advance = vi.spyOn(nav(unit).cdiScale, 'advance');
         await moveAircraft(unit, w.north(5 + 1.9), {groundspeedKt: 120, trackTrue: 180});
         await untilMode(unit, NavMode.APR_LEG);
-        const activatedAt = nav(unit).xtkScale;
-        expect(activatedAt).toBeGreaterThan(4);
+        const scale = nav(unit).xtkScale;
+        expect(scale).toBeGreaterThan(4);
+        // The line is as old as the fast runs since the first calculation of the law, 0.1 s each (#643), and 50 of them long
+        const runs = advance.mock.invocationCallOrder.filter(order => order > law.mock.invocationCallOrder[0]).length;
+        expect(runs).toBeLessThan(10);
 
-        expect(await scaleAfter(unit, 4)).toBeCloseTo(activatedAt - (activatedAt - 0.907) * 4 / 5, 2);
+        expect(await scaleAfter(unit, 4)).toBeCloseTo(0.907 + (scale - 0.907) * (50 - runs - 40) / (50 - runs), 2);
         expect(await scaleAfter(unit, 1)).toBeCloseTo(0.965, 3);
     });
 
@@ -585,7 +616,7 @@ describe('the law of approach active (the KLN 89 trainer, 2026-12-29)', () => {
         await untilCalcTick(unit);
         await unit.panel.ent();
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
-        expect(nav(unit).xtkScale).toBeCloseTo(0.825, 3);
+        expectJustStarted(unit, 0.825, 1, 30);
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(nav(unit).navmode).toBe(NavMode.APR_LEG);
@@ -740,11 +771,11 @@ describe('another approach loaded over the active one (#670)', () => {
 
         await replaceByKsun(unit);
 
-        expect(nav(unit).xtkScale).toBe(0.3); // No jump
+        expectJustStarted(unit, 0.3, 5, 30); // No jump
         await vi.advanceTimersByTimeAsync(1000);
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
         const armedAt = 0.3 + (5 - 0.3) / 30; // One second of the ramp to 5
-        await expectRamp(unit, armedAt, (armedAt + 1) / 2, 1);
+        await expectRamp(unit, armedAt, 1);
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
     });
 
@@ -753,7 +784,7 @@ describe('another approach loaded over the active one (#670)', () => {
 
         await replaceByKsun(unit);
 
-        await expectRamp(unit, 0.3, 2.65, 5);
+        await expectRamp(unit, 0.3, 5);
         expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
     });
 

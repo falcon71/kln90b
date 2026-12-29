@@ -14,7 +14,7 @@ import {NavSensors} from "../data/navdata/NavSensors";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {Degrees} from "../data/Units";
 import {NavEvents} from "../data/navdata/NavEvents";
-import {CalcTickable, TICK_TIME_CALC} from "../TickController";
+import {CalcTickable} from "../TickController";
 import {KLNMagvar} from "../data/navdata/KLNMagvar";
 import {roundBearing} from "../data/navdata/Bearing";
 import {predictRaim, Raim, raimStatus} from "../gps/GpsSolution";
@@ -481,8 +481,6 @@ export class ModeController implements CalcTickable {
     }
 
     public tick(): void {
-        //The second since the last calculation moves a ramp of the scale on, before this one may start another
-        this.navState.cdiScale.advance(TICK_TIME_CALC / 1000);
         //#453: a key may have left APR or ARM since the last tick (GPS APR, Direct To, OBS)
         this.clearIntegrityStateOfOtherModes();
         const apt = this.getApproachApt();

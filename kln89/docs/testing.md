@@ -33,7 +33,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   (`press`), covers a page with another one and uncovers it (`COVERS`, `pressKeys`) and reads the scratchpad and the page's name (`scratchpad`, `pageId`); `navigation.ts` reads the active
   waypoint's ident (`activeIdent`). `geo.ts` computes the expected radials, distances and positions of INT 2 and USR 2
   and of the flight plan pages (`positionOf`, `simNm`) independently of the unit's code. `nearest.ts` shows a waypoint of any rank of a type's nearest list
-  (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests. `approaches.ts` has the approach
+  (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests; `moveUntilCalcTick` flies it on a track and
+  returns right after a calculation, so that the display ticks to the next one show the cross track carried forward (#643; the fast loop runs
+  every 100 ms, ten times in a second, and a held position carries nothing from the second calculation on). `approaches.ts` has the approach
   world on the trainer's Chicago geography (`approachWorld()`, apart from `testDatabase()`), the converted legs of an
   approach (`approachLegs`), an approach set into FPL 0 (`setApproach`), APT 8 of an airport (`showApt8`) and a load
   by the front panel (`loadApproachByPanel`), and its deletion by the header (`deleteApproachByPanel`); the world also

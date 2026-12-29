@@ -141,6 +141,7 @@ import {NavEvents, NavMessage} from "@klncore/data/navdata/NavEvents";
 import {KeyboardSide} from "./controls/PageContainer";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
+import {FastNavigation} from "@klncore/services/FastNavigation";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
@@ -416,7 +417,7 @@ export class KLN90BCore {
 
         //The display ticks run from the start of the boot, so that the Turn-On page shows and checks the boot while it is
         //still under way (#416). The calculations are added once their services exist
-        this.tickManager = new TickController(this.bus, [this.pageManager], [], []);
+        this.tickManager = new TickController(this.bus, [this.pageManager], [], [], []);
         this.tickManager.setEnabled(!this.hardware.isDisabled); //#609: before the power-on below
 
         this.hEventPublisher.startPublish();
@@ -597,6 +598,8 @@ export class KLN90BCore {
                 integrity.pressGpsApr,
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
+            ], [
+                new FastNavigation(memory.navPage, sensors.out),
             ], [
                 new SignalOutputFillterTick(sensors.out),
             ]);
