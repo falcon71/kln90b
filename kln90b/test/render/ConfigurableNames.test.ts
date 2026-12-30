@@ -15,10 +15,11 @@ const identsOf = (plan: FlightPlan): string[] => [...plan.legs()].map(l => l.leg
 const writtenLVars = (unit: HeadlessUnit, prefix: string): string[] =>
     [...new Set(unit.env.sim.writes.map(w => w.name).filter(name => name.startsWith(prefix)).map(name => name.slice(prefix.length)))].sort();
 
-/** What a unit on the standard route writes within 5 s of its boot, as the fake sim holds the names: in upper case */
+/** What a unit on the standard route writes within 5 s of its boot, as the fake sim holds the names: in upper case.
+ * Without HEADINGINPUT and OBSTARGET, whose start value here is 0, which is not written (#706) */
 const WRITTEN = [
-    'ALERTVOLUME', 'ALTALERT', 'ANNUNTEST', 'ARINC429OUTPUTTRANSMITTED', 'BRIGHTNESS', 'GPS_WP_BEARING', 'HEADINGINPUT',
-    'HSI_TF_FLAGS', 'INTEGRITYWARN', 'MSGLIGHT', 'OBSSOURCE', 'OBSTARGET', 'POWER', 'RIGHTSCAN', 'ROLLCOMMAND',
+    'ALERTVOLUME', 'ALTALERT', 'ANNUNTEST', 'ARINC429OUTPUTTRANSMITTED', 'BRIGHTNESS', 'GPS_WP_BEARING',
+    'HSI_TF_FLAGS', 'INTEGRITYWARN', 'MSGLIGHT', 'OBSSOURCE', 'POWER', 'RIGHTSCAN', 'ROLLCOMMAND',
     'RS232OUTPUTTRANSMITTED', 'WPTLIGHT', 'WRITEGPSSIMVARS', 'XTK',
 ];
 

@@ -54,8 +54,8 @@ const kln = (inner: string) => `<PlaneHTMLConfig><Instrument><Name>KLN90B</Name>
 function expectDefaultLVars(): void {
     const sim = simEnv().sim;
     expect(sim.lastWrite('L:KLN90B_ObsSource')!.value).toBe(1);
-    expect(sim.lastWrite('L:KLN90B_ObsTarget')!.value).toBe(0);
-    expect(sim.lastWrite('L:KLN90B_HeadingInput')!.value).toBe(0);
+    expect(sim.lastWrite('L:KLN90B_ObsTarget')).toBeUndefined(); // A 0 is never written (#706)
+    expect(sim.lastWrite('L:KLN90B_HeadingInput')).toBeUndefined();
     expect(sim.lastWrite('L:KLN90B_WriteGpsSimvars')!.value).toBe(1);
     expect(sim.lastWrite('L:KLN90B_ElectricitySimVarIndex')).toBeUndefined();
 }
@@ -188,7 +188,7 @@ describe('panel.xml parser', () => {
 
         it('keeps the default SimVar for false', () => {
             expect(parse(kln('<Input><HeadingInput>false</HeadingInput></Input>'))).toEqual(DEFAULTS);
-            expect(simEnv().sim.lastWrite('L:KLN90B_HeadingInput')!.value).toBe(0);
+            expect(simEnv().sim.get('L:KLN90B_HeadingInput', 'bool')).toBe(0);
         });
     });
 
@@ -203,8 +203,31 @@ describe('panel.xml parser', () => {
             expect(sim.lastWrite('L:KLN90B_ObsSource')!.value).toBe(2);
             expect(sim.lastWrite('L:KLN90B_ObsTarget')!.value).toBe(1);
             expect(sim.lastWrite('L:KLN90B_HeadingInput')!.value).toBe(1);
-            expect(sim.lastWrite('L:KLN90B_WriteGpsSimvars')!.value).toBe(0);
+            expect(sim.get('L:KLN90B_WriteGpsSimvars', 'bool')).toBe(0);
             expect(sim.lastWrite('L:KLN90B_ElectricitySimVarIndex')!.value).toBe(3);
+        });
+
+        // #706: an EFIS that sets an override while the unit starts often comes first. Every value differs from its key
+        it('keeps the overrides that are already set, and starts with them (#706)', () => {
+            const sim = simEnv().sim;
+            sim.set('L:KLN90B_ObsSource', 'number', 2);
+            sim.set('L:KLN90B_ObsTarget', 'number', 1);
+            sim.set('L:KLN90B_HeadingInput', 'bool', 1);
+            sim.set('L:KLN90B_WriteGpsSimvars', 'bool', 1);
+            sim.set('L:KLN90B_ElectricitySimVarIndex', 'number', 5);
+
+            const settings = parse(kln('<Input><ObsSource>1</ObsSource><HeadingInput>false</HeadingInput><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'
+                + '<Output><ObsTarget>2</ObsTarget><WriteGPSSimVars>false</WriteGPSSimVars></Output>'));
+
+            expect(sim.get('L:KLN90B_ObsSource', 'number')).toBe(2);
+            expect(sim.get('L:KLN90B_ObsTarget', 'number')).toBe(1);
+            expect(sim.get('L:KLN90B_HeadingInput', 'bool')).toBe(1);
+            expect(sim.get('L:KLN90B_WriteGpsSimvars', 'bool')).toBe(1);
+            expect(sim.get('L:KLN90B_ElectricitySimVarIndex', 'number')).toBe(5);
+            expect(settings.input.obsSource).toBe(2);
+            expect(settings.output.obsTarget).toBe(1);
+            expect(settings.input.headingInput).toBe(true);
+            expect(settings.output.writeGPSSimVars).toBe(true);
         });
 
         it('writes no electricity index for a SimVar without one', () => {
@@ -433,12 +456,12 @@ describe('panel.xml parser', () => {
         });
 
         it('seeds the runtime overrides under the prefix and leaves the default names alone', () => {
-            parse(kln('<LVarPrefix>GPS_</LVarPrefix><Input><ObsSource>2</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'));
+            parse(kln('<LVarPrefix>GPS_</LVarPrefix><Input><ObsSource>2</ObsSource><HeadingInput>true</HeadingInput><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input><Output><ObsTarget>1</ObsTarget></Output>'));
             const sim = simEnv().sim;
 
             expect(sim.lastWrite('L:GPS_ObsSource')!.value).toBe(2);
-            expect(sim.lastWrite('L:GPS_ObsTarget')!.value).toBe(0);
-            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(0);
+            expect(sim.lastWrite('L:GPS_ObsTarget')!.value).toBe(1);
+            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(1);
             expect(sim.lastWrite('L:GPS_WriteGpsSimvars')!.value).toBe(1);
             expect(sim.lastWrite('L:GPS_ElectricitySimVarIndex')!.value).toBe(3);
             expect(sim.writes.filter(w => w.name.startsWith('L:KLN90B_'))).toEqual([]);

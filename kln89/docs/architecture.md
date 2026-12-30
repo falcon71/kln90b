@@ -404,8 +404,10 @@ value, which then gets its default.
 - **The runtime overrides are seeded here:** after the parse the parser writes `Input.ObsSource` to
   `L:KLN90B_ObsSource`, `Output.WriteGPSSimVars` to `L:KLN90B_WriteGpsSimvars` and the index of a name ending in
   `:<index>` to `L:KLN90B_ElectricitySimVarIndex`, as `KLN90BPlaneSettingsParser` seeds its own; `SimVarSync` reads them
-  back (Core 15). The seeding writes over what an earlier unit of the same flight left, as the KLN 90B's does. It also
-  seeds `L:KLN90B_HeadingInput` with the configured heading (below).
+  back (Core 15). It also seeds `L:KLN90B_HeadingInput` with the configured heading (below). The seeding keeps a value
+  other than 0 that is already set and never writes a 0 (#706, the core's `seedRuntimeOverride`): an EFIS may set an
+  override once and before the unit starts. The sim clears the LVars when another aircraft is loaded, so only a second
+  unit in the same aircraft can find what another one left.
 - **Rules of the KLN 89's own** (design of session 16, section 13; the KLN 90B ignores such keys without a word,
   #360): a key of the fuel computer (`FUEL_KEYS`) without `Input.FuelComputer.IsInterfaced`, and `BaroSource` without
   `Input.Airdata.IsInterfaced`, is a problem line. **The heading needs the air data computer:** the KLN 89 has no ARINC

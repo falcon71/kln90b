@@ -89,9 +89,10 @@ describe('KLN89BPlaneSettingsParser', () => {
         const parser = new KLN89BPlaneSettingsParser();
         parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>2</ObsSource></Input><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>'));
         expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.OBS_SOURCE)!.value).toBe(2);
-        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.GPS_SIMVARS)!.value).toBe(0);
+        expect(coreSimEnv().sim.get(DEFAULT_LVARS.GPS_SIMVARS, 'bool')).toBe(0);
+        coreSimEnv().sim.reset(); // Another aircraft
         parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>0</ObsSource></Input>'));
-        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.OBS_SOURCE)!.value).toBe(0);
+        expect(coreSimEnv().sim.get(DEFAULT_LVARS.OBS_SOURCE, 'number')).toBe(0);
         expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.GPS_SIMVARS)!.value).toBe(1);
         // The defaults are seeded too
         parser.parsePlaneSettings(null);
@@ -125,9 +126,11 @@ describe('KLN89BPlaneSettingsParser', () => {
     it('reads Input.ObsSource as 0, 1 or 2', () => {
         const parser = new KLN89BPlaneSettingsParser();
         for (const source of [0, 1, 2]) {
+            coreSimEnv().sim.reset(); // Another aircraft: the parser keeps an override that is set (#706)
             expect(parser.parsePlaneSettings(panelXml('KLN89', `<Input><ObsSource>${source}</ObsSource></Input>`)).input.obsSource).toBe(source);
         }
         expect(parser.problems).toEqual([]);
+        coreSimEnv().sim.reset();
         expect(parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>3</ObsSource></Input>')).input.obsSource).toBe(1);
         expect(parser.problems).toEqual(['Input.ObsSource: "3" is not one of 0, 1, 2. The default 1 is used.']);
     });
@@ -139,6 +142,7 @@ describe('KLN89BPlaneSettingsParser', () => {
         expect(other.approval).toBe(Approval.Approach);
         expect(other.input.altimeterInterfaced).toBe(true);
         expect(other.input.obsSource).toBe(1);
+        coreSimEnv().sim.reset(); // Another aircraft: the parser keeps an override that is set (#706)
         const own = parser.parsePlaneSettings(panelXml('KLN89', keys));
         expect(own.approval).toBe(Approval.VFR);
         expect(own.input.altimeterInterfaced).toBe(false);
@@ -202,8 +206,35 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
     it('seeds L:KLN90B_HeadingInput with the live flag', () => {
         parse('<Airdata><IsInterfaced>true</IsInterfaced></Airdata><HeadingInput>true</HeadingInput>');
         expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HEADING_INPUT)!.value).toBe(1);
-        parse('<HeadingInput>true</HeadingInput>');
-        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HEADING_INPUT)!.value).toBe(0);
+        coreSimEnv().sim.reset();
+        parse('<HeadingInput>true</HeadingInput>'); // Without the air data computer
+        expect(coreSimEnv().sim.get(DEFAULT_LVARS.HEADING_INPUT, 'bool')).toBe(0);
+    });
+
+    // The KLN 90B's #706: an EFIS that sets an override while the unit starts often comes first
+    it('keeps the overrides that are already set, and starts with them (#706)', () => {
+        const sim = coreSimEnv().sim;
+        sim.set(DEFAULT_LVARS.OBS_SOURCE, 'number', 2);
+        sim.set(DEFAULT_LVARS.GPS_SIMVARS, 'bool', 1);
+        sim.set(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number', 5);
+
+        const settings = new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89',
+            '<Input><ObsSource>1</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>'));
+
+        expect(sim.get(DEFAULT_LVARS.OBS_SOURCE, 'number')).toBe(2);
+        expect(sim.get(DEFAULT_LVARS.GPS_SIMVARS, 'bool')).toBe(1);
+        expect(sim.get(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number')).toBe(5);
+        expect(settings.input.obsSource).toBe(2);
+        expect(settings.output.writeGPSSimVars).toBe(true);
+    });
+
+    it('leaves the heading off without the air data computer, and L:KLN90B_HeadingInput to the EFIS that has set it (#706)', () => {
+        coreSimEnv().sim.set(DEFAULT_LVARS.HEADING_INPUT, 'bool', 1);
+
+        const {settings} = parse('<HeadingInput>true</HeadingInput>');
+
+        expect(settings.input.headingInput).toBe(false);
+        expect(coreSimEnv().sim.get(DEFAULT_LVARS.HEADING_INPUT, 'bool')).toBe(1);
     });
 
     it('fuel keys without IsInterfaced are a problem (a call of the KLN 89, design 13)', () => {
@@ -329,13 +360,13 @@ describe('saveKey', () => {
             const sim = coreSimEnv().sim;
             sim.reset(); // The writes of the tests before
             const settings = new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89',
-                '<LVarPrefix>GPS_</LVarPrefix><Input><ObsSource>2</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'));
+                '<LVarPrefix>GPS_</LVarPrefix><Input><Airdata><IsInterfaced>true</IsInterfaced></Airdata><HeadingInput>true</HeadingInput><ObsSource>2</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'));
 
             expect(Object.values(settings.lvars).every(name => name.startsWith('L:GPS_'))).toBe(true);
             expect(settings.lvars.POWER).toBe('L:GPS_Power');
             expect(sim.lastWrite('L:GPS_ObsSource')!.value).toBe(2);
             expect(sim.lastWrite('L:GPS_WriteGpsSimvars')!.value).toBe(1);
-            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(0);
+            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(1);
             expect(sim.lastWrite('L:GPS_ElectricitySimVarIndex')!.value).toBe(3);
             expect(sim.writes.filter(w => w.name.startsWith('L:KLN90B_'))).toEqual([]);
         });
@@ -364,6 +395,8 @@ describe('saveKey', () => {
     // cfg/panel.xml is the sample for aircraft developers: every key with its default, but for the electricity
     describe('the sample cfg/panel.xml', () => {
         const sample = readFileSync('cfg/panel.xml', 'utf8');
+        beforeEach(() => coreSimEnv().sim.reset());
+
         const parseSample = (text: string) => {
             const parser = new KLN89BPlaneSettingsParser();
             return {parser, settings: parser.parsePlaneSettings(new DOMParser().parseFromString(text, 'text/xml'))};

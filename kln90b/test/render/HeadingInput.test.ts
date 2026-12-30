@@ -38,6 +38,20 @@ describe('L:KLN90B_HeadingInput (public contract)', () => {
         expect(unit.props.sensors.in.headingGyro).toBeNull();
     });
 
+    // The A2A Aerostar with the Pendas PFD (the sim, 2026-12-30): the PFD sets the LVar once, before the unit reads its
+    // panel.xml, whose HeadingInput is false
+    it('is on when an EFIS has switched it on before the unit starts (#706)', async () => {
+        const unit = await bootUnit({
+            panelXml: panelXml({'Input.HeadingInput': false}),
+            simVars: [{name: 'L:KLN90B_HeadingInput', unit: 'bool', value: 1}, {name: 'PLANE HEADING DEGREES GYRO', unit: 'degrees', value: 123}],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.env.sim.get('L:KLN90B_HeadingInput', 'bool')).toBe(1);
+        expect(unit.props.sensors.in.headingGyro).toBe(123);
+    });
+
     // The roll command follows the runtime override: with the input switched on, the unit banks toward the leg (#143)
     it('gives roll steering once switched on at runtime (2-69, #143)', async () => {
         const {kaaa, abc} = standardRoute();

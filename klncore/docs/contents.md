@@ -74,6 +74,8 @@ support, to see what already exists,** and add a line when something moves in.
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
   unit's parser holds its keys and uses the reader.
+- `settings/RuntimeOverride.ts`: `seedRuntimeOverride` gives a writable LVar that overrides a `panel.xml` value its start
+  value and keeps one that is already set (#706). Both parsers call it for each of their overrides.
 - `settings/NavPlaneSettings.ts`: the plane settings the navigation engine reads (the OBS target, whether a LEG/OBS
   switch is installed), which each unit's plane settings meet.
 - `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air data

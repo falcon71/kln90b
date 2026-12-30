@@ -140,7 +140,8 @@ flight. The unit polls them every 100 ms once its boot is done; before that it f
 The unit seeds `L:KLN90B_ObsSource`, `L:KLN90B_WriteGpsSimvars`, `L:KLN90B_HeadingInput` (true only when `panel.xml`
 configures the heading with the air data computer) and, when the name has an index,
 `L:KLN90B_ElectricitySimVarIndex` with the `panel.xml` values at its boot, so an aircraft writes them only to change
-them.
+them. A value other than 0 that is set before the unit starts is kept (#706). A 0 is not: an LVar that nobody has set
+reads 0 too, so an override to 0 must be written after the start, or repeatedly.
 
 - **Hot swap.** Disabled, the unit stops its ticks, leaves keyboard mode, takes no H event, and releases the GPS
   (`GPS OVERRIDDEN` false) so that another unit can write the GPS SimVars. Its power still follows the electricity

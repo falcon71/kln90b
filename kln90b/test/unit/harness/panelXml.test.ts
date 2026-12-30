@@ -53,6 +53,7 @@ describe('panelXml (harness)', () => {
     it.each(PANEL_KEYS)('reaches the parser with %s', key => {
         const [value, read, needs = {}] = CASES[key];
         expect(read(parse(panelXml(needs)))).not.toEqual(value);
+        simEnv().sim.reset(); // Another aircraft: the parser keeps an override that is set (#706)
         expect(read(parse(panelXml({...needs, [key]: value})))).toEqual(value);
     });
 

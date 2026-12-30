@@ -2,6 +2,7 @@ import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVAR_PREFIX, NAME_PATTERN, LVarNames, lvarNames} from "../LVars";
 import {FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
+import {seedRuntimeOverride} from "@klncore/settings/RuntimeOverride";
 
 /**
  * The index of Input.ElectricitySimVar is only a trailing colon and digits ("CIRCUIT ON:1"). Any other colon belongs to the
@@ -293,16 +294,18 @@ export class KLN90BPlaneSettingsParser {
             console.warn("Invalid panel.xml values", this.problems);
         }
 
-        //Real unit: fictional. The runtime overrides start from the panel.xml values; SimVarSync reads them back. A real
+        //Real unit: fictional. The runtime overrides start from the panel.xml values, unless the aircraft or an EFIS has
+        //already set them (#706); SimVarSync reads them back. A real
         //installation's wiring can only change through a relay, as the NAV/GPS switching does (figure 2-17 sheets 4 to 6,
         //Installation manual 2-49 to 2-53)
-        SimVar.SetSimVarValue(options.lvars.OBS_SOURCE, SimVarValueType.Number, options.input.obsSource);
-        SimVar.SetSimVarValue(options.lvars.OBS_TARGET, SimVarValueType.Number, options.output.obsTarget);
-        SimVar.SetSimVarValue(options.lvars.HEADING_INPUT, SimVarValueType.Bool, options.input.headingInput);
-        SimVar.SetSimVarValue(options.lvars.GPS_SIMVARS, SimVarValueType.Bool, options.output.writeGPSSimVars);
+        options.input.obsSource = seedRuntimeOverride(options.lvars.OBS_SOURCE, SimVarValueType.Number, options.input.obsSource);
+        options.output.obsTarget = seedRuntimeOverride(options.lvars.OBS_TARGET, SimVarValueType.Number, options.output.obsTarget);
+        options.input.headingInput = !!seedRuntimeOverride(options.lvars.HEADING_INPUT, SimVarValueType.Bool, Number(options.input.headingInput));
+        options.output.writeGPSSimVars = !!seedRuntimeOverride(options.lvars.GPS_SIMVARS, SimVarValueType.Bool, Number(options.output.writeGPSSimVars));
         const electricityIndex = ELECTRICITY_INDEX.exec(options.input.electricitySimVar);
         if (electricityIndex !== null) {
-            SimVar.SetSimVarValue(options.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
+            //SimVarSync puts the index into the name before its first read of the power
+            seedRuntimeOverride(options.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
         }
 
         return options;

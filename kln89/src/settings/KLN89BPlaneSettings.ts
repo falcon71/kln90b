@@ -1,5 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
+import {seedRuntimeOverride} from "@klncore/settings/RuntimeOverride";
 import {InputSettings} from "@klncore/inputs/InputSettings";
 import {FuelComputerSettings, FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
@@ -201,14 +202,16 @@ export class KLN89BPlaneSettingsParser {
         }
 
         //Real unit: fictional. The runtime overrides start from the panel.xml values, as KLN90BPlaneSettingsParser seeds
-        //its own; SimVarSync reads them back. A real installation's wiring does not change in flight. The seeding writes
-        //over what an earlier unit of the same flight left, as the KLN 90B's does (spec of session 9, section 7.3)
-        SimVar.SetSimVarValue(settings.lvars.OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
-        SimVar.SetSimVarValue(settings.lvars.GPS_SIMVARS, SimVarValueType.Bool, settings.output.writeGPSSimVars);
-        SimVar.SetSimVarValue(settings.lvars.HEADING_INPUT, SimVarValueType.Bool, settings.input.headingInput);
+        //its own; SimVarSync reads them back. A real installation's wiring does not change in flight. A value that the
+        //aircraft or an EFIS has already set stays (#706)
+        settings.input.obsSource = seedRuntimeOverride(settings.lvars.OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
+        settings.output.writeGPSSimVars = !!seedRuntimeOverride(settings.lvars.GPS_SIMVARS, SimVarValueType.Bool, Number(settings.output.writeGPSSimVars));
+        //The heading needs the panel.xml's configuration whatever the LVar says, as in SimVarSync
+        settings.input.headingInput = !!seedRuntimeOverride(settings.lvars.HEADING_INPUT, SimVarValueType.Bool, Number(headingConfigured)) && headingConfigured;
         const electricityIndex = ELECTRICITY_INDEX.exec(settings.input.electricitySimVar);
         if (electricityIndex !== null) {
-            SimVar.SetSimVarValue(settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
+            //SimVarSync puts the index into the name before its first read of the power
+            seedRuntimeOverride(settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
         }
 
         return settings;

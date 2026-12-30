@@ -231,3 +231,22 @@ of #643 with a test module, about 1500 ft; the logs have a row every 0.1 s)
 - **The unit with the fix of #708:** the page's reads of the position, the time and the velocities gave NaN, then `undefined`, each with a power cycle in it. The nearest
   searches went on from the last good position, none was invalid, no error showed, and `GPS POSITION LAT` and `LON` followed the aircraft again afterwards. The start
   after the power cycle was still at the self-test page then. An invalid search would have been caught in the page before the sim; none was.
+
+## 2026-12-30: who writes the runtime overrides first (#706; KLN 90B, A2A Aerostar 600 with the Pendas Evolution PFD, on the ground)
+
+A debug build logged the writable LVars every 50 ms from the first line of the script on and held the start values of `L:KLN90B_HeadingInput` and
+`L:KLN90B_ObsTarget` back by 30 s. Two loads: after a restart of the sim, and after another aircraft without a restart. The times are since the unit's page was created.
+
+| | First load | Second load |
+|---|---|---|
+| The script starts (the aircraft's page waits 1 s and for a file before it loads it) | 2.4 s | 16.2 s |
+| The PFD sets `L:KLN90B_HeadingInput` to 1 | 4.6 s | 18.8 s |
+| The unit reads its panel.xml, where it wrote its start values until then | 5.3 s | 17.3 s |
+
+- **Which comes first differs from load to load.** The PFD set the LVar once: after the held back 0 had wiped it, it stayed 0 to the end of the log, about a minute later.
+  `L:KLN90B_ObsTarget`, whose name the PFD's gauge contains too, stayed 0.
+- **The sim clears the LVars when another aircraft is loaded:** a counter that the first load had set to 1 read 0 at the start of the second.
+- **An LVar that nobody has set reads 0,** so it cannot be told from one that is set to 0.
+- **A write of the unit showed 20 to 90 ms later** in its own reads.
+- **The unit with the fix:** `L:KLN90B_HeadingInput` was set to 1 through the debugger and the unit's page reloaded, with `HeadingInput` false in the panel.xml. It was still 1 at
+  7, 14 and 21 s of the new page, with the unit started. An LVar outlives the reload of a page, so an edit of the panel.xml needs the aircraft to be loaded again.

@@ -767,7 +767,10 @@ on them.
         - `L:KLN90B_ObsSource`, `L:KLN90B_ObsTarget`, `L:KLN90B_HeadingInput`, `L:KLN90B_ElectricitySimVarIndex`,
           `L:KLN90B_WriteGpsSimvars`.
           These override panel.xml values at runtime: `KLN90BPlaneSettingsParser` seeds the LVars from the XML and
-          `SimVarSync.tick` reads them back every 100 ms into the mutable `planeSettings` object.
+          `SimVarSync.tick` reads them back every 100 ms into the mutable `planeSettings` object. **The seeding keeps a
+          value other than 0 that is already set** (#706, the core's `seedRuntimeOverride`), because an EFIS may set the
+          LVar once and before the unit starts, and the parser returns it as the setting. It never writes a 0. An LVar
+          nobody has set reads 0, so an override *to* 0 counts only from the end of the unit's start on.
 - Wiki pages referenced in the comments (RMI, CDI-HSI, Autopilot, External-Annunciators, Hot-Swapping) document this
   contract.
 
