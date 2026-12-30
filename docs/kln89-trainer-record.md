@@ -3568,3 +3568,20 @@ Roll steering (no output of the KLN 89 uses it):
   [the design of 2026-12-29](superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md), in both units from one set
   of rules, the roll steering in the KLN 90B only. Filed for what stays out of it: #698 (dead reckoning at a lost fix),
   #700 (approach arm ends with the distance) and #701 (the leg after a canceled Direct To past the MAP).
+
+**2026-12-30, TO/FROM in anticipated turns (#705)** (the maintainer saw FROM on a KLN 90B for a moment in the first turn of a sim flight; the trainer's program read
+with the disassembler and hidden instances flown at 160 kt, right turns, sampled every half second, one run each). READ = read in the program, FLOWN = seen in a run.
+- **The rule** (READ and FLOWN, high): FROM only if the leg flown has no next leg and the distance along the course to the active waypoint is below 0. In every other
+  case TO. The program compares no bearing with the DTK. It works this out once a calculation.
+- **No next leg** means the last waypoint of the plan, the missed approach point, a Direct To without a plan behind it, or OBS mode (READ; FLOWN for the
+  last waypoint and OBS mode).
+- **So TO/FROM stays on TO from before an anticipated turn until after it.** FLOWN in turns of 60, 90 and 120 degrees and of 90 degrees onto a DME arc of 10 NM: the state, the
+  triangle on NAV 1 and the external output were TO throughout, while the bearing to the waypoint was up to 107, 92, 90 and 102 degrees off the course of the turn before the bisector.
+  The run of the turn off the arc ended early in the turn, TO as far as it was flown.
+- **Where FROM is possible, it begins abeam the waypoint,** at 90 degrees, with no band and no hysteresis (READ). FLOWN past the last waypoint: FROM in the first calculation with the
+  distance below 0, on the triangle and the output within a second. FLOWN in OBS mode at rest, 3 NM from the waypoint, the course turned in steps of 10 degrees: TO at 90 degrees, FROM
+  at 100.
+- **The program knows no third state.** The band of 85 degrees in the installation manual (1-4) is not in the software; it may describe what the output pair promises (inference).
+- It agrees with the block of 2026-12-15, FROM only past the last waypoint. For the KLN 90B there is no evidence of its own.
+- Outcome: #705 filed for both units. Our rule compares the bearing to the active waypoint with the DTK, which is the next leg's from the start of the turn, so a turn of 90 degrees or more shows
+  FROM up to the bisector.

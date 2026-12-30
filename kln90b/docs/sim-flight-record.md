@@ -167,3 +167,52 @@ TF3 6 NM after 90 degrees right; 122 to 149 kt, wind 10 to 18 kt, up to 2400 ft)
 - **The maintainer's decisions:** rough but acceptable, as both Pilot's Guides warn of an autopilot in NAV mode on an arc (KLN 90B 6-18,
   KLN 89 5-26). A desired track of its own for the autopilot is not wanted: the SimVar is user facing, and the unit does not send
   a course it does not show. The roll-in goes for the circles at an arc only.
+
+**2026-12-30** (the flights of #643 and #702: how often the sim fires the unit's timers, the roll steering, and the needle and the CDI scale on an
+approach; A2A Aerostar 600 with the Pendas Evolution PFD, which sets `L:KLN90B_HeadingInput` and reads `L:KLN90B_RollCommand`; KTTS runway 15, the branch
+of #643 with a test module, about 1500 ft; the logs have a row every 0.1 s)
+- **The timers on the ground, before the fix.** The fast task took every fire of its timer of 100 ms for 0.1 s:
+
+  | Frame rate | Frames of the instrument | Fast runs | Gap between them (median) | 16 Hz loop | Display | A calculation every |
+  |---|---|---|---|---|---|---|
+  | 60 fps | 19.8 a second | 9.1 a second | 114 ms | 14.9 a second | 3.8 a second | 1.009 s |
+  | 30 fps | 10.0 | 8.1 | 133 ms | 14.9 | 3.75 | 1.017 s |
+  | 20 fps | 6.7 | 7.8 | 147 ms | 10.0 | 3.6 | 1.026 s |
+
+  A `SimVar.SetSimVarValue` took 0.0057 ms with a changing value and 0.0030 ms with the same one, on the maintainer's PC.
+- **After the fix,** with the loop that runs what is due by the clock: 10.00 fast runs a second at 60 and at 20 fps, and in every flight. 30 fps was not
+  measured again.
+- **Flight 1, GPSS, without our command.** The switches of the Aerostar and of the PFD were on GPSS, but `L:KLN90B_HeadingInput` was off for the whole
+  flight, so `L:KLN90B_RollCommand` and `GPS COURSE TO STEER` were 0. What flew the turns, the PFD or the autopilot, is not known; it was not the unit's roll
+  steering. The needle of this flight counts: between two fast runs it moved by at most 0.27 of what it moves in a second (95 percent of the
+  steps: 0.16), and a new calculation moved it by 0.0002 NM in the median and 0.004 NM at most.
+- **Flight 1 repeated with our command,** in the same flight after a pause, with the input switched on through the debugger and the route laid out anew (150 to 173 kt; the wind in both was
+  20 kt from 240 degrees). The command moved by at most 0.2 degrees a run, between 25.3 degrees right and 22.4 left, and the bank followed it.
+
+  | | Without our command | With it |
+  |---|---|---|
+  | Join from 0.9 NM: within 0.1 / 0.05 / 0.02 NM after | 74 / 81 / 87 s | 95 / 105 / 113 s |
+  | Largest intercept angle; past the line | 31 degrees; 0.014 NM | 17 degrees; 0.013 NM |
+  | 90 degrees right, off the path in the turn / after it | 0.03 / 0.04 NM | 0.08 / 0.10 NM |
+  | 120 degrees left, off the path in the turn / after it | 0.21 / 0.26 NM | 0.01 / 0.03 NM |
+  | Direct To 100 degrees off the track, farthest off its line | 1.39 NM | 1.45 NM |
+
+  The Direct To was not flown to the end: 0.5 NM were left when the sim was paused.
+- **The angle the aircraft flies is not ours.** The PFD or the autopilot, not told apart, flew about twice our command where that was some 4 to 10 degrees, and never more than 20 to 21
+  degrees. So the bank stayed at 20 degrees until the command was down to about 8 to 12, and the aircraft rolled out late, which fits the 0.10 NM after the 90 degree
+  turn. Out of the 120 degree turn the bank went back with the command, and why is not known. Commands of 2 to 3 degrees gave 2 degrees and less.
+- **Flight 2, needle and approach** (no wind, 128 to 158 kt; the approach made of temporary waypoints; the heading input was off after this load too and
+  was switched on through the debugger before the take-off). First the NAV mode, which is the aircraft's own and flies the needle, not our roll command:
+  - It joined the line from 0.72 NM on the scale of 5 NM and was 0.105 NM past it when the first turn began, 104 s later. At the 30 degree turn at the IAF it was
+    0.12 NM outside.
+  - From approach active to the FAF it was at most 6 percent of the scale off, from the FAF to the MAP at most 3 percent, and 0.000 NM at the MAP.
+- **The CDI scale** did what the design says: 5 to 1 NM in 30.0 s at the arming, 0.3 to 1 in 29.8 s after the MAP, 1 to 5 in 30.0 s at the disarm. In approach active it followed the law at once from
+  1 NM, and at a late activation it went from 4.78 to 0.89 NM in 4.7 s.
+- **Then GPSS with our command through a second approach:** 0.057 NM outside after 90 degrees right at the IAF, and 0.128 NM after 90 degrees left at the FAF, which is 43 percent of the
+  0.3 NM scale. The needle was back in the middle about 30 s later. The late rollout is part of it here too; how much of it is the unit's law was not measured.
+- **Not measured:** the frame time on a slower PC or a console, a real approach from the navdata, an approach on GPSS in wind, and roll steering with another
+  autopilot or under time acceleration.
+- **What came of it:** the fast loop that makes up for its late timer (#643); #704, the flight timer and the total time run slow, because a calculation comes less than
+  once a second; #705, TO/FROM showed FROM in the first turn (seen by the maintainer, then checked in the KLN 89 trainer,
+  [kln89-trainer-record.md](../../docs/kln89-trainer-record.md)); #706, the unit overwrites `L:KLN90B_HeadingInput` at its start: it was off after two of three loads. The
+  review of the branch had already led to #703: a unit that is disabled for hot swapping leaves its last roll command on the LVar.
