@@ -4,6 +4,7 @@ import {CalcTickable, DisplayTickable, TickController} from '../../src/TickContr
 import {PowerEvent} from '../../src/PowerEvent';
 import {ErrorEvent} from '../../src/ErrorEvent';
 import {countAllocations, noAllocations} from '../../testing/gps/allocation';
+import {stubLateTimers} from '../../testing/sim/lateTimers';
 
 // This test moved here from the KLN 90B. The documents its comments cite (docs/architecture.md, test/README.md) are the
 // KLN 90B's, in kln90b/, and so are the classes and the LVar they name (SimVarSync, KLN90BCore, L:KLN90B_Disabled).
@@ -272,6 +273,8 @@ describe('TickController, the fast loop on a late timer (#643)', () => {
         vi.stubGlobal('window', {
             setInterval: (handler: () => void, delay: number) => setInterval(handler, delay === 100 ? ms : delay),
             clearInterval: (id: ReturnType<typeof setInterval>) => clearInterval(id),
+            setTimeout: (handler: () => void, delay: number) => setTimeout(handler, delay),
+            clearTimeout: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
         });
     }
 
@@ -396,6 +399,115 @@ describe('TickController, the fast loop on a late timer (#643)', () => {
     });
 });
 
+// #704: the timer of the calculations comes late too, every 1009 ms at 60 fps, 1017 at 30 and 1026 at 20 (read in the sim, 2026-12-30). The
+// timers and the clock take a calculation for one second, so the loop must not put the lateness of one onto the next
+describe('TickController, the calculations on a late timer (#704)', () => {
+    /** The times of the calculations from now on, in ms */
+    function calcTimes(): {r: Recorder, times: number[]} {
+        const r = controller([]);
+        const start = Date.now();
+        const times: number[] = [];
+        r.controller.addCalculations([{tick: () => times.push(Date.now() - start)}], [], []);
+        return {r, times};
+    }
+
+    it.each([9, 17, 26])('gives 3600 calculations an hour with a timer that comes %d ms late', late => {
+        stubLateTimers(late);
+        const {r, times} = calcTimes();
+        power(r, true);
+
+        vi.advanceTimersByTime(3_600_000 + late);
+
+        expect(times.length).toBe(3600);
+        expect(times.slice(0, 3)).toEqual([1000 + late, 2000 + late, 3000 + late]);
+        expect(times[3599]).toBe(3_600_000 + late);
+    });
+
+    it('makes up for a calculation that came 0.7 s late with a shorter wait, and drops none', () => {
+        const {r, times} = calcTimes();
+        power(r, true);
+        vi.advanceTimersByTime(500);
+        vi.setSystemTime(Date.now() + 700); // The timer comes at 1700
+        vi.advanceTimersByTime(2800);
+
+        expect(times).toEqual([1700, 2200, 3000, 4000]);
+    });
+
+    // Without the least gap the one of 2000 would come 3 ms after it, in the same frame of the sim
+    it('keeps half a second between two calculations when one comes right before the next is due', () => {
+        const {r, times} = calcTimes();
+        power(r, true);
+        vi.advanceTimersByTime(500);
+        vi.setSystemTime(Date.now() + 997); // The timer comes at 1997
+        vi.advanceTimersByTime(2600);
+
+        expect(times).toEqual([1997, 2497, 3000, 4000]);
+    });
+
+    it('waits no longer than usual after a calculation that is up to half a second late', () => {
+        const {r, times} = calcTimes();
+        power(r, true);
+        vi.advanceTimersByTime(500);
+        vi.setSystemTime(Date.now() + 400); // The timer comes at 1400
+        vi.advanceTimersByTime(2200);
+
+        expect(times).toEqual([1400, 2000, 3000]);
+    });
+
+    // One calculation after a stall and no burst: each would work with the same position, and the sim waits for them all
+    it('drops what a stall of seconds missed, and keeps the beat', () => {
+        const {r, times} = calcTimes();
+        power(r, true);
+        vi.advanceTimersByTime(500);
+        vi.setSystemTime(Date.now() + 4700); // The timer comes at 5700; 2000 to 5000 are missed
+        vi.advanceTimersByTime(2800);
+
+        expect(times).toEqual([5700, 6200, 7000, 8000]);
+    });
+
+    it('goes on a second later after the clock was set back', () => {
+        const r = controller(['calc']);
+        power(r, true);
+        vi.advanceTimersByTime(1500);
+        clear(r);
+        vi.setSystemTime(Date.now() - 3_600_000);
+
+        vi.advanceTimersByTime(500);
+        expect(r.calc.length).toBe(1);
+        vi.advanceTimersByTime(3000);
+        expect(r.calc.length).toBe(4);
+    });
+
+    it('starts a new beat at a power-on', () => {
+        const {r, times} = calcTimes();
+        power(r, true);
+        vi.advanceTimersByTime(1000);
+        power(r, false);
+        vi.advanceTimersByTime(300);
+        power(r, true);
+        vi.advanceTimersByTime(3000);
+
+        expect(times).toEqual([1000, 2300, 3300, 4300]);
+    });
+
+    it('goes on after a calculation that takes the power away and one that gives it back, with one loop', () => {
+        const r = controller(['calc']);
+        r.controller.addCalculations([{tick: () => {
+            if (r.calc.length === 2) {
+                power(r, false);
+            }
+        }}], [], []);
+        power(r, true);
+
+        vi.advanceTimersByTime(5000);
+        expect(r.calc.length).toBe(2);
+
+        power(r, true);
+        vi.advanceTimersByTime(3000);
+        expect(r.calc.length).toBe(5);
+    });
+});
+
 // #643: the sim's frame time pays for ten of these a second (the root CLAUDE.md)
 it('tickFast allocates nothing itself (#643)', () => {
     let runs = 0;
@@ -418,6 +530,8 @@ it('the timer of the fast loop allocates nothing either, with a run to make up f
             return 1;
         },
         clearInterval: () => undefined,
+        setTimeout: () => 1,
+        clearTimeout: () => undefined,
     });
     const r = controller();
     power(r, true);

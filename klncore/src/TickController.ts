@@ -10,6 +10,9 @@ export const TICK_TIME_SIGNALS = 1000 / 16;
 /** The most runs of the fast task at once. What is due beyond that, after the sim stalled, is dropped, so that no burst follows a stall */
 const MAX_FAST_RUNS = 5;
 
+/** The least time between two calculations in ms. After a late one the next would else follow at once, in the same frame of the sim (#704) */
+const MIN_CALC_GAP = 500;
+
 
 export interface DisplayTickable {
     tick(blink: boolean): void;
@@ -38,7 +41,8 @@ export interface CalcTickable {
  *
  * Coherent GT fires a timer late, with the sim's frames, and counts the next period from there. Read in the sim on 2026-12-30: at 60, 30 and 20 fps
  * the timer of 100 ms came every 114, 133 and 147 ms (the median) and the one of 1000 ms every 1.01, 1.02 and 1.03 s. The fast task takes every
- * run for 0.1 s, so its loop makes up for the runs that are due (onFastTimer).
+ * run for 0.1 s, so its loop makes up for the runs that are due (onFastTimer). The timers and the clock take every calculation for 1 s, so the
+ * calculations keep to a beat of the clock (onCalcTimer, #704). Both count real time, also under time acceleration.
  *
  * The KLN 90B is an old and slow device. The display lags visibly and calculations are slow. This class drives
  * the internal tick.
@@ -59,11 +63,13 @@ export class TickController {
 
     private blink = 0;
     private displayIntervallID: number = 0;
-    private calcIntervallID: number = 0;
+    private calcTimeoutID: number = 0;
     private fastIntervallID: number = 0;
     private signalsIntervallID: number = 0;
     /** Up to when the runs of the fast task have been given, in ms of the clock */
     private fastTime = 0;
+    /** When the next calculation is due, in ms of the clock */
+    private calcDue = 0;
 
     private isEnabled = true;
     private isPowered = false;
@@ -142,6 +148,23 @@ export class TickController {
     }
 
     /**
+     * The timer of the calculations: it sets itself again for the next full second since the start of the loops, not for a second from now, so
+     * that a late calculation does not put off the ones after it and there are 3600 in an hour (#704). The seconds a stall of the sim swallowed
+     * whole are dropped: each of them would calculate with the same position. A calculation that is due within half a second of a late one waits until
+     * then, and the one after it is on the beat again. A clock that was set back starts the beat anew
+     */
+    private onCalcTimer(): void {
+        const now = Date.now();
+        if (now < this.calcDue - TICK_TIME_CALC) {
+            this.calcDue = now;
+        }
+        const missed = Math.max(0, Math.floor((now - this.calcDue) / TICK_TIME_CALC));
+        this.calcDue += (missed + 1) * TICK_TIME_CALC;
+        this.calcTimeoutID = window.setTimeout(this.onCalcTimer.bind(this), Math.max(MIN_CALC_GAP, this.calcDue - now)); //Before the calculations, which may stop the loops
+        this.tickCalc();
+    }
+
+    /**
      * The timer of the fast loop: as many runs as are due by the clock, because it comes every 114 to 147 ms (the class comment). The rest of a
      * period is kept for the next time, so there are ten runs a second. A clock that was set back starts the count anew
      */
@@ -201,7 +224,8 @@ export class TickController {
         if (this.isPowered && this.isEnabled) {
             console.log("starting ticks");
             this.displayIntervallID = window.setInterval(this.tickDisplay.bind(this), TICK_TIME_DISPLAY);
-            this.calcIntervallID = window.setInterval(this.tickCalc.bind(this), TICK_TIME_CALC);
+            this.calcDue = Date.now() + TICK_TIME_CALC;
+            this.calcTimeoutID = window.setTimeout(this.onCalcTimer.bind(this), TICK_TIME_CALC);
             this.fastTime = Date.now();
             this.fastIntervallID = window.setInterval(this.onFastTimer.bind(this), TICK_TIME_FAST);
             this.signalsIntervallID = window.setInterval(this.tickSignals.bind(this), TICK_TIME_SIGNALS);
@@ -211,7 +235,7 @@ export class TickController {
                 tickable.onTicksStopped?.();
             }
             window.clearInterval(this.displayIntervallID);
-            window.clearInterval(this.calcIntervallID);
+            window.clearTimeout(this.calcTimeoutID);
             window.clearInterval(this.fastIntervallID);
             window.clearInterval(this.signalsIntervallID);
         }

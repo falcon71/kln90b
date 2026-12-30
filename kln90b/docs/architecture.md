@@ -221,7 +221,7 @@ disabled nothing claims it, since `SensorsOut.reset()` skips its claim on a powe
 
 `TickController` is in the core, imported as `@klncore/TickController`, and so are its tests
 (`klncore/test/unit/TickController.test.ts`). `TickController(bus, displayTickables, calcTickables, fastTickables, signalTickables)`
-runs its loops with `window.setInterval`. **They only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
+runs its loops with `window.setInterval`, and the calculations with a `window.setTimeout` that sets itself again. **They only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
 powered, and appends the calculation, fast and signal tickables with `addCalculations` once their services exist, so the
 Turn-On page ticks during the boot (#416).
 
@@ -241,6 +241,9 @@ Turn-On page ticks during the boot (#416).
   the sim, 2026-12-30). The fast tickables take a run for 0.1 s, so the loop runs its list as often as is due by `Date.now()` and
   keeps the remainder: ten runs a second on average, at most five at once. What is due beyond that after a stall is dropped, and a start of the
   loops or a clock that was set back starts the count anew (#643).
+- **The calculations keep to a beat of the clock** (`onCalcTimer`, #704). Each one sets the timer for the next full second since the start of the
+  loops, so a late calculation does not put off the ones after it: 3600 an hour. After a late one the next comes sooner, at least half a second later, so
+  what needs the time between two calculations measures it. The seconds that a stall swallows whole are dropped, without a burst after it.
 - Rationale is given in the class doc: the real unit has a CRT redrawn line by line (maintenance manual p.43) and does
   its calculations at 1 Hz (from a video; for the KLN 89 read in the trainer's program, 2026-12-28). The 10 Hz loop is the fast task of the KLN 89's
   software (read and flown in the trainer, 2026-12-29); for the KLN 90B there are only hints of one, and it has the task so that both units stay
@@ -263,8 +266,8 @@ Turn-On page ticks during the boot (#416).
 - Separate intervals: `SimVarSync` runs every 100 ms and always runs, even when powered off. `BrightnessManager` uses
   `Wait.awaitDelay` loops.
 - Many quantities are integrated as `x += TICK_TIME_CALC/1000`: the flight timer and GPS time in take-home mode. The carried
-  XTK and the ramps of the CDI scale do the same with `TICK_TIME_FAST`. They assume that the time runs at that rate, so sim-rate
-  effects are not modelled, and the 1 Hz ones also not the 1 to 3 % by which the timer comes late.
+  XTK and the ramps of the CDI scale do the same with `TICK_TIME_FAST`. Both loops keep that rate by the clock
+  (#643, #704), so these quantities count real time. Sim-rate effects are not modelled (#478).
 
 ## Core 3. Sensors and GPS simulation
 

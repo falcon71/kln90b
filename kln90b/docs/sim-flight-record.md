@@ -212,6 +212,8 @@ of #643 with a test module, about 1500 ft; the logs have a row every 0.1 s)
   0.3 NM scale. The needle was back in the middle about 30 s later. The late rollout is part of it here too; how much of it is the unit's law was not measured.
 - **Not measured:** the frame time on a slower PC or a console, a real approach from the navdata, an approach on GPSS in wind, and roll steering with another
   autopilot or under time acceleration.
+- **The timers after the fix of #704,** the same evening on the ground with the sim set to 20 fps: 466 calculations in 464.96 s, and the flight timer and the total
+  time counted 465 s. The time between two calculations was 966 to 1010 ms.
 - **What came of it:** the fast loop that makes up for its late timer (#643); #704, the flight timer and the total time run slow, because a calculation comes less than
   once a second; #705, TO/FROM showed FROM in the first turn (seen by the maintainer, then checked in the KLN 89 trainer,
   [kln89-trainer-record.md](../../docs/kln89-trainer-record.md)); #706, the unit overwrites `L:KLN90B_HeadingInput` at its start: it was off after two of three loads. The

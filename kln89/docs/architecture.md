@@ -197,7 +197,8 @@ while the unit is off, `PowerOnPage` during the start-up and while the boot wait
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s; the
 fast loop at 100 ms (`TICK_TIME_FAST`) and the signal loop at 16 Hz. Coherent GT fires the timer of 100 ms only every 114, 133 and 147 ms at 60, 30 and
 20 fps (read in the sim, 2026-12-30), so the fast loop runs its list as often as is due by the clock, ten times a second on average and at most
-five times at once (kln90b/docs/architecture.md, Core 2, has the details). The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the indicator, then the
+five times at once, and the calculations keep to full seconds of the clock, so that a late one does not put off the next (#704;
+kln90b/docs/architecture.md, Core 2, has the details). The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the indicator, then the
 heading, then ticks the receiver (Core 12), then the air data (Core 8) and the fuel computer (Core 18): the KLN 90B's
 `SensorsIn` ticks its fuel computer before the air data, and nothing here reads one from the other. Last it ticks
 `KLN89BMagvar` (Core 11) at the receiver's new position, as the KLN 90B ticks its model right after its sensors. The

@@ -16,7 +16,8 @@ support, to see what already exists,** and add a line when something moves in.
   ICAO), `userAirport()`, `vor()`,
   `ndb()` and `intersection()`, the airspace builders (`airspaces.ts`) with copies of real areas (`airspaceCopies.ts`),
   and the distance helpers they need (`geometry.ts`, with `pointFrom`), and `arcRoute.ts`, a plan with a DME arc of
-  10 NM around a station, for the core's tests of the active waypoint and of `moveArcEntry`. `testing/sourceScan.ts` has `directIcaoComparisons`, the guard behind each project's WaypointIdentitySources test: it lists the direct `ICAO.valueEquals` and `ICAO.getUid` calls of a source tree. `testing/sim/timezone.ts`
+  10 NM around a station, for the core's tests of the active waypoint and of `moveArcEntry`. `testing/sourceScan.ts` has `directIcaoComparisons`, the guard behind each project's WaypointIdentitySources test: it lists the direct `ICAO.valueEquals` and `ICAO.getUid` calls of a source tree. `testing/sim/lateTimers.ts`
+  stubs a window whose timers come late, as the sim's do (#704). `testing/sim/timezone.ts`
   has `answerTimezone`, the answer to the sim's time zone call. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
   from the resources folder the unit passes in, and the ephemeris. `testing/gps/` has the receiver's test support: the
   stub prediction satellites, the antenna gain of a transmitter, the allocation counter, `forceNoiseRise` (a noise rise on

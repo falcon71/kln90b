@@ -1,4 +1,5 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {EventBus} from '@microsoft/msfs-sdk';
 import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {NavGps} from '@klncore/data/navdata/NavSensors';
 import {TimeStamp} from '@klncore/data/Time';
@@ -6,6 +7,9 @@ import {FlightTimer, FlightTimerState, freshFlightTimer} from '../../src/data/Fl
 import {Clock} from '../../src/data/Clock';
 import {VolatileMemory} from '../../src/data/VolatileMemory';
 import {NavState} from '@klncore/data/NavState';
+import {TickController} from '@klncore/TickController';
+import {PowerEvent} from '@klncore/PowerEvent';
+import {stubLateTimers} from '@klncore/testing/sim/lateTimers';
 
 /** A memory over a navigation state, with FPL 0 its only plan */
 function memoryOver(nav: NavState): VolatileMemory {
@@ -115,5 +119,30 @@ describe('FlightTimer (KLN 89 3-40; the trainer, 2026-12-06)', () => {
         memory.reset({isPowered: true, timeSincePowerChange: 0});
         expect(memory.flightTimer).toBe(state);
         expect(state).toEqual({departure: null, flightSeconds: 0});
+    });
+});
+
+// #704: the sim fires the timer of the calculations late, every 1017 ms at 30 fps (read in the sim, 2026-12-30)
+describe('an hour on the late timers of the sim (#704)', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('is an hour on the flight timer', () => {
+        vi.useFakeTimers();
+        stubLateTimers(17);
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const r = rig();
+        r.gps.groundspeed = 120;
+        const bus = new EventBus();
+        const controller = new TickController(bus, [], [r.timer], [], []);
+        bus.getPublisher<PowerEvent>().pub('powerEvent', {isPowered: true, timeSincePowerChange: 0});
+
+        vi.advanceTimersByTime(3_600_500);
+        controller.setEnabled(false);
+
+        expect(r.state.flightSeconds).toBe(3600);
     });
 });
