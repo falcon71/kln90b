@@ -327,10 +327,19 @@ page at the start.
             <Airdata>
                 <IsInterfaced>false</IsInterfaced>
             </Airdata>
+            <EmergencyBattery>
+                <ElectricitySimVar></ElectricitySimVar>
+            </EmergencyBattery>
         </Input>
         <Output>
             <WriteGPSSimVars>true</WriteGPSSimVars>
             <AltitudeAlertEnabled>false</AltitudeAlertEnabled>
+            <ExternalAnnunciators>
+                <MsgInstalled>false</MsgInstalled>
+                <WptInstalled>false</WptInstalled>
+                <ArmInstalled>false</ArmInstalled>
+                <ActvInstalled>false</ActvInstalled>
+            </ExternalAnnunciators>
         </Output>
     </Instrument>
 </PlaneHTMLConfig>
@@ -358,11 +367,35 @@ page at the start.
 | `Input.BusVoltageSimVar` | a SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The SimVar of the bus voltage in volts (P892-19, IM 1-1, 2-7); a trailing `:<index>` is the SimVar's index. An empty element is reported as a problem, and the default is used |
 | `Input.BusVoltageAlert` | a number 0 to 33 | 10 | The alert voltage of the bus monitor (MNT 4, IM 2-64) |
 | `Input.BusVoltageAlertDelay` | a number 0 to 99 | 15 | The alert delay in seconds (MNT 4, IM 2-64) |
+| `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` | `true`, `false` | `false` | **For the failure simulation, below.** Whether the aircraft has the remote lamp (P891-16, -15, -17, -18; IM 1-3, 2-5): `L:KLN90B_MsgLight`, `L:KLN90B_WptLight` and `GPS APPROACH MODE` 1 and 2. The outputs are written either way. ARM and ACTV are accepted with every `Approval` |
+| `Input.EmergencyBattery.ElectricitySimVar` | a SimVar name | empty | **For the failure simulation, below.** The bool SimVar that says whether an emergency battery supplies power (MNT 1, IM 2-63). Empty: no emergency battery |
+| `Input.EmergencyBattery.UseBelowVoltage` | a number 0 to 33 | 10.2 | **For the failure simulation, below.** The bus voltage (`Input.BusVoltageSimVar`) below which the emergency battery is used (MNT 1, IM 2-63); the default is the one of the unit's program. Without the battery's `ElectricitySimVar` it is reported as a problem |
 
-Only `true` and `false` count as booleans.
+Only `true` and `false` count as booleans. An element counts only at its own place: `Input.ElectricitySimVar` and
+`Input.EmergencyBattery.ElectricitySimVar` are two keys (#710).
+
+### The keys for the failure simulation
+
+The KLN 89 gets the failure simulation of the KLN 90B after its first release. An aircraft can declare now what it will
+need (#710). **The unit reads and checks these keys, and nothing uses them yet.**
+
+- **The lamps:** only a lamp the aircraft has can fail, because the unit posts messages for a failed lamp output, which
+  would be a nuisance without the lamp.
+- **The emergency battery** is a part of the aircraft, not of the unit. To use a battery of the sim, give the aircraft a
+  second battery and a circuit that it feeds, and name that circuit's `CIRCUIT ON`; an aircraft with an electrical
+  simulation of its own names its `L:` variable. The sim drains a battery by the load of the circuits on it, so the
+  circuit should draw from the battery only while the bus is down. **Until the failure simulation is there, the unit
+  goes off with `Input.ElectricitySimVar`,** whatever the battery does.
+- **No key is needed for the other outputs.** The unit has no message for a failed RMI bearing, RS-232 output, altitude
+  alert output or FCS LOC ENG, so these may fail in every aircraft: where nothing is connected, nobody sees it, as with
+  the real unit.
 
 ## What the KLN 89 does not have, and why
 
+- **No OBS/LEG annunciator output.** The lamp outputs are WPT, MSG, APR ARM, APR ACTV and ALT ALERT, and four spares
+  reserved for future use (IM 1-3, 2-5, 2-9); the factory test page of the unit's program names no other. IM 2-41 shows
+  the inside of an OBS/LEG lamp, but the KLN 89's accessories (IM 1-9, 1-10) do not have it. The mode leaves the unit
+  only as RS-232 item t (`K:GPS_OBS_ON`, `K:GPS_OBS_OFF`).
 - **No roll steering.** The KLN 89 has no ARINC 429 output at all (IM 1-2 to 1-4, 2-4 to 2-8); an autopilot couples to
   it in NAV mode on the analog deviation (1-1). So neither `L:KLN90B_RollCommand` nor `GPS COURSE TO STEER` is
   written. An autopilot in GPS mode follows the GPS SimVars above.

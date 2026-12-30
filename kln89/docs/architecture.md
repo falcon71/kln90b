@@ -395,6 +395,8 @@ value, which then gets its default.
   | `Input.HeadingInput` | boolean or a SimVar's name | false | The heading in RS-232 format C or D (IM 2-68), `true` for `PLANE HEADING DEGREES GYRO` (`getHeadingSimVar`, the KLN 90B's #405); only with the air data computer (below) |
   | `Input.BusVoltageSimVar` | SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The bus voltage in volts for SET 10 (P892-19; IM 1-1, 2-7), trimmed; a trailing `:<index>` is the SimVar's index (Core 18). An empty element is rejected (#630) |
   | `Input.BusVoltageAlert`, `Input.BusVoltageAlertDelay` | 0 to 33 V; 0 to 99 s | 10, 15 | The bus monitor's alert voltage and delay (MNT 4, IM 2-64; `getNumber`) |
+  | `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` | boolean | false | The remote lamps the aircraft has (IM 1-3, 2-5), for the failure system (#710). The KLN 90B's keys, without its strap rules |
+  | `Input.EmergencyBattery.ElectricitySimVar`, `Input.EmergencyBattery.UseBelowVoltage` | SimVar name; 0 to 33 V | empty, 10.2 | The aircraft's emergency battery (MNT 1, IM 2-63), for the failure system (#710): the bool SimVar of its power, trimmed, empty for none, and the bus voltage below which it is used. The default is the program's (`Kln89.exe`) |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
   are constants for good, without a key: `output.obsTarget` 0 and `input.externalSwitches.legObsSwitchInstalled`
@@ -417,6 +419,10 @@ value, which then gets its default.
   starts the core's live flag `input.headingInput` from it; `SimVarSync` sets that flag to `headingConfigured` and the
   override (Core 15). So `IndicatorInputs.isHeadingAvailable()` alone answers for NAV 4, CAL 7 and the wind, and no
   page asks for the air data computer.
+- **The keys of the failure system** (#710; [decisions.md](decisions.md)) are parsed and checked, and nothing reads
+  them yet. `UseBelowVoltage` without the battery's `ElectricitySimVar` is a problem line.
+- **A key counts only right below its parent** (the core's reader, so in both units; #710): `Input.ElectricitySimVar`
+  would otherwise find the emergency battery's `ElectricitySimVar`, when the battery comes first or the main key is missing.
 - **A fuel computer that sends neither the fuel on board nor the fuel used** (`FOBTransmitted` and
   `FuelUsedTransmitted` both false) is a problem line, as on the KLN 90B: only format D leaves out the fuel on board,
   and it always carries the fuel used (IM A-1 to A-7). Both values stay as configured, and the entered fuel on board is
@@ -487,7 +493,8 @@ The failure system of the KLN 90B comes to the KLN 89B after the first release. 
 fail as a function or an object the unit passes in; `PowerSupply` takes `batteryFailed`, and the core's `SimVarInput`
 takes a function that says whether its part has failed. The KLN 89B passes a source in which nothing fails:
 `() => false` for the battery, `NO_RECEIVER_FAILURES` for the receiver (Core 12), and no failure function for its
-input ports, whose default never fails (Core 8). No session removes a hook.
+input ports, whose default never fails (Core 8). No session removes a hook. The `panel.xml` keys the failure system
+will need are there since #710 (Core 5).
 
 ## Core 8. The aircraft inputs
 

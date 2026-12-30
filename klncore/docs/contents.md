@@ -72,8 +72,8 @@ support, to see what already exists,** and add a line when something moves in.
   error on an error page of its own.
 - `settings/CoreUserSettings.ts`: the settings type of the core (below).
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
-  passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
-  unit's parser holds its keys and uses the reader.
+  passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. A key
+  counts only right below its parent (#710). Each unit's parser holds its keys and uses the reader.
 - `settings/RuntimeOverride.ts`: `seedRuntimeOverride` gives a writable LVar that overrides a `panel.xml` value its start
   value and keeps one that is already set (#706). Both parsers call it for each of their overrides.
 - `settings/NavPlaneSettings.ts`: the plane settings the navigation engine reads (the OBS target, whether a LEG/OBS

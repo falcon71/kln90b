@@ -296,7 +296,7 @@ describe('the receiver failures in the receiver (#460)', () => {
         await unit.panel.cursorTo('L', 'SPOOFING');
         await vi.advanceTimersByTimeAsync(1000);
 
-        expect(rows()).toEqual(['  INACTIVE', 'RCVR HW', 'RCVR INIT', 'RCVR MEMORY', 'SATELLITE', 'SPOOFING']);
+        expect(rows()).toEqual(['  INACTIVE', 'RCVR INIT', 'RCVR MEMORY', 'RMI OUTPUT', 'SATELLITE', 'SPOOFING']);
         await unit.panel.cursorTo('L', 'GPS ANTENNA');
         await vi.advanceTimersByTimeAsync(1000);
         expect(rows()[1]).toBe('GPS ANTENNA');

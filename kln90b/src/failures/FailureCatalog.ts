@@ -117,7 +117,8 @@ export const FAILURE_CATALOG: readonly FailureDefinition[] = [
     {
         key: 'rmiOutput', flrName: 'RMI OUTPUT', random: true, testFail: false,
         outputs: ['obiBus'], inputs: [], message: null, detection: null,
-        isEligible: s => s.output.rmiInterface === RmiInterface.OBI && s.output.rmiInstalled,
+        //No message, so it may fail without an RMI: nobody sees it, as with the real unit (the maintainer, #710)
+        isEligible: s => s.output.rmiInterface === RmiInterface.OBI,
     },
     {
         key: 'obsResolver', flrName: 'OBS INPUT', random: true, testFail: false,

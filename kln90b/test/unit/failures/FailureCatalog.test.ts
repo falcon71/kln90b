@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../src/failures/FailureCatalog';
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 
-/** The parser's defaults: ARINC 429 data, OBI RMI not installed, analog OBS from device 1, no air data, no fuel computer */
+/** The parser's defaults: ARINC 429 data, RMI on the OBI bus, analog OBS from device 1, no air data, no fuel computer */
 function plane(change: (s: KLN90PlaneSettings) => void = () => undefined): KLN90PlaneSettings {
     const s: KLN90PlaneSettings = {
         takeHomeMode: false, basePath: '', debugMode: false, vfrOnly: false,
@@ -17,7 +17,7 @@ function plane(change: (s: KLN90PlaneSettings) => void = () => undefined): KLN90
             externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
         },
         output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
+            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI,
             dataInterface: DataInterface.ARINC429,
             externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
         },
@@ -54,7 +54,7 @@ describe('FAILURE_CATALOG', () => {
     it.each<[FailureKey, (s: KLN90PlaneSettings) => void, ((s: KLN90PlaneSettings) => void) | undefined]>([
         ['arinc429Out', () => undefined, undefined],
         ['rs232Out', s => { s.output.dataInterface = DataInterface.RS232; }, s => { s.output.dataInterface = DataInterface.ARINC429; }],
-        ['rmiOutput', s => { s.output.rmiInstalled = true; }, s => { s.output.rmiInstalled = false; }],
+        ['rmiOutput', () => undefined, s => { s.output.rmiInterface = RmiInterface.ARINC429; }], //#710: possible without a key that declares the RMI
         ['obsResolver', s => { s.input.obsSource = 1; }, s => { s.input.obsSource = 0; }],
         ['rs232In', s => { s.input.airdata.isInterfaced = true; s.input.airdata.interface = DataInterface.ARINC429; s.input.airdata.baroSource = 1; },
             s => { s.input.airdata.isInterfaced = false; s.input.airdata.baroSource = 1; }],
@@ -107,7 +107,7 @@ describe('FAILURE_CATALOG', () => {
     });
 
     it('an ARINC 429 RMI and an ARINC 429 OBS interface are not eligible', () => {
-        expect(def('rmiOutput').isEligible(plane(s => { s.output.rmiInstalled = true; s.output.rmiInterface = RmiInterface.ARINC429; }))).toBe(false);
+        expect(def('rmiOutput').isEligible(plane(s => { s.output.rmiInterface = RmiInterface.ARINC429; }))).toBe(false);
         expect(def('obsResolver').isEligible(plane(s => { s.input.obsInterface = ObsInterface.ARINC429; }))).toBe(false);
     });
 
@@ -174,7 +174,6 @@ describe('the lamp and superflag entries (#459)', () => {
         const bare = plane(s => {
             s.output.writeGPSSimVars = false;
             s.output.dataInterface = DataInterface.ARINC429;
-            s.output.rmiInstalled = false;
             s.input.obsSource = 0;
             s.input.altimeterInterfaced = false;
         });

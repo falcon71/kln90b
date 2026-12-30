@@ -143,6 +143,15 @@ before you change what the unit does in an area it names,** and add a decision h
   cannot be told from one that stayed (design of sessions 10 and 11). The KLN 90B has neither message either.
 - **The failure system of the KLN 90B comes after the first release.** Engine code in the core keeps its failure
   hooks; until then the KLN 89 passes in a source in which nothing fails.
+- **The `panel.xml` keys of the failure system came ahead of it** (the maintainer, 2026-12-30; #710), so that an aircraft can
+  be ready for it: the four remote lamps and the emergency battery. **An output whose failure the unit does not notice needs
+  no key and may fail at any time:** the RMI bearing, the RS-232 output, the altitude alert output and FCS LOC ENG have no
+  message in appendix B or in the unit's program, so a failure nobody can see is no nuisance, and the same is true for the
+  real unit. The KLN 90B's `Output.RmiInstalled` was dropped for the same reason.
+- **The emergency battery is the aircraft's** (the maintainer, 2026-12-30; #710): the aircraft names the SimVar of its power, so
+  that a battery of the sim can stand behind it, and an empty name is no battery. The unit's own data are only yes or no and
+  the voltage below which it is used (MNT 1, IM 2-63), and its program has no more. What the unit does on the battery is open
+  until the failure system.
 - **The CDI scale follows the trainer's rules, the same in both units** (the maintainer, 2026-12-29; the core's `CdiScale`;
   `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 5): the guide does not say how the scale
   goes back to 1.0 or 5.0. Left out is the trainer's quirk that a ramp turned around jumps, because the new ramp keeps

@@ -2970,6 +2970,8 @@ What a session could not finish, under the session that will take it.
   the failure system, and came with sessions 10 and 11 (design, section 6.2).
 - `Altitude Fail` raised by a failed encoder: it is listed now only for a unit approved for IFR without an altitude
   input, a constant of the configuration (design of session 14, section 13).
+- The `panel.xml` keys of the lamps and of the emergency battery are parsed since #710, and nothing uses them. With an
+  emergency battery the program shows a second page of SET 10 (`EMERGENCY BAT`, `Use At`), which is not built.
 - The messages of appendix B that only a failure raises (the audit of session 17, block 17; CLAUDE.md, "The target"):
   the lamp drivers and outputs (`APR Annunciator Fail`, the guide's `APR ACTV Annunciator Fail`,
   `APR ARM Annunciator Fail`, `MSG Annunciator Fail`, `WPT Annunciator Fail`, the `Check ... Annunciator` messages,

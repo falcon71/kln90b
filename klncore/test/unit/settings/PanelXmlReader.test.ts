@@ -123,6 +123,25 @@ describe('PanelXmlReader', () => {
         });
     });
 
+    // #710: two keys of one name at different depths, as Input.ElectricitySimVar and Input.EmergencyBattery.ElectricitySimVar
+    describe('the place of a key', () => {
+        const nested = config(instrument('X', '<A><B><C>deep</C></B><C>own</C></A><D><B><C>deep</C></B></D>'));
+
+        it('is only right below its parent', () => {
+            const reader = new PanelXmlReader(nested, 'X');
+            expect(reader.getText('A.C')).toBe('own');
+            expect(reader.getText('A.B.C')).toBe('deep');
+            expect(reader.getText('D.C')).toBeUndefined();
+            expect(reader.getText('C')).toBeUndefined();
+            expect(reader.getString('D.C', 'def')).toBe('def');
+        });
+
+        it('is the first of two elements of one name', () => {
+            const twice = config(instrument('X', '<A><B>1</B><B>2</B></A>'));
+            expect(new PanelXmlReader(twice, 'X').getText('A.B')).toBe('1');
+        });
+    });
+
     // #630: a key whose default is not empty
     describe('getNonEmptyString', () => {
         const read = (body: string) => {

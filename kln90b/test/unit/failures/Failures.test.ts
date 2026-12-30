@@ -20,7 +20,7 @@ function plane(dataInterface: DataInterface): KLN90PlaneSettings {
             externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
         },
         output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
+            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI,
             dataInterface,
             externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
         },
@@ -143,7 +143,7 @@ describe('Failures', () => {
         const {failures} = build();
         failures.fail('arinc429Out');
 
-        expect(failures.randomCandidates().map(d => d.key)).toEqual(['obsResolver', 'altitude', 'eeprom', 'superflag', 'gpsAntenna', 'gpsReceiver',
+        expect(failures.randomCandidates().map(d => d.key)).toEqual(['rmiOutput', 'obsResolver', 'altitude', 'eeprom', 'superflag', 'gpsAntenna', 'gpsReceiver',
             'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain']);
     });
 

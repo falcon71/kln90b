@@ -9,6 +9,10 @@
             <AltimeterInterfaced>true</AltimeterInterfaced> <!-- true if an encoding altimeter is connected. Required for IFR. Irrelevant when Airdata.IsInterfaced is true -->
             <ObsSource>1</ObsSource> <!-- 0 to disable, otherwise 1 or 2: the CDI or HSI whose selected course the unit reads. Synced with L:KLN90B_ObsSource -->
             <ElectricitySimVar>CIRCUIT ON:1</ElectricitySimVar> <!-- This boolean SimVar tells the unit whether it receives electricity. Without the key the unit follows only its power knob. If an index is used, it is synced with L:KLN90B_ElectricitySimVarIndex -->
+            <EmergencyBattery> <!-- An emergency battery of the aircraft that supplies the unit when the bus is lost. Only for the failure simulation, which the KLN 89 does not have yet: until then the unit goes off with the ElectricitySimVar above -->
+                <ElectricitySimVar></ElectricitySimVar> <!-- Empty for no emergency battery. Otherwise the boolean SimVar that tells whether the battery supplies power, like the CIRCUIT ON of a circuit that a second battery feeds, or an L:Var -->
+                <!-- <UseBelowVoltage>10.2</UseBelowVoltage> Only with an ElectricitySimVar here; the unit reports the key otherwise. 0 to 33: the bus voltage (BusVoltageSimVar) below which the emergency battery is used -->
+            </EmergencyBattery>
             <HeadingInput>false</HeadingInput> <!-- true, when the unit receives the heading from PLANE HEADING DEGREES GYRO. Instead of true, the name of another SimVar in degrees, like L:MY_GYRO_HEADING. Needs Airdata.IsInterfaced true: the heading arrives with the air data. For HDG up on NAV 4 and the wind. Synced with L:KLN90B_HeadingInput -->
             <BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar> <!-- The SimVar of the bus voltage in volts, shown on SET 10 -->
             <BusVoltageAlert>10</BusVoltageAlert> <!-- 0 to 33: the voltage below which the unit alerts, when the pilot has switched the alert on -->
@@ -33,6 +37,12 @@
         <Output>
             <AltitudeAlertEnabled>false</AltitudeAlertEnabled> <!-- true if altitude alerting is installed. You then need an AvionicSounds entry for kln_short_beep in your sound.xml. The SET 9 volume is in L:KLN90B_AlertVolume (0 to 99), for an RTPC on the sound -->
             <WriteGPSSimVars>true</WriteGPSSimVars> <!-- if true, the unit writes the GPS SimVars, which can be used for the HSI, the autopilot etc., and the flight planner. Synced with L:KLN90B_WriteGpsSimvars -->
+            <ExternalAnnunciators> <!-- true for each remote lamp the aircraft has. Only for the failure simulation, which the KLN 89 does not have yet: only an installed lamp can fail. The outputs are written either way -->
+                <MsgInstalled>false</MsgInstalled> <!-- L:KLN90B_MsgLight -->
+                <WptInstalled>false</WptInstalled> <!-- L:KLN90B_WptLight -->
+                <ArmInstalled>false</ArmInstalled> <!-- GPS APPROACH MODE 1 -->
+                <ActvInstalled>false</ActvInstalled> <!-- GPS APPROACH MODE 2 -->
+            </ExternalAnnunciators>
         </Output>
     </Instrument>
 </PlaneHTMLConfig>

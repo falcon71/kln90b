@@ -39,9 +39,13 @@ describe('KLN89BPlaneSettingsParser', () => {
                 busVoltageAlert: 10,
                 busVoltageAlertDelay: 15,
                 electricitySimVar: '',
+                emergencyBattery: {electricitySimVar: '', useBelowVoltage: 10.2},
                 externalSwitches: {legObsSwitchInstalled: false},
             },
-            output: {writeGPSSimVars: true, altitudeAlertEnabled: false, obsTarget: 0},
+            output: {
+                writeGPSSimVars: true, altitudeAlertEnabled: false, obsTarget: 0,
+                externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
+            },
         };
         expect(parser.parsePlaneSettings(null)).toEqual(defaults);
         expect(parser.problems).toEqual([]);
@@ -349,6 +353,90 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
     });
 });
 
+// #710: the keys the failure simulation will need. Nothing uses them yet
+describe('the keys for the failure simulation (#710)', () => {
+    beforeEach(() => coreSimEnv().sim.reset());
+
+    const parse = (keys: string) => {
+        const parser = new KLN89BPlaneSettingsParser();
+        const settings = parser.parsePlaneSettings(panelXml('KLN89', keys));
+        return {settings, problems: parser.problems};
+    };
+
+    const NO_LAMP = {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false};
+    const lamps = (keys: string, approval = '') => parse(`${approval}<Output><ExternalAnnunciators>${keys}</ExternalAnnunciators></Output>`);
+
+    it.each([
+        ['MsgInstalled', {...NO_LAMP, msgInstalled: true}],
+        ['WptInstalled', {...NO_LAMP, wptInstalled: true}],
+        ['ArmInstalled', {...NO_LAMP, armInstalled: true}],
+        ['ActvInstalled', {...NO_LAMP, actvInstalled: true}],
+    ])('reads Output.ExternalAnnunciators.%s for its own lamp alone', (key, expected) => {
+        const {settings, problems} = lamps(`<${key}>true</${key}>`);
+        expect(settings.output.externalAnnunciators).toEqual(expected);
+        expect(problems).toEqual([]);
+        expect(lamps(`<${key}>yes</${key}>`).problems).toEqual([`Output.ExternalAnnunciators.${key}: "yes" is not true or false. The default false is used.`]);
+    });
+
+    // The KLN 90B drops a lamp on a strapped pin; the KLN 89 has no straps, and its self test lights every lamp
+    it.each(['VFR', 'EnRoute', 'Approach'])('takes the ARM and ACTV lamps with Approval %s', approval => {
+        const {settings, problems} = lamps('<ArmInstalled>true</ArmInstalled><ActvInstalled>true</ActvInstalled>', `<Approval>${approval}</Approval>`);
+        expect(settings.output.externalAnnunciators).toEqual({...NO_LAMP, armInstalled: true, actvInstalled: true});
+        expect(problems).toEqual([]);
+    });
+
+    const battery = (keys: string) => parse(`<Input><EmergencyBattery>${keys}</EmergencyBattery></Input>`);
+
+    it('reads the SimVar of the emergency battery trimmed, with the voltage of the unit\'s program as the default', () => {
+        const {settings, problems} = battery('<ElectricitySimVar>  CIRCUIT ON:12 \n</ElectricitySimVar>');
+        expect(settings.input.emergencyBattery).toEqual({electricitySimVar: 'CIRCUIT ON:12', useBelowVoltage: 10.2});
+        expect(problems).toEqual([]);
+    });
+
+    it.each(['', '<ElectricitySimVar></ElectricitySimVar>', '<ElectricitySimVar/>', '<ElectricitySimVar> \n </ElectricitySimVar>'])('%j is no emergency battery and no problem', keys => {
+        const {settings, problems} = battery(keys);
+        expect(settings.input.emergencyBattery.electricitySimVar).toBe('');
+        expect(problems).toEqual([]);
+    });
+
+    it('UseBelowVoltage is a number from 0 to 33, else a problem and the default (IM 2-63)', () => {
+        const voltage = (v: string) => battery(`<ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar><UseBelowVoltage>${v}</UseBelowVoltage>`);
+        for (const [text, value] of [['0', 0], ['24.5', 24.5], ['33', 33]] as const) {
+            expect(voltage(text).settings.input.emergencyBattery.useBelowVoltage).toBe(value);
+            expect(voltage(text).problems).toEqual([]);
+        }
+        for (const bad of ['33.1', '-1', 'x', '']) {
+            const result = voltage(bad);
+            expect(result.settings.input.emergencyBattery.useBelowVoltage).toBe(10.2);
+            expect(result.problems).toEqual([`Input.EmergencyBattery.UseBelowVoltage: "${bad}" is not a number from 0 to 33. The default 10.2 is used.`]);
+        }
+    });
+
+    it.each(['', '<ElectricitySimVar> </ElectricitySimVar>'])('UseBelowVoltage without the battery is a problem (%j)', keys => {
+        expect(battery(`${keys}<UseBelowVoltage>12</UseBelowVoltage>`).problems).toEqual([
+            'Input.EmergencyBattery.UseBelowVoltage: a key of the emergency battery without Input.EmergencyBattery.ElectricitySimVar. The aircraft has no emergency battery.',
+        ]);
+    });
+
+    describe('the two keys named ElectricitySimVar', () => {
+        const MAIN = '<ElectricitySimVar>CIRCUIT ON:1</ElectricitySimVar>';
+        const BATTERY = '<EmergencyBattery><ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar></EmergencyBattery>';
+
+        it.each([['the main key first', MAIN + BATTERY], ['the battery first', BATTERY + MAIN]])('are kept apart, %s', (_name, keys) => {
+            const {settings} = parse(`<Input>${keys}</Input>`);
+            expect(settings.input.electricitySimVar).toBe('CIRCUIT ON:1');
+            expect(settings.input.emergencyBattery.electricitySimVar).toBe('CIRCUIT ON:12');
+            expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.ELECTRICITY_INDEX)!.value).toBe(1);
+        });
+
+        it('the battery\'s is not taken for a missing main key, nor the main one for a missing battery', () => {
+            expect(parse(`<Input>${BATTERY}</Input>`).settings.input.electricitySimVar).toBe('');
+            expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.ELECTRICITY_INDEX)).toBeUndefined();
+            expect(parse(`<Input>${MAIN}</Input>`).settings.input.emergencyBattery.electricitySimVar).toBe('');
+        });
+    });
+});
+
 describe('saveKey', () => {
     it('starts with the prefix of the KLN 89 and ends with the profile', () => {
         expect(saveKey('TT:ATCCOM.AC_MODEL_C172')).toBe('KLN89.TT:ATCCOM.AC_MODEL_C172.profile_1');
@@ -423,6 +511,11 @@ describe('saveKey', () => {
             ['<BusVoltageAlertDelay>15</BusVoltageAlertDelay>', '<BusVoltageAlertDelay>5</BusVoltageAlertDelay>', (s: KLN89BPlaneSettings) => s.input.busVoltageAlertDelay, 5],
             ['<AltitudeAlertEnabled>false</AltitudeAlertEnabled>', '<AltitudeAlertEnabled>true</AltitudeAlertEnabled>', (s: KLN89BPlaneSettings) => s.output.altitudeAlertEnabled, true],
             ['<WriteGPSSimVars>true</WriteGPSSimVars>', '<WriteGPSSimVars>false</WriteGPSSimVars>', (s: KLN89BPlaneSettings) => s.output.writeGPSSimVars, false],
+            ['<ElectricitySimVar></ElectricitySimVar>', '<ElectricitySimVar>L:BATTERY</ElectricitySimVar>', (s: KLN89BPlaneSettings) => s.input.emergencyBattery.electricitySimVar, 'L:BATTERY'],
+            ['<MsgInstalled>false</MsgInstalled>', '<MsgInstalled>true</MsgInstalled>', (s: KLN89BPlaneSettings) => s.output.externalAnnunciators.msgInstalled, true],
+            ['<WptInstalled>false</WptInstalled>', '<WptInstalled>true</WptInstalled>', (s: KLN89BPlaneSettings) => s.output.externalAnnunciators.wptInstalled, true],
+            ['<ArmInstalled>false</ArmInstalled>', '<ArmInstalled>true</ArmInstalled>', (s: KLN89BPlaneSettings) => s.output.externalAnnunciators.armInstalled, true],
+            ['<ActvInstalled>false</ActvInstalled>', '<ActvInstalled>true</ActvInstalled>', (s: KLN89BPlaneSettings) => s.output.externalAnnunciators.actvInstalled, true],
         ] as const)('carries the key %s', (tag, changed, read, expected) => {
             expect(sample.split(tag).length - 1).toBe(1);
             expect(read(parseSample(sample.replace(tag, changed)).settings)).toBe(expected);
@@ -452,6 +545,19 @@ describe('saveKey', () => {
             expect(settings.input.airdata).toEqual({isInterfaced: true, baroSource: 2});
             expect(settings.input.headingInput).toBe(true);
             expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'LB', type: 'JetA1', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: 100});
+        });
+
+        it('carries the voltage of the emergency battery', () => {
+            // In a comment of one line, since the unit reports it without the battery: the key is taken out of the comment
+            const commented = '<!-- <UseBelowVoltage>10.2</UseBelowVoltage> ';
+            expect(sample.split(commented)).toHaveLength(2);
+            const text = sample
+                .replace('<ElectricitySimVar></ElectricitySimVar>', '<ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>')
+                .replace(commented, '<UseBelowVoltage>24</UseBelowVoltage><!-- ');
+            const {parser, settings} = parseSample(text);
+
+            expect(parser.problems).toEqual([]);
+            expect(settings.input.emergencyBattery).toEqual({electricitySimVar: 'CIRCUIT ON:12', useBelowVoltage: 24});
         });
     });
 });

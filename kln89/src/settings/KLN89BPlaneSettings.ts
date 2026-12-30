@@ -33,6 +33,10 @@ const MAX_BUS_ALERT_VOLTAGE = 33;
 const MAX_BUS_ALERT_DELAY = 99;
 /** The largest full fuel quantity: four digits (IM 2-62) */
 const MAX_FULL_FUEL = 9999;
+/** The largest voltage of MNT 1's "Use Bat" (IM 2-63) */
+const MAX_EMERGENCY_BATTERY_VOLTAGE = 33;
+/** The default of "Use Bat" in the unit's program (Kln89.exe): 102 tenths of a volt */
+const DEFAULT_EMERGENCY_BATTERY_VOLTAGE = 10.2;
 /** The keys of the fuel computer that mean nothing without Input.FuelComputer.IsInterfaced */
 const FUEL_KEYS = ["Unit", "Type", "FOBTransmitted", "FuelUsedTransmitted", "FullFuel"];
 
@@ -67,12 +71,26 @@ export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, Fu
         busVoltageAlertDelay: number;
         /** The bool SimVar of the aircraft's power; empty for none, which leaves the unit on its knob alone */
         electricitySimVar: string;
+        /** The aircraft's emergency battery (#710). Nothing uses it before the failure system */
+        emergencyBattery: {
+            /** The bool SimVar that says whether the battery supplies power; empty for no battery */
+            electricitySimVar: string;
+            /** The bus voltage below which the battery is used, 0 to 33 V */
+            useBelowVoltage: number;
+        };
     };
     output: NavPlaneSettings["output"] & {
         /** Whether the unit writes the sim's GPS SimVars (Interconnect.gps) */
         writeGPSSimVars: boolean;
         /** Whether altitude alerting is installed: the alert's pins are wired, not strapped to ground */
         altitudeAlertEnabled: boolean;
+        /** Which remote lamps the aircraft has (#710). Nothing uses it before the failure system: only an installed lamp can fail */
+        externalAnnunciators: {
+            msgInstalled: boolean;
+            wptInstalled: boolean;
+            armInstalled: boolean;
+            actvInstalled: boolean;
+        };
     };
 }
 
@@ -122,6 +140,10 @@ export class KLN89BPlaneSettingsParser {
                     reader.problems.push(`Input.FuelComputer.${key}: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.`);
                 }
             }
+        }
+        const emergencyBatterySimVar = reader.getString("Input.EmergencyBattery.ElectricitySimVar", "").trim();
+        if (emergencyBatterySimVar === "" && reader.getText("Input.EmergencyBattery.UseBelowVoltage") !== undefined) {
+            reader.problems.push("Input.EmergencyBattery.UseBelowVoltage: a key of the emergency battery without Input.EmergencyBattery.ElectricitySimVar. The aircraft has no emergency battery.");
         }
         const settings: KLN89BPlaneSettings = {
             //1-2: the real unit's factory setting is VFR; the default gives an aircraft without the key the full unit
@@ -177,6 +199,13 @@ export class KLN89BPlaneSettingsParser {
                 //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). The poll of
                 //SimVarSync reads it. A pretty-printed element ends in whitespace, which would hide the index
                 electricitySimVar: reader.getString("Input.ElectricitySimVar", "").trim(),
+                emergencyBattery: {
+                    //Real unit: MNT 1, third page, emergency battery yes or no (IM 2-63). A battery of the aircraft that
+                    //supplies the unit when the bus is lost. Fictional: the SimVar that stands for its power
+                    electricitySimVar: emergencyBatterySimVar,
+                    //Real unit: MNT 1, third page, "Use Bat", the bus voltage below which the battery is used (IM 2-63)
+                    useBelowVoltage: this.getNumber("Input.EmergencyBattery.UseBelowVoltage", 0, MAX_EMERGENCY_BATTERY_VOLTAGE, DEFAULT_EMERGENCY_BATTERY_VOLTAGE),
+                },
                 //What the navigation engine reads of the switches; inert while the mode is always Leg (spec of session 8a,
                 //section 7.1). Session 13 revisits it with OBS mode
                 externalSwitches: {legObsSwitchInstalled: false},
@@ -190,6 +219,19 @@ export class KLN89BPlaneSettingsParser {
                 writeGPSSimVars: reader.getBoolean("Output.WriteGPSSimVars", true),
                 //The unit drives no course pointer; inert while the mode is always Leg. Session 13 revisits it
                 obsTarget: 0,
+                //Real unit: the remote lamps wired to the annunciator outputs, each pulled low to light its lamp (IM 1-3,
+                //2-5). false = no lamp on the pin. The outputs are written either way. The KLN 90B's keys, but without its
+                //strap rules: the KLN 89's approval comes from MNT 1 (IM 2-62), and its self test lights every lamp (IM 2-68)
+                externalAnnunciators: {
+                    //Real unit: P891-16
+                    msgInstalled: reader.getBoolean("Output.ExternalAnnunciators.MsgInstalled", false),
+                    //Real unit: P891-15
+                    wptInstalled: reader.getBoolean("Output.ExternalAnnunciators.WptInstalled", false),
+                    //Real unit: P891-17, the ARM lamp of the GPS APR switch/annunciator (IM 1-10)
+                    armInstalled: reader.getBoolean("Output.ExternalAnnunciators.ArmInstalled", false),
+                    //Real unit: P891-18, the ACTV lamp of the GPS APR switch/annunciator (IM 1-10)
+                    actvInstalled: reader.getBoolean("Output.ExternalAnnunciators.ActvInstalled", false),
+                },
             },
         };
 

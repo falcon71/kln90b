@@ -23,7 +23,7 @@ function plane(): KLN90PlaneSettings {
             externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
         },
         output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
+            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI,
             dataInterface: DataInterface.ARINC429,
             externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
         },
@@ -32,7 +32,7 @@ function plane(): KLN90PlaneSettings {
 
 const ALWAYS_HIT = () => 0;
 /** The eligible random failures of plane(): ARINC 429 output, OBS resolver, altitude, EEPROM and the superflag */
-const ELIGIBLE: FailureKey[] = ['arinc429Out', 'obsResolver', 'altitude', 'eeprom', 'superflag', 'gpsAntenna', 'gpsReceiver',
+const ELIGIBLE: FailureKey[] = ['arinc429Out', 'rmiOutput', 'obsResolver', 'altitude', 'eeprom', 'superflag', 'gpsAntenna', 'gpsReceiver',
     'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain'];
 
 let events: { key: FailureKey, active: boolean }[];
@@ -127,6 +127,7 @@ describe('FailureTrigger', () => {
 
     it('ineligible and active failures are not drawn', () => {
         const {trigger, failures} = build(ALWAYS_HIT);
+        failures.fail('rmiOutput');
         failures.fail('obsResolver');
         failures.fail('altitude');
         failures.fail('eeprom');

@@ -96,24 +96,29 @@ export class PanelXmlReader {
     }
 
     /**
-     * The text of the element at the dotted path, or undefined if the key or the instrument is missing
+     * The text of the element at the dotted path, or undefined if the key or the instrument is missing. Each element counts
+     * only right below its parent, so that two keys of one name at different depths are told apart (#710)
      */
     public getText(key: string): string | undefined {
         let element = this.instrument;
-        if (element === null) {
-            return undefined;
-        }
-
-        const keys = key.split(".");
-        for (const subkey of keys) {
-            const elements: HTMLCollectionOf<Element> = element!.getElementsByTagName(subkey);
-            if (elements.length == 0 || elements[0] === null) {
+        for (const subkey of key.split(".")) {
+            if (element === null) {
                 return undefined;
             }
-            element = elements[0];
+            element = PanelXmlReader.findChild(element, subkey);
         }
 
-        return element!.textContent ?? undefined;
+        return element?.textContent ?? undefined;
+    }
+
+    private static findChild(parent: Element, name: string): Element | null {
+        const elements = parent.getElementsByTagName(name);
+        for (let i = 0; i < elements.length; i++) {
+            if (elements[i].parentNode === parent) {
+                return elements[i];
+            }
+        }
+        return null;
     }
 
 }

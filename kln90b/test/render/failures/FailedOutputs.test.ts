@@ -160,7 +160,7 @@ describe('a failed output port (#458)', () => {
     /** live: a SimVar of the port that is not null before the failure; other: one of another port, which keeps writing */
     const ports: { name: string, key: FailureKey, options: PanelOptions, table: Record<string, string>, port: string, live: string, other: string, transmittedLVars: Record<string, number[]> }[] = [
         {name: 'RS-232', key: 'rs232Out', options: {'Output.DataInterface': 'RS232'}, table: RS232_TABLE, port: 'RS-232 OUT', live: 'GPS WP DISTANCE', other: 'L:KLN90B_XTK', transmittedLVars: transmittedLVars(1, 0)},
-        {name: 'OBI', key: 'rmiOutput', options: {'Output.RmiInstalled': true}, table: DEFAULT_TABLE, port: 'OBI', live: 'L:KLN90B_GPS_WP_BEARING', other: 'GPS WP DISTANCE', transmittedLVars: transmittedLVars(1, 0)},
+        {name: 'OBI', key: 'rmiOutput', options: {}, table: DEFAULT_TABLE, port: 'OBI', live: 'L:KLN90B_GPS_WP_BEARING', other: 'GPS WP DISTANCE', transmittedLVars: transmittedLVars(1, 0)},
     ];
     for (const c of ports) {
         it(`a failed ${c.name} port writes its null state once, then nothing`, async () => {
@@ -183,9 +183,9 @@ describe('a failed output port (#458)', () => {
         });
     }
 
-    // rmiOutput needs Output.RmiInstalled (FailureCatalog): stored without it, the failure fails nothing
+    // rmiOutput needs an RMI on the OBI bus (FailureCatalog): stored with one on ARINC 429, the failure fails nothing
     it('a failure of a part the aircraft does not have writes no null state', async () => {
-        const unit = await offCourse();
+        const unit = await offCourse({'Output.RmiInterface': 'ARINC429'});
         const sim = unit.env.sim;
         const mark = sim.writes.length;
 

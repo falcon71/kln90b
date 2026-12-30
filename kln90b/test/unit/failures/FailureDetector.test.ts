@@ -23,7 +23,7 @@ function plane(headingRs232 = false): KLN90PlaneSettings {
             externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
         },
         output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
+            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI,
             dataInterface: DataInterface.RS232,
             externalAnnunciators: {msgInstalled: true, wptInstalled: true, armInstalled: true, actvInstalled: true},
         },

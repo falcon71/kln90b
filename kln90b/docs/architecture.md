@@ -1843,7 +1843,7 @@ read as V2 whatever `userDataFormat` says.
 
 - It reads through the core's `PanelXmlReader` (`klncore/src/settings/PanelXmlReader.ts`), which finds the
   `<Instrument>` whose `<Name>` is `KLN90B`, reads dotted paths with `getBoolean`, `getChoice`,
-  `getNonEmptyString` or `getString`, and collects the problem lines. The parser keeps the keys, the heading
+  `getNonEmptyString` or `getString`, each element only right below its parent (#710), and collects the problem lines. The parser keeps the keys, the heading
   reader, the strap rules and the LVar writes. A boolean must be exactly `true` or `false`, and a choice key
   (`ObsSource`, `ObsTarget`, `BaroSource`, `Unit`, `Type`, the `*Interface` keys) one of its documented values, both
   after trimming the whitespace around them. `BasePath` and `ElectricitySimVar` are free
@@ -1877,8 +1877,6 @@ read as V2 whatever `userDataFormat` says.
       #141)
     - `Output.{RmiInterface=OBI, DataInterface=ARINC429}`
     - `Output.ExternalAnnunciators.{MsgInstalled, WptInstalled, ArmInstalled, ActvInstalled}` = false
-    - `Output.RmiInstalled` = false (#458): true when an RMI is wired to the bearing output. Only then can `rmiOutput`
-      fail; the output is written either way
     - The `*Interface` keys and the annunciator keys (#451) change no read or write. `Interconnect` routes by the
       interface keys (Core 4); both only matter to the failure simulation (#366).
     - `debugMode` = false (hard-coded)

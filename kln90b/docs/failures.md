@@ -51,8 +51,9 @@ manuals stop, the behavior is an informed guess, and this document says so.
 
 - No failure that cannot be undone on the FLR pages: no display, power supply or knob failures. They
   would leave the unit unusable with no way to reach the repair.
-- No failure of an interface or lamp the aircraft does not have. A failure nobody can see is a nuisance, and it uses
-  up a random draw.
+- No failure with a message for an interface or lamp the aircraft does not have: such a message is a nuisance. A failure
+  the unit does not notice may happen without the part (the RMI output). Nobody sees it, and the same is true for the
+  real unit (the maintainer, 2026-12-30, #710).
 - Not a failure: bad satellite geometry. It is already simulated (#453) and cannot be repaired.
 - No sudden impossible states: a full battery never dies, a component fails in a way real hardware fails (a loose
   cable, a burnt part).
@@ -109,7 +110,7 @@ FLR 3). The FLR names are fictional. The table lists every failure; the sections
 | `airdata429` | `429 AIRDATA` | `ARINC 429 AIR DATA FAIL` | air data is interfaced on `ARINC429` | yes | no |
 | `altitude` | `ALTITUDE` | `ALTITUDE FAIL` | `Input.AltimeterInterfaced` without an air data computer (the gray code) | yes | no |
 | `obsResolver` | `OBS INPUT` | none | `Input.ObsInterface` is `Analog` and `Input.ObsSource` is not 0 | yes | no |
-| `rmiOutput` | `RMI OUTPUT` | none | `Output.RmiInterface` is `OBI` and the new `Output.RmiInstalled` is true | yes | no |
+| `rmiOutput` | `RMI OUTPUT` | none | `Output.RmiInterface` is `OBI` | yes | no |
 
 "May fail when" decides both the random draw and whether the failure is listed on FLR 3. The `*Interface` keys are
 fixed, but `Input.ObsSource`, `Input.HeadingInput` and `Output.WriteGPSSimVars` can change at runtime through their
@@ -926,9 +927,9 @@ read the CDI). No message: Appendix B has none.
 
 ### RMI output (`rmiOutput`)
 
-The `obiBus` port fails: the RMI needle gets the null state (bearing 0) and nothing after it. No message. It needs the
-new panel.xml key `Output.RmiInstalled` (default false), because nothing tells the unit today whether an RMI is
-connected, and a failure of an RMI that does not exist would be invisible (the same rule as the annunciators).
+The `obiBus` port fails: the RMI needle gets the null state (bearing 0) and nothing after it. No message, so
+it may fail whether or not the aircraft has an RMI. Until #710 the panel.xml key `Output.RmiInstalled` had to declare the
+RMI; the key was dropped before it was in a release, and the unit ignores it.
 
 ### Battery (`battery`)
 
@@ -1179,7 +1180,7 @@ gate and the port let it through.
 
 ## Public contract
 
-- New: the panel.xml key `Output.RmiInstalled` (default false), parsed like the annunciator keys.
+- No new panel.xml key: `Output.RmiInstalled` was dropped before its first release (#710).
 - New persisted keys, in their own settings manager. No existing key changes meaning.
 - No H event changes, and no existing LVar changes meaning. The outputs keep their meaning; a failure only changes their
   values as a real failure would.
@@ -1192,7 +1193,7 @@ gate and the port let it through.
   the bus fails).
 - Wiki (the maintainer updates it): a new page for the failures and the FLR pages, with the limit that they affect the
   KLN only (see "Other GPS units"); panel.xml
-  customization (`Output.RmiInstalled`); External Annunciators (dark and stuck lamps); RMI (the new key). For #471 the
+  customization; External Annunciators (dark and stuck lamps); RMI (the output can fail). For #471 the
   failure page gets the new receiver failures and the combined `RCVR HARDWARE ERROR` code.
 
 ## Testing

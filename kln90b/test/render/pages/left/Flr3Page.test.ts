@@ -91,7 +91,7 @@ describe('FLR 3 (#458)', () => {
             panelXml: panelXml({
                 ...fuelComputer(),
                 'Input.Airdata.IsInterfaced': true, 'Input.Airdata.Interface': 'ARINC429',
-                'Output.RmiInstalled': true, 'Output.RmiInterface': 'OBI', 'Output.DataInterface': 'RS232',
+                'Output.RmiInterface': 'OBI', 'Output.DataInterface': 'RS232',
             }),
         });
         await openFlr3(unit);

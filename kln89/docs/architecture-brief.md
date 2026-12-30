@@ -738,9 +738,13 @@ and [font.md](font.md) the display's.
   the boot), the air data computer's `Input.Airdata.IsInterfaced` and `BaroSource`, `Input.HeadingInput` (`true` for
   `PLANE HEADING DEGREES GYRO`, or a SimVar's name, as the KLN 90B's #405), and the bus monitor's
   `Input.BusVoltageSimVar` (`ELECTRICAL MAIN BUS VOLTAGE`), `Input.BusVoltageAlert` (0 to 33 V, 10) and
-  `Input.BusVoltageAlertDelay` (0 to 99 s, 15; MNT 4, IM 2-64). **Rules of the KLN 89's own** (the KLN 90B ignores
+  `Input.BusVoltageAlertDelay` (0 to 99 s, 15; MNT 4, IM 2-64). For the failure system, and used by nothing yet (#710):
+  `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` (false) and
+  `Input.EmergencyBattery.ElectricitySimVar` (empty) and `UseBelowVoltage` (10.2). A key counts only right below its
+  parent. **Rules of the KLN 89's own** (the KLN 90B ignores
   such keys without a word, #360): a key of the fuel computer without `Input.FuelComputer.IsInterfaced`, and
-  `BaroSource` without `Input.Airdata.IsInterfaced`, is reported as a problem; and **the heading needs the air data
+  `BaroSource` without `Input.Airdata.IsInterfaced`, and `UseBelowVoltage` without the battery's SimVar, is reported as a
+  problem; and **the heading needs the air data
   computer**, because the KLN 89 has no ARINC 429 and takes its heading only inside the air data formats C and D of its
   RS-232 input (IM 2-68, A-1 to A-7), so `Input.HeadingInput` without it is a problem and the heading stays off. The
   parser keeps the configured heading as `input.headingConfigured` and seeds `L:KLN90B_HeadingInput`, the runtime
