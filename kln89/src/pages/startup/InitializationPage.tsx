@@ -64,8 +64,8 @@ type InitializationChildren = {
  *   appears; turned off and on again it is on the date. The outer knob stops at both ends.
  * - The date and the time are the clock's in the selected zone, and run; the time shows hours and minutes only.
  * - `WPT:` takes the position of a waypoint (3-6; spec of session 4, section 8; the trainer, 2026-12-05): an untyped ident
- *   field (WaypointEditor) whose waypoint is taken with one ENT, without approval. The waypoint's position goes to the
- *   receiver as an entered coordinate does, the reference is searched again, the field keeps the ident and the cursor
+ *   field (WaypointEditor) whose waypoint is taken with one ENT, without approval. The waypoint's position becomes the
+ *   page's as an entered coordinate does, the reference is searched again, the field keeps the ident and the cursor
  *   goes to `Ok?`. The field is blank at every start.
  *     - Of several waypoints with the ident the pilot chooses one on a full-screen Duplicate Waypoint page
  *       (StartupDuplicateWaypointPage), pushed over this page, which keeps its state under it; ENT there takes the row's
@@ -76,15 +76,18 @@ type InitializationChildren = {
  *       (beforeControl: a knob, the pull of the inner knob, CRSR or any button; an event of another instrument does not
  *       end it), not by time; that input ends the entry, the field showing the last waypoint taken, and then acts as it
  *       would without the message (the trainer: the message went when the cursor moved).
- * - The position is the receiver's (`props.gps.coords`): the last position before its fix, where the aircraft is
- *   with it. An accepted latitude or longitude goes to the receiver with the other half shown, and its search starts
- *   again from there (spec of session 3, section 7); the receiver saves the position as it always does.
+ * - The position is the page's own (#639; the trainer and its program, 2026-12-30): the unit's when the page appears,
+ *   changed by the pilot's entries only. A fix that comes while the page shows moves neither the coordinates nor the
+ *   reference, so both always describe the same position. `Ok?` gives an entered position to the receiver, whose search
+ *   then starts again from there; with a fix the satellites' position replaces it at the next calculation tick.
+ *     - The trainer hands the position over also without an entry. That is left out: the receiver has that position
+ *       already, or a fix, and its search would start again for nothing.
  * - While the receiver has a fix, the date and the time are read-only and the cursor skips them; the zone stays a field
  *   (3-60; spec of session 3, section 8). The lock is read in each display tick. It does not take a field from under
  *   the cursor: it reaches the field once the cursor has left it, and an entry finished after the fix came is accepted
  *   and replaced by the satellites' time at the next calculation tick.
  * - The reference is the nearest airport (3-6; ReferenceAirportSearch). The search runs when the page appears and after
- *   each accepted latitude or longitude (the trainer). While it runs, the ident, the radial and the distance are blank:
+ *   each accepted waypoint, latitude or longitude (the trainer). While it runs, the ident, the radial and the distance are blank:
  *   the 89B videos show them appear 0.7 to 2 s after the page (the trainer fills them at once). Without an airport in
  *   reach they stay blank, an assumption (spec, section 7). The radial is `---` at the airport itself (figure 3-18, the
  *   trainer). The distance is a whole number in the unit of SET 8 (the trainer).
@@ -94,6 +97,11 @@ type InitializationChildren = {
 export class InitializationPage extends FullScreenPage {
     readonly children: UIElementChildren<InitializationChildren>;
     readonly cursorController: CursorController;
+    /** The position shown, in degrees */
+    private lat: number;
+    private lon: number;
+    /** Whether the pilot entered the position shown, so that `Ok?` gives it to the receiver */
+    private isPositionEntered = false;
     /** The latest reference found; null while a search runs and without an airport in reach */
     private reference: Reference | null = null;
     /**
@@ -113,7 +121,8 @@ export class InitializationPage extends FullScreenPage {
     constructor(props: PageProps) {
         super(props);
         const zoneNow = () => props.timezones.toZone(props.clock.now());
-        const coords = props.gps.coords;
+        this.lat = props.gps.coords.lat;
+        this.lon = props.gps.coords.lon;
         this.children = new UIElementChildren<InitializationChildren>({
             //A date and a time entered are taken in the selected zone (the trainer)
             //An assumption: an invalid date closes the entry with the old date and shows no message, because this page has
@@ -125,8 +134,7 @@ export class InitializationPage extends FullScreenPage {
                 value: () => this.waypoint,
                 entered: facility => {
                     this.waypoint = facility;
-                    props.gps.initializePosition(facility.lat, facility.lon);
-                    this.search();
+                    this.enterPosition(facility.lat, facility.lon);
                     this.cursorController.focusField(this.children.get('ok'));
                 },
                 approval: false,
@@ -136,15 +144,12 @@ export class InitializationPage extends FullScreenPage {
                     main.pushOverlayPage(new StartupDuplicateWaypointPage(props, main, ident, facilities, resolve));
                 }),
             }),
-            latitude: new LatitudeEditor(() => coords.lat, value => {
-                props.gps.initializePosition(value, coords.lon);
-                this.search();
-            }),
-            longitude: new LongitudeEditor(() => coords.lon, value => {
-                props.gps.initializePosition(coords.lat, value);
-                this.search();
-            }),
+            latitude: new LatitudeEditor(() => this.lat, value => this.enterPosition(value, this.lon)),
+            longitude: new LongitudeEditor(() => this.lon, value => this.enterPosition(this.lat, value)),
             ok: new Button('Ok?', () => {
+                if (this.isPositionEntered) {
+                    props.gps.initializePosition(this.lat, this.lon);
+                }
                 //B-5: the date approved is the date of the power-on that SET 2's entries are measured against (design of
                 //session 17, section 9)
                 props.memory.dbEffectiveAtPowerOn = props.database.isEffective();
@@ -165,12 +170,19 @@ export class InitializationPage extends FullScreenPage {
         this.search();
     }
 
+    /** The pilot entered a position, or one half of it: the page takes it, the receiver only with `Ok?` */
+    private enterPosition(lat: number, lon: number): void {
+        this.lat = lat;
+        this.lon = lon;
+        this.isPositionEntered = true;
+        this.search();
+    }
+
     /** Searches the reference of the position shown; the reference is blank until the search ends */
     private search(): void {
         const count = ++this.searchCount;
         this.reference = null;
-        const coords = this.props.gps.coords;
-        this.props.referenceAirport.find(coords.lat, coords.lon).then(
+        this.props.referenceAirport.find(this.lat, this.lon).then(
             reference => {
                 if (count === this.searchCount) {
                     this.reference = reference;

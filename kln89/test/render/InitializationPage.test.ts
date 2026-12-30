@@ -242,7 +242,7 @@ describe('the Initialization page', () => {
         expect(unit.screen.text()[0]).toBe(' 05 DEC 26   1052 LCL  ');
     });
 
-    it('gives an accepted latitude to the receiver, moves the cursor to the longitude and searches the reference again', async () => {
+    it('takes an accepted latitude, moves the cursor to the longitude and searches the reference again', async () => {
         let deferred: ReturnType<typeof deferSearches> | undefined;
         const {unit, props} = await initializationUnit({}, p => deferred = deferSearches(p));
         deferred!.searches[0].resolve({ident: 'KMRJ', radialMag: 78, distanceNm: 13.93});
@@ -263,8 +263,8 @@ describe('the Initialization page', () => {
             ' N  0\u00B006.00\'           ',
             ' W 89\u00B055.09\' Ok?       ',
         ]);
-        // The receiver takes the position shown, and searches from it
-        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(0.1, 9), expect.closeTo(LONGITUDE, 9)]);
+        // The receiver keeps its position until Ok? (#639)
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([0, expect.closeTo(LONGITUDE, 9)]);
         expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)], [expect.closeTo(0.1, 9), expect.closeTo(LONGITUDE, 9)]]);
         expect(await cursorCells(unit)).toEqual(['r3 1-11']);
         deferred!.searches[1].resolve({ident: 'KNEW', radialMag: 67, distanceNm: 15.2});
@@ -276,8 +276,8 @@ describe('the Initialization page', () => {
         ]);
     });
 
-    it('gives an accepted longitude to the receiver, moves the cursor to Ok? and searches the reference of the new position', async () => {
-        const {unit, props} = await initializationUnit();
+    it('takes an accepted longitude, moves the cursor to Ok? and searches the reference of the new position', async () => {
+        const {unit} = await initializationUnit();
         // W 090\u00B009.00': the airport
         unit.panel.outer(-1);
         unit.panel.inner(1);
@@ -292,7 +292,6 @@ describe('the Initialization page', () => {
             ' N  0\u00B000.00\'    ---\u00B0Fr ',
             ' W 90\u00B009.00\' Ok?   0nm ',
         ]);
-        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(0, 9), expect.closeTo(-90.15, 9)]);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
     });
 
@@ -459,24 +458,15 @@ describe('the Initialization page, the lock of the date and the time while the r
         expect(await cursorCells(unit)).toEqual(['r0 13-16']);
         expect(unit.errors).toEqual([]);
     });
-
-    it('shows the position of the receiver: after the fix, where the aircraft is', async () => {
-        const {unit, props} = await initializationUnit();
-        props.gps.gpsSatComputer.acquireAndUseSatellites();
-        await unit.ticks();
-        expect(unit.screen.text().slice(2).map(row => row.substring(0, 12))).toEqual([' N 47\u00B000.00\'', ' E  8\u00B000.00\'']);
-    });
 });
 
-describe('the Initialization page gives the receiver the position shown', () => {
-    it('takes the longitude shown with an accepted latitude, not the stored one', async () => {
-        const {unit, props} = await initializationUnit();
-        // The receiver's position, shown, differs from the stored one: W 89\u00B030.00'
-        props.gps.initializePosition(0, -89.5);
-        await unit.ticks();
-        expect(unit.screen.text()[3].substring(0, 12)).toBe(' W 89\u00B030.00\'');
-        const initialize = vi.spyOn(props.gps, 'initializePosition');
-        // N 00\u00B006.00'
+describe('the position of the Initialization page (#639; the KLN 89 trainer, 2026-12-30)', () => {
+    /** An airport 6 NM south of the aircraft of the test world, which is at N 47\u00B0 E 8\u00B0 */
+    const KNEA = airport('KNEA', 46.9, 8);
+    const AT_POWER_ON = [' WPT:         Ref KMRJ ', ' N  0\u00B000.00\'     78\u00B0Fr ', ' W 89\u00B055.09\' Ok?  14nm '];
+
+    /** From Ok?: N 00\u00B006.00' */
+    function enterLatitude(unit: HeadlessUnit): void {
         unit.panel.outer(-2);
         unit.panel.inner(1);
         unit.panel.outer(3);
@@ -484,17 +474,10 @@ describe('the Initialization page gives the receiver the position shown', () => 
         unit.panel.outer(1);
         unit.panel.inner(7);
         unit.panel.ent();
-        expect(initialize.mock.calls).toEqual([[expect.closeTo(0.1, 9), expect.closeTo(-89.5, 9)]]);
-    });
+    }
 
-    it('takes the latitude shown with an accepted longitude, not the stored one', async () => {
-        const {unit, props} = await initializationUnit();
-        // The receiver's position, shown, differs from the stored one: N 0\u00B030.00'
-        props.gps.initializePosition(0.5, LONGITUDE);
-        await unit.ticks();
-        expect(unit.screen.text()[2].substring(0, 12)).toBe(' N  0\u00B030.00\'');
-        const initialize = vi.spyOn(props.gps, 'initializePosition');
-        // W 090\u00B009.00'
+    /** From Ok?: W 090\u00B009.00' */
+    function enterLongitude(unit: HeadlessUnit): void {
         unit.panel.outer(-1);
         unit.panel.inner(1);
         unit.panel.outer(1);
@@ -502,7 +485,68 @@ describe('the Initialization page gives the receiver the position shown', () => 
         unit.panel.outer(3);
         unit.panel.inner(10);
         unit.panel.ent();
-        expect(initialize.mock.calls).toEqual([[expect.closeTo(0.5, 9), expect.closeTo(-90.15, 9)]]);
+    }
+
+    it('keeps the position and its reference when the first fix comes while the page shows', async () => {
+        const {unit, props} = await initializationUnit({facilities: [KMRJ, KNEA]});
+        await unit.ticks();
+        expect(unit.screen.text().slice(1)).toEqual(AT_POWER_ON);
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks(40);
+        // The receiver is at the aircraft
+        expect(props.gps.isValid()).toBe(true);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(47, 3), expect.closeTo(8, 3)]);
+        expect(unit.screen.text().slice(1)).toEqual(AT_POWER_ON);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps an entered position and its reference while the receiver has a fix elsewhere', async () => {
+        const {unit, props} = await initializationUnit({facilities: [KMRJ, KNEA]});
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks(8);
+        enterLongitude(unit);
+        await unit.ticks(40);
+        expect(unit.screen.text().slice(1)).toEqual([
+            ' WPT:         Ref KMRJ ',
+            ' N  0\u00B000.00\'    ---\u00B0Fr ',
+            ' W 90\u00B009.00\' Ok?   0nm ',
+        ]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps the longitude shown with an accepted latitude while the receiver has a fix elsewhere', async () => {
+        const {unit, props} = await initializationUnit({facilities: [KMRJ, KNEA]});
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks(8);
+        enterLatitude(unit);
+        await unit.ticks(8);
+        expect(unit.screen.text().slice(2).map(row => row.substring(0, 12))).toEqual([' N  0\u00B006.00\'', ' W 89\u00B055.09\'']);
+        expect(unit.screen.text()[1]).toBe(' WPT:         Ref KMRJ ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('gives the entered pair to the receiver with Ok?, once, and not before', async () => {
+        const {unit, props} = await initializationUnit();
+        const initialize = vi.spyOn(props.gps, 'initializePosition');
+        enterLatitude(unit);
+        await unit.ticks();
+        unit.panel.outer(1);
+        enterLongitude(unit);
+        await unit.ticks(12);
+        expect(initialize).not.toHaveBeenCalled();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeInstanceOf(DataBasePage);
+        expect(initialize.mock.calls).toEqual([[expect.closeTo(0.1, 9), expect.closeTo(-90.15, 9)]]);
+    });
+
+    it('leaves the receiver alone with Ok? when the pilot entered no position, so that its search goes on', async () => {
+        const {unit, props} = await initializationUnit();
+        const initialize = vi.spyOn(props.gps, 'initializePosition');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeInstanceOf(DataBasePage);
+        expect(initialize).not.toHaveBeenCalled();
     });
 });
 
@@ -552,17 +596,19 @@ describe('the WPT field of the Initialization page', () => {
             ` N 47${D}41.37'           `,
             ` E  8${D}26.22' Ok?       `,
         ]);
-        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(47 + 41.37 / 60, 9), expect.closeTo(8 + 26.22 / 60, 9)]);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([0, expect.closeTo(LONGITUDE, 9)]);
         expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)], [expect.closeTo(47 + 41.37 / 60, 9), expect.closeTo(8 + 26.22 / 60, 9)]]);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
         deferred!.searches[1].resolve({ident: 'LSZH', radialMag: 190, distanceNm: 8.2});
         await unit.ticks();
         expect(unit.screen.text()[1]).toBe(' WPT: TRA     Ref LSZH ');
+        unit.panel.ent();
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(47 + 41.37 / 60, 9), expect.closeTo(8 + 26.22 / 60, 9)]);
         expect(unit.errors).toEqual([]);
     });
 
     it('takes the NDB AIG and shows its airport as the reference', async () => {
-        const {unit, props} = await wptUnit();
+        const {unit} = await wptUnit();
         await enterWpt(unit, 'AIG');
         await unit.ticks();
         onInitializationPage(unit);
@@ -571,7 +617,6 @@ describe('the WPT field of the Initialization page', () => {
             ` N 45${D}09.00'    ---${D}Fr `,
             ` W 89${D}06.60' Ok?   0nm `,
         ]);
-        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(45.15, 9), expect.closeTo(-89.11, 9)]);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
     });
 
@@ -650,7 +695,7 @@ describe('the WPT field of the Initialization page', () => {
     });
 
     it('lists a duplicated ident on a full-screen page and takes the row ENT chooses, without approval', async () => {
-        const {unit, props} = await wptUnit();
+        const {unit} = await wptUnit();
         await enterWpt(unit, 'KLO');
         expect(overlayPage(unit)).toBeInstanceOf(StartupDuplicateWaypointPage);
         const looks = await flashLooks(unit);
@@ -667,13 +712,12 @@ describe('the WPT field of the Initialization page', () => {
         await unit.ticks(2);
         onInitializationPage(unit);
         expect(unit.screen.text().slice(1).map(row => row.substring(0, 12))).toEqual([' WPT: KLO   ', ` N 41${D}57.00'`, ` E 21${D}36.00'`]);
-        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(41.95, 9), expect.closeTo(21.6, 9)]);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
         expect(unit.errors).toEqual([]);
     });
 
     it('returns with the old ident and position at CLR on the duplicate list', async () => {
-        const {unit, props} = await wptUnit();
+        const {unit} = await wptUnit();
         await enterWpt(unit, 'TRA');
         await enterWpt(unit, 'KLO');
         expect(overlayPage(unit)).toBeInstanceOf(StartupDuplicateWaypointPage);
@@ -681,7 +725,6 @@ describe('the WPT field of the Initialization page', () => {
         await unit.ticks(2);
         onInitializationPage(unit);
         expect(unit.screen.text().slice(1).map(row => row.substring(0, 12))).toEqual([' WPT: TRA   ', ` N 47${D}41.37'`, ` E  8${D}26.22'`]);
-        expect(props.gps.coords.lat).toBeCloseTo(47 + 41.37 / 60, 9);
         expect(await cursorCells(unit)).toEqual(['r1 6-10']);
         //The page keeps its state: the cursor walks on as before
         unit.panel.outer(3);

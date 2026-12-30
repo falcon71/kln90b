@@ -1764,15 +1764,16 @@ itself with the Fuel on Board page (`MainPage.replaceOverlayPage`, the same pop 
   fixed values on the outputs (Core 13) and the status column lights the lamps (UI 4), on `Fail` as on `Pass`.
 - **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and
   locked while the receiver has a fix (Core 9); `WPT:`, an untyped ident field without approval in cells 6 to 10 (UI 10:
-  the waypoint's position goes to the receiver as an entered coordinate does, the reference is searched again, the field
+  the waypoint's position becomes the page's as an entered coordinate does, the reference is searched again, the field
   keeps the ident and the cursor goes to `Ok?`; several waypoints open the full-screen `StartupDuplicateWaypointPage`
   over the page; an ident without a waypoint shows `NoSuch` / ` Wpt  ` in reverse video in cells 0 to 5 of rows 2 and 3,
   the coordinates hidden, until the next input of any of the unit's controls but the power knob ends it through
   `beforeControl` (an event of another instrument does not), closes the entry and then acts as usual); the latitude and
-  the longitude of the receiver (`gps.coords`), which an accepted entry gives to `GPS.initializePosition` with the pair
-  shown and which the receiver stores; `Ok?`; and the reference airport (Core 11) as its ident, the radial with `Fr` and
-  the distance in the unit of SET 8. The search runs when the page appears and after each accepted latitude or
-  longitude; the reference is blank while it runs and without an airport in reach. A counter drops the result of an
+  the longitude of a position of the page's own (#639; the trainer, 2026-12-30): a copy of `gps.coords` from the moment
+  the page appears, which only the pilot's entries change, so that a fix that comes while the page shows moves neither
+  the coordinates nor the reference; `Ok?`, which gives the pair to `GPS.initializePosition` when the pilot entered one; and the reference airport (Core 11) as its ident, the radial with `Fr` and
+  the distance in the unit of SET 8. The search runs when the page appears and after each accepted waypoint, latitude
+  or longitude; the reference is blank while it runs and without an airport in reach. A counter drops the result of an
   older search and of a search that ends after the page was left. The cursor starts on `Ok?`; turned off and on again it
   is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data Base page, and takes the side
   of the data base's effective date of the date it approves (`memory.dbEffectiveAtPowerOn`, UI 13; B-5).
@@ -3538,6 +3539,10 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
 - The cells of the Self Test page's row 1 with an altitude input, read from figure 3-4 (`SelfTestPage.tsx`), and
   dashes for an altitude that is missing, which the figure does not show.
 - The selected course of the Self Test page shows north as `360`, as the KLN 90B shows courses.
+- The Initialization page's `Ok?` gives the position to the receiver only when the pilot entered one. The trainer's
+  program always does; whether a real receiver starts its search again for the position it already has is not known
+  (`InitializationPage.tsx`, #639). The page starts from the receiver's position, so after a fix on the Self Test page it
+  shows the aircraft's, where the trainer's program still has the stored one.
 - The Initialization page's reference: the reach of 200 NM, the KLN 90B's nearest reach (`ReferenceAirport.ts`);
   blank without an airport in reach; and without a reference the degree sign, `Fr` and the distance unit blank too.
 - The hemisphere of an open latitude or longitude entry starts on `N` or `W` whatever the old value: the trainer was

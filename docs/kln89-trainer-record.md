@@ -3585,3 +3585,17 @@ with the disassembler and hidden instances flown at 160 kt, right turns, sampled
 - It agrees with the block of 2026-12-15, FROM only past the last waypoint. For the KLN 90B there is no evidence of its own.
 - Outcome: #705 filed for both units. Our rule compares the bearing to the active waypoint with the DTK, which is the next leg's from the start of the turn, so a turn of 90 degrees or more shows
   FROM up to the bisector.
+
+**2026-12-30, the Initialization page and the receiver's position (#639)** (the trainer's program read with the disassembler, and hidden instances whose memory was
+written while the page showed; one run each). READ = read in the program, SEEN = seen in a run.
+- **The page has a working position of its own,** from which it draws the coordinates and searches the reference airport (READ and SEEN, high). It starts as the
+  stored position of the unit. An accepted `WPT:`, latitude or longitude changes it at once, and the reference with it (SEEN for the latitude).
+- **The receiver's position does not reach the page** (high). The page runs a loop of its own; the step that copies the receiver's position to the unit's belongs
+  to the loop of normal operation, which starts after the start-up pages (READ). SEEN: with the receiver's position moved from Michigan to Green Bay for 10 s the
+  coordinates, the radial, the distance and `Ref` stayed, also after a forced redraw and after CRSR off and on. The trainer simulates no satellites, so no
+  real first fix was seen; that a fix takes the same way is read, not seen.
+- **The coordinates skip the periodic redraw on this page,** and SET 1, drawn by the same code, does not (READ).
+- **`Ok?` hands the working position to the unit and to the receiver,** also without an entry (READ). SEEN with an entered latitude: the unit's and the receiver's
+  position kept the old value for 20 s after the entry and took the new one at `Ok?`.
+- Outcome: #639 fixed this way: the page keeps its position when a fix comes, instead of a new search for the reference as the issue suggested. The
+  KLN 90B has no such page.
