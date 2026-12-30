@@ -5,7 +5,7 @@ import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
+import {approach, Leg, runwayFix, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
 import {SavedUserWaypoint, savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
@@ -212,6 +212,37 @@ describe('ACT page, the first row (4-10)', () => {
         await bootOnAct([kaaa, cf12], [kaaa, cf12]);
 
         expect(Screen.read().rows('R')[0]).toBe('› 2 CF12  T');
+    });
+
+    // 4-10, 6-5: a runway fix of a loaded approach is a terminal waypoint; the KLN 89 trainer shows T for it too
+    // (2026-12-10, `4 RW23m T`)
+    it('shows T for the runway fix of a loaded approach (4-10, #649)', async () => {
+        const w = approachWorld();
+        const base = airport('KPRC', 47.0, 8.0, {runwayHeading: 180});
+        const rw18 = runwayFix(base, '18');
+        const kprc = withProcedures(base, {
+            approaches: [approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '18',
+                transitions: [{name: 'IAFAA', legs: [Leg.IF(w.iafaa, FixTypeFlags.IAF)]}],
+                final: [Leg.TF(w.fafaa, FixTypeFlags.FAF), Leg.TF(rw18, FixTypeFlags.MAP)],
+            })],
+        });
+        const unit = await bootUnit({
+            facilities: [kprc, w.iafaa, w.fafaa, rw18], position: w.north(20),
+            storage: savedFlightplan(0, [kprc]), panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['IAFAA', 'FAFAA', 'RW18', 'KPRC']); // precondition
+
+        await unit.panel.selectPage('R', 'ACT  ');
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1); // from the active FAFAA on to the runway fix
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().rows('R')[0]).toBe('  3 RW18  T');
+        expect(unit.errors).toEqual([]);
     });
 
     // 4-10: the ACT page shows the waypoint the unit navigates to and edits nothing. The KLN 89 trainer, 2026-11-28 and

@@ -80,7 +80,7 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         }
 
         //4-10, 6-6, the KLN 89 trainer, 2026-11-28: T only for the coded terminal points (CF12, D104U), I for the named
-        //terminal fixes (PEENA). 6-16, 6-17: the arc entry takes the letter of the fix it replaces (#542)
+        //terminal fixes (PEENA). A runway fix (RW32L) exists only in a procedure and shows T too (#649). 6-16, 6-17: the arc entry takes the letter of the fix it replaces (#542)
         const isTerminalWpt = facility !== null && this.hasTerminalLetter(facility);
 
         let wptType = "";
@@ -144,8 +144,8 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
 
     /**
      * Whether the ACT page shows T for the facility. The entry of the DME arc at the shown FPL 0 leg takes the letter of the
-     * fix it replaces (6-17); its coded ident (D225J) is no measure of that. Any other facility takes T when it is a coded
-     * terminal intersection (4-10)
+     * fix it replaces (6-17); its coded ident (D225J) is no measure of that. Any other facility takes T when it is a runway
+     * fix or a coded terminal intersection (4-10)
      */
     private hasTerminalLetter(facility: Facility): boolean {
         const fplIdx = this.getActiveArrowFplIdx(); //the page's idx counts the Direct To as 0
@@ -153,7 +153,7 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         if (leg !== undefined && leg.arcData !== undefined && sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct)) {
             return leg.arcData.entryTerminal;
         }
-        return isCodedTerminalIntersection(facility.icaoStruct);
+        return facility.icaoStruct.type === 'R' || isCodedTerminalIntersection(facility.icaoStruct);
     }
 
     protected override changeFacility(fac: string | IntersectionFacility) {
