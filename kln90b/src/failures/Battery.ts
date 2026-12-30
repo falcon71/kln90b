@@ -12,10 +12,14 @@ const SECONDS_PER_YEAR = 365.25 * 86400;
 
 /**
  * The charge after the sim time from lastDateS to nowS (#461). The first session (lastDateS 0) only notes the date; a date
- * that was set back or has not moved changes nothing. Pure, one draw of random.
+ * that was set back or has not moved changes nothing. Without a usable time from the sim nothing changes either, and a stored date that is not
+ * usable counts as none: compared with NaN, no later date would age the battery again (#709). Pure, one draw of random.
  */
 export function ageBattery(health: number, lastDateS: number, nowS: number, random: () => number): { health: number, lastDateS: number } {
-    if (lastDateS === 0) {
+    if (!Number.isFinite(nowS)) {
+        return {health, lastDateS};
+    }
+    if (lastDateS === 0 || !Number.isFinite(lastDateS)) {
         return {health, lastDateS: nowS};
     }
     if (nowS > lastDateS) {

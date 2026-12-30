@@ -43,6 +43,22 @@ describe('ageBattery', () => {
         expect(ageBattery(0.5, NOW - DAY_S, NOW, () => 0.999999).health).toBeGreaterThanOrEqual(0);
         expect(ageBattery(0.001, NOW - YEAR_S, NOW, () => 0).health).toBe(0);
     });
+
+    // The sim can give no usable time for a while (#708). A NaN date compares false with every later one, so the battery never aged again
+    describe.each([[NaN], [undefined], [null], [Infinity]])('a date of %s (#709)', value => {
+        const unusable = value as unknown as number;
+
+        it('from the sim changes nothing, in the first session and in a later one', () => {
+            expect(ageBattery(100, 0, unusable, () => 0)).toEqual({health: 100, lastDateS: 0});
+            expect(ageBattery(80, NOW, unusable, () => 0)).toEqual({health: 80, lastDateS: NOW});
+        });
+
+        it('that is stored is replaced as in a first session, and the battery ages from there', () => {
+            const first = ageBattery(80, unusable, NOW, () => 0);
+            expect(first).toEqual({health: 80, lastDateS: NOW});
+            expect(ageBattery(first.health, first.lastDateS, NOW + YEAR_S, () => 0).health).toBeCloseTo(60, 6);
+        });
+    });
 });
 
 function plane(): KLN90PlaneSettings {
