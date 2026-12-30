@@ -592,6 +592,8 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   topic and writes only the slot of the user waypoint added, moved or removed, where the KLN 90B's persistor rewrites
   all of its slots: a waypoint keeps its slot, a new one takes the first free one, and a removed one's slot is
   emptied. Temporary waypoints and the sim's facilities are not kept. The restore's cost is in the roadmap's block 6.
+- **No invalid position may reach the sim's nearest search,** which freezes the whole sim (#708): the loader below guards every session of the sim, and
+  the receiver takes no unusable position (kln90b/docs/architecture.md, at `KLNFacilityLoader`).
 - **The facility loader:** `KLNFacilityLoader` over the platform's client, which `trackFacilityClient` wraps, so that
   `PendingCalls` lists every call until it settles.
 - **The hang watcher.** The boot waits for the facility database only through the restore of the last active

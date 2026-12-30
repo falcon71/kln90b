@@ -36,6 +36,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
 import {isCodedTerminalIntersection, isUserWaypointIcao} from "./IcaoBuilder";
+import {guardNearestSearch, isUsablePosition} from "./SearchGuard";
 
 /**
  * #542: the most results asked of the sim's ident search while looking past coded terminal intersections. The longest
@@ -127,6 +128,10 @@ class KLNCoherentNearestSearchSession<TFacility extends Facility, TCoherent exte
 
     /** @inheritdoc */
     public async searchNearest(lat: number, lon: number, radius: number, maxItems: number): Promise<NearestSearchResults<IcaoValue, IcaoValue>> {
+        if (!isUsablePosition(lat, lon)) {
+            //#708: also the unit's own waypoints keep their results. The guard of the sim's session answers without adding or removing any
+            return this.coherentSearchSession.searchNearest(lat, lon, radius, maxItems);
+        }
         const repoResult = await this.repoSearchSession.searchNearest(lat, lon, radius, maxItems);
         const coherentResult = await this.coherentSearchSession.searchNearest(lat, lon, radius, maxItems);
 
@@ -268,11 +273,16 @@ export class KLNFacilityLoader implements FacilityClient {
     /** @inheritDoc */
     public startNearestSearchSessionWithIcaoStructs<T extends FacilitySearchType>(type: T): Promise<NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T]> {
         if (type === FacilitySearchType.Boundary) {
-            return this.actualFacilityLoader.startNearestSearchSessionWithIcaoStructs(type);
+            return this.startSimSearchSession(type);
         }
 
         return this.startRepoNearestSearchSession(type);
 
+    }
+
+    /** The only place that starts a search session of the sim: the sim freezes on a search with an invalid position (#708, guardNearestSearch) */
+    private async startSimSearchSession<T extends FacilitySearchType>(type: T): Promise<NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T]> {
+        return guardNearestSearch(await this.actualFacilityLoader.startNearestSearchSessionWithIcaoStructs(type) as NearestSearchSession<any, any>) as any;
     }
 
     /**
@@ -508,7 +518,7 @@ export class KLNFacilityLoader implements FacilityClient {
             //The user waypoints live in the repository alone; the sim has none of the unit's
             return repoSession as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
         }
-        const coherentSession: any = await this.actualFacilityLoader.startNearestSearchSessionWithIcaoStructs(type);
+        const coherentSession: any = await this.startSimSearchSession(type);
 
 
         switch (type) {

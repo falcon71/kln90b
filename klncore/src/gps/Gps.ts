@@ -19,6 +19,7 @@ import {TimeStamp} from "../data/Time";
 import {CoreUserSettingsTypes} from "../settings/CoreUserSettings";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "../PowerEvent";
 import {TICK_TIME_CALC} from "../TickController";
+import {isUsablePosition} from "../data/navdata/SearchGuard";
 import {
     ACQUIRED_STATES,
     CLOCK_TOLERANCE,
@@ -54,6 +55,9 @@ import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from
 import {AntennaAttitudeSource} from "./AntennaAttitude";
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from "./failures/FakeReceiver";
 import {falseReferenceOf, RangeErrors} from "./failures/RangeErrors";
+
+/** 1970-01-01 in the sim's E:ABSOLUTE TIME, which counts the seconds from the year 1 */
+const UNIX_EPOCH_SIM_TIME = 62135596800;
 
 const SAVE_INTERVALL = 60000;
 const MIN_GROUND_SPEED_FOR_TRACK = 2; //3-35
@@ -135,9 +139,29 @@ export class KLNGPSSatComputer extends GPSSatComputer {
     public onBeforeForcedAcquisition: (() => void) | undefined = undefined;
     /** Called after a forced acquisition, which the unit accepts at once (#215) */
     public onForcedAcquisition: (() => void) | undefined = undefined;
+    /** Whether the SDK has ever had a usable position and time. No initializer: the SDK's constructor reads them before the initializers run */
+    private hasSimValues: boolean | undefined;
+    /** A forced acquisition asked for before that, see acquireAndUseSatellites */
+    private isAcquisitionPending = false;
 
     constructor(index: number, bus: EventBus, ephemerisFile: string, sbasFile: string, updateInterval: number, enabledSBASGroups: Iterable<string> | SubscribableSet<string>, syncRole: "primary" | "replica" | "none", options: Readonly<GPSSatComputerOptions>) {
         super(index, bus, ephemerisFile, sbasFile, updateInterval, enabledSBASGroups, syncRole, options);
+    }
+
+    /**
+     * The SDK reads the sim's position itself, in its constructor too, where one that is null or undefined threw and the unit did not come up
+     * (#708). While the sim gives nothing usable, the last position and time stay
+     */
+    protected override updatePosition(): void {
+        const sdk = this as any; //Private in the SDK; the tests of a start without values fail if it moves them
+        const lat = sdk.latSimVar.get();
+        const lon = sdk.lonSimVar.get();
+        const altitude = sdk.altSimVar.get();
+        const time = sdk.simTimeSource.get();
+        if (isUsablePosition(lat, lon) && Number.isFinite(altitude) && Number.isFinite(time)) {
+            sdk.activeSimulationContext.setPosition(lat, lon, altitude, time);
+            this.hasSimValues = true;
+        }
     }
 
     /**
@@ -168,13 +192,33 @@ export class KLNGPSSatComputer extends GPSSatComputer {
      * the signals are refreshed inside the forced update, at its first reachability query, once the SDK has computed that
      * update's positions: at power-on their reset emptied the lost set, and no calculation tick has run yet to refill it.
      * A lost satellite keeps the channel the forced update gives it and is searched there (#469, wrapReachability)
+     *
+     * It waits for the sim's first usable position and time (#708): the SDK would otherwise acquire at 0/0 in 1970, a false fix
      */
     public override acquireAndUseSatellites(): void {
+        if (!this.hasSimValues) {
+            this.isAcquisitionPending = true;
+            return;
+        }
+        this.isAcquisitionPending = false;
         this.onBeforeForcedAcquisition?.();
         this.search?.end();
         this.search?.applyInhibits(); //A deliberate guard: end() applies too, but this path must never run unblocked
         super.acquireAndUseSatellites();
         this.onForcedAcquisition?.();
+    }
+
+    /** Runs the forced acquisition that has waited for the sim's values, once they are there */
+    public runPendingAcquisition(): void {
+        if (this.isAcquisitionPending) {
+            this.updatePosition();
+            this.acquireAndUseSatellites();
+        }
+    }
+
+    /** A power event drops a forced acquisition that still waits. Not in reset: the SDK resets itself when its satellites are loaded */
+    public dropPendingAcquisition(): void {
+        this.isAcquisitionPending = false;
     }
 
     /**
@@ -484,7 +528,15 @@ export class GPS {
      * stopped, or a fix since then (#628). Null while they run (#465)
      */
     private ticksStoppedAt: number | null = null;
-    private lastPowerOffTime: number = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds); //Sim time (s) of construction or the last power-off. The battery clock runs on while the unit is off (3-53)
+    /** The sim's last answer was no usable time, see noteSimTime. True before the first one */
+    private isSimTimeLost = true;
+    /** The clock was set or wiped while the sim gave no usable time: it keeps its value then */
+    private isClockSetInGap = false;
+    /** FAST waits for the sim's values, see initializeFromTruth */
+    private isTruthPending = false;
+    /** The last usable time of the sim (s), see readSimTime. Before the first one the time of the PC (#708) */
+    private lastSimTime: number = Date.now() / 1000 + UNIX_EPOCH_SIM_TIME;
+    private lastPowerOffTime: number = this.readSimTime(); //Sim time (s) of construction or the last power-off. The battery clock runs on while the unit is off (3-53)
 
     /**
      * @param indicatedAltitude the altitude input, null when there is none. The solution uses it as a measurement (5-29)
@@ -582,9 +634,9 @@ export class GPS {
             this.antenna.read(this.attitude);
             if (this.transmitters.anyActive) {
                 //Only for a transmitter: with no failure the forced acquisition reads what it read before #465
-                this.readTransmitterInputs(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds),
-                    SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree),
-                    SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree));
+                const simTime = this.readSimTime();
+                const truth = this.readTruePosition(this.truePosition, this.coords);
+                this.readTransmitterInputs(simTime, truth.lat, truth.lon);
             }
             this.transmitters.refresh(this._transmitterInputs); //#465: the levels at the aircraft, a stored transmitter loaded
             this.signalsRefreshPending = true;
@@ -615,10 +667,10 @@ export class GPS {
             this.gpsSatComputer.wrapReachability(isLost);
         });
 
-        this.coords = new GeoPoint(
-            userSettings.getSetting("lastLatitude").get(),
-            userSettings.getSetting("lastLongitude").get(),
-        );
+        const lastLatitude = userSettings.getSetting("lastLatitude").get();
+        const lastLongitude = userSettings.getSetting("lastLongitude").get();
+        //#708: what an earlier version stored of a NaN position is none, as on a new unit
+        this.coords = isUsablePosition(lastLatitude, lastLongitude) ? new GeoPoint(lastLatitude, lastLongitude) : new GeoPoint(0, 0);
         //#533: 0, the default and what savePosition stores without an almanac, is no almanac. Passed on as 1970-01-01, it
         //would look current modulo the GPS era (GpsSearch.receiverTimeDifference) to dates within six months of an era later
         const lastAlmanacDownload = userSettings.getSetting("lastAlmanacDownload").get();
@@ -634,17 +686,32 @@ export class GPS {
         //#461: the clock is kept across sessions as its offset from the sim time, so a wrong era stays until it is corrected
         const storedOffset = userSettings.getSetting("clockOffset").get();
         const offset = Number.isFinite(storedOffset) ? storedOffset : 0;
-        const unixTime = this.absoluteTimeToUNIXTime(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds) + timeRandom) + offset;
+        const unixTime = this.absoluteTimeToUNIXTime(this.lastSimTime + timeRandom) + offset;
         this.timeZulu = this.unixToTimestamp(unixTime);
         this.gpsSatComputer.internalTime = unixTime;
     }
 
     tick() {
         const simTime = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
-        const actualUnixTime = this.absoluteTimeToUNIXTime(simTime);
-        this.simTimeUnix = actualUnixTime;
         const lat = SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree);
         const lon = SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree);
+        if (Number.isFinite(simTime)) {
+            this.noteSimTime(simTime);
+        } else {
+            this.isSimTimeLost = true;
+            this.lastSimTime += TICK_TIME_CALC / 1000; //With the clock below, so that nothing counts the gap a second time
+        }
+        if (!Number.isFinite(simTime) || !isUsablePosition(lat, lon)) {
+            //#708: the sim gives no usable values. The receiver holds what it has, and only the battery clock runs on. After a hot-swap disable
+            //the first good tick carries the clock over the whole stop
+            if (this.ticksStoppedAt === null) {
+                this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + TICK_TIME_CALC);
+                this.gpsSatComputer.internalTime += TICK_TIME_CALC; //The search trusts it within 10 minutes only
+            }
+            return;
+        }
+        const actualUnixTime = this.absoluteTimeToUNIXTime(simTime);
+        this.simTimeUnix = actualUnixTime;
         if (this.ticksStoppedAt !== null) {
             //#465: the first tick after a hot-swap disable. The battery clock ran on while the ticks stood, as over a
             //power-off (3-53): without it, the general time check and the clock rule of a lost fix would see it behind
@@ -656,6 +723,13 @@ export class GPS {
                     ? this.gpsSatComputer.internalTime + stoppedMs
                     : this.timeZulu.getTimestamp();
             }
+        }
+
+        //#708: what the power-on asked for while the sim gave no usable values
+        this.gpsSatComputer.runPendingAcquisition();
+        if (this.isTruthPending) {
+            this.isTruthPending = false;
+            this.startFast();
         }
 
         if (this.takeHomeMode) {
@@ -716,7 +790,9 @@ export class GPS {
 
             if (this.isValid()) {
                 this.measure(simTime, lat, lon);
-                this.coords.set(this.measurement.lat, this.measurement.lon);
+                if (isUsablePosition(this.measurement.lat, this.measurement.lon)) { //#708: the last line of defense: coords goes to the nearest searches
+                    this.coords.set(this.measurement.lat, this.measurement.lon);
+                }
                 if (!this.hasSdkSolution()) {
                     //Three satellites plus the altitude, or fake satellites in the channels: the SDK has no solution of its
                     //own and would keep its last known position where its solution ended. Beyond 100 NM of it, its
@@ -1087,7 +1163,7 @@ export class GPS {
     /** The forced acquisition of an engine-running start is accepted at once, without TRAN */
     public acceptForcedSolution(): void {
         this.markTracked(); //The forced acquisition has put its satellites in acquired states
-        this.updateSolution(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds)); //No tick has seen the satellites of the forced acquisition yet
+        this.updateSolution(this.readSimTime()); //No tick has seen the satellites of the forced acquisition yet
         if (this._solution.valid && !this.solutionAccepted) {
             this.solutionAccepted = true;
             this.inTransition = false;
@@ -1098,15 +1174,18 @@ export class GPS {
 
     reset(): void {
         this.savePosition();
+        this.gpsSatComputer.dropPendingAcquisition();
         this.gpsSatComputer.reset();
-        this.updateSolution(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds)); //The receiver has no satellites in use now
+        this.updateSolution(this.readSimTime()); //The receiver has no satellites in use now
 
         //we still keep all old values
     }
 
     /** The pilot set the date or the time: the clock takes it and a search without a fix starts again from it */
     public setClock(utc: TimeStamp): void {
+        this.readSimTime(); //#708: the end of a gap moves the clock, not the one set here
         this.timeZulu = utc;
+        this.isClockSetInGap = this.isSimTimeLost;
         this.reinitializeSearch();
     }
 
@@ -1155,17 +1234,21 @@ export class GPS {
      * FAST (SET 10, #468): sets the unit's memory to the true state, as a pilot would on SET 1 and SET 2 (3-17..3-19), plus
      * a current almanac and ephemeris. The start model then runs as in REAL and finds a hot start: the stored position is
      * the present one (the SDK's 2 NM rule) and every satellite has a current ephemeris. The first fix then matches the
-     * stored position and the clock, so neither B-3 nor B-4 posts. Nothing in take-home mode, which has no satellites
+     * stored position and the clock, so neither B-3 nor B-4 posts. Nothing in take-home mode, which has no satellites.
+     * While the sim gives no usable time or position there is no truth: the first tick with both starts FAST again (#708)
      */
     public initializeFromTruth(): void {
         if (this.takeHomeMode) {
             return;
         }
         const now = this.currentSimUnixTime(); //The time base the SDK checks the almanac's and the ephemeris' age against
-        this.coords.set(
-            SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree),
-            SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree),
-        );
+        const lat = SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree);
+        const lon = SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree);
+        if (this.isSimTimeLost || !isUsablePosition(lat, lon)) {
+            this.isTruthPending = true;
+            return;
+        }
+        this.coords.set(lat, lon);
         //#461: the true time in the era of the unit's clock, so that the receiver (which works modulo the era) sees an exact
         //clock, the start stays hot and the unit keeps its era. Almanac and ephemeris keep the sim time base
         const clock = this.calculateGPSTime(this.timeZulu.getTimestamp(), now);
@@ -1180,7 +1263,7 @@ export class GPS {
     }
 
     private currentSimUnixTime(): number {
-        return this.absoluteTimeToUNIXTime(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds));
+        return this.absoluteTimeToUNIXTime(this.readSimTime());
     }
 
     /**
@@ -1210,9 +1293,10 @@ export class GPS {
      * the clock (lastPowerOffTime is now), and the clock is saved over the wiped storage
      */
     private forgetUnitMemory(): void {
+        this.lastPowerOffTime = this.readSimTime(); //First: the end of a gap moves the clock (#708)
+        this.isClockSetInGap = this.isSimTimeLost;
         this.timeZulu = this.unixToTimestamp(WIPED_CLOCK_MS);
         this.gpsSatComputer.internalTime = WIPED_CLOCK_MS;
-        this.lastPowerOffTime = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
         this.coords.set(0, 0);
         this.gpsSatComputer.syncLastKnownPosition(this.coords);
         this.noStoredPosition = true;
@@ -1253,7 +1337,8 @@ export class GPS {
 
     /** #461: stores the clock as its offset from the sim time, the battery-backed memory of the unit's clock */
     public saveClock(): void {
-        this.userSettings.getSetting("clockOffset").set(this.timeZulu.getTimestamp() - this.currentSimUnixTime());
+        const now = this.currentSimUnixTime(); //First: the end of a gap moves the clock (#708)
+        this.userSettings.getSetting("clockOffset").set(this.timeZulu.getTimestamp() - now);
     }
 
     /**
@@ -1262,6 +1347,7 @@ export class GPS {
      */
     public serviceClock(): void {
         const now = this.currentSimUnixTime();
+        this.isClockSetInGap = false; //The sim's date replaces what the pilot set (#708)
         this.timeZulu = this.unixToTimestamp(now);
         this.reinitializeSearch(); //Saves the clock, and restarts a search without a fix from it
     }
@@ -1281,8 +1367,54 @@ export class GPS {
         return TimeStamp.create(unix);
     }
 
+    /** The sim's time in seconds, E:ABSOLUTE TIME; the last usable one while the sim gives none (#708) */
+    private readSimTime(): number {
+        const simTime = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+        if (Number.isFinite(simTime)) {
+            this.noteSimTime(simTime);
+        } else {
+            this.isSimTimeLost = true;
+        }
+        return this.lastSimTime;
+    }
+
+    /**
+     * Keeps a usable time of the sim. The clock is an offset from the sim's time. In a gap, in which the sim gives none, lastSimTime stands in for
+     * it: it goes on with the ticks, but not while the unit is off or stopped, and before the first usable time it starts from the time of the PC. So
+     * the end of a gap moves the clock and every time noted before by what lastSimTime was behind (#708). A clock that was set or wiped in the gap
+     * keeps its value, and only its offset is stored again; a time off or stopped after that in the same gap is lost to it until the next fix. A caller therefore reads the sim's time before it reads or sets the clock.
+     */
+    private noteSimTime(simTime: number): void {
+        if (this.isSimTimeLost) {
+            this.isSimTimeLost = false;
+            if (this.timeZulu !== undefined) { //The field initializers read the time before there is a clock
+                const behind = simTime - this.lastSimTime;
+                this.lastPowerOffTime += behind;
+                this.gpsStartTime += behind;
+                if (this.ticksStoppedAt !== null) {
+                    this.ticksStoppedAt += behind;
+                }
+                if (this.isClockSetInGap) {
+                    this.isClockSetInGap = false;
+                    this.userSettings.getSetting("clockOffset").set(this.timeZulu.getTimestamp() - this.absoluteTimeToUNIXTime(simTime));
+                } else {
+                    this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + behind * 1000);
+                    this.gpsSatComputer.internalTime += behind * 1000;
+                }
+            }
+        }
+        this.lastSimTime = simTime;
+    }
+
+    /** The true position into `out`, or `fallback` while the sim gives none (#708) */
+    private readTruePosition(out: GeoPoint, fallback: GeoPoint): GeoPoint {
+        const lat = SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree);
+        const lon = SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree);
+        return isUsablePosition(lat, lon) ? out.set(lat, lon) : out.set(fallback.lat, fallback.lon);
+    }
+
     private absoluteTimeToUNIXTime(absoluteTime: number): number {
-        return (absoluteTime - 62135596800) * 1000;
+        return (absoluteTime - UNIX_EPOCH_SIM_TIME) * 1000;
     }
 
     /**
@@ -1313,7 +1445,7 @@ export class GPS {
         this.search.end(); //The first fix ends the start model (#62); #465: and the give-up time of a fix lost before
         const firstFix = !this._hadFixSincePowerOn;
         this._hadFixSincePowerOn = true;
-        const timeNow = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+        const timeNow = this.readSimTime();
         //#628: a forced acquisition can come before the first tick after a hot-swap disable, or while the ticks still stand.
         //The battery clock ran on, so it is right when the GPS time is compared with it below
         this.carryClockOverStop(timeNow);
@@ -1323,9 +1455,8 @@ export class GPS {
         //#402, design 6.7: every fix starts the measurement from the current one, with no history. Also outside the
         //calculation tick, for the forced acquisition of an engine-running start
         this.measurement.restart();
-        this.measure(timeNow,
-            SimVar.GetSimVarValue('PLANE LATITUDE', SimVarValueType.Degree),
-            SimVar.GetSimVarValue('PLANE LONGITUDE', SimVarValueType.Degree));
+        const truth = this.readTruePosition(this.truePosition, this.coords);
+        this.measure(timeNow, truth.lat, truth.lon);
         const pos = this.acquiredPosition.set(this.measurement.lat, this.measurement.lon);
 
         //B-3: only the first NAV after power-on is compared with the position at power-off. A fix regained in flight
@@ -1353,7 +1484,7 @@ export class GPS {
      */
     public onTicksStopped(): void {
         if (this.ticksStoppedAt === null) {
-            this.ticksStoppedAt = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+            this.ticksStoppedAt = this.readSimTime();
         }
     }
 
@@ -1377,12 +1508,13 @@ export class GPS {
         if (!evt.isPowered) {
             //#465, final review (2026-11-08): a power-off while the ticks stand after a hot-swap disable. The battery clock
             //ran over the disable (3-53), which no tick has counted; the off time is counted from lastPowerOffTime below
-            this.carryClockOverStop(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds));
+            this.carryClockOverStop(this.readSimTime());
         }
         this.trackedSincePowerOn.fill(0); //Both at the power-on and at the power-off
         this.deselectedPrns.fill(0); //KLN 89 3-64 is silent; the receiver forgets its other choices at a power cycle
         this.deselectedCount = 0;
         this.ticksStoppedAt = null; //The power-on counts the off time from lastPowerOffTime
+        this.isTruthPending = false;
         this.failures.reset(); //#460: the faulty satellite's count restarts; the stored failures stay
         this.signals.reset(); //#467: the lost set and the fades restart
         this.transmitters.reset(); //#465: the last position and the levels are forgotten, the sites kept
@@ -1406,7 +1538,8 @@ export class GPS {
             //PowerSupply's timeSincePowerChange is shaped for the CRT warm-up and is about 0 on a forced start (#328).
             //It counts sim time: the clock follows the sim's world time, as the satellites do, and a sim pause has no
             //real-world counterpart
-            this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + (SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds) - this.lastPowerOffTime) * 1000);
+            const simTime = this.readSimTime(); //First: the end of a gap moves the clock and lastPowerOffTime (#708)
+            this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + (simTime - this.lastPowerOffTime) * 1000);
             //#471, rcvrInit: with 0400 the host's initialization does not reach the receiver (IM C-4, 5-29). It starts from
             //its own memory, which here holds the unit's values as at every power-on, unless rcvrMemory lost it: then it
             //has neither clock nor position, while the unit's stay right (design "rcvrMemory")
@@ -1424,10 +1557,10 @@ export class GPS {
             }
             this.search.start(receiverLost ? NO_POSITION : this.coords); //The receiver starts from the position stored at power-off (#62)
             this._hadFixSincePowerOn = false;
-            this.gpsStartTime = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+            this.gpsStartTime = this.readSimTime();
             this.measurement.restart(); //Design 6.7: nothing of the receiver's errors and filter survives a power cycle
         } else {
-            this.lastPowerOffTime = SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds);
+            this.lastPowerOffTime = this.readSimTime();
             this.saveClock(); //#461: the battery keeps the clock over the power-off
             //Sensors.reset -> gps.reset -> savePosition -> saveClock also runs at a power-on or off, and stores the right
             //clock only because GPS subscribes to powerEvent before Sensors does: powerChanged has carried the clock over the off time first

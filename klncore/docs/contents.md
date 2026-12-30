@@ -140,6 +140,8 @@ support, to see what already exists,** and add a line when something moves in.
   `PressAltToSetBaroMessage` (set at the arming from en route, #513, gone once the unit's ALT page shows, never while
   an air data computer sends the barometer; KLN 90B 6-8, KLN 89 5-10). The unit passes the last two functions: whether
   its ALT page shows and whether the barometer is sent.
+- `data/navdata/SearchGuard.ts`: `isUsablePosition`, and `guardNearestSearch`, which keeps a search with an invalid position from the sim; the sim
+  freezes on one (#708). `testing/navdata/searchSpy.ts` has `spyOnSearches`, which records what a unit hands to the sim's search.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `WaypointIdentity.ts` is the rule of waypoint identity (#564): a user airport and a database airport of

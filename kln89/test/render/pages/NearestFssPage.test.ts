@@ -127,7 +127,7 @@ describe('the FSS page', () => {
         await openFss(unit);
         expect(pageRows(unit)[0]).toBe('GREEN BAY FSS    '.substring(0, 16));
         //Far away, no airport is within the search radius any more
-        moveAircraft(HOME.lat + NM(3000), HOME.lon);
+        moveAircraft(HOME.lat - NM(3000), HOME.lon);
         await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
         expect(pageRows(unit)).toEqual([BLANK, BLANK, BLANK, BLANK]);
         expect(pageId(unit)).toBe('FSS 1 ');

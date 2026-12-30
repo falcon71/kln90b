@@ -46,3 +46,23 @@ describe('the shipped sources', () => {
         expect(FORBIDDEN.test(withoutComments("import {a} from './a';"))).toBe(false);
     });
 });
+
+// #708: the sim freezes on a nearest search with an invalid position. KLNFacilityLoader.startSimSearchSession guards every session of the sim, so
+// no other code may start one: not over the SDK's facility loader, which only the platforms build, and not over Coherent
+describe('the nearest searches of the sim (#708)', () => {
+    /** The files with a line of code that matches, with the number of those lines */
+    const filesWith = (pattern: RegExp): string[] => SHIPPED.flatMap(dir => sourceFiles(join(ROOT, dir))).flatMap(path => {
+        const lines = withoutComments(readFileSync(path, 'utf8')).split('\n').filter(line => pattern.test(line)).length;
+        return lines === 0 ? [] : [`${path.slice(ROOT.length + 1).replace(/\\/g, '/')} ${lines}`];
+    }).sort();
+
+    it('are started in one place, behind the guard', () => {
+        expect(filesWith(/actualFacilityLoader\s*\.\s*startNearestSearchSession/)).toEqual(['klncore/src/data/navdata/KLNFacilityLoader.ts 1']);
+        expect(filesWith(/guardNearestSearch\(await this\.actualFacilityLoader\.startNearestSearchSession/)).toEqual(['klncore/src/data/navdata/KLNFacilityLoader.ts 1']);
+    });
+
+    it('have no other way to the sim', () => {
+        expect(filesWith(/SEARCH_NEAREST|START_NEAREST_SEARCH/)).toEqual([]);
+        expect(filesWith(/new FacilityLoader\(/)).toEqual(['kln89/src/KLN89BPlatform.ts 1', 'kln90b/src/KLN90BPlatform.ts 1']);
+    });
+});

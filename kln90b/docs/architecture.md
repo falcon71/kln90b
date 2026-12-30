@@ -1582,6 +1582,12 @@ in `data/navdata/ProcedureTexts.ts`):
 
 ## Core 6. Navdata access
 
+- **No invalid position may reach the sim's nearest search: the whole sim freezes** (#708; seen on 2026-12-30 with the VOR search and NaN, which the
+  sim's main thread wraps by adding 360 forever). `KLNFacilityLoader.startSimSearchSession` is the only place that starts a session of the sim, and
+  `guardNearestSearch` (`klncore/src/data/navdata/SearchGuard.ts`) refuses such a search there. As a second line the receiver takes no position and no
+  time from the sim that is not usable (NaN, null, undefined): it holds what it has until the values are back.
+  The clock runs on through such a gap, before the first usable time from the time of the PC, and the end of the gap moves it by what it missed
+  (`GPS.noteSimTime`). The forced acquisition of an engine-running start and FAST wait for the first tick with usable values.
 - **Always go through `KLNFacilityLoader`** (`klncore/src/data/navdata/KLNFacilityLoader.ts`, implements
   `FacilityClient`), not the SDK `FacilityLoader`.
     - `getFacility` checks `KLNFacilityRepository` first, then the real loader (`_tryGetFacility`).

@@ -218,3 +218,16 @@ of #643 with a test module, about 1500 ft; the logs have a row every 0.1 s)
   once a second; #705, TO/FROM showed FROM in the first turn (seen by the maintainer, then checked in the KLN 89 trainer,
   [kln89-trainer-record.md](../../docs/kln89-trainer-record.md)); #706, the unit overwrites `L:KLN90B_HeadingInput` at its start: it was off after two of three loads. The
   review of the branch had already led to #703: a unit that is disabled for hot swapping leaves its last roll command on the LVar.
+
+## 2026-12-30: an invalid position and a blocked page (#704, #708; KLN 90B, on the ground)
+
+- **The sim freezes for good on a nearest search with a NaN position.** Called from the unit's page on a VOR session, 370400 m, 9 results: with a valid position it
+  answered, with NaN the sim never came back. The time zone call and `GPS POSITION LAT` and `LON` with NaN did no harm. The searches for airports, NDBs and airspaces
+  were not tried with NaN.
+- **The valid positions tried all answered, also at the poles:** at 90 degrees north and south the searches for VORs, airports, NDBs and airspaces answered in about 50 ms, the one for
+  intersections in the north too, and the VOR search at the longitudes 200 and -360.
+- **A page that blocks for up to two seconds only makes the sim stutter.** Three times; two calculations then came 18 ms apart, without an error. Since then the unit
+  keeps at least half a second between two.
+- **The unit with the fix of #708:** the page's reads of the position, the time and the velocities gave NaN, then `undefined`, each with a power cycle in it. The nearest
+  searches went on from the last good position, none was invalid, no error showed, and `GPS POSITION LAT` and `LON` followed the aircraft again afterwards. The start
+  after the power cycle was still at the self-test page then. An invalid search would have been caught in the page before the sim; none was.
