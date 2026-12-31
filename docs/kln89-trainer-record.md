@@ -3709,3 +3709,27 @@ the text buffer; every line SEEN, nothing read in the program. "Far away" is N 4
 - **The pulled inner knob on SUA 1** walks the ranks up to 5 and stops there (high, five places).
 - **MSG over the menu or one of its pages leaves it there** (high): after the second MSG the menu, SUA 1, SUA 2, either FSS page and CTR show again. So do SUA 1 and CTR after D-> and CLR. Ours drops them on MSG: #718.
 - Outcome: #654, fixed. The KLN 90B has neither the menu nor these pages; its OTH 1 and OTH 2 have texts of their own.
+
+**2026-12-31, what a covered page looks like once it shows again (#668, #715, #718, #719)** (hidden instances with the original data base, read from the text buffer; every line SEEN, nothing read in
+the program; one run per case and key unless a number stands there. The keys: MSG and MSG; NRST and CLR; D-> and CLR until it is gone; ALT three times. The cases with their keys are in
+[the report](kln89-trainer-data/2026-12-31/report-overlay-pages.md).)
+- **The cursor stays on its field under all four keys** (high), on every page kind tried but the ACT pages. An open entry and `Del XXX ?` close, the cursor on the field; `Delete FPL?` closes with the cursor off. The
+  steps of APT 7 and APT 8 with `APPROVE?`, `CHANGE APPR?`, `DELETE APPR?`, NAV 4's open menu and the cursor on the OBS course stay and are live.
+- **An ident without a match gives way to the last waypoint matched while typing** (high), on APT, VOR, NDB and INT, by all four keys: `AUW`, `B` (`BAE`), `B8`: `BAE`. The page number, the cursor and its cell stay. Over a
+  nearest waypoint its rank comes back; another waypoint matched on the way comes back plain. This refines the block "two readings beside #714".
+- **On the USR pages it depends on the key and on the store.** Without a user waypoint every key gives the ident `0` on the choices; a form stays with its ident and an accepted Ref, but loses an accepted latitude. With one or two
+  stored, MSG keeps the ident, the choices and the forms with what was entered, and the creation can be completed (22 of 22 more runs for the ident with the cursor on it, half of them at real time). NRST, D-> and ALT
+  end the creation and show the last user waypoint matched, from the choices with the cursor on the first character, from a form on the same field.
+- **A creation started on SET 1, FPL 1 or the Direct To page loses its entry by every key** and is a normal USR page then: it can be completed after MSG, without an approval and without an effect on the field; CLR does nothing.
+- **MSG and D-> keep the NRST menu with its cursor on the choice, and SUA 1, SUA 2, FSS and CTR with the screen, the rank and a cursor on `Leg`** (high). ALT drops them; NRST closes the menu, and puts it in the place of a result page.
+- **The Save page of NAV 2 behaves like the menu:** MSG and D-> keep it, NRST and ALT drop it. A typed ident stays, closed, the only entry that keeps its text. `Overwrite:ZZA ?` stays live.
+- **The ACT pages stay under MSG, and come back to ACT 1 of the active waypoint with the cursor off after NRST, D-> and ALT** (high; 2 runs each for a scanned waypoint). The Direct To page still offered the scanned one.
+- **The Direct To page** goes by MSG, NRST and ALT, as recorded on 2026-12-06. With its cursor off only MSG takes it away; NRST, ALT, D-> and CLR do nothing (2 cases), taken for a trainer defect.
+- **NRST or ALT on the Direct To page over the NRST menu, SUA 1, ALT 1 or the Save page drops both** (high; Follow-up 3 of the report, two runs per case, from CAL 2 and NAV 2, the Save page from NAV 2). NRST opens one new menu with the cursor on `APT?`,
+  and CLR then shows CAL 2 or NAV 2 with the cursor off; ALT starts at ALT 1, over ALT 1 too, then ALT 2, then the page.
+- **A key on the message page acts on the page as restored:** on `B8` over `BAE` the inner knob gives `BB`, CRSR shows `BAE`, D-> offers `BAE`. On the menu the outer knob goes on from the kept choice.
+- The message page's contents make no difference: none, one or three messages. A list of more than one screen was not tried.
+- **The third-party AVsoftech KLN 90B trainer, which is unreliable,** with an empty message page: MSG and MSG leave everything as it was, on both sides: an ident without a match with the creation page and the cursor on
+  APT, VOR, NDB, INT and SUP, half typed entries, `DEL KORD ?`, `DELETE FPL?`, the approval of a waypoint (against #694), the ALT page, the Direct To page and Super NAV 5. Leaving the page is mixed: after the outer knob VOR and
+  NDB show the last waypoint matched, SUP keeps the typed ident and the creation page, and APT shows the typed ident over the data of another airport. MSG and ENT over VOR left the typed ident there (one run).
+- Outcome: #668 and #718 confirmed, #718 and #715 widened, #719 and #720 filed. #720, for the KLN 90B, follows the KLN 89 trainer on every page.
