@@ -150,8 +150,8 @@ class MenuPrompt extends Button {
  *   the knob is pulled NAV 4 never has a cursor: CRSR does nothing, a pending `MOVE?` stays, and OBS puts no cursor on
  *   the course (the trainer, 2026-12-31, #731).
  * - The pulled knob steps through FPL 0 in plan order and wraps, with the Direct To target off the plan between the
- *   last and the first waypoint (the trainer, clockwise; the guide's "no wrap" of 3-44 is overruled; counterclockwise
- *   the same steps backwards, a call of the design). A waypoint twice in FPL 0 is two steps, each with its index.
+ *   last and the first waypoint (the trainer in both directions, 2026-12-08 and 2027-01-01; the guide's "no wrap" of 3-44 is
+ *   overruled). A waypoint twice in FPL 0 is two steps, each with its index.
  * - **The Direct To default** (3-44) is the field's waypoint with its index in FPL 0 (`shownWaypoint`, `shownFplIdx`),
  *   so that D-> flies that copy (#493), the MAP too once it is passed. With the knob pushed in the page names no
  *   waypoint, and the Direct To page's rule for the active waypoint applies: past the MAP the first waypoint of the

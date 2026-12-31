@@ -152,7 +152,7 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     /** 3-27 rule 2: the waypoint of the scan window, null while the window is not shown */
-    public getDirectToTarget(): FlightPlanWaypint | null {
+    public getDirectToTarget(): FlightPlanWaypint | Facility | null {
         return this.children.get("directTo").getDirectToTarget();
     }
 

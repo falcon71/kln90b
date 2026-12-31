@@ -1,4 +1,4 @@
-import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {EventBus, Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {Hardware} from "../../Hardware";
 import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
@@ -9,12 +9,16 @@ import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMo
 import {StatusLineMessageEvents} from "../StatusLine";
 import type {FlightPlanWaypint} from "../FlightplanList";
 
+/** Not a place in FPL 0: the window shows the active waypoint, which is outside the plan (ActiveWaypoint.getActiveFplIdx) */
+const OFF_PLAN = -1;
+
 export class SuperNav5DirectToSelector implements UiElement {
 
     public readonly children = NO_CHILDREN;
     protected readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private legs: KLNFlightplanLeg[];
     private isInitialized: boolean = false;
+    /** The place in FPL 0 of the waypoint shown, or OFF_PLAN for the active waypoint outside FPL 0 */
     private idx: number = 0;
 
     private isMovingArc = false;
@@ -34,14 +38,8 @@ export class SuperNav5DirectToSelector implements UiElement {
         if (this.hardware.isScanPulled) {
             this.start();
             this.ref.instance.classList.remove("d-none");
-            if (this.legs.length === 0) {
-                this.ref.instance.textContent = "      ";
-            } else if (this.isMovingArc) {
-                this.ref.instance.textContent = "MOVE ?";
-            } else {
-                const leg = this.legs[this.idx];
-                this.ref.instance.textContent = (leg.wpt.icaoStruct.ident + getWptSuffix(leg.fixType)).padEnd(6, " ");
-            }
+            const text = this.getText(); //First: a leg FPL 0 has lost takes its question with it
+            this.ref.instance.textContent = this.isMovingArc ? "MOVE ?" : text.padEnd(6, " ");
 
         } else {
             this.restart();
@@ -59,10 +57,24 @@ export class SuperNav5DirectToSelector implements UiElement {
         }
         this.legs = this.flightplan.getLegs();
         this.idx = this.activeWpt.getActiveFplIdx();
-        if (this.idx === -1 && this.legs.length > 0) {
-            this.idx = 0;
+        if (this.idx === OFF_PLAN && this.activeWpt.getActiveWpt() === null && this.legs.length > 0) {
+            this.idx = 0; //Nothing is active
         }
         this.isInitialized = true;
+    }
+
+    /** The leg of FPL 0 shown; null for a waypoint outside the plan. A leg FPL 0 has lost gives way to the active waypoint */
+    private getLeg(): KLNFlightplanLeg | null {
+        if (this.idx !== OFF_PLAN && this.legs[this.idx] === undefined) {
+            this.restart();
+            this.start();
+        }
+        return this.legs[this.idx] ?? null;
+    }
+
+    private getText(): string {
+        const leg = this.getLeg();
+        return leg === null ? this.activeWpt.getActiveWpt()?.icaoStruct.ident ?? "" : leg.wpt.icaoStruct.ident + getWptSuffix(leg.fixType);
     }
 
     /** The knob was pulled or pushed: the window starts on the active waypoint the next time it is needed */
@@ -71,6 +83,11 @@ export class SuperNav5DirectToSelector implements UiElement {
         this.isMovingArc = false;
     }
 
+    /**
+     * 3-38: clockwise to the end of FPL 0. From the active waypoint outside the plan (#733) a click goes to the first waypoint,
+     * counterclockwise to the last one (the KLN 89 trainer, 2027-01-01); only a new pull comes back to it, because the scan
+     * stops at the ends of the plan
+     */
     public scanRight(): boolean {
         this.start();
         this.isMovingArc = false;
@@ -81,24 +98,22 @@ export class SuperNav5DirectToSelector implements UiElement {
     public scanLeft(): boolean {
         this.start();
         this.isMovingArc = false;
-        this.idx = Math.max(this.idx - 1, 0);
+        this.idx = this.idx === OFF_PLAN ? this.legs.length - 1 : Math.max(this.idx - 1, 0);
         return true;
     }
 
     /**
      * #493: the waypoint with its index in FPL 0, so that a D-> activates the copy shown of a waypoint that FPL 0 holds
-     * twice (the rule of the KLN 89 trainer check of 2026-11-27 for the ACT pages)
+     * twice (the rule of the KLN 89 trainer check of 2026-11-27 for the ACT pages); the active waypoint outside the plan
+     * without one (#733)
      */
-    public getDirectToTarget(): FlightPlanWaypint | null {
+    public getDirectToTarget(): FlightPlanWaypint | Facility | null {
         if (!this.hardware.isScanPulled) {
             return null;
         }
         this.start();
-        if (this.legs.length > 0) {
-            return {wpt: this.legs[this.idx].wpt, index: this.idx};
-        } else {
-            return null;
-        }
+        const leg = this.getLeg();
+        return leg === null ? this.activeWpt.getActiveWpt() : {wpt: leg.wpt, index: this.idx};
     }
 
     /**
@@ -112,7 +127,7 @@ export class SuperNav5DirectToSelector implements UiElement {
             this.isMovingArc = false;
             return true;
         }
-        if (this.legs.length === 0 || this.legs[this.idx].arcData?.movable !== true) {
+        if (this.getLeg()?.arcData?.movable !== true) {
             return false;
         }
 

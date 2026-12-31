@@ -1381,3 +1381,72 @@ describe('Super NAV 5 under another page', () => {
         expect(covered).toHaveBeenCalledTimes(1);
     });
 });
+
+// 3-38: the window initially contains the active waypoint, and the scan stops at both ends of FPL 0. The KLN 89 trainer on its
+// NAV 4 (2027-01-01, three runs) starts on an active waypoint outside the plan too; a click clockwise gives the first waypoint
+// of the plan, counterclockwise the last
+describe('Super NAV 5 scan window with the active waypoint outside FPL 0 (3-38, #733)', () => {
+    /** Super NAV 5 after a Direct To to LOW, which is not in FPL 0 (KAAA, ABC, KBBB), the right knob pulled out */
+    async function scanOffPlan(): Promise<HeadlessUnit> {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'LOW');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(activeIdent(unit)).toBe('LOW'); // Preconditions
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page);
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250);
+        return unit;
+    }
+
+    it('starts on it, and D-> offers and flies it', async () => {
+        const unit = await scanOffPlan();
+        expect(SuperNav5.read().directTo).toBe('LOW   ');
+
+        await unit.panel.dct();
+        await vi.advanceTimersByTimeAsync(250);
+        expect(Screen.read().rows('L')[2].trim()).toBe('LOW');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(activeIdent(unit)).toBe('LOW');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        expect(SuperNav5.read().directTo).toBe('LOW   '); // The knob is still out
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([[1, 'KAAA  '], [-1, 'KBBB  ']])('a click of %i goes into FPL 0: %s', async (click, ident) => {
+        const unit = await scanOffPlan();
+        await unit.panel.inner('R', click);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe(ident);
+
+        await unit.panel.inner('R', -click); // The end of the plan: it stops there
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe(ident);
+    });
+
+    it('CLR on it declutters and asks nothing', async () => {
+        const unit = await scanOffPlan();
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().directTo).toBe('LOW   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes back to the active waypoint when FPL 0 loses the waypoint scanned', async () => {
+        const unit = await scanOffPlan();
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('KBBB  '); // Precondition
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(2); // As an import of an EFB route
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().directTo).toBe('LOW   ');
+        expect(unit.errors).toEqual([]);
+    });
+});
