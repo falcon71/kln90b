@@ -150,6 +150,14 @@ export class ActiveWaypoint {
     public turnPlan: TurnPlan | null = null;
     private publisher: Publisher<ActiveWaypointChangedEvents>;
 
+    /**
+     * @param bus the event bus
+     * @param userSettings the unit's settings
+     * @param sensors the unit's sensors
+     * @param fpl0 the flight plan the unit flies
+     * @param lastactiveWaypoint the waypoint remembered for the first page after the next power-on (rememberActive): at the
+     * start the restored one, null for none
+     */
     constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, private readonly sensors: NavSensors, public readonly fpl0: Flightplan, public lastactiveWaypoint: Facility | null) {
         this.setting = userSettings.getSetting("activeWaypoint");
         this.seenEditCount = fpl0.editCount;
@@ -203,11 +211,12 @@ export class ActiveWaypoint {
 
     /**
      * #422: a power-on after more than 5 minutes off (KLN 90B 6-5) drops a Direct To and leaves no active leg; the first calculation
-     * tick then activates the closest FPL 0 leg, as after a sim restart. The last active waypoint is not touched
+     * tick then activates the closest FPL 0 leg, as after a sim restart. The waypoint for the first page stays remembered until that
+     * tick, so a second power cycle before the fix still finds it (#641)
      */
     public dropDirectTo() {
         if (this.isDirectTo) {
-            this.flag();
+            this.deactivate();
         }
     }
 
@@ -216,11 +225,11 @@ export class ActiveWaypoint {
      * procedure goes with them, and the unit would at once activate the leg closest to the position stored at the
      * power-off, before the GPS has a fix. Called before the removal, this leaves no active leg instead, and the first
      * calculation tick with a valid GPS activates the closest FPL 0 leg, as for a dropped Direct To (#422). A Direct To is
-     * left to dropDirectTo. The last active waypoint is not touched
+     * left to dropDirectTo. The waypoint for the first page stays remembered, as in dropDirectTo
      */
     public dropProcedureLeg() {
         if (!this.isDirectTo && this.to !== null && this.to.type !== KLNLegType.USER) {
-            this.flag();
+            this.deactivate();
         }
     }
 
@@ -230,7 +239,6 @@ export class ActiveWaypoint {
      */
     public forgetAll(): void {
         this.flag();
-        this.lastactiveWaypoint = null;
         this.clearTurnStack();
     }
 
@@ -452,14 +460,19 @@ export class ActiveWaypoint {
         }
     }
 
-    /**
-     * Deativates (flags) navigation. #593: activeWaypointChanged only when something was active. NavCalculator asks
-     * activateFpl0 in every calculation while nothing is active, and an FPL 0 that has no leg to activate flags each time;
-     * the event would rewrite the SDK planner once a second. Nothing is saved: with nothing active there is no last
-     * active waypoint to save
-     * @private
-     */
+    /** Deactivates (flags) navigation. With nothing active there is no waypoint to remember for the next power-on (rememberActive) */
     private flag(): null {
+        this.deactivate();
+        this.rememberActive(null);
+        return null;
+    }
+
+    /**
+     * Leaves no active leg. #593: activeWaypointChanged only when something was active. NavCalculator asks
+     * activateFpl0 in every calculation while nothing is active, and an FPL 0 that has no leg to activate flags each time;
+     * the event would rewrite the SDK planner once a second
+     */
+    private deactivate(): void {
         const wasFlagged = this.fplIdx === -1 && this.to === null && !this.isDirectTo;
         this.setActiveIdx(-1);
         this.from = null;
@@ -469,7 +482,6 @@ export class ActiveWaypoint {
         if (!wasFlagged) {
             this.publisher.pub("activeWaypointChanged", this.fplIdx);
         }
-        return null;
     }
 
     private setFplData(idx: number): KLNFlightplanLeg {
@@ -500,12 +512,31 @@ export class ActiveWaypoint {
     }
 
     private saveLastActiveWaypoint() {
-        const active = this.getActiveWpt();
-        if (active !== null) {
-            this.lastactiveWaypoint = active;
-            //V2: V1 cannot hold an airport field of more than four characters (#415)
-            this.setting.set(ICAO.valueToStringV2(active.icaoStruct));
+        this.rememberActive(this.getActiveLeg());
+    }
+
+    /**
+     * Remembers and saves the waypoint for the first page after the next power-on (KLN 90B 3-8, KLN 89 3-7): the active one,
+     * for a waypoint of an approach the airport of the approach in FPL 0 (none when that approach was deleted under a Direct
+     * To), and none when nothing is active. After a landing out of an approach the unit so comes up with the frequencies of
+     * the airport it stands on (checked in the KLN 89 trainer, 2026-12-31, #641; for the KLN 90B, whose guide names none of
+     * these cases, the maintainer's ruling of the same day)
+     */
+    private rememberActive(active: KLNFlightplanLeg | null): void {
+        let waypoint = active?.wpt ?? null;
+        if (active?.type === KLNLegType.APP) {
+            waypoint = this.fpl0.getLegs().find(leg => leg.type === KLNLegType.APP)?.parentFacility ?? null;
         }
+        if (waypoint === null) {
+            if (this.lastactiveWaypoint !== null) { //Nothing is active in every calculation while there is no plan (flag)
+                this.lastactiveWaypoint = null;
+                this.setting.set("");
+            }
+            return;
+        }
+        this.lastactiveWaypoint = waypoint;
+        //V2: V1 cannot hold an airport field of more than four characters (#415)
+        this.setting.set(ICAO.valueToStringV2(waypoint.icaoStruct));
     }
 
     /**
@@ -622,6 +653,9 @@ export class ActiveWaypoint {
                 if (this.fplIdx !== -1) {
                     this.to = legs[this.fplIdx];
                 }
+                if (edited) { //Not for the power-on, which removes the procedures before it drops the Direct To (removeProcedures)
+                    this.rememberActive(this.to);
+                }
             }
             this.assertFollowingLegUnchanged(legs);
             return;
@@ -657,7 +691,8 @@ export class ActiveWaypoint {
      * waypoint linked nothing. The 89 showed the link 3 to 9 s after the edit, which is not modeled. The design's calls,
      * not flown: the first copy where one edit adds the target twice (as #544), the from point kept (the trainer at GS 0
      * cannot tell), and the approach load that adds the airport (#536, the 89 adds none) and USE? in OBS mode (#503)
-     * linking by the same rule. Like the #544 branch it neither publishes nor saves the waypoint
+     * linking by the same rule. It neither publishes nor changes what is remembered for the next power-on: after an approach load
+     * that holds the target, the trainer remembered the target itself, not the approach's airport (2026-12-31, #641)
      * @param to the target of the Direct To
      */
     private linkDirectToAddedTarget(to: KLNFlightplanLeg): void {

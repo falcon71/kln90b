@@ -101,8 +101,9 @@ support, to see what already exists,** and add a line when something moves in.
   builds it, below): among others whether MOVE ? may move the entry (`movable`, #603) and the entry on the arc's circle
   (`entryPoint`), since a published start fix can lie slightly off it. `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
   passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
-  or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the
-  setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
+  or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the waypoint for the first page after
+  the next power-on in the setting `activeWaypoint`: the active one, the airport of the approach for an approach
+  waypoint, none when nothing is active (#641). `DestinationDistance.ts` has the distance to the destination along the future legs
   (`calcDistToDestination`). `LastActiveWaypoint.ts` restores the last active waypoint from that setting at the boot
   (`restoreLastActiveWaypoint`), with a callback for a waypoint that cannot be loaded, from which each unit posts its
   message. `FlightplanStore.ts` keeps the plans in a unit's `fpl0` to `fpl<n>` slots: the unit passes the number of

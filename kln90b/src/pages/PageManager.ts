@@ -60,6 +60,11 @@ export class PageManager implements DisplayTickable {
         return this.container!.isLeftKeyboardActive;
     }
 
+    /**
+     * 3-8: NAV 2 on the left and the page of the waypoint that was active at the power-off on the right, APT 4 for an airport. An
+     * approach waypoint counts as the airport of the approach, and nothing active gives the SUP page (the core's
+     * ActiveWaypoint.rememberActive, #641)
+     */
     public startMainPage(props: PageProps) {
         //#458: the failure detection starts here; this is the single place the main page appears, also at a force-ready start
         props.memory.failureDetection.mainPageShown = true;

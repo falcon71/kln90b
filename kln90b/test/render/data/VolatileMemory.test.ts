@@ -66,6 +66,12 @@ describe('CAL 6 time (5-14)', () => {
     }, 20_000); // Five simulated minutes with every tick: the 5 s default times out when the machine is busy
 });
 
+/** The page on the right side and the ident in its first row */
+function firstPage(): [string, string] {
+    const screen = Screen.read();
+    return [screen.status().right, screen.rows('R')[0].slice(1).split(' ')[0]];
+}
+
 describe('the mode after a power cycle (3-3)', () => {
     // 3-3: the unit always powers up in ENR-LEG
     it('powers up in ENR-LEG after it was switched off in OBS (3-3)', async () => {
@@ -186,17 +192,74 @@ describe('the Direct To over a power cycle (#422)', () => {
     });
 
     // Dropping the active approach leg (#423) and removing the procedures both change the active leg inside the reset,
-    // so the start page must be copied before the procedures go
-    it('opens on the page of the approach waypoint that was active although the power-on removed the approach (3-8, 6-5, #422)', async () => {
+    // so the start page must be copied before the procedures go. 3-8 does not name an approach waypoint; the KLN 89 trainer
+    // took it for the approach's airport (2026-10-25 and 2026-12-31), which the maintainer accepts for the KLN 90B (#641)
+    it.each([['60 s', 60], ['600 s', 600]])(
+        'opens on APT 4 of the approach\'s airport with an approach waypoint active, after %s off (3-8, KLN 89 trainer 2026-12-31, #641)', async (_, off) => {
+            const unit = await approachLoadedAt(40);
+            expect(activeIdent(unit)).toBe('IAFAA'); // Precondition: the plan leg to the IAF is active
+            expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
+
+            await cycle(unit, off);
+
+            expect(firstPage()).toEqual(['APT 4', 'KPRC']);
+        });
+
+    it('opens on APT 4 of the approach\'s airport after a Direct To to an approach waypoint (KLN 89 trainer 2026-12-31, #641)', async () => {
         const unit = await approachLoadedAt(40);
-        expect(activeIdent(unit)).toBe('IAFAA'); // Precondition: the plan leg to the IAF is active
-        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
+        await unit.panel.directTo('FAFAA');
+        expect(activeIdent(unit)).toBe('FAFAA'); // Precondition
 
         await cycle(unit, 600);
 
-        const screen = Screen.read();
-        expect(screen.status().right).toBe('INT');
-        expect(screen.rows('R')[0].slice(1).split(' ')[0]).toBe('IAFAA');
+        expect(firstPage()).toEqual(['APT 4', 'KPRC']);
+    });
+
+    // The first power-on drops the leg with the approach; the waypoint is forgotten only once the unit navigates again
+    it('opens on APT 4 of the approach\'s airport again when the unit is cycled a second time before it has a fix (#641)', async () => {
+        const unit = await approachLoadedAt(40, {fastGpsAcquisition: false});
+        const gps = unit.props.sensors.in.gps;
+        gps.gpsSatComputer.eraseAlamanac(); // The search after the power-on then takes many minutes
+        gps.gpsSatComputer.eraseCachedEphemeris();
+        await cycle(unit, 600);
+        expect(firstPage()).toEqual(['APT 4', 'KPRC']); // The preconditions
+        expect(gps.isValid()).toBe(false);
+
+        await cycle(unit, 60);
+
+        expect(firstPage()).toEqual(['APT 4', 'KPRC']);
+        expect(storedSetting(unit, 'activeWaypoint')).toBe(ICAO.valueToStringV2(approachWorld().kprc.icaoStruct));
+    });
+
+    it('stores the approach\'s airport for the next start of the sim, not the approach waypoint (#641)', async () => {
+        const unit = await approachLoadedAt(40);
+        expect(activeIdent(unit)).toBe('IAFAA'); // Precondition
+
+        expect(storedSetting(unit, 'activeWaypoint')).toBe(ICAO.valueToStringV2(approachWorld().kprc.icaoStruct));
+    });
+
+    it('opens on the page of an en route waypoint that was active (3-8)', async () => {
+        const unit = await approachLoadedAt(40);
+        await unit.panel.directTo('ENRAA');
+
+        await cycle(unit, 600);
+
+        expect(firstPage()).toEqual(['INT', 'ENRAA']);
+    });
+
+    // 3-8 speaks of the waypoint that was active when the unit was turned off: a canceled Direct To is not one any more
+    it('opens on the SUP page when nothing was active at the power-off, not on the target of a canceled Direct To (KLN 89 trainer 2026-12-31, #641)', async () => {
+        const unit = await bootUnit({facilities: [kccc], position: {lat: 47.1, lon: 8.0}});
+        await settle(unit);
+        await unit.panel.directTo('KCCC');
+        expect(activeIdent(unit)).toBe('KCCC'); // Precondition
+        unit.props.memory.navPage.activeWaypoint.cancelDirectTo();
+        expect(storedSetting(unit, 'activeWaypoint')).toBe('');
+
+        await cycle(unit);
+
+        expect(unit.props.memory.navPage.startPageWaypoint).toBeNull();
+        expect(firstPage()[0]).toBe('SUP');
     });
 
     // (#458: a power-off empties the planner and the power-on syncs it again, so this asserts after the power-on; design
@@ -216,12 +279,12 @@ describe('the Direct To over a power cycle (#422)', () => {
 });
 
 /** Boots `nm` NM north of KPRC and loads the approach of approachWorld() */
-async function approachLoadedAt(nm: number) {
+async function approachLoadedAt(nm: number, storage: Record<string, string | number | boolean> = {}) {
     const w = approachWorld();
     const unit = await bootUnit({
         facilities: w.facilities, position: w.north(nm),
         panelXml: panelXml(APR_ARM_SWITCH),
-        storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false},
+        storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false, ...storage},
     });
     await settle(unit);
     await unit.panel.loadProcedure('APT 8');

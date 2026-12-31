@@ -284,13 +284,10 @@ several tests need it (section 5); a gap that serves one test is listed here ins
       entry in a time zone other than UTC.
     - Power cycle: `Timers` saves the total time every 60 s and not at power-off, so STA 4 loses up to 59 s when the sim
       closes; `PowerSupply` counts the first cold power-on as an hour off (intended);
-      `SimVarSync` ignores the LEG/OBS switch while disabled (read again at the resume); the Direct To and the active
-      waypoint survive a power cycle unchanged, while 3-8 only says the last waypoint's page shows; the
-      `memory.<x>Page.ident` writes of `PageManager.startMainPage` are equivalent, because `WaypointPage` uses the ident
-      only when the facility cannot be read.
-    - Overlays: a last active waypoint of a facility type `PageManager.ts:100` does not handle (a VIS fix of an approach)
-      would throw at power-on, if it can be stored at all; the overlay orders without MSG (ALT over DIR, DIR over ALT,
-      ALT twice) have no source and are not frozen; the error page lives outside the overlay stack, so a knob turned
+      `SimVarSync` ignores the LEG/OBS switch while disabled (read again at the resume); the `memory.<x>Page.ident`
+      writes of `PageManager.startMainPage` are equivalent, because `WaypointPage` uses the ident only when the facility
+      cannot be read.
+    - Overlays: the overlay orders without MSG (ALT over DIR, DIR over ALT, ALT twice) have no source and are not frozen; the error page lives outside the overlay stack, so a knob turned
       while it shows reaches the page beneath, and it stays over a power cycle.
 
 ## Across the suite

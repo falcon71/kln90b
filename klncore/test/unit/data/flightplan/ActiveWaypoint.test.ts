@@ -366,6 +366,157 @@ describe('ActiveWaypoint direct-to flows', () => {
     });
 });
 
+// KLN 90B 3-8, KLN 89 3-7: the first page after a power-on is the one of the waypoint active at the power-off. What counts as that
+// waypoint was checked in the KLN 89 trainer, 2026-12-31 (#641); for the KLN 90B by the maintainer's ruling
+describe('ActiveWaypoint, the waypoint remembered for the next power-on (#641)', () => {
+    const KDDD = airport('KDDD', 47.2, 8.4);
+    const saved = (settings: DefaultUserSettingManager<CoreUserSettingsTypes>) => settings.getSetting('activeWaypoint').get();
+    const C_SAVED = 'VK1        DEF     ';
+
+    it('remembers the airport of the approach for an approach waypoint, on a plan leg and with a Direct To', () => {
+        const app = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.APP, parentFacility: KDDD});
+        const position = pointFrom(A, 90, 10);
+        const {aw, settings} = activeWaypointWith([user(A), app(B), app(C)], position);
+
+        aw.activateFpl0();
+        expect(aw.getActiveWpt()).toBe(B); // Precondition: the leg to the approach waypoint is active
+        expect(aw.lastactiveWaypoint).toBe(KDDD);
+        expect(saved(settings)).toBe('A          KDDD    ');
+
+        aw.directTo(fromHere(position), D);
+        expect(aw.lastactiveWaypoint).toBe(D); // Precondition: something else is remembered in between
+        aw.directTo(fromHere(position), C);
+        expect(aw.lastactiveWaypoint).toBe(KDDD);
+        expect(saved(settings)).toBe('A          KDDD    ');
+    });
+
+    it.each([['SID', KLNLegType.SID], ['STAR', KLNLegType.STAR]])('remembers the waypoint itself for a waypoint of a %s', (_, type) => {
+        const {aw} = activeWaypointWith([user(A), {wpt: B, type, parentFacility: KDDD}], pointFrom(A, 90, 10));
+
+        aw.activateFpl0();
+
+        expect(aw.lastactiveWaypoint).toBe(B);
+    });
+
+    it('forgets the waypoint, also in the setting, when a Direct To is canceled and nothing is active after it', () => {
+        const position = pointFrom(A, 90, 10);
+        const {aw, settings} = activeWaypointWith([], position);
+        aw.directTo(fromHere(position), C);
+        expect(saved(settings)).toBe(C_SAVED); // Precondition: there is something to forget
+
+        aw.cancelDirectTo();
+
+        expect(aw.lastactiveWaypoint).toBeNull();
+        expect(saved(settings)).toBe('');
+    });
+
+    it('forgets the waypoint when an edit of FPL 0 leaves nothing active', () => {
+        const {aw, settings, fpl} = activeWaypointWith([A, B].map(user), pointFrom(A, 90, 10));
+        aw.activateFpl0();
+        expect(saved(settings)).toBe('VK1        ABC     '); // Precondition: the leg to B is active
+
+        fpl.deleteLeg(1);
+
+        expect(aw.getActiveWpt()).toBeNull();
+        expect(aw.lastactiveWaypoint).toBeNull();
+        expect(saved(settings)).toBe('');
+    });
+
+    it('remembers the target of a Direct To to a chosen leg of the plan', () => {
+        const position = pointFrom(A, 90, 10);
+        const {aw, settings} = activeWaypointWith([A, B, C].map(user), position);
+        aw.activateFpl0();
+        expect(aw.lastactiveWaypoint).toBe(B); // Precondition: something else is remembered
+
+        aw.directToFlightplanIndex(fromHere(position), 2);
+
+        expect(aw.lastactiveWaypoint).toBe(C);
+        expect(saved(settings)).toBe(C_SAVED);
+    });
+
+    // The unit drops the leg at the power-on, before it has a position. The trainer forgot the waypoint only once it navigated
+    // with nothing active, so a second power cycle in between still finds it
+    it('keeps the waypoint when the power-on drops a Direct To, until a calculation finds nothing active', () => {
+        const position = pointFrom(A, 90, 10);
+        const {aw, settings} = activeWaypointWith([], position);
+        aw.directTo(fromHere(position), C);
+
+        aw.dropDirectTo();
+        expect(aw.getActiveWpt()).toBeNull(); // Precondition: the Direct To is gone
+        expect(aw.lastactiveWaypoint).toBe(C);
+        expect(saved(settings)).toBe(C_SAVED);
+
+        aw.activateFpl0();
+        expect(aw.lastactiveWaypoint).toBeNull();
+        expect(saved(settings)).toBe('');
+    });
+
+    it('keeps the approach\'s airport when the power-on drops the leg to an approach waypoint', () => {
+        const app: KLNFlightplanLeg = {wpt: B, type: KLNLegType.APP, parentFacility: KDDD};
+        const {aw, settings} = activeWaypointWith([user(A), app], pointFrom(A, 90, 10));
+        aw.activateFpl0();
+
+        aw.dropProcedureLeg();
+
+        expect(aw.getActiveLeg()).toBeNull(); // Precondition: the leg is gone
+        expect(aw.lastactiveWaypoint).toBe(KDDD);
+        expect(saved(settings)).toBe('A          KDDD    ');
+    });
+
+    // The KLN 89 trainer took the airport from the approach in FPL 0: without one, 4 of 4 starts came up on NAV 1
+    it('forgets the airport when the approach is deleted under a Direct To to one of its waypoints', () => {
+        const app: KLNFlightplanLeg = {wpt: C, type: KLNLegType.APP, parentFacility: KDDD};
+        const position = pointFrom(A, 90, 10);
+        const {aw, settings, fpl} = activeWaypointWith([user(A), user(B), app], position);
+        aw.directToFlightplanIndex(fromHere(position), 2);
+        expect(aw.lastactiveWaypoint).toBe(KDDD); // Precondition
+
+        fpl.removeProcedure(KLNLegType.APP);
+
+        expect(aw.getActiveWpt()).toBe(C); // The Direct To goes on outside the plan
+        expect(aw.getActiveFplIdx()).toBe(-1);
+        expect(aw.lastactiveWaypoint).toBeNull();
+        expect(saved(settings)).toBe('');
+    });
+
+    // As above, but by the power-on, which is no edit: the airport stays until a calculation finds nothing active
+    it('keeps the airport when the power-on removes the approach under a Direct To to one of its waypoints', () => {
+        const app: KLNFlightplanLeg = {wpt: C, type: KLNLegType.APP, parentFacility: KDDD};
+        const position = pointFrom(A, 90, 10);
+        const {aw, fpl} = activeWaypointWith([user(A), user(B), app], position);
+        aw.directToFlightplanIndex(fromHere(position), 2);
+
+        fpl.removeProcedures();
+        expect(aw.getActiveFplIdx()).toBe(-1); // The active waypoint is read between the two, as a subscriber of the plan does
+        aw.dropDirectTo();
+
+        expect(aw.lastactiveWaypoint).toBe(KDDD);
+    });
+
+    // The KLN 89 trainer: D-> HENNI, then an approach with HENNI loaded, came up on NAV 1, as after HENNI itself
+    it('keeps remembering the waypoint itself when an approach that holds it is loaded during a Direct To', () => {
+        const position = pointFrom(A, 90, 10);
+        const {aw, fpl} = activeWaypointWith([user(A), user(B)], position);
+        aw.directTo(fromHere(position), C);
+
+        fpl.insertLeg(2, {wpt: C, type: KLNLegType.APP, parentFacility: KDDD});
+
+        expect(aw.getActiveWpt()).toBe(C);
+        expect(aw.lastactiveWaypoint).toBe(C);
+    });
+
+    it('leaves the stored waypoint alone while nothing was active and nothing is remembered', () => {
+        // A stored waypoint that did not load is not remembered (restoreLastActiveWaypoint), and its string stays
+        const {aw, settings} = activeWaypointWith([], pointFrom(A, 90, 10));
+        settings.getSetting('activeWaypoint').set(C_SAVED);
+
+        aw.activateFpl0();
+
+        expect(aw.lastactiveWaypoint).toBeNull();
+        expect(saved(settings)).toBe(C_SAVED);
+    });
+});
+
 // KLN 90B 6-3: the FAF is the active waypoint of the switch. That the IAF copy of a fix that is IAF and FAF counts as the FAF
 // follows the maintainer's ruling of #153 (an IAF copy directly followed by the FAF copy of the same fix), so those
 // cases are characterizations (#129)

@@ -162,11 +162,17 @@ describe('the stored last active waypoint is an ICAO string', () => {
         expect(unit.consoleErrors).toEqual([]);
     });
 
-    it('does not rewrite a stored V1 value at boot (#415)', async () => {
-        const unit = await bootUnit({facilities: [abc], storage: {activeWaypoint: 'VK1    ABC  '}});
+    // The boot leaves the string as it is; the first calculations with a position then find nothing active and forget the
+    // waypoint, whatever its format, while its page stays on the screen (#641)
+    it.each([['V1', 'VK1    ABC  '], ['V2', 'VK1        ABC     ']])('does not rewrite a stored %s value at boot (#415), and forgets it once nothing is active (#641)', async (_, stored) => {
+        const unit = await bootUnit({facilities: [abc], storage: {activeWaypoint: stored}});
+        expect(storedSetting(unit, 'activeWaypoint')).toBe(stored);
+
         await settle(unit);
 
-        expect(storedSetting(unit, 'activeWaypoint')).toBe('VK1    ABC  ');
+        expect(storedSetting(unit, 'activeWaypoint')).toBe('');
+        expect(Screen.read().rightName()).toBe('VOR  ');
+        expect(Screen.read().rows('R')[0]).toBe(' ABC D     ');
     });
 
     // The type letter Q is no facility type, so the string is well formed but names nothing the unit can load

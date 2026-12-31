@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {HOME, mainPage, powerCycleToFrame, poweredUnit, START_UP_MS} from '../harness/pages';
+import {HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, START_UP_MS} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {showPage, testFacility} from '../harness/waypointPages';
-import {directTo, activeIdent} from '../harness/navigation';
+import {directTo, activeIdent, waypointAt} from '../harness/navigation';
 import {icaoV2} from '../harness/GatedFacilityClient';
 import {PageProps} from '../../src/pages/Page';
 import {HeadlessUnit} from '../harness/boot';
@@ -11,11 +11,12 @@ import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {nearestRank} from '../../src/data/navdata/NearestStates';
 import {Apt5Page} from '../../src/pages/AptPage';
 import {intersection} from '@klncore/testing/navdata/builders';
-import {approachLegs, approachWorld, setApproach} from '../harness/approaches';
+import {approachLegs, approachWorld, deleteApproachByPanel, setApproach} from '../harness/approaches';
 import {sidStarLegs, sidStarWorld} from '../harness/sidStars';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {setFlightplan, insertLegs} from '../harness/flightplan';
 import {destination, fromTo} from '../harness/geo';
+import {Facility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -28,11 +29,21 @@ const LEG_BAR = '\u2502';
 const LEG_TO = '\u2514';
 
 /** A powered unit with a Direct To to the facility, from HOME */
-async function unitWithDirectTo(ident: string, type: 'V' | 'A'): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+async function unitWithDirectTo(ident: string, type: 'V' | 'A' | 'N' | 'W'): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const booted = await poweredUnit({facilities: testDatabase()});
     directTo(booted.props, HOME, testFacility(ident, type));
     await booted.unit.ticks(2);
     return booted;
+}
+
+/** A frequency of an airport: a comm frequency, or with the type None an ILS frequency, which APT 5 leaves out */
+function frequency(type: FacilityFrequencyType): FacilityFrequency {
+    return {icao: '', icaoStruct: ICAO.emptyValue(), name: '', freqMHz: 118.5, freqBCD16: 0, type} as FacilityFrequency;
+}
+
+/** The airport with one frequency of the type */
+function withFrequency<T extends Facility>(facility: T, type: FacilityFrequencyType = FacilityFrequencyType.Tower): T {
+    return {...facility, frequencies: [frequency(type)]};
 }
 
 function firstPage(unit: HeadlessUnit): string {
@@ -59,19 +70,83 @@ describe('the Direct To over a power cycle (a call of the design of session 8b, 
     });
 });
 
-describe('the first page after a power-on (characterization of the design of session 8b, section 7.6)', () => {
+// #641: APT 5 of the airport that was active at the power-off, or of the airport of an active approach waypoint, when it has
+// comm frequencies; NAV 1 in every other case (3-7; checked in the KLN 89 trainer, 2026-12-31)
+describe('the first page after a power-on (3-7; the KLN 89 trainer, 2026-12-31, #641)', () => {
     it('the first page after a power cycle is APT 5 of an airport target', async () => {
-        const {unit, props} = await unitWithDirectTo('KLIT', 'A');
+        const {unit, props} = await unitWithDirectTo('ZSSS', 'A');
         await powerCycleToFrame(unit, 6 * MINUTE);
         expect(firstPage(unit)).toBe('APT 5');
-        expect(props.memory.aptPage.ident).toBe('KLIT');
-        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('KLIT');
+        expect(props.memory.aptPage.ident).toBe('ZSSS');
+        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('ZSSS');
         expect(props.memory.aptPage.nearest).toBe(false);
+    });
+
+    it('APT 5 of the target, not the page that was shown at the power-off', async () => {
+        const {unit} = await unitWithDirectTo('ZSSS', 'A');
+        await showPage(unit, 'SET', 4);
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('APT 5');
+    });
+
+    it('APT 5 of the airport of the active leg of FPL 0', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        setFlightplan(props, 0, [testFacility('ZBAA', 'A'), testFacility('ZSSS', 'A')]);
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('ZSSS'); // The precondition
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('APT 5');
+        expect(props.memory.aptPage.ident).toBe('ZSSS');
+    });
+
+    it('NAV 1 for an airport without frequencies', async () => {
+        const {unit} = await unitWithDirectTo('KLIT', 'A');
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
+    });
+
+    it('NAV 1 for an airport with only an ILS frequency, which is no comm frequency of APT 5', async () => {
+        const {unit} = await unitWithDirectTo('ZYTL', 'A');
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
+    });
+
+    it('NAV 1 after the Direct To to an airport was canceled and nothing was active at the power-off', async () => {
+        const {unit, props} = await unitWithDirectTo('ZSSS', 'A');
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(2);
+        expect(activeIdent(props)).toBeNull(); // The precondition
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
+    });
+
+    it('APT 5 again when the unit is cycled a second time before it has a fix', async () => {
+        const {unit, props} = await poweredUnitWithoutFix({facilities: testDatabase()});
+        directTo(props, HOME, testFacility('ZSSS', 'A'));
+        await unit.ticks(2);
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('APT 5'); // The preconditions
+        expect(props.gps.isValid()).toBe(false);
+        await powerCycleToFrame(unit, MINUTE);
+        expect(firstPage(unit)).toBe('APT 5');
+    });
+
+    it('NAV 1 at the second power-on when the first one dropped the Direct To to the airport', async () => {
+        const {unit, props} = await unitWithDirectTo('ZSSS', 'A');
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('APT 5'); // The precondition
+        expect(activeIdent(props)).toBeNull();
+        await unit.ticks(2 * CALC_TICK);
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
     });
 
     it('APT 5 of an airport among the nearest shows it plain, with no rank (the state is not a nearest one)', async () => {
         // ZZAA lies 6 NM from HOME: the nearest airports list holds it, so a wrongly nearest state would show rank 1
-        const {unit, props} = await unitWithDirectTo('ZZAA', 'A');
+        const zzaa = withFrequency(testFacility('ZZAA', 'A'));
+        const {unit, props} = await poweredUnit({facilities: testDatabase().map(f => f.icaoStruct.ident === 'ZZAA' ? zzaa : f)});
+        directTo(props, HOME, zzaa);
+        await unit.ticks(2);
         await powerCycleToFrame(unit, 6 * MINUTE);
         await unit.ticks(CALC_TICK);
         expect(nearestRank(props.nearestLists, 'APT', testFacility('ZZAA', 'A'))).not.toBeNull();
@@ -83,8 +158,21 @@ describe('the first page after a power-on (characterization of the design of ses
         expect(page.isNearestShown()).toBe(false);
     });
 
-    it('NAV 1 after a VOR target', async () => {
-        const {unit} = await unitWithDirectTo('KLO', 'V');
+    it.each([['VOR', 'KLO', 'V'], ['NDB', 'AIG', 'N']] as const)('NAV 1 after a %s target', async (_, ident, type) => {
+        const {unit, props} = await unitWithDirectTo(ident, type);
+        expect(activeIdent(props)).toBe(ident); // The precondition
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
+    });
+
+    it.each([
+        ['an intersection', () => intersection('HENNI', HOME.lat + 0.1, HOME.lon)],
+        ['a user waypoint', () => waypointAt('USR02', {lat: HOME.lat + 0.1, lon: HOME.lon})],
+    ])('NAV 1 after %s as the target', async (_, target) => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, HOME, target());
+        await unit.ticks(2);
+        expect(activeIdent(props)).toBe(target().icaoStruct.ident); // The precondition
         await powerCycleToFrame(unit, 6 * MINUTE);
         expect(firstPage(unit)).toBe('NAV 1');
     });
@@ -98,10 +186,20 @@ describe('the first page after a power-on (characterization of the design of ses
     it('engine running with a stored airport starts on its APT 5', async () => {
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
-            storage: {[`${KEY}activeWaypoint`]: icaoV2(testFacility('KLIT', 'A'))},
+            storage: {[`${KEY}activeWaypoint`]: icaoV2(testFacility('ZSSS', 'A'))},
         });
         expect(firstPage(unit)).toBe('APT 5');
-        expect(props.memory.aptPage.ident).toBe('KLIT');
+        expect(props.memory.aptPage.ident).toBe('ZSSS');
+    });
+
+    it('forgets the stored airport once nothing is active after the start, also for the next start of the sim', async () => {
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            storage: {[`${KEY}activeWaypoint`]: icaoV2(testFacility('ZSSS', 'A'))},
+        });
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBeNull(); // The precondition
+        expect(props.userSettings.getSetting('activeWaypoint').get()).toBe('');
     });
 });
 
@@ -109,9 +207,12 @@ describe('the approach over a power cycle (5-7; the KLN 90B 6-5, #94, #423; desi
     /**
      * FPL 0 `ENRZZ BAE [UGi UGf RW23m UGh] KUGN`, ENRZZ 90 NM north of BAE, KUGN NDB 23 by the UG transition; the
      * aircraft halfway from BAE to UG, the leg BAE - UGi active
+     * @param frequencies whether KUGN has a comm frequency
      */
-    async function approachLoaded() {
-        const world = approachWorld();
+    async function approachLoaded(frequencies: boolean = false) {
+        const plain = approachWorld();
+        const kugn = frequencies ? withFrequency(plain.kugn) : plain.kugn;
+        const world = {...plain, kugn, facilities: plain.facilities.map(f => f === plain.kugn ? kugn : f)};
         const enrzzAt = destination(world.bae, 0, 90);
         const enrzz = intersection('ENRZZ', enrzzAt.lat, enrzzAt.lon);
         const halfway = destination(world.bae, fromTo(world.bae, world.ug).bearing, fromTo(world.bae, world.ug).nm / 2);
@@ -143,6 +244,46 @@ describe('the approach over a power cycle (5-7; the KLN 90B 6-5, #94, #423; desi
         expect(legIdents(props)).toEqual(['ENRZZ', 'BAE', 'UG', 'UG', 'RW23', 'UG', 'KUGN']);
         expect(await fpl0Rows(unit)).toEqual(WITH_APPROACH);
         expect(unit.errors).toEqual([]);
+    });
+
+    it.each([['a short', MINUTE], ['a long', 6 * MINUTE]])(
+        'starts on APT 5 of the approach\'s airport after %s time off with an approach waypoint active, and stores the airport (#641)', async (_, off) => {
+            const {unit, props} = await approachLoaded(true);
+            expect(props.userSettings.getSetting('activeWaypoint').get()).toBe(icaoV2(approachWorld().kugn));
+            await powerCycleToFrame(unit, off);
+            expect(firstPage(unit)).toBe('APT 5');
+            expect(props.memory.aptPage.ident).toBe('KUGN');
+            expect(unit.errors).toEqual([]);
+        });
+
+    it('starts on APT 5 of the approach\'s airport after a Direct To to a waypoint of the approach (#641)', async () => {
+        const {unit, props, world} = await approachLoaded(true);
+        directTo(props, HOME, world.ug);
+        await unit.ticks(2);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true); // The precondition
+        expect(activeIdent(props)).toBe('UG');
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(firstPage(unit)).toBe('APT 5');
+        expect(props.memory.aptPage.ident).toBe('KUGN');
+    });
+
+    // The KLN 89 trainer, 2026-12-31: the Direct To goes on, but nothing was remembered, 4 of 4 starts
+    it('starts on NAV 1 when the approach was deleted under a Direct To to one of its waypoints (#641)', async () => {
+        const {unit, props, world} = await approachLoaded(true);
+        directTo(props, HOME, world.ug);
+        await unit.ticks(2);
+        await deleteApproachByPanel(unit);
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('UG'); // The preconditions
+        expect(legIdents(props)).toEqual(['ENRZZ', 'BAE', 'KUGN']);
+        await powerCycleToFrame(unit, MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
+    });
+
+    it('starts on NAV 1 when the approach\'s airport has no frequencies (#641)', async () => {
+        const {unit} = await approachLoaded();
+        await powerCycleToFrame(unit, MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
     });
 
     it('keeps the approach over 299 s off, just under the 5 minutes', async () => {
@@ -221,6 +362,23 @@ describe('a SID, a STAR and an approach over a power cycle (5-32; design of sess
         await powerCycleToFrame(unit, MINUTE);
         expect(plan(props)).toEqual(ALL);
         expect(unit.errors).toEqual([]);
+    });
+
+    // The KLN 89 trainer, 2026-12-31: only a waypoint of an approach counts as its airport
+    it('starts on NAV 1 with a waypoint of a STAR active, though its airport has frequencies (#641)', async () => {
+        const world = sidStarWorld();
+        const kmke = withFrequency(world.kmke);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities.map(f => f === world.kmke ? kmke : f)]});
+        setFlightplan(props, 0, [world.bae, kmke]);
+        insertLegs(props, 1, await sidStarLegs(props, kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        const star = props.memory.flightplans[0].getLegs()[1];
+        expect(star.type).toBe(KLNLegType.STAR); // The preconditions
+        expect(star.parentFacility?.frequencies.length).toBe(1);
+        directTo(props, HOME, star.wpt);
+        await unit.ticks(2);
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()).toBe(star);
+        await powerCycleToFrame(unit, MINUTE);
+        expect(firstPage(unit)).toBe('NAV 1');
     });
 
     it('drops all three with the inserted STAR row after 6 minutes off: only the en route waypoints stay', async () => {

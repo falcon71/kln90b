@@ -166,7 +166,7 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: '',
             },
             {
-                name: "activeWaypoint", //The ICAO of the active waypoint in the format V2, empty for none (ActiveWaypoint)
+                name: "activeWaypoint", //The waypoint for the first page after a power-on (ActiveWaypoint.rememberActive), its ICAO in the format V2, empty for none
                 defaultValue: "",
             },
             {

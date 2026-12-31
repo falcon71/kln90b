@@ -147,8 +147,8 @@ export async function startedUnit(options: BootOptions = {}): Promise<{ unit: He
 
 /**
  * Turns a powered unit off and on by the knob, runs the start-up and closes the start-up pages with ENT, then waits one
- * display tick: the unit shows the frame at its first page (NAV 1, or APT 5 of an airport that was the last active
- * waypoint), as after a power-on
+ * display tick: the unit shows the frame at its first page (NAV 1, or APT 5 of an airport with comm frequencies that was
+ * active at the power-off), as after a power-on
  * @param offMs how long the unit stays off on the fake clock, between the two presses of the knob. Default 0
  */
 export async function powerCycleToFrame(unit: HeadlessUnit, offMs: number = 0): Promise<void> {

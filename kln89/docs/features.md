@@ -13,7 +13,8 @@ a flight that starts with the engine running shows the Power-On page, without th
 then the frame (after a hung boot the Self Test page). The boot waits for the last active waypoint and the flight plans,
 with the engine running also for the saved last waypoint of each waypoint page, and the Power-On page covers the wait; a
 boot whose restore hangs fails the self test and goes on with empty plans, their stored slots kept. The first page of
-the frame is APT 5 of the last active waypoint when that is an airport, else NAV 1. The frame has the status
+the frame is APT 5 of the airport that was active at the power-off, or of the approach's airport when a waypoint of the
+approach was, if that airport has comm frequencies, else NAV 1 (#641). The frame has the status
 column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
 to the active waypoint, with the deviation indicator, which moves on between the calculations, #643), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA at the destination

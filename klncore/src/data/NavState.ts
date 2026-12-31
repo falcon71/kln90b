@@ -148,9 +148,9 @@ export class NavState {
     public turnPlanCheckPhase: Seconds = 0;
 
     /**
-     * The waypoint whose page is shown first after the power-on, the one active at the power-off (KLN 90B 3-8, KLN 89
-     * 3-7). Starts as the constructor's last active waypoint; each unit sets it again at a power-on, because a leg
-     * activated before the first page is chosen overwrites the last active waypoint (#422)
+     * The waypoint whose page is shown first after the power-on, the one remembered from the power-off (KLN 90B 3-8, KLN 89
+     * 3-7; ActiveWaypoint.rememberActive). Starts as the constructor's last active waypoint; each unit sets it again at a power-on, because a leg
+     * activated before the first page is chosen overwrites the remembered one (#422)
      */
     public startPageWaypoint: Facility | null = null;
 

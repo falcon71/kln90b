@@ -3,9 +3,9 @@ import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {KLNFacilityLoader} from "../navdata/KLNFacilityLoader";
 
 /**
- * Restores the waypoint that was active at the power-off from the setting `activeWaypoint`, which holds its ICAO string
- * (KLN 90B 3-8, KLN 89 3-7). Versions before #415 saved a V1 string (12 characters), later ones a V2 string; a stored V1
- * value stays as it is until the active waypoint is saved the next time, which is always V2.
+ * Restores the waypoint remembered from the power-off (ActiveWaypoint.rememberActive) from the setting `activeWaypoint`,
+ * which holds its ICAO string (KLN 90B 3-8, KLN 89 3-7). Versions before #415 saved a V1 string (12 characters), later ones a V2 string; a stored V1
+ * value stays as it is until a waypoint is remembered the next time, which is always V2, or none is.
  *
  * Posts no text: a unit that wants to tell the pilot of a waypoint that is gone does it in `onMissing`, which also
  * decides whether the case is worth a message at all.

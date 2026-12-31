@@ -10,6 +10,7 @@ import {PowerOnPage} from "./PowerOnPage";
 import {FullScreenPage} from "./FullScreenPage";
 import {SelfTestPage} from "./startup/SelfTestPage";
 import {Apt5Page} from "./AptPage";
+import {frequencyRows} from "./AirportRows";
 import {FourLinePage} from "./FourLinePage";
 
 /** A start-up the Power-On page shows: whether it is forced (the engine running), and whether its time has run out */
@@ -123,8 +124,9 @@ export class PageManager implements DisplayTickable {
     }
 
     /**
-     * The main page at its first page: APT 5 of the last active waypoint when that is an airport, else NAV 1 (spec of
-     * session 8b, section 7.6; the KLN 90B starts on the page of its last active waypoint as well)
+     * The main page at its first page (3-7): APT 5 of the waypoint remembered from the power-off (the core's
+     * ActiveWaypoint.rememberActive) when that is an airport with comm frequencies, NAV 1 for every other waypoint and for
+     * none (checked in the KLN 89 trainer, 2026-12-31, #641). The KLN 90B shows the page of any waypoint instead (KLN 90B 3-8)
      * @param props the services
      * @param firstOverlay builds the full-screen page that shows over the frame from the first moment: the first
      * start-up page. Without it the frame shows at once, as after a start with the engine running
@@ -134,7 +136,8 @@ export class PageManager implements DisplayTickable {
         props.outputs.setRs232Transmitting(true);
         const last = props.memory.nav.startPageWaypoint;
         let firstPage: FourLinePage;
-        if (last !== null && ICAO.getFacilityTypeFromValue(last.icaoStruct) === FacilityType.Airport) {
+        if (last !== null && ICAO.getFacilityTypeFromValue(last.icaoStruct) === FacilityType.Airport
+            && frequencyRows(last as AirportFacility).length > 0) {
             //The page shows the airport itself, not the nearest one: a state set by hand, as the KLN 90B's start does
             const apt = props.memory.aptPage;
             apt.facility = last as AirportFacility;

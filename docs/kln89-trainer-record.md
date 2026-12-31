@@ -3616,3 +3616,24 @@ program, SEEN = seen in a run. The trainer is fixed to take-home mode and never 
   `100V`, -1 V `-1.0V`, -10 V `-10V`, -0.04 V `0.0V`. The program has no branch for a missing or invalid voltage (READ). The delay row is `Alert Delay  15S`, two blanks, the `S` in the last cell.
 - **Not known from the program:** what starts the message and the prompt, and any delay.
 - Outcome: the design `kln89/docs/superpowers/specs/2026-12-31-711-emergency-battery-design.md`, with inferred triggers (the maintainer).
+
+**2026-12-31, the first page after the start-up (#641)** (the trainer's program read with the disassembler, and hidden instances: a waypoint made active near KAUW, the program closed,
+and started again at least four times from the same `user.dat` unless noted). READ = read in the program, SEEN = seen in a run.
+- **Only two pages come first** (READ, high): APT 5 or NAV 1. The page shown at the power-off plays no part (SEEN: left on SET 4 with an airport active, APT 5).
+- **NAV 1 after a VOR, an NDB and an intersection,** never their waypoint page (SEEN, a Direct To to each). A user waypoint
+  was not run again: the block of 2026-12-06 has it, NAV 1 as well. It is also NAV 1 without an active waypoint.
+- **APT 5 of an airport,** as the target of a Direct To and as the active waypoint of FPL 0 (SEEN).
+- **An active approach waypoint counts as the airport of the approach** (READ and SEEN, high): with `MA12m` of an approach to KAUW active, and with a Direct To to `AUWh` or `HENNIf` (the latter one start), APT 5 of KAUW.
+  This confirms the block of 2026-10-25. The airport is the one of the approach in FPL 0 (READ): with the approach deleted under a Direct To to `AUWh` the Direct To went on, nothing was
+  remembered any more, and 4 of 4 starts came up on NAV 1 (SEEN). A waypoint of a SID or a STAR counts as none (READ; SEEN for a STAR: NAV 1).
+- **A waypoint that was active before the approach was loaded stays itself** (SEEN): D-> `HENNI` or `AUW`, then the approach that holds it loaded. More than 40 s later the active waypoint was
+  still the plain one, its ident without a suffix, and it was the one remembered: NAV 1. So the approach load does not link a Direct To to the approach's copy, unlike an edit by hand (2026-11-30).
+- **Nothing active, nothing remembered** (READ and SEEN, high): the unit rewrites what it remembers whenever the active waypoint changes. After a Direct To to KAUW was canceled with an empty
+  FPL 0 the start came up on NAV 1. The start-up that drops the Direct To clears it too, within a second of the first page, so a second start comes up on NAV 1 (the clearing SEEN, the second start inferred).
+- **An airport without comm frequencies gives NAV 1** (READ and SEEN, high): Y72 with its frequency pointer emptied, whose APT 5 shows `COMM Freq` / `Data Not` / `Available`, came up on NAV 1
+  in 4 of 4 starts; the original Y72, with one frequency, on APT 5.
+- **A trap:** some closes write a `user.dat` whose block with this waypoint is marked as not valid (0x49FDBA is 0 at the start). The unit then ignores the block and starts on NAV 1, every time from
+  that file. This is the trainer's file writing, not a rule; read the mark before a NAV 1 counts.
+- Outcome: #641. NAV 1 was right for the types the issue asks about. Fixed in both units, the KLN 90B by the maintainer's ruling (2026-12-31): an active approach waypoint counts as the
+  approach's airport while FPL 0 holds the approach, and nothing is remembered once nothing is active, where the KLN 90B shows its SUP page. Fixed in the KLN 89 alone: NAV 1 for an airport without frequencies. The KLN 90B
+  keeps APT 4 there, and the page of any other waypoint, because its guide says so (KLN 90B 3-8).

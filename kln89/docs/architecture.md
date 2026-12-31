@@ -203,8 +203,12 @@ while the unit is off, `PowerOnPage` during the start-up and while the boot wait
   page's time is up: forced, the frame (or the Self Test page after a failed self test); by the knob, the frame with
   the Self Test page as the first overlay.
 - `startMainPage(props, firstOverlay?)` builds `MainPage` at its first page (3-7; spec of session 8b, section 7.6): APT
-  5 of `memory.nav.startPageWaypoint` when it is an airport, with the APT state set to that airport (not a nearest one),
-  else NAV 1, the first slot of the NAV type. `firstOverlay` builds the full-screen page that shows over the frame
+  5 of `memory.nav.startPageWaypoint` when it is an airport with comm frequencies (`frequencyRows`), with the APT state
+  set to that airport (not a nearest one), else NAV 1, the first slot of the NAV type. What the waypoint is, the
+  core's `ActiveWaypoint.rememberActive` decides for both units: the active waypoint, for a waypoint of an approach the
+  approach's airport while FPL 0 holds the approach, and none when nothing is active, which also empties the setting
+  `activeWaypoint` (the trainer, 2026-12-31, #641). A power-on that drops the active leg forgets nothing yet: the first
+  calculation with a position does. `firstOverlay` builds the full-screen page that shows over the frame
   from the first render; without it the frame shows at once.
 
 ## Core 2. Ticks (`@klncore/TickController`)
@@ -308,7 +312,7 @@ tone generator (Core 16).
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
   | `lastApt`, `lastVor`, `lastNdb`, `lastInt`, `lastUsr` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
   | `nearestAptMinRunwayLength` (core) | 1000 | SET 6: the shortest runway of a nearest airport in feet (UI 12) |
-  | `activeWaypoint` (core) | `""` | The active waypoint, a V2 ICAO, saved by the core's `ActiveWaypoint` (Core 13); restored from session 8b on |
+  | `activeWaypoint` (core) | `""` | The waypoint for the first page after a power-on, a V2 ICAO, saved by the core's `ActiveWaypoint` (Core 13, `rememberActive`) |
   | `turnAnticipation` (core) | true | Whether the navigation engine anticipates turns (Core 13), switched on SET 4 (UI 9) |
   | `nearestAptSurface` (core) | `SURFACE_HRD_SFT` | SET 6: `ANY`, hard and soft, or `SURFACE_HRD`, `HRD` (UI 12); the trainer was found in ANY, the factory value is not known |
   | `nav4Range` | 0 (AUTO) | NAV 4's range in NM, 0 for AUTO (UI 9) |
@@ -882,8 +886,8 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   (`data/flightplan/KLN89BFlightplanSizes.ts`: 20 en-route waypoints, 35 legs in all, which every plan the store
   builds has) with the last active waypoint the boot restored (Core 1), created once by the boot and reset in place at
   every power-on, which keeps the Direct To
-  over a short power-off (Core 6). The active waypoint saves its user setting
-  `activeWaypoint` (Core 4).
+  over a short power-off (Core 6). The active waypoint saves what the first page
+  needs in the user setting `activeWaypoint` (Core 4).
 - **The sensors** (`NavSensors`) are built by `KLN89BCore`: the receiver, the indicator's course (`indicator.obsMag`)
   and the air data in, and `KLN89BNavOutputs` (`data/NavOutputs.ts`) out, Core 14.
 - **The self test.** While `memory.nav.isSelfTestActive` is set, `NavCalculator` puts the fixed values of the self test

@@ -152,8 +152,9 @@ and [font.md](font.md) the display's.
   animation while the boot waits, then `MainPage` without any start-up page, or with the Self Test page and the
   start-up pages after it when the self test failed; the receiver is then forced to a fix (`acquireAndUseSatellites()`,
   called after `forceReadyToUse()` has returned, because that power-on's power event resets the receiver). The first
-  page of the frame is APT 5 of the last active waypoint when it is an airport, else NAV 1
-  (`PageManager.startMainPage`). Every power-on also builds the scan lists in
+  page of the frame is APT 5 of the remembered waypoint when it is an airport with comm frequencies, else NAV 1
+  (`PageManager.startMainPage`); the core's `ActiveWaypoint.rememberActive` says what the
+  unit remembers of the active leg (#641). Every power-on also builds the scan lists in
   the background, and loads the last waypoint of each waypoint page into the type's state (`data/LastWaypoints.ts`:
   the saved one, else the list's first entry once the list has answered), so that a page shows its waypoint when it
   is first shown, starting one microtask after the power event's other handlers, so that the deleter of the temporary

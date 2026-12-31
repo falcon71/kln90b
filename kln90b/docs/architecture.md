@@ -86,7 +86,8 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
     - The last active waypoint is loaded from the `activeWaypoint` setting. **That setting is saved as an ICAO V2
       string** (`ICAO.valueToStringV2`; V1 cannot hold an airport of more than four characters, #415). The read accepts
       both: a V1 string of an older version (12 characters) is parsed as V1, anything else as V2. A stored V1 value is
-      not rewritten at boot; it becomes V2 the next time the active waypoint is saved.
+      not rewritten at boot; it becomes V2 the next time an active waypoint is saved, or empty once nothing is active
+      (Core 6, #641).
     - When a restore failed, or `userDataFormat` is not 2, it re-persists everything in the V2 format and sets
       `userDataFormat=2` (see Core 7).
 7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
@@ -1022,7 +1023,9 @@ Flightplan really is dead simple".
 - API: `directTo`, `directToFlightplanIndex`, `cancelDirectTo`, `activateFpl0()` (chooses the *closest* leg to the
   plane, as checked against the KLN 89 trainer), `sequenceToNextWaypoint`, `getFutureLegs`/`getDestination` (stop at the
   MAP, 6-20), `getFollowingLeg`, `recalculatePath`, `onArcEntryMoved`.
-- Emits **`activeWaypointChanged`** and persists the active waypoint ICAO to the `activeWaypoint` setting.
+- Emits **`activeWaypointChanged`** and persists the waypoint for the first page after the next power-on to the
+  `activeWaypoint` setting (`rememberActive`): the active one, for a waypoint of an approach the approach's airport while
+  FPL 0 holds the approach, and an empty string once nothing is active (3-8; the KLN 89 trainer, 2026-12-31, #641).
 - `assertToMatchesFplIdx()` runs on every getter. It notices an edit of FPL 0 by `Flightplan.editCount` (#551), which
   inserts, deletes, the pilot's procedure removal and loads raise, but not an arc entry moved in place (`setArcEntry`)
   nor the procedure removal at a power-on after a long interruption (`removeProcedures`, #423). It compares the legs by
@@ -1823,8 +1826,10 @@ read as V2 whatever `userDataFormat` says.
     - **The Direct To** follows the same rule: after more than 5 minutes off, `reset()` drops it with the procedures
       (`ActiveWaypoint.dropDirectTo`, #422) and leaves no active leg, and the first calculation tick with a valid GPS
       position activates the closest FPL 0 leg (`NavCalculator`), as after a sim restart. A shorter power-off keeps it.
-      `reset()` first copies the last active waypoint to `navPage.startPageWaypoint`, the page shown first (3-8), because
-      a leg activated before that page is chosen overwrites `lastactiveWaypoint`.
+      `reset()` first copies the remembered waypoint (`ActiveWaypoint.lastactiveWaypoint`, Core 6) to
+      `navPage.startPageWaypoint`, the page shown first (3-8), because a leg activated before that page is chosen
+      overwrites it. Dropping the active leg here forgets nothing: only the first calculation with a position does, so a
+      second power cycle before the fix still opens on the same page (#641).
     - `ctrPage` keeps the left FPL page instance of the CTR computation (`lastFplPage`). CTR 1 and CTR 2 call
       `syncCtrState` (`pages/right/CtrState.ts`) in their display ticks and return to the start state when another
       instance is on the left (5-26).
@@ -2030,8 +2035,9 @@ read as V2 whatever `userDataFormat` says.
        `planeSettings.takeHomeMode` is set.
     3. `SelfTestRightPage.approve()` → `FourSegmentPage{VFROnlyPage | ObsWarningPage | AiracPage}`.
     4. → `pageManager.startMainPage(props)`, which builds `MainPage{lPage: Nav2Page, rPage: SupPage}`. If there is a
-       waypoint that was active at the power-off (`navPage.startPageWaypoint`, copied by `VolatileMemory.reset`), `rPage`
-       is that waypoint's page instead (Apt4/Vor/Ndb/Int/Sup), and its `props.memory.*Page` is pre-seeded.
+       waypoint that was active at the power-off (`navPage.startPageWaypoint`, copied by `VolatileMemory.reset`; for an
+       approach waypoint the approach's airport, #641), `rPage` is that waypoint's page instead (Apt4/Vor/Ndb/Int/Sup),
+       and its `props.memory.*Page` is pre-seeded.
     5. With `forceReadyToUse` (engine running at load), `WelcomePage` goes straight to `startMainPage`.
 - `PageProps` (`pages/Page.tsx`) is the single "services bag" passed to every page and many controls. It holds bus,
   userSettings, planeSettings, sensors, pageManager, messageHandler, hardware, memory (`VolatileMemory`),
