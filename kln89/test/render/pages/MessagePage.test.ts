@@ -1,6 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {BoundaryType, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
+import {airport} from '@klncore/testing/navdata/builders';
+import {circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
-import {COVERS, flashLooks, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -437,6 +440,68 @@ describe('MSG over a pushed page (design, section 7.4)', () => {
         await msg(unit);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-31: the menu, and each page it opened on the screen it was left on, show again
+describe('MSG over the NRST menu and its pages (#718)', () => {
+    /** The unit with something for every choice, the menu opened from CAL 2 and the outer knob turned to the choice */
+    async function onMenu(choice: number): Promise<HeadlessUnit> {
+        const frequencies = ['ONE', 'TWO'].map((name, i) => ({
+            name, icao: '', icaoStruct: ICAO.emptyValue(), freqMHz: 122 + i, freqBCD16: 0, type: FacilityFrequencyType.FSS,
+        }));
+        const {unit} = await poweredUnit({
+            facilities: [airport('AAA', HOME.lat + 0.1, HOME.lon, {region: 'K1', frequencies})],
+            airspaces: [
+                circularAirspace('AREA', BoundaryType.Restricted, [HOME.lat, HOME.lon + 0.3], 3),
+                circularAirspace('MEMPHIS', BoundaryType.Center, [HOME.lat, HOME.lon], 5, {frequencyMHz: 118.55, frequencyName: 'MEMPHIS'}),
+            ],
+        });
+        await unit.ticks(4 * CALC_TICK);
+        await showPage(unit, 'CAL', 2);
+        unit.panel.nrst();
+        await unit.ticks();
+        unit.panel.outer(choice);
+        await unit.ticks();
+        return unit;
+    }
+
+    async function msgMsg(unit: HeadlessUnit): Promise<void> {
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+    }
+
+    it.fails('shows the menu again (#718)', async () => {
+        const unit = await onMenu(2);
+        await msgMsg(unit);
+        expect(pageRows(unit)[0]).toBe('   NEAREST      ');
+    });
+
+    const PAGES: [string, number, number, string][] = [
+        ['SUA 1', 5, 0, 'AREA            '], ['SUA 2', 5, 1, 'AREA            '],
+        ['FSS, contact 1', 6, 0, 'ONE FSS         '], ['FSS, contact 2', 6, 1, 'TWO FSS         '], ['CTR', 7, 0, 'MEMPHIS CTR     '],
+    ];
+
+    async function openPage(choice: number, screen: number): Promise<HeadlessUnit> {
+        const unit = await onMenu(choice);
+        unit.panel.ent();
+        unit.panel.inner(screen);
+        await unit.ticks();
+        return unit;
+    }
+
+    //So that a pin below fails for the missing page and not for a page that never opened
+    it.each(PAGES)('%s is open before MSG', async (_, choice, screen, row0) => {
+        expect(pageRows(await openPage(choice, screen))[0]).toBe(row0);
+    });
+
+    it.fails.each(PAGES)('shows %s again (#718)', async (_, choice, screen, row0) => {
+        const unit = await openPage(choice, screen);
+        const before = unit.screen.text();
+        await msgMsg(unit);
+        expect(pageRows(unit)[0]).toBe(row0);
+        expect(unit.screen.text()).toEqual(before);
     });
 });
 
