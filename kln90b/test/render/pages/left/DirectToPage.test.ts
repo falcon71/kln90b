@@ -467,6 +467,18 @@ describe('DIRECT TO page from Super NAV 5 (3-28, #728)', () => {
             expect(SuperNav5.read().directTo?.trim()).toBe('ABC');
         });
 
+        // The KLN 89 trainer, 2027-01-01, four runs on its NAV 4: only the position of the knob when the map shows again counts
+        it('comes back with the menu open when the right knob is pulled and pushed in again on the DIRECT TO page', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.scan();
+            await unit.panel.scan();
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'});
+        });
+
         it('is as new, its menu closed, once the left side has left NAV 5', async () => {
             const unit = await menuOnApt();
             await unit.panel.inner('L', -1);

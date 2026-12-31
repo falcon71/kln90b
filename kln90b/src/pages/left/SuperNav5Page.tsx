@@ -126,25 +126,21 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     /**
-     * #394, the maintainer's own check on the KLN 89 trainer (2026-10-17): pulling the right knob while the menu is open
-     * closes the menu, and the scan window shows (3-38)
+     * Follows the position of the right inner knob: at a pull or a push while the page shows, and when it shows again after a
+     * page pushed over it. The scan window starts on the active waypoint (3-38), and with the knob out the menu closes (#394,
+     * the maintainer in the KLN 89 trainer, 2026-10-17). A pull and a push under the other page change nothing (the KLN 89
+     * trainer's NAV 4, 2027-01-01). The MSG page above is no such page: the window stays as it was
      */
-    public scanPulledChanged(): void {
+    public followKnob(): void {
         this.children.get("directTo").restart();
         if (this.props.hardware.isScanPulled && this.rCursorController.cursorActive) {
             this.rCursorController.setCursorActive(false);
         }
     }
 
-    /** The field of the open menu (3-37) that its cursor is on, null while the menu is closed */
-    public getMenuField(): number | null {
-        return this.rCursorController.cursorActive ? this.rCursorController.cursorField : null;
-    }
-
-    /** Opens the menu with its cursor on the field, as it was before another page covered Super NAV 5 (#728) */
-    public openMenuAt(field: number): void {
-        this.rCursorController.setCursorActive(true);
-        this.rCursorController.focusIndex(field);
+    /** D-> was pressed on the page: the VORs, NDBs and airports show again (the KLN 89 trainer's NAV 4, 2026-12-31, #728) */
+    public endDeclutter(): void {
+        this.isDecluttered = false;
     }
 
     public override scanRight(): boolean {

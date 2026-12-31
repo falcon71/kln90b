@@ -2118,9 +2118,13 @@ read as V2 whatever `userDataFormat` says.
   trainer, 2026-12-29, #692): `MainPage.tellViewedRightPage()` compares the page viewed before every key
   and tells the right controller (`pageViewed`). A Direct To that puts NAV 1 there in the same key leaves the
   approval's page as the last one viewed. It puts NAV 1 there unless NAV 1 is on the left (3-28) or Super NAV 5 shows again
-  once the Direct To page has gone (#728). A page pushed over Super NAV 5 destroys it, and a new one is built when it shows
-  again: `MainPage.coveredMenuField` opens its menu again with the cursor on its field, unless the knob was pulled or a side
-  left NAV 5 meanwhile.
+  once the Direct To page has gone (#728). 
+- **Super NAV 5 is one page object** (`MainPage.superNav5`, #730) from when NAV 5 first shows on both sides until a side leaves
+  it (`updateSuperNav5`). A page pushed over a side takes it off the overlay stack without destroying it, so that its
+  cursors, its menu and its declutter come back, as on the KLN 89's NAV 4. Said on their own: D-> ends the declutter
+  (`endDeclutter`), and when it shows again it follows the
+  position of the knob (`followKnob`): the scan window is back on the active waypoint, and with the knob out the menu is
+  closed. Under the MSG page nothing changes. Super NAV 1 and SET 0 are built anew each time.
 - **Leaving a page** (#720): both knobs call `left()` on the page before they build the next one, which may read the same memory
   (APT 1 to APT 2). `WaypointPage.left()` calls `WaypointPageState.showLastMatch()`: an ident without a match gives way to the last
   waypoint matched, with its place in the nearest list, or to the empty ident of the type. The Pilot's Guide is silent; the
@@ -2232,8 +2236,7 @@ read as V2 whatever `userDataFormat` says.
   inner-knob behaviour. The cursor is the one the pilot sees (`isRightCursorActive()`): with an overlay shown, the
   overlay's own right cursor decides, not that of the right page beneath (#394).
 - `EVT_R_SCAN` (the pull or push itself; `hardware.isScanPulled` is already toggled) →
-  `SuperNav5Page.scanPulledChanged()` when Super NAV 5 shows. Otherwise not handled, but a pull forgets the open menu of a
-  covered Super NAV 5 (`coveredMenuField`, #728). On Super NAV 5 (#394): a pull
+  `SuperNav5Page.followKnob()` when Super NAV 5 shows, else not handled. A pull
   with the menu open (its right cursor on) closes the menu and shows the scan window. The menu and the window never meet:
   the right CRSR does nothing on Super NAV 5 while the knob is pulled (`SuperNav5Page.menuPressed`; the KLN 89 trainer,
   2026-12-31, and the maintainer's ruling of that day, which replaces the one of #394; #731).

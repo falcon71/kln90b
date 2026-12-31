@@ -3763,5 +3763,4 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
 - **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.
 - **The third-party AVsoftech KLN 90B trainer** (the maintainer's own checks): after a Direct To made on Super NAV 5 it stays on Super NAV 5, and a menu that was open
   is open again. Pulling the inner knob closes the menu there, as on the KLN 89 (#394).
-- Outcome: #728, fixed in both units. The KLN 90B keeps the menu's cursor on its field and keeps the menu over the ALT page and a Direct To page left with CLR too, by the KLN 89 trainer (the block
-  "what a covered page looks like once it shows again"). On the KLN 90B only Super NAV 5 stays; every other pair of pages follows 3-28 of its guide.
+- Outcome: #728, fixed in both units, and #730, by which the KLN 90B's Super NAV 5 also keeps its cursors under the ALT page and the Direct To page, and its declutter under the ALT page. On the KLN 90B only Super NAV 5 stays; every other pair of pages follows 3-28 of its guide.

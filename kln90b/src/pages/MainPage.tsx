@@ -138,12 +138,14 @@ class OverlayStack {
     /**
      * Removes the page of that type wherever it lies: a super page ends while the MSG page may lie above it (#334)
      */
-    public remove(type: typeof SuperNav1Page | typeof SuperNav5Page | typeof Set0Page): void {
+    public remove(type: typeof SuperNav1Page | typeof Set0Page): void {
+        this.take(type)?.destroy(); //#96
+    }
+
+    /** As remove, but the page is not destroyed: it can come back */
+    public take(type: typeof SuperNav1Page | typeof SuperNav5Page | typeof Set0Page): SixLinePage | SevenLinePage | null {
         const idx = this.stack.findIndex(page => page instanceof type);
-        if (idx !== -1) {
-            this.stack[idx].destroy(); //#96
-            this.stack.splice(idx, 1);
-        }
+        return idx === -1 ? null : this.stack.splice(idx, 1)[0];
     }
 
     /** Power off (#96) */
@@ -157,11 +159,6 @@ class OverlayStack {
             return null;
         }
         return this.stack[this.stack.length - 1];
-    }
-
-    /** Super NAV 5 wherever it lies, null when it is not in the stack */
-    public getSuperNav5Page(): SuperNav5Page | null {
-        return this.stack.find((page): page is SuperNav5Page => page instanceof SuperNav5Page) ?? null;
     }
 
     public contains(type: typeof SuperNav1Page | typeof SuperNav5Page | typeof Set0Page): boolean {
@@ -220,12 +217,12 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     /** The right page viewed at the last key or display tick, for the page its type comes back on (#692) */
     private viewedRightPage: SixLineHalfPage | null = null;
     /**
-     * The menu field the cursor of Super NAV 5 was on when a page pushed over it (the Direct To page, the ALT page) took its
-     * place: the menu is open again when Super NAV 5 shows again (the maintainer in the AVsoftech KLN 90B trainer,
-     * 2026-12-31, for the Direct To; the KLN 89 trainer's NAV 4, that day, for D-> and ALT; #728). Null with the menu
-     * closed, and once a side has left NAV 5
+     * Super NAV 5 from when it first shows until a side leaves NAV 5. It lives on while a page pushed over it (the Direct To
+     * page, the ALT page) takes its place, and comes back as it was, with its cursors, its menu and its declutter, as
+     * the KLN 89's NAV 4 does (the KLN 89 trainer, 2026-12-31; the maintainer in the AVsoftech KLN 90B trainer, that day,
+     * for the menu and the left cursor over a Direct To; #728, #730). Only the declutter ends with D-> (EVT_DCT)
      */
-    private coveredMenuField: number | null = null;
+    private superNav5: SuperNav5Page | null = null;
 
     constructor(props: FivePageProps) {
         super(props);
@@ -462,7 +459,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         return oldPage;
     }
 
-    private removeOverlayPage(type: typeof SuperNav1Page | typeof SuperNav5Page | typeof Set0Page): void {
+    private removeOverlayPage(type: typeof SuperNav1Page | typeof Set0Page): void {
         this.overlayPageStack.remove(type);
         this.rerenderOverlayPage = true;
     }
@@ -670,14 +667,11 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 }
                 return true;
             case EVT_R_SCAN: {
-                //#394: Super NAV 5 closes its menu when the knob is pulled
+                //#394: Super NAV 5 closes its menu when the knob is pulled. A covered one looks at the knob when it shows again
                 const overlay = this.getOverlayPage();
                 if (overlay instanceof SuperNav5Page) {
-                    overlay.scanPulledChanged();
+                    overlay.followKnob();
                     return true;
-                }
-                if (this.props.hardware.isScanPulled) {
-                    this.coveredMenuField = null; //The pull closes the menu of a covered Super NAV 5 too
                 }
                 return false;
             }
@@ -781,6 +775,10 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 } else {
                     if (this.endShownEntry() && this.getLeftPage() instanceof DirectToPage) {
                         this.popLeftPage(); //The page of the entry that ended goes too: a new one offers its default (#694)
+                    }
+                    const overlay = this.getOverlayPage(); //Before the new page, which may cover it at once with the waypoint to approve
+                    if (overlay instanceof SuperNav5Page) {
+                        overlay.endDeclutter();
                     }
                     this.pushLeftPage(new DirectToPage(this.props), null);
                 }
@@ -981,21 +979,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         } else if (!showSuperNav1 && superNav1Shown) {
             this.removeOverlayPage(SuperNav1Page);
         }
-        const showSuperNav5 = this.getLeftPage() instanceof Nav5Page && this.getRightPage() instanceof Nav5Page;
-        const superNav5 = this.overlayPageStack.getSuperNav5Page();
-        if (showSuperNav5 && superNav5 === null) {
-            const page = new SuperNav5Page(this.props);
-            if (this.coveredMenuField !== null) {
-                page.openMenuAt(this.coveredMenuField);
-            }
-            this.pushOverlayPage(page);
-        } else if (!showSuperNav5 && superNav5 !== null) {
-            this.coveredMenuField = superNav5.getMenuField();
-            this.removeOverlayPage(SuperNav5Page);
-        }
-        if (showSuperNav5 || !(this.leftPageStack.getBasePage() instanceof Nav5Page && this.rightPageStack.getBasePage() instanceof Nav5Page)) {
-            this.coveredMenuField = null; //Shown again, or left for another page
-        }
+        this.updateSuperNav5();
 
         const showSet0 = this.getLeftPage() instanceof Set0DummyPage;
         const set0Shown = this.overlayPageStack.contains(Set0Page);
@@ -1006,6 +990,24 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         }
 
 
+    }
+
+    /** Shows Super NAV 5 with NAV 5 on both sides, hides it while a page is pushed over a side, and ends it when a side leaves NAV 5 */
+    private updateSuperNav5(): void {
+        const shown = this.getLeftPage() instanceof Nav5Page && this.getRightPage() instanceof Nav5Page;
+        const inStack = this.overlayPageStack.contains(SuperNav5Page);
+        if (shown && !inStack) {
+            this.superNav5 ??= new SuperNav5Page(this.props);
+            this.superNav5.followKnob();
+            this.pushOverlayPage(this.superNav5);
+        } else if (!shown && inStack) {
+            this.overlayPageStack.take(SuperNav5Page);
+            this.rerenderOverlayPage = true;
+        }
+        if (!(this.leftPageStack.getBasePage() instanceof Nav5Page && this.rightPageStack.getBasePage() instanceof Nav5Page)) {
+            this.superNav5?.destroy(); //#96
+            this.superNav5 = null;
+        }
     }
 
     private isSuperPageShown() {
@@ -1034,7 +1036,10 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         //#96 power off
         this.leftPageStack.destroyAll();
         this.rightPageStack.destroyAll();
+        this.overlayPageStack.take(SuperNav5Page); //Destroyed below, whether it shows or is covered
         this.overlayPageStack.destroyAll();
+        this.superNav5?.destroy();
+        this.superNav5 = null;
         this.statusLine.destroy();
         super.destroy();
     }

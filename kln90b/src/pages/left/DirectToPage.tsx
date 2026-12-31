@@ -122,7 +122,9 @@ export class DirectToPage extends SixLineHalfPage {
     private performDirectTo(waypoint: Facility | null) {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         mainPage.popLeftPage();
-        mainPage.getLeftPage().getCursorController().setCursorActive(false); //4-11 figure 4-42: the left page comes back with the cursor off
+        //4-11 figure 4-42 (FPL 0): the left page comes back with the cursor off. Super NAV 5 keeps its left cursor (both
+        //trainers, 2026-12-31, #730)
+        mainPage.getLeftPage().getCursorController().setCursorActive(false);
         if (waypoint === null) { //3-29 clear DCT
             //In OBS mode the cancel changes nothing: the active waypoint, the OBS course and the deviation from the OBS
             //line through that waypoint all stay, with no message (checked in the KLN 89 trainer, 2026-11-25, #496)

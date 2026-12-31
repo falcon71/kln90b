@@ -18,7 +18,7 @@ import {NavMode} from '../../../../src/data/VolatileMemory';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {SuperNav5Field2, SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
 import {MainPage} from '../../../../src/pages/MainPage';
-import {EVT_DCT, EVT_R_SCAN, EVT_R_SCAN_RIGHT} from '../../../../src/HEvents';
+import {EVT_CLR, EVT_DCT, EVT_R_SCAN, EVT_R_SCAN_LEFT, EVT_R_SCAN_RIGHT} from '../../../../src/HEvents';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);
 
@@ -728,6 +728,25 @@ describe('Super NAV 5 menu and the pulled right knob (#394, #731)', () => {
         expect(storedSetting(unit, 'superNav5Vor')).toBe(vors);
     });
 
+    // The cursor the pilot sees decides, not one left on in the NAV 5 page beneath (#394): NAV 5 on the right with its cursor on,
+    // then NAV 5 on the left as well
+    it('scans although the cursor of the right NAV 5 page beneath is on (#394)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.outer('L', 1);
+        await unit.panel.cursor('R');
+        await unit.panel.outer('L', -1);
+        await vi.advanceTimersByTimeAsync(250);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page); // Preconditions
+        expect(main.getRightPage().getCursorController().cursorActive).toBe(true);
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page);
+        expect(SuperNav5.read().directTo).toBe('KBBB  ');
+    });
+
     it('opens the menu with CRSR once the knob is pushed in (#731)', async () => {
         const {unit} = await superNav5OnRoute();
         await unit.panel.scan();
@@ -1164,29 +1183,41 @@ describe('Super NAV 5 under another page', () => {
         expect(rows[2].trim()).toBe('ABC');
     });
 
-    /** Pulls or pushes the right inner knob, and turns it, with no display tick in between (the panel's keys let one pass) */
-    function knobAtOnce(unit: HeadlessUnit, pulled: boolean, turn = false): void {
+    /** Pulls or pushes the right inner knob and presses a key with no display tick in between (the panel's keys let one pass) */
+    function knobAtOnce(unit: HeadlessUnit, pulled: boolean, evt?: string): void {
         const main = unit.props.pageManager.getCurrentPage() as MainPage;
         unit.props.hardware.setScanPulled(pulled);
         main.onInteractionEvent(EVT_R_SCAN);
-        if (turn) {
-            main.onInteractionEvent(EVT_R_SCAN_RIGHT);
+        if (evt !== undefined) {
+            main.onInteractionEvent(evt);
         }
     }
 
     // The window starts on the active waypoint, ABC, also when the knob turns before the next display tick
-    it('steps from the active waypoint when the knob is pulled and turned at once (3-38, #721)', async () => {
+    it.each([[EVT_R_SCAN_RIGHT, 'KBBB  '], [EVT_R_SCAN_LEFT, 'KAAA  ']])('steps from the active waypoint when the knob is pulled and turned at once: %s (3-38, #721)', async (evt, ident) => {
         const {unit} = await superNav5OnRoute();
-        knobAtOnce(unit, true, true);
+        knobAtOnce(unit, true, evt);
         await vi.advanceTimersByTimeAsync(250);
 
-        expect(SuperNav5.read().directTo).toBe('KBBB  ');
+        expect(SuperNav5.read().directTo).toBe(ident);
+    });
+
+    // FPL 0 begins with the arc's entry, which CLR would ask to move; a later waypoint is active, on which CLR declutters
+    it('takes CLR for the active waypoint when it follows the pull at once (6-17, #721)', async () => {
+        const unit = await superNav5OnArc();
+        const active = unit.props.memory.navPage.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBeGreaterThan(0); // Preconditions
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs()[0].arcData?.movable).toBe(true);
+        await moveAircraft(unit, unit.props.sensors.in.gps.coords, {groundspeedKt: 120});
+        knobAtOnce(unit, true, EVT_CLR);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().directTo!.trim()).not.toBe('MOVE ?');
     });
 
     it('offers the active waypoint on the DIRECT TO page when D-> follows the pull at once (3-27, #721)', async () => {
         const {unit} = await superNav5OnRoute();
-        knobAtOnce(unit, true);
-        (unit.props.pageManager.getCurrentPage() as MainPage).onInteractionEvent(EVT_DCT);
+        knobAtOnce(unit, true, EVT_DCT);
         await vi.advanceTimersByTimeAsync(250);
 
         expect(Screen.read().rows('L')[2].trim()).toBe('ABC');
@@ -1216,28 +1247,103 @@ describe('Super NAV 5 under another page', () => {
         expect(SuperNav5.read().directTo).toBe('ABC   ');
     });
 
-    it.fails('keeps the left cursor on the map scale under the ALT page (#730)', async () => {
+    const ALT_PAGE: Key[] = ['alt', 'alt'];
+    const DCT_LEFT: Key[] = ['dct', 'clr', 'clr'];
+    const DCT_FLOWN: Key[] = ['dct', 'ent'];
+    const MSG_PAGE: Key[] = ['msg', 'msg'];
+    type Key = 'alt' | 'dct' | 'clr' | 'ent' | 'msg';
+
+    /** Presses the keys, which cover Super NAV 5 and show it again */
+    async function cover(unit: HeadlessUnit, keys: Key[]): Promise<void> {
+        for (const key of keys) {
+            await unit.panel[key]();
+        }
+        await vi.advanceTimersByTimeAsync(500);
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page);
+    }
+
+    // The cursor on field 3, one step from the map scale it starts on, so that a cursor turned on anew is told apart
+    it.each([['the ALT page', ALT_PAGE], ['the DIRECT TO page left with CLR', DCT_LEFT], ['a Direct To', DCT_FLOWN], ['the MSG page', MSG_PAGE]])('keeps the left cursor on its field under %s (#730)', async (_name, keys) => {
         const {unit} = await superNav5OnRoute();
         await unit.panel.cursor('L');
+        const scale = focusedLeft();
+        await unit.panel.outer('L', -1);
         await vi.advanceTimersByTimeAsync(250);
         const focused = focusedLeft();
         expect(focused).toHaveLength(1);
-        await unit.panel.alt();
-        await unit.panel.alt();
-        await vi.advanceTimersByTimeAsync(250);
+        expect(focused).not.toEqual(scale);
+
+        await cover(unit, keys);
 
         expect(focusedLeft()).toEqual(focused);
+        await unit.panel.outer('L', 1);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(focusedLeft()).toEqual(scale); // The knob still moves it
+        expect(unit.errors).toEqual([]);
     });
 
-    it.fails('keeps the declutter under the ALT page (#730)', async () => {
+    // The KLN 89 trainer: D-> on NAV 4 ends the declutter, flown or not; ALT and MSG keep it
+    it.each<[string, Key[], boolean]>([
+        ['keeps the declutter under the ALT page', ALT_PAGE, true], ['keeps the declutter under the MSG page', MSG_PAGE, true],
+        ['ends the declutter with a Direct To', DCT_FLOWN, false], ['ends the declutter with a DIRECT TO page left with CLR', DCT_LEFT, false],
+    ])('%s (#730)', async (_name, keys, kept) => {
         const {unit, map} = await superNav5OnRoute({storage: ALL_LAYERS});
+        expect(labels(map.drawn)).toContain('KAAB'); // Precondition: the layers show
         await unit.panel.clr();
         await vi.advanceTimersByTimeAsync(500);
         expect(labels(map.drawn)).toEqual(['KAAA', 'ABC', 'KBBB']);
-        await unit.panel.alt();
-        await unit.panel.alt();
-        await vi.advanceTimersByTimeAsync(500);
 
-        expect(labels(map.drawn)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        await cover(unit, keys);
+
+        expect(labels(map.drawn).includes('KAAB')).toBe(!kept);
+    });
+
+    // The KLN 89 trainer: the scan field is back on the active waypoint after D-> and ALT, and stays under the message page
+    it.each<[string, Key[], string]>([
+        ['the ALT page', ALT_PAGE, 'ABC   '], ['the DIRECT TO page left with CLR', DCT_LEFT, 'ABC   '], ['the MSG page', MSG_PAGE, 'KBBB  '],
+    ])('shows the scan window after %s (3-38, #730)', async (_name, keys, ident) => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('KBBB  '); // Precondition
+
+        await cover(unit, keys);
+
+        expect(SuperNav5.read().directTo).toBe(ident);
+    });
+
+    // The scan window starts anew after a cover, so a question it asked has gone (6-17)
+    it('has dropped a pending MOVE ? after the ALT page (#730)', async () => {
+        const unit = await superNav5OnArc();
+        const start = arcWorld().at(200, 15);
+        await moveAircraft(unit, start, {groundspeedKt: 0});
+        await moveAircraft(unit, pointFrom(start, 10, 0.05), {groundspeedKt: 120});
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1);
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('MOVE ?'); // Precondition
+        await cover(unit, ALT_PAGE);
+
+        expect(SuperNav5.read().directTo).not.toBe('MOVE ?');
+    });
+
+    it('destroys the page when a side leaves NAV 5, also while it is covered, and at a power-off (#96)', async () => {
+        const {unit} = await superNav5OnRoute();
+        const shown = vi.spyOn(unit.overlay() as SuperNav5Page, 'destroy');
+        await unit.panel.dct();
+        await unit.panel.clr();
+        expect(shown).not.toHaveBeenCalled();
+        await unit.panel.inner('R', -1); // NAV 4 on the right, beneath the DIRECT TO page
+        expect(shown).toHaveBeenCalledTimes(1);
+
+        await unit.panel.clr();
+        await unit.panel.inner('R', 1);
+        const covered = vi.spyOn(unit.overlay() as SuperNav5Page, 'destroy');
+        await unit.panel.alt();
+        expect(covered).not.toHaveBeenCalled();
+        (unit.props.pageManager.getCurrentPage() as MainPage).destroy();
+        expect(covered).toHaveBeenCalledTimes(1);
     });
 });
