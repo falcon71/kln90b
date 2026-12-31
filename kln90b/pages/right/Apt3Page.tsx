@@ -64,6 +64,12 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         this.getCurrentPage().tick(blink);
     }
 
+    public destroy(): void {
+        this.mapPage.destroy();
+        this.listPage.destroy();
+        super.destroy();
+    }
+
     public getScanlist(): Scanlist {
         return this.props.scanLists.aptScanlist;
     }

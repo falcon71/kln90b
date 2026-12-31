@@ -61,6 +61,7 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
     readonly children: UIElementChildren<WaypointFieldsetTypes>;
     private readonly facilityType: FacilityType;
     private statusLineMessagePublisher: Publisher<StatusLineMessageEvents>;
+    private destroyed = false;
 
     protected constructor(bus: EventBus,
                           private ident: string,
@@ -109,6 +110,10 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
     tick(blink: boolean): void {
     }
 
+    public destroy(): void {
+        this.destroyed = true; //#726: drop the answer of a look-up whose page was left
+    }
+
     public setValue(ident: string): void {
         if (this.ident === ident) {
             return;
@@ -136,7 +141,7 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
         this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, enteredIdent, 100).then(async icaos => {
             icaos = icaos.sort(this.listSortFunction);
 
-            if (this.ident !== enteredIdent) {
+            if (this.destroyed || this.ident !== enteredIdent) {
                 console.log("cancelled searchByIdent", this.ident, enteredIdent); //The user changed the value quicker than we could search for facilities. Another search will already be underway
                 return;
             }
@@ -144,7 +149,7 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
             let resultFound = 0;
             for (const icao of icaos) {
                 const facility = await this.facilityLoader.getFacility(this.facilityType, icao) as unknown as T;
-                if (this.ident !== enteredIdent) {
+                if (this.destroyed || this.ident !== enteredIdent) {
                     console.log("cancelled getFacility", this.ident, enteredIdent); //The user changed the value quicker than we could search for facilities. Another search will already be underway
                     return;
                 }

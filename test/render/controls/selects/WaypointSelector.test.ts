@@ -1,8 +1,9 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {airport, vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {collectStatusMessages} from '../../../harness/statusLine';
+import {unpackFacility} from '../../../../kln90b/data/navdata/NearestList';
 
 // The shared rules of the ident selector of the waypoint pages, on its cheapest host, APT 1 (four cells). The airports
 // of the example of 3-20 and 3-21: B19 (the page opens on it, the first airport of the list), K00, KS01 and KSAT; the
@@ -321,5 +322,121 @@ describe('waypoint selector, a character after a blank cell (#343)', () => {
         await unit.panel.inner('R', 1);
 
         expect(Screen.read().rows('R').slice(2, 4)).toEqual(['CREATE NEW ', 'WPT AT:    ']);
+    });
+});
+
+describe('waypoint selector, late look-up after leaving the page (#726)', () => {
+    /** Holds the next ident search until the returned release callback runs */
+    function gateNextSearch(unit: HeadlessUnit): () => Promise<void> {
+        const orig = unit.props.facilityLoader.searchByIdentWithIcaoStructs.bind(unit.props.facilityLoader);
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        vi.spyOn(unit.props.facilityLoader, 'searchByIdentWithIcaoStructs').mockImplementationOnce(
+            async (filter, ident, maxItems) => {
+                const res = await orig(filter, ident, maxItems);
+                await gate;
+                return res;
+            },
+        );
+        return async () => {
+            release();
+            await vi.advanceTimersByTimeAsync(250);
+        };
+    }
+
+    it('drops an unmatched VOR look-up that answers after the page was left (#726)', async () => {
+        const unit = await bootUnit({facilities: [vor('ABC', 47.4, 8.3)], position: {lat: 47.0, lon: 8.0}});
+        await unit.panel.selectPage('R', 'VOR  ');
+        expect(identRow()).toBe(' ABC D     ');
+        await unit.panel.cursor('R');
+
+        const release = gateNextSearch(unit);
+        await unit.panel.inner('R', 1); // A -> B (unmatched); look-up is still pending
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 1); // leaves VOR for NDB before the look-up answers
+        expect(Screen.read().status().right).toBe('NDB');
+
+        await release();
+        await unit.panel.outer('R', -1); // back to VOR
+
+        expect(unpackFacility(unit.props.memory.vorPage.facility)?.icaoStruct.ident).toBe('ABC');
+        expect(unit.props.memory.vorPage.ident).toBe('ABC');
+        expect(identRow()).toBe(' ABC D     ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('drops a pending getFacility answer and DUP IDENT after the page was left (#726)', async () => {
+        const unit = await bootUnit({
+            facilities: [
+                vor('ABC', 47.4, 8.3),
+                vor('B1', 46.0, 8.0, {region: 'LS'}),
+                vor('B1', 49.0, 8.0, {region: 'ED'}),
+            ],
+            position: {lat: 47.0, lon: 8.0},
+        });
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        const messages = collectStatusMessages(unit);
+
+        const orig = unit.props.facilityLoader.getFacility.bind(unit.props.facilityLoader);
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        vi.spyOn(unit.props.facilityLoader, 'getFacility').mockImplementationOnce(async (type, icao) => {
+            const fac = await orig(type, icao);
+            await gate;
+            return fac;
+        });
+
+        await unit.panel.inner('R', 1); // A -> B matches both B1 VORs; getFacility is still pending
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 1); // leaves VOR for NDB before getFacility answers
+
+        release();
+        await vi.advanceTimersByTimeAsync(250);
+        await unit.panel.outer('R', -1);
+
+        expect(unpackFacility(unit.props.memory.vorPage.facility)?.icaoStruct.ident).toBe('ABC');
+        expect(messages).toEqual([]);
+        expect(identRow()).toBe(' ABC D     ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([
+        ['APT 2', async (unit: HeadlessUnit) => {
+            await unit.panel.selectPage('R', 'APT 2');
+        }],
+        ['APT 3', async (unit: HeadlessUnit) => {
+            await unit.panel.selectPage('R', 'APT 3');
+            if (Screen.read().rows('R')[0].slice(1, 4) !== 'B19') {
+                await unit.panel.inner('R', 1); // runway list subpage holds the ident selector
+            }
+        }],
+        ['APT 7', async (unit: HeadlessUnit) => {
+            await unit.panel.selectPage('R', 'APT 7');
+        }],
+    ] as const)('drops a late ident look-up when leaving %s (#726)', async (_name, openPage) => {
+        const unit = await bootUnit({
+            facilities: [airport('B19', 47.2, 8.0)],
+            position: {lat: 47.0, lon: 8.0},
+        });
+        await openPage(unit);
+        await unit.panel.cursor('R');
+        expect(unit.panel.focused('R')?.text).toBe('B'); // precondition: cursor is on the ident selector
+
+        const release = gateNextSearch(unit);
+        await unit.panel.inner('R', 1); // B -> C (unmatched); look-up is still pending
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 1); // leaves APT for VOR before the look-up answers
+        expect(Screen.read().status().right).toBe('VOR');
+
+        await release();
+
+        expect(unpackFacility(unit.props.memory.aptPage.facility)?.icaoStruct.ident).toBe('B19');
+        expect(unit.props.memory.aptPage.ident).toBe('B19');
+        expect(unit.errors).toEqual([]);
     });
 });

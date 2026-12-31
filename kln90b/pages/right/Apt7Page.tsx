@@ -97,6 +97,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
     public setCurrentPage(page: number): void {
         super.setCurrentPage(page);
 
+        this.currentApt7Page.destroy();
         this.currentApt7Page = new Apt7ProcedurePage({
             ...this.props,
             selectProcedure: this.selectProcedure.bind(this),
@@ -104,6 +105,11 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
             changeFacility: this.changeFacility.bind(this),
         });
         this.requiresRedraw = true;
+    }
+
+    public destroy(): void {
+        this.currentApt7Page.destroy();
+        super.destroy();
     }
 
     public getScanlist(): Scanlist {

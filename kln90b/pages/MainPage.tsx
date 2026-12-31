@@ -59,7 +59,10 @@ class PageStack {
     }
 
     public setCurrentPage(page: SixLineHalfPage): void {
-        this.stack[this.stack.length - 1].page.destroy(); //#96: every caller passes a new page
+        if (this.stack[this.stack.length - 1].page === page) {
+            return;
+        }
+        this.stack[this.stack.length - 1].page.destroy(); //#96: setLeftPage/setRightPage re-enter through PageTreeController.setPage
         this.stack[this.stack.length - 1] = {page, parent: null};
     }
 

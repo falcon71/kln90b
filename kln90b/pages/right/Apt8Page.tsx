@@ -82,6 +82,11 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
+    public destroy(): void {
+        this.currentApt8Page.destroy();
+        super.destroy();
+    }
+
     /**
      * Every step after the approach list is a selection step, and CLR steps back through it before FPL 0 sees it
      * (6-5; AVsoftech KLN 90B trainer, 2026-10-23, #383). These are the steps clear() answers.

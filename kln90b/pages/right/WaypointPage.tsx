@@ -6,6 +6,7 @@ import {MAX_SCROLL_SPEED, Scanlist} from "../../data/navdata/Scanlist";
 import {AirportNearestList, isNearestWpt, NdbNearestList, NearestWpt, unpackFacility, VorNearestList} from "../../data/navdata/NearestList";
 export {isNearestWpt, unpackFacility} from "../../data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
+import {WaypointSelector} from "../../controls/selects/WaypointSelector";
 import {buildIcaoStructIdentOnly} from "../../data/navdata/IcaoBuilder";
 
 type ScrollDirection = -1 | 1;
@@ -85,6 +86,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
      * and an ACT page show the waypoint they were given
      */
     private readonly followsMemory: boolean;
+    private destroyed = false;
 
     protected constructor(props: PageProps) {
         super(props);
@@ -127,6 +129,16 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             this.followsMemory = true;
         }
         this.scanHandler = new ScanHandler(this.getScanlist(), this.props.facilityLoader);
+    }
+
+    public destroy(): void {
+        this.destroyed = true; //#726: drop late ident look-ups and scan answers after the page was left
+        this.children.walk(el => {
+            if (el instanceof WaypointSelector) {
+                el.destroy();
+            }
+        });
+        super.destroy();
     }
 
     public abstract getScanlist(): Scanlist;
@@ -181,6 +193,9 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             }
         } else {
             this.scanHandler.scanLeft(this.getScanStart()).then(nextFacility => {
+                if (this.destroyed) {
+                    return;
+                }
                 if (nextFacility === null) { //End of waypointlist, move to the nearestlist if avaiable
                     const nearestListGenerator = this.getNearestList();
                     if (nearestListGenerator !== null) {
@@ -211,14 +226,18 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
                     this.changeFacility("0    "); //No database??
                 } else {
                     this.props.facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(startIcao), startIcao)
-                        .then((nextFacility) => this.changeFacility(nextFacility as any));
+                        .then((nextFacility) => {
+                            if (!this.destroyed) {
+                                this.changeFacility(nextFacility as any);
+                            }
+                        });
                 }
             } else {
                 this.changeFacility(nearestlist[newIndex] as any);
             }
         } else {
             this.scanHandler.scanRight(this.getScanStart()).then(nextFacility => {
-                if (nextFacility !== null) {
+                if (!this.destroyed && nextFacility !== null) {
                     this.changeFacility(nextFacility as any);
                 }
             });
