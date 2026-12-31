@@ -1,6 +1,6 @@
 # The aircraft's emergency battery (#711)
 
-Written on 2026-12-31 on the branch `emergency-battery-711`, from the brainstorming with the maintainer on that day. Pages: `3-67` is the
+Approved by the maintainer on 2026-12-31, with the LVar of section 9. Written on that day on the branch `emergency-battery-711`. Pages: `3-67` is the
 *KLN 89/89B Pilot's Guide*, `IM 2-63` the KLN 89/89B Installation Manual, `KLN 94 MM 4-24` the KLN 94 Maintenance Manual (the successor).
 A file named without a path is in `kln89/src/`.
 
@@ -197,7 +197,7 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
 
 One more bool SimVar read per poll of 100 ms, only with a battery installed, and one comparison per calculation. Nothing to measure.
 
-## 9. An LVar for the battery's load (a call, for the maintainer to confirm)
+## 9. An LVar for the battery's load [M]
 
 `L:<prefix>EmergencyBatteryInUse`, bool, fictional: true while the unit is on and on the battery, false otherwise. Written at each change and at a
 power-off.
