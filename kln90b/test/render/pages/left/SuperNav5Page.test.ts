@@ -1450,3 +1450,34 @@ describe('Super NAV 5 scan window with the active waypoint outside FPL 0 (3-38, 
         expect(unit.errors).toEqual([]);
     });
 });
+
+describe('Super NAV 5, seen in the review of #721 to #732', () => {
+    // Both trainers, 2026-12-08 (KLN 89, NAV 4) and 2026-12-31 (AVsoftech KLN 90B)
+    it.fails('ends the declutter when the menu opens (#734)', async () => {
+        const {unit, map} = await superNav5OnRoute({storage: ALL_LAYERS});
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(labels(map.drawn)).not.toContain('KAAB');
+        await unit.panel.cursor('R');
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(labels(map.drawn)).toContain('KAAB');
+    });
+
+    it.fails('NAV 1 takes the place of the right page after a Direct To from the ALT page, not a place on top of it (#735)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.alt();
+        await unit.panel.dct();
+        await unit.panel.ent();
+        await unit.panel.alt();
+        await vi.advanceTimersByTimeAsync(500);
+        const names = () => { const s = Screen.read().status(); return [s.left, s.right]; };
+        expect(names()).toEqual(['NAV 5', 'NAV 1']);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(main.isRightBasePage(main.getRightPage())).toBe(true);
+        await unit.panel.outer('R', 1);
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.overlay()).toBeNull();
+    });
+});
