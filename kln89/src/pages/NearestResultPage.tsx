@@ -23,7 +23,8 @@ import type {MainPage} from "./MainPage";
  *   no point of contact, or the area not among the five nearest. The cursor on the mode field does not hold it (the
  *   KLN 89 trainer, 2026-12-31, #654).
  * - NRST closes the page and opens the menu in its place (MainPage.nearestPressed), so that CLR on the menu returns to
- *   the page before the first NRST.
+ *   the page before the first NRST. ALT drops the page too. MSG and D-> leave it beneath the page they open, on its
+ *   screen and rank, its cursor on the mode field or off (the KLN 89 trainer, 2026-12-31, #718).
  *
  * A page gives its four rows through `rows()` and sets `requiresRedraw` when they change; the DOM changes in the display
  * tick.

@@ -3,7 +3,7 @@ import {BoundaryType, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
 import {circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
-import {COVERS, flashLooks, HOME, mainPage, NAV1_EMPTY, poweredUnit, press, startedUnit} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, mainPage, NAV1_EMPTY, pageId, poweredUnit, press, pressKeys, startedUnit} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -574,20 +574,6 @@ describe('MSG over a pushed page (design, section 7.4)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('drops the NRST menu: the second MSG returns to the page beneath it', async () => {
-        // A call of the design
-        const {unit} = await vorUnit();
-        await onVor1(unit, false);
-        unit.panel.nrst();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
-        await msg(unit);
-        expect(unit.screen.text()).toEqual(NO_MESSAGE);
-        await msg(unit);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
-        expect(unit.errors).toEqual([]);
-    });
-
     it('shows no page bar over ALT 1, which has none, and the second MSG returns to it', async () => {
         // A call of the design: the bar kept is the bar of the page beneath, so none where that page has none
         const {unit, props} = await vorUnit();
@@ -635,10 +621,87 @@ describe('MSG over the NRST menu and its pages (#718)', () => {
         await msg(unit);
     }
 
-    it.fails('shows the menu again (#718)', async () => {
+    /** The screen's text and its looks on the lit tick */
+    async function menuLooks(unit: HeadlessUnit): Promise<{ text: string[], lit: string[] }> {
+        const {text, lit} = await flashLooks(unit);
+        return {text, lit};
+    }
+
+    /** The lit cells of the screen's row, as `first-last` of each underlined run */
+    function underlined(lit: string[], row: number): string[] {
+        return Array.from(lit[row].matchAll(/U+/g)).map(run => `${run.index}-${run.index! + run[0].length - 1}`);
+    }
+
+    it('shows the menu again, the cursor on the same choice', async () => {
         const unit = await onMenu(2);
+        const before = await menuLooks(unit);
+        expect(before.text[0].substring(7)).toBe('   NEAREST      ');
+        expect(before.text[1].substring(17, 21)).toBe('NDB?');
+        expect(underlined(before.lit, 1)).toEqual(['17-20']);
         await msgMsg(unit);
-        expect(pageRows(unit)[0]).toBe('   NEAREST      ');
+        expect(await menuLooks(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> and CLR show the menu again, the cursor on the same choice', async () => {
+        const unit = await onMenu(2);
+        const before = await menuLooks(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        unit.panel.clr();
+        expect(await menuLooks(unit)).toEqual(before);
+    });
+
+    it('CRSR on the message page over the menu shows the menu, whose cursor it leaves on', async () => {
+        const unit = await onMenu(2);
+        const before = await menuLooks(unit);
+        await msg(unit);
+        unit.panel.crsr();
+        expect(await menuLooks(unit)).toEqual(before);
+        expect(overlay(unit)).toBeNull();
+    });
+
+    it('the outer knob on the message page over the menu moves the cursor on from its choice', async () => {
+        const unit = await onMenu(5);
+        await msg(unit);
+        unit.panel.outer(1);
+        const {text, lit} = await menuLooks(unit);
+        expect(overlay(unit)).toBeNull();
+        expect(text[3].substring(7, 11)).toBe('FSS?');
+        expect([1, 2, 3].map(row => underlined(lit, row))).toEqual([[], [], ['7-10']]);
+    });
+
+    it('NRST on the message page over the menu closes both', async () => {
+        const unit = await onMenu(2);
+        await msg(unit);
+        unit.panel.nrst();
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(pageId(unit)).toBe('CAL 2 ');
+    });
+
+    it('ALT drops the menu: the third ALT shows the page beneath it', async () => {
+        const unit = await onMenu(2);
+        await pressKeys('msg', 'alt')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
+        await pressKeys('alt', 'alt')(unit);
+        expect(pageId(unit)).toBe('CAL 2 ');
+    });
+
+    it('NRST, MSG, MSG and CLR over a page with its cursor on a later field leave the cursor there', async () => {
+        const {unit} = await vorUnit();
+        await onVor1(unit, true);
+        const start = (await flashLooks(unit)).lit;
+        unit.panel.outer(2);
+        const before = await flashLooks(unit);
+        expect(before.lit).not.toEqual(start);
+        await pressKeys('nrst', 'msg', 'msg')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        await press(unit, 'clr');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect((await flashLooks(unit)).lit).toEqual(before.lit);
+        expect(unit.errors).toEqual([]);
     });
 
     const PAGES: [string, number, number, string][] = [
@@ -659,12 +722,56 @@ describe('MSG over the NRST menu and its pages (#718)', () => {
         expect(pageRows(await openPage(choice, screen))[0]).toBe(row0);
     });
 
-    it.fails.each(PAGES)('shows %s again (#718)', async (_, choice, screen, row0) => {
+    it.each(PAGES)('MSG shows %s again', async (_, choice, screen, row0) => {
         const unit = await openPage(choice, screen);
         const before = unit.screen.text();
         await msgMsg(unit);
         expect(pageRows(unit)[0]).toBe(row0);
         expect(unit.screen.text()).toEqual(before);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(PAGES)('MSG shows %s again with the cursor on Leg', async (_, choice, screen, row0) => {
+        const unit = await openPage(choice, screen);
+        await press(unit, 'crsr');
+        const before = await menuLooks(unit);
+        expect(before.text[0].substring(7)).toBe(row0);
+        expect(underlined(before.lit, 2)).toEqual(['3-5']);
+        await msgMsg(unit);
+        expect(await menuLooks(unit)).toEqual(before);
+        //The page the menu was opened over is still beneath it
+        await press(unit, 'crsr');
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('CAL 2 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    //Without an active waypoint the Direct To page is blank, so that one CLR leaves it
+    it.each(PAGES.flatMap(page => [false, true].map(cursor => ({page, name: page[0], cursor}))))('D-> and CLR show $name again, the cursor on Leg: $cursor', async ({page, cursor}) => {
+        const [, choice, screen, row0] = page;
+        const unit = await openPage(choice, screen);
+        if (cursor) {
+            await press(unit, 'crsr');
+        }
+        const before = await menuLooks(unit);
+        expect(before.text[0].substring(7)).toBe(row0);
+        expect(underlined(before.lit, 2)).toEqual(cursor ? ['3-5'] : []);
+        await pressKeys('directTo')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        await press(unit, 'clr');
+        expect(await menuLooks(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(PAGES)('ALT drops %s: the third ALT shows the page the menu was opened over', async (_, choice, screen) => {
+        const unit = await openPage(choice, screen);
+        await pressKeys('alt')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
+        await pressKeys('alt', 'alt')(unit);
+        expect(pageId(unit)).toBe('CAL 2 ');
+        expect(unit.errors).toEqual([]);
     });
 });
 

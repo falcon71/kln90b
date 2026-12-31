@@ -1435,9 +1435,7 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
     - a **page stack** (`PageStack`) of `FourLinePage`s. Element 0 is the base page, the page of the page tree the
       knobs select. `pushPage` shows a page outside the tree over it until `popPage`. `popPage()` closes the page on
       top; `popPage(page)` closes the page named wherever it is in the stack, and the page beneath shows only when it
-      was on top. A pushed page that closes itself names itself, so that a page pushed over it in the meantime stays:
-      NRST pushes the menu over any page, also over one that waits for an answer and pops itself when it comes (the
-      creation of a user waypoint). Popping the base page, or a page not in the stack, throws. A pop of the top page
+      was on top. A pushed page that closes itself names itself, so that a page pushed over it in the meantime stays. Popping the base page, or a page not in the stack, throws. A pop of the top page
       records the page it leaves on top, and that page's `shownAgain()` is called at the start of the next event or
       display tick, whichever comes first, if it is still on top and no full-screen page covers it
       (`tellUncoveredPage`): so a pulled knob that closes the Direct To page tells NAV 4 before the knob acts on it.
@@ -1532,12 +1530,20 @@ and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), APT 7 (`Apt7Page`) a
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
-| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor kept on its field, an open entry closed (as MSG; #668), then the menu pushed; over the menu, whose cursor is always on, the menu popped |
+| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor kept on its field, an open entry closed (as MSG; #668), then the menu pushed; over the menu, whose cursor is always on, the menu popped; a page whose `closesForNearestMenu()` is true (the menu's pages, the Direct To page, the ALT pages, the Save page of NAV 2) dropped first, with every such page beneath the Direct To page |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9); on the Direct To page (its cursor off) `toggleActivate()`: `DIRECT TO:` and `ACTIVATE:` in OBS mode, nothing in Leg mode | An open entry of the field closed, the cursor kept (by the field's `closeEntry()` where it has one: the FPL list keeps the row, whose waypoint is the default), then the Direct To page pushed; on the Direct To page `toggleActivate()` |
-| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor kept on its field, an open entry or `Del XXXXX ?` closed, `Delete FPL?` dropped with the cursor off (`coverPage`; the trainer, 2026-12-28 and 2026-12-31, #665, #668), then the message page pushed |
+| MSG | The message page pushed on the overlay stack (`messagePressed`); the Direct To page, whose `closesForMessagePage()` is true, is dropped first; the NRST menu, its pages, the Save page of NAV 2 and the ALT pages stay beneath it (#718) | The page's cursor kept on its field, an open entry or `Del XXXXX ?` closed, `Delete FPL?` dropped with the cursor off (`coverPage`; the trainer, 2026-12-28 and 2026-12-31, #665, #668), then the message page pushed |
 | OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()` | The same, from a page field too; an open entry closed first |
 | ALT | `altPressed(page)`: ALT 1, ALT 2, back (UI 14) | An open entry closed first, the cursor kept, then as with the cursor off |
 | The GPS APR switch (`EVT_APPR_ARM`) | `approachArmPressed()`, before any page or overlay is asked: the mode controller's `armApproachPressed()` (Core 13), the page, its cursor and an open entry left as they are; over the message page the same, the message page staying open; over another full-screen page (the start-up pages) nothing (calls of the design of session 19a, section 5) | The same |
+
+**A page under another one** (the KLN 89 trainer, 2026-12-31, [the report](../../docs/kln89-trainer-data/2026-12-31/report-overlay-pages.md);
+[the design](../../docs/superpowers/specs/2026-12-31-covered-pages-design.md)). NRST, MSG, ALT and D-> first end an entry that waits
+on a page of its own (`FourLinePage.endEntry()`, asked again of each page that then shows; UI 10). A page the key drops
+is popped. Any other page is covered (`coverPage`): it is told by `covered(by)`, with `'message'` for MSG and `'page'` for NRST, D->
+and ALT, and may give way to another page of the tree, and then an entry open in it is closed, its cursor staying on its field. This
+happens at the key, not when the page shows again, because a key on the message page already acts on the page as it comes
+back.
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
@@ -1985,7 +1991,7 @@ the one shown, wrapping; the cursor stays.
   nothing, and the knobs close the page and act on the page beneath, the pushed ones by MainPage's rule for a pushed
   page (the page's knob handlers return false) and the pulled one by its scan handlers, which call
   `MainPage.popAndDispatch`. CRSR turns the cursor on again on a blank field. NRST pops the page before it pushes the
-  menu (`closesForNearestMenu`), and MSG drops it the same way (UI 2). **In OBS mode** (4-39, 4-40; design of session
+  menu (`closesForNearestMenu`), and MSG drops it too (`closesForMessagePage`; UI 2). **In OBS mode** (4-39, 4-40; design of session
   13, section 7.2): D-> on the page toggles the title, a `TextDisplay`, between `DIRECT TO:` and `ACTIVATE:`
   (`toggleActivate`, with the cursor on or off; in Leg mode nothing), and the title goes back to `DIRECT TO:` when the
   mode leaves OBS. After the Direct To, `layObsCourse` takes the KLN 90B's branches: a Direct To lays the course of the
@@ -2038,7 +2044,9 @@ the one shown, wrapping; the cursor stays.
   USR 1 of the waypoint shows with the cursor off (`MainPage.showFirstPage` with `WaypointPage.showWaypoint`). CLR on
   the default or a blank ident pops the page to NAV 2, on any other ident restores the default. CRSR turns the cursor
   off and the status column's row 3 shows `SAV`; then ENT, CLR and the inner knob do nothing, and the outer knob pops
-  the page without acting on NAV 2. `data/UserWaypointCreation.ts` holds the creation the USR pages share:
+  the page without acting on NAV 2. MSG and D-> leave the page beneath the page they open, the question too, the ident of an
+  open entry kept as typed and the entry closed (`covered`); NRST and ALT drop it, and nothing is saved (the trainer,
+  2026-12-31, #718). `data/UserWaypointCreation.ts` holds the creation the USR pages share:
   `storedUserWaypoint` (type U and region `USER_WAYPOINT` only), `storeUserWaypoint`, `moveUserWaypoint` and
   `lowestFreeUsrIdent`.
 - **`Nav3Page`** (3-40; the trainer, 2026-12-06; design of session 8b, section 9): `Time` with the zone, a
@@ -2949,7 +2957,12 @@ through the host instead of `MainPage.setPage`, and its `changeFacility` gives a
 showing it, whether created (`Present Pos?`, a completed form) or found by the ident cells or a scan. The host then
 pops itself and the editor goes on to the approval with that waypoint. The page id is the view's, the page bar stands
 under USR, and the cursor and the children are the view's, so MainPage gives the knobs to the view while the cursor is
-on. CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
+on. **NRST, MSG, ALT and D->** end the entry before they act (`endEntry()`; the trainer, 2026-12-31, #718): the field closes with its
+old value, and the page shown becomes the page of the tree over the type's state (`UsrPage.becomeTypePage`), which gets the ident and the
+creation so far, with the cursor on the same field, an open entry closed. It is a USR page as any other then: a completed form creates the waypoint and shows it on USR 1 without
+an approval, CLR does nothing, and leaving the type brings back the waypoint the type showed before, as its last match, a
+nearest one with its rank. The choices of USR 0 then stand in for the page the type was left on (`MainPage.slotOf`): choices
+that showed do not change that page (the trainer, 2026-12-29, #692, without a covering key). CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
 (never USR 0) and the outer knob closes the entry and shows the next type counted from USR (`slotClass()` `Usr1Page`).
 The forms count as views of their USR pages, the choices of USR 0 do not (`viewedPage()`; UI 2, #692; read for USR 1 and
 USR 2, USR 3 by the same rule).
@@ -3012,7 +3025,8 @@ of 2026-12-06. The lists themselves are in Core 11.
 - **The NRST menu** (`pages/NearestMenuPage.tsx`, 3-26): `NEAREST` and the choices `APT?` to `CTR?`, three to a row, a
   page of the page area that `MainPage` pushes on NRST over any page of the frame, a pushed page included; NRST over
   the menu, or CLR, pops it, and the page before shows with its cursor as it was. A cursor that was on in the page
-  below stays on its field, an entry in progress closed (`coverPage`; #668). The cursor is on from the start, on `APT?` every
+  below stays on its field, an entry in progress closed (`coverPage`; #668). MSG and D-> leave the menu and its pages beneath
+  the page they open, the cursor on its choice or on `Leg`, and ALT drops them (the trainer, 2026-12-31, #718). The cursor is on from the start, on `APT?` every
   time, so the status column shows `*CRSR*` and `Ent` flashes; no page bar. Each choice is a `MenuChoice`, a `Button`
   with the data field's look whose ENT keeps the cursor. The outer knob walks the choices in reading order and stops
   at `APT?` and `CTR?`; the inner knob, pushed or pulled, and CRSR do nothing and are taken, so that `MainPage` never
@@ -3038,7 +3052,9 @@ of 2026-12-06. The lists themselves are in Core 11.
   `isComplete()`, and the core's `NearestList` keeps the old waypoints until the new ones of a search have loaded.
   **NRST over such a page:**
   `closesForNearestMenu()` (false on `FourLinePage`, true here) makes `MainPage.nearestPressed` pop the page before it
-  pushes the menu, so that CLR on the menu returns to the page before the first NRST (the trainer). Every opening
+  pushes the menu, so that CLR on the menu returns to the page before the first NRST (the trainer). With the Direct To
+  page over it NRST drops both, as it drops the menu, an ALT page or the Save page there, and opens one new menu
+  (`MainPage.dropPages`; the trainer, 2026-12-31, #718). Every opening
   starts on the first screen.
     - **SUA 1 and SUA 2** (`NearestSuaPage`, 3-30, 3-31): two screens, the ids `SUA 1` and `SUA 2`. The page holds
       its area, as a nearest waypoint page holds its waypoint: each display tick looks its rank up anew (the digit in
@@ -3239,12 +3255,13 @@ page is: no slot of the page tree, no page type and so no page bar, the page id 
 the cursor is off, the active waypoint's ident in row 1, and the mode field's stop kept (UI 3).
 
 - **`MainPage.altPressed(page)`:** on ALT 1, ALT 2 replaces it (pop, push); on ALT 2, it pops, and the page beneath
-  shows as it was, its cursor included; on a pushed page that NRST drops (`closesForNearestMenu`: the Direct To page,
-  the NRST menu, the SUA, FSS and CTR pages) that page is dropped first and ALT acts on the page it uncovered by these
-  rules, so that the ALT pages never stack; otherwise an open entry beneath is closed with its old value
-  (`closeOpenEntry`, as D->) and ALT 1 is pushed. Over the message page `onMessagePageEvent` closes it first, so that
+  shows as it was, its cursor included; any other pushed page that NRST drops (`closesForNearestMenu`: the Direct To
+  page, the NRST menu, the SUA, FSS and CTR pages, the Save page of NAV 2) is dropped first, and so is every such page the
+  Direct To page lies over (`dropPages`), the ALT pages included, so that the cycle starts at ALT 1 again and the ALT
+  pages never stack (the trainer, 2026-12-31, #718; over ALT 2 a call). An open entry in the page then shown is closed
+  with its old value (`coverPage`, as D->) and ALT 1 is pushed. Over the message page `onMessagePageEvent` closes it first, so that
   ALT, MSG, ALT gives ALT 2. The ALT pages are told apart by class for the cycle; MSG asks a page predicate
-  (`closesForMessagePage`, false on the ALT pages, UI 2).
+  (`closesForMessagePage`, true on the Direct To page only, UI 2).
 - **The keys on an ALT page:** each opens with the cursor on (`openWithCursor`: ALT 1 on the barometer, ALT 2 on the
   selected altitude, whatever it was before); CRSR from off lands on the first own field. With the cursor off the
   pushed inner knob swaps ALT 1 and ALT 2 with the cursor off; the outer knob and the pulled inner knob are not
@@ -3643,7 +3660,8 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
 - The calls of session 6 (its design, section 11, and the build): the L/L template entered longitude first creates at
   the ENT that completes both; on the pushed creation page a typed ident a user waypoint has goes to its approval, the
   pulled knob with the cursor off does nothing, and CRSR back on starts on ident cell 0; the outer knob's cancel of an
-  open entry on the pushed creation page, which no test can observe, kept for parity with the approval; after a `Rad`
+  open entry on the pushed creation page, and that of a key that covers it (#718), which no test can observe because the
+  field's page goes too, kept for parity with the approval; after a `Rad`
   or `Dis` edit USR 2 keeps the reference shown, and the nearest VOR comes back with a new page; a `Dis` entry with an
   undefined radial taken without a move; the bearing line at the waypoint's own position showing 0 on every waypoint
   page; on OTH 4 and OTH 5 a row under the cursor with the prompt look, ENT and the inner knob doing nothing on a row
@@ -3657,8 +3675,7 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   position without a fix; NRST over a pushed page, and NRST doing nothing during the start-up; SET 6's defaults,
   1000 ft and `ANY`; the shown length rounded to 100 of the unit and used as the filter; `*No Runway Data` as the
   runway row of a nearest airport without runways; the placeholder of `SUA?`, `FSS?` and `CTR?` with its text and its
-  CLR; no follow of the continuous nearest when the parked airport left a list that is not empty; an approval reached
-  while the menu is pushed over its creation page landing above the menu; ENT on a waypoint choice closing every
+  CLR; no follow of the continuous nearest when the parked airport left a list that is not empty; ENT on a waypoint choice closing every
   pushed page, an approval or a Duplicate list in progress included; no key doing anything on the menu in keyboard
   mode; a click while the step out of the nearest list loads chaining from the scan list's first entry, and a
   counter-clockwise click then going back to the last rank.

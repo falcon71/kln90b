@@ -40,7 +40,7 @@ const COUNTDOWN_LIMIT_S = 3599.5;
  *   (A4). The outer knob is not handled, so MainPage pops the page and the knob acts on the page beneath (A4). The pulled
  *   inner knob acts on the page beneath too (a call: not tried). CLR and ENT do nothing.
  * - NRST drops the page (closesForNearestMenu, A5); MSG keeps it beneath the message page with its cursor as it is
- *   (closesForMessagePage false, MainPage.messagePressed; A5). Nothing closes it by itself.
+ *   (MainPage.messagePressed; A5). Nothing closes it by itself.
  */
 export abstract class AltPage extends FourLinePage {
     readonly pageType = null;
@@ -79,11 +79,6 @@ export abstract class AltPage extends FourLinePage {
     /** NRST drops the page, so that CLR on the menu returns to the page beneath (A5); ALT over it, MainPage.altPressed */
     public override closesForNearestMenu(): boolean {
         return true;
-    }
-
-    /** MSG keeps the page beneath the message page, whose second MSG returns to it (A5) */
-    public override closesForMessagePage(): boolean {
-        return false;
     }
 
     /** The inner knob with the cursor off swaps the two pages, either way (A4) */

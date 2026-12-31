@@ -183,6 +183,10 @@ before you change what the unit does in an area it names,** and add a decision h
   nearest list, and `Present Pos?` there creates a waypoint of the ident typed before. It shows USR 1 after any visit elsewhere, so this
   looks like a missed redraw. The trainer's port to Windows has other redraw faults, so the real unit may not have this one, and it is
   left out ([trainer record](../../docs/kln89-trainer-record.md), 2026-12-31).
+- **NRST and ALT drop the Direct To page with its cursor off too** (#718): in the trainer they do nothing there and only MSG
+  drops the page (2026-12-31, two readings, [the report](../../docs/kln89-trainer-data/2026-12-31/report-overlay-pages.md), 1.4),
+  while with the cursor on NRST and ALT drop it as well. That looks like a defect of the trainer, so it is left out. CLR does
+  nothing there, and D-> only toggles the title in OBS mode, as in the trainer.
 - **No cursor stop on a rank that does not show** (#714, a call for now; #717 is open to decide it). With an ident without a match typed over
   the nearest airport the trainer's cursor still stops for one click on the blank cell of the rank, mostly without a visible cursor and without
   following the nearest airport. Ours goes from the ident to the bearing field: the stop has no effect, looks like a leftover of the rank's

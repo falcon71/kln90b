@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {FacilityType, ICAO, UserFacility} from '@microsoft/msfs-sdk';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
-import {flashLooks, HOME, mainPage, poweredUnit, pageId, scratchpad} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, pageId, press, pressKeys, scratchpad} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -13,9 +13,13 @@ import {Set1Page} from '../../../src/pages/Set1Page';
 import {Int2Page} from '../../../src/pages/IntPage';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
-import {Usr2Page} from '../../../src/pages/UsrPage';
+import {Usr0Page, Usr1Page, Usr2Page, Usr3Page} from '../../../src/pages/UsrPage';
 import {WaypointEditor} from '../../../src/controls/editors/WaypointEditor';
 import {expectedRows, SIM_EARTH_NM} from '../../harness/geo';
+import {CALC_TICK} from '../../harness/nearest';
+import {idents} from '../../harness/flightplan';
+import {activeIdent} from '../../harness/navigation';
+import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 
 const D = '\u00B0';
@@ -582,6 +586,355 @@ describe('Ref of USR 2 starts no creation (#635)', () => {
         expect(pageRows(unit)).toEqual([' ZQE            ', ...RD_FORM]);
         expect(pageMask(unit)).toEqual(ON_REF);
         expect(userWaypointCount(props)).toBe(count);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.2, F2), #718: the entry ends, and the page is a USR page as the
+// type's own from then on. What NRST, D-> and ALT then make of it is the USR type's rule
+describe('a creation started from an ident field under the message page (#718)', () => {
+    const ZZA = {lat: 47.1, lon: 8.3};
+    const ZZA_ROWS = [`   N 47${D}06.00'  `, `   E  8${D}18.00'  `];
+    const COVER = pressKeys('msg', 'msg');
+
+    /** An ident field: its page, and the row and the first cell of the field on the screen */
+    interface Entry {
+        name: string;
+        open: (unit: HeadlessUnit) => Promise<void>;
+        row: number;
+        column: number;
+    }
+
+    const FROM_SET1: Entry = {
+        name: 'SET 1', row: 0, column: 16,
+        open: async unit => {
+            await showPage(unit, 'SET', 1);
+            await press(unit, 'crsr');
+        },
+    };
+    const FROM_DIRECT_TO: Entry = {
+        name: 'the Direct To page', row: 2, column: 11,
+        open: async unit => {
+            await showPage(unit, 'NAV', 1);
+            unit.panel.directTo();
+            await unit.ticks();
+        },
+    };
+    const FROM_FPL1: Entry = {
+        name: 'a row of FPL 1', row: 1, column: 11,
+        open: async unit => {
+            await showPage(unit, 'FPL', 1);
+            await press(unit, 'crsr');
+        },
+    };
+    const ENTRIES = [FROM_SET1, FROM_DIRECT_TO, FROM_FPL1];
+
+    interface Started {
+        unit: HeadlessUnit;
+        props: PageProps;
+        /** The rows of SET 1 before the entry */
+        set1: string[];
+    }
+
+    /**
+     * The creation of ZQE from the field, the cursor on `User Pos L/L?`
+     * @param usr brings the USR type to where it is left; its USR 1 with ZZA by default
+     * @param stored whether the user waypoint ZZA is stored
+     */
+    async function creation(entry: Entry, usr?: (unit: HeadlessUnit, props: PageProps) => Promise<void>, stored: boolean = true): Promise<Started> {
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}});
+        if (stored) {
+            addUserWaypoint(props, 'ZZA', ZZA.lat, ZZA.lon);
+        }
+        await unit.ticks(4 * CALC_TICK);
+        await showPage(unit, 'USR', stored ? 1 : 0);
+        await unit.ticks(2);
+        await usr?.(unit, props);
+        await showPage(unit, 'SET', 1);
+        const set1 = pageRows(unit);
+        await entry.open(unit);
+        await typeIdent(unit, 'ZQE', entry.row, entry.column);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        return {unit, props, set1};
+    }
+
+    /** What the screen shows, the cursor included */
+    async function looks(unit: HeadlessUnit): Promise<{ text: string[], lit: string[] }> {
+        const {text, lit} = await flashLooks(unit);
+        return {text, lit};
+    }
+
+    async function turn(unit: HeadlessUnit, knob: 'inner' | 'outer', clicks: number): Promise<void> {
+        unit.panel[knob](clicks);
+        await unit.ticks();
+    }
+
+    const openLatLon = (unit: HeadlessUnit) => press(unit, 'ent');
+    const openRadDis = async (unit: HeadlessUnit) => {
+        await turn(unit, 'outer', 1);
+        await press(unit, 'ent');
+    };
+    const enterReference = async (unit: HeadlessUnit) => {
+        await openRadDis(unit);
+        await typeIdent(unit, 'TRA', 1, 16);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+    };
+
+    interface Step {
+        name: string;
+        go: (unit: HeadlessUnit) => Promise<void>;
+        page: Function;
+        /** The page's rows */
+        rows: string[];
+        /** The cursor's cells */
+        cursor: string[];
+    }
+
+    const ZQE_ROW = ' ZQE            ';
+    const STEPS: Step[] = [
+        {name: 'the choices, the cursor on User Pos L/L?', go: async () => undefined, page: Usr0Page, rows: USR0_ZQE, cursor: ['r1 8-20']},
+        {name: 'the choices, the cursor on Present Pos?', go: unit => turn(unit, 'outer', 2), page: Usr0Page, rows: USR0_ZQE, cursor: ['r3 8-19']},
+        {name: 'the choices, the cursor on the second cell of the ident', go: unit => turn(unit, 'outer', -4), page: Usr0Page, rows: USR0_ZQE, cursor: ['r0 9-9']},
+        {name: 'the choices, the cursor on Leg', go: unit => turn(unit, 'outer', -9), page: Usr0Page, rows: USR0_ZQE, cursor: ['r2 3-5']},
+        {name: 'the choices, the cursor off', go: unit => press(unit, 'crsr'), page: Usr0Page, rows: USR0_ZQE, cursor: []},
+        {name: 'the empty L/L form', go: openLatLon, page: Usr1Page, rows: [ZQE_ROW, ...TEMPLATE], cursor: ['r1 10-20']},
+        {
+            name: 'the L/L form with its latitude entered', page: Usr1Page, cursor: ['r2 10-20'],
+            rows: [ZQE_ROW, `   N 44${D}00.00'  `, ...TEMPLATE.slice(1)],
+            go: async unit => {
+                await openLatLon(unit);
+                await enterNorth44(unit);
+            },
+        },
+        {
+            name: 'the L/L form, the cursor off', page: Usr1Page, rows: [ZQE_ROW, ...TEMPLATE], cursor: [],
+            go: async unit => {
+                await openLatLon(unit);
+                await press(unit, 'crsr');
+            },
+        },
+        {name: 'the R/D form with its Ref entered', go: enterReference, page: Usr2Page, rows: [ZQE_ROW, ' Ref:    TRA    ', ...RD_FORM.slice(1)], cursor: ['r2 15-20']},
+    ];
+
+    it.each(ENTRIES.flatMap(entry => STEPS.map(step => ({entry, step}))))('from $entry.name, $step.name: the page stays, now the type\'s own', async ({entry, step}) => {
+        const {unit, props} = await creation(entry);
+        const count = userWaypointCount(props);
+        await step.go(unit);
+        const before = await looks(unit);
+        expect(before.text.map(row => row.substring(7))).toEqual(step.rows);
+        expect(await cursorCells(unit)).toEqual(step.cursor);
+        await COVER(unit);
+        expect(await looks(unit)).toEqual(before);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(step.page);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
+        expect(unit.screen.pageBarColumn()).toBe(USR_BAR);
+        expect(userWaypointCount(props)).toBe(count);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('USR 3 of a creation stays too, by the same rule', async () => {
+        const {unit} = await creation(FROM_SET1);
+        await openLatLon(unit);
+        await enterNorth44(unit);
+        await press(unit, 'crsr');
+        await turn(unit, 'inner', -1);
+        const before = await looks(unit);
+        expect(before.text.map(row => row.substring(7))).toEqual([ZQE_ROW, ...NO_MATCHING]);
+        await COVER(unit);
+        expect(await looks(unit)).toEqual(before);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr3Page);
+        //The latitude entered is still the creation's
+        await turn(unit, 'inner', 1);
+        expect(pageRows(unit)).toEqual([ZQE_ROW, `   N 44${D}00.00'  `, ...TEMPLATE.slice(1)]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(ENTRIES)('from $name: the L/L form then makes the waypoint on USR 1, without an approval, and the entry is gone', async entry => {
+        const {unit, props, set1} = await creation(entry);
+        await openLatLon(unit);
+        await enterNorth44(unit);
+        await COVER(unit);
+        await enterWest10(unit);
+        expect(zqe(props)).toMatchObject({lat: 44, lon: -10});
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageRows(unit).slice(0, 3)).toEqual([ZQE_ROW, `   N 44${D}00.00'  `, `   W 10${D}00.00'  `]);
+        expect((await looks(unit)).lit.join('')).not.toMatch(/[UIB]/);
+        expect(pageId(unit)).toBe('USR 1 ');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(activeIdent(props)).toBeNull();
+        expect(idents(props, 0)).toEqual([]);
+        expect(idents(props, 1)).toEqual([]);
+        await showPage(unit, 'SET', 1);
+        expect(pageRows(unit)).toEqual(set1);
+        await showPage(unit, 'FPL', 1);
+        expect(pageRows(unit)).toEqual(['Copy FPL 0?     ', '  1:_____   >Dis', ' '.repeat(16), ' '.repeat(16)]);
+        //The type is on the waypoint made
+        await showPage(unit, 'USR', 1);
+        expect(pageRows(unit)[0]).toBe(ZQE_ROW);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the R/D form then makes the waypoint too, from the Ref entered before', async () => {
+        const {unit, props} = await creation(FROM_SET1);
+        await enterReference(unit);
+        await COVER(unit);
+        await turn(unit, 'inner', 1);
+        await press(unit, 'ent'); //Rad
+        await turn(unit, 'inner', 1);
+        await press(unit, 'ent'); //Dis
+        expect(zqe(props)).not.toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr2Page);
+        expect(pageRows(unit).slice(0, 2)).toEqual([ZQE_ROW, ' Ref:    TRA    ']);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([
+        {name: 'the choices', go: async () => undefined},
+        {name: 'the L/L form', go: openLatLon},
+        {name: 'the R/D form', go: openRadDis},
+    ])('CLR on $name then changes nothing, also twice', async ({go}) => {
+        const {unit} = await creation(FROM_SET1);
+        await go(unit);
+        await COVER(unit);
+        const before = await looks(unit);
+        await press(unit, 'clr');
+        await press(unit, 'clr');
+        expect(await looks(unit)).toEqual(before);
+        expect(mainPage(unit).getPage().pageType).toBe('USR');
+    });
+
+    it.each([
+        {name: 'the choices', go: async () => undefined, back: 'USR 1 '},
+        {name: 'the L/L form', go: openLatLon, back: 'USR 1 '},
+        {name: 'the R/D form', go: openRadDis, back: 'USR 2 '},
+    ])('left by the outer knob from $name, the type comes back on ZZA', async ({go, back}) => {
+        const {unit, props} = await creation(FROM_SET1);
+        await go(unit);
+        await COVER(unit);
+        await press(unit, 'crsr');
+        await turn(unit, 'outer', 1);
+        expect(mainPage(unit).getPage().pageType).toBe('ACT');
+        await turn(unit, 'outer', -1);
+        expect(pageId(unit)).toBe(back);
+        expect(pageRows(unit)[0]).toBe(' ZZA            ');
+        expect(zqe(props)).toBeNull();
+        //The creation is gone with it: an ident without a match shows the choices
+        expect(props.memory.usrPage.creation).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with no user waypoint stored the type comes back on the ident 0 and its choices', async () => {
+        const {unit, props} = await creation(FROM_SET1, undefined, false);
+        await openLatLon(unit);
+        await COVER(unit);
+        expect(pageRows(unit)).toEqual([ZQE_ROW, ...TEMPLATE]);
+        await press(unit, 'crsr');
+        await turn(unit, 'outer', 1);
+        await turn(unit, 'outer', -1);
+        expect(pageRows(unit)).toEqual([' 0     USR at:  ', ...USR0_ZQE.slice(1)]);
+        expect(props.memory.usrPage.creation).toBeNull();
+    });
+
+    it('a type left on a nearest waypoint comes back on it with its rank', async () => {
+        const {unit} = await creation(FROM_SET1, async u => {
+            u.panel.nrst();
+            u.panel.outer(4);
+            await press(u, 'ent');
+            expect(pageRows(u)[0]).toBe(' ZZA   1        ');
+        });
+        await COVER(unit);
+        expect(pageRows(unit)).toEqual(USR0_ZQE);
+        await press(unit, 'crsr');
+        await turn(unit, 'outer', 1);
+        await turn(unit, 'outer', -1);
+        expect(pageRows(unit)[0]).toBe(' ZZA   1        ');
+    });
+
+    // The KLN 89 trainer, 2026-12-29, #692, without a covering key: USR left on USR 3 came back on USR 3 when only the choices
+    // had shown. So the choices stand in for the page the type was left on
+    it('the ident changed on the choices to one stored shows the waypoint on the page the type was left on', async () => {
+        const {unit} = await creation(FROM_SET1, u => turn(u, 'inner', 1));
+        await COVER(unit);
+        await turn(unit, 'outer', -4); //The second cell
+        await turn(unit, 'inner', 9); //Q to Z: ZZ, which ZZA matches
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr2Page);
+        expect(pageRows(unit)[0]).toBe(' ZZA            ');
+        expect(await cursorCells(unit)).toEqual(['r0 9-9']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The trainer, 1.6: the pulled knob goes to the last user waypoint matched
+    it('the pulled knob with the cursor off then scans from the last user waypoint matched', async () => {
+        //ZQF follows the ident typed, ZQE, in the list, and nothing follows ZZA
+        const {unit} = await creation(FROM_SET1, async (_, props) => void addUserWaypoint(props, 'ZQF', 46, 8));
+        await COVER(unit);
+        await press(unit, 'crsr');
+        unit.panel.pullScan();
+        await turn(unit, 'inner', 1);
+        await unit.ticks(2);
+        unit.panel.pushScan();
+        expect(pageRows(unit)[0]).toBe(' ZZA            ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('over a USR page of the tree, under the Direct To page, the last user waypoint matched comes back too', async () => {
+        const {unit, props} = await creation({
+            ...FROM_DIRECT_TO,
+            open: async u => {
+                await showPage(u, 'USR', 1);
+                u.panel.directTo();
+                await u.ticks();
+                await press(u, 'clr'); //The default ZZA
+            },
+        });
+        await openLatLon(unit);
+        await COVER(unit);
+        expect(pageRows(unit)).toEqual([ZQE_ROW, ...TEMPLATE]);
+        await press(unit, 'crsr');
+        await turn(unit, 'outer', 1);
+        await turn(unit, 'outer', -1);
+        expect(pageRows(unit).slice(0, 3)).toEqual([' ZZA            ', ...ZZA_ROWS]);
+        expect(props.memory.usrPage.creation).toBeNull();
+        expect(activeIdent(props)).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an open entry of the form closes, the cursor on its field', async () => {
+        const {unit} = await creation(FROM_SET1);
+        await openLatLon(unit);
+        const before = await looks(unit);
+        await turn(unit, 'inner', 1);
+        expect(await looks(unit)).not.toEqual(before);
+        await COVER(unit);
+        expect(await looks(unit)).toEqual(before);
+    });
+
+    // By the same rule: the list goes with its entry (#694), and the form beneath it is covered by the key then
+    it('the Duplicate Waypoint page over the Ref of the R/D form goes, and the form is the type\'s own page', async () => {
+        const {unit} = await creation(FROM_SET1);
+        await openRadDis(unit);
+        const before = await looks(unit);
+        await typeIdent(unit, 'KLO', 1, 16);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        await COVER(unit);
+        expect(await looks(unit)).toEqual(before);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr2Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(['nrst', 'directTo', 'alt'] as const)('%s ends the entry as well: SET 1 is not beneath the page it opens', async key => {
+        const {unit} = await creation(FROM_SET1);
+        await pressKeys(key)(unit);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
+        await pressKeys(...(key === 'alt' ? ['alt', 'alt'] as const : ['clr'] as const))(unit);
+        expect(mainPage(unit).getPage().pageType).toBe('USR');
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
         expect(unit.errors).toEqual([]);
     });
 });

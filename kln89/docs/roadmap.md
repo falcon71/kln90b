@@ -3078,8 +3078,9 @@ message, and none with `No Message` or over a page without a bar; NRST on the me
 NRST menu over the page beneath, ENT does nothing, the pulled inner knob closes it and acts on the page beneath as the
 pushed one does, and CRSR over an approval ends the approval; MSG and NRST leave the cursor of the page beneath on its field (no call
 any more: the trainer, 2026-12-28 for the flight plan pages, #665, and 2026-12-31 for the other pages, #668);
-MSG drops the NRST menu as it drops the Direct To page, and a creation stays beneath the message page and comes back
-after it (an approval and the Duplicate Waypoint page end, the trainer, 2026-12-29, #694); a page of the message page counts as read in the display tick that
+the NRST menu stays beneath the message page and comes back after it, and a creation ends its entry there and goes on as a USR
+page (no calls any more: the trainer, 2026-12-31, #718; an approval and the Duplicate Waypoint page end, the trainer,
+2026-12-29, #694); a page of the message page counts as read in the display tick that
 first shows it, and the `M` goes off in the tick that leaves the page; a message of more than four lines stands alone
 on its page, cut to four rows; the course message compares the raw desired tracks, not the whole degrees shown, the
 power-on disarms it and keeps the last track of a Direct To that survived, so that a Direct To waiting for its fix at
@@ -3191,9 +3192,9 @@ entry; the threshold of `OBS Waypoint > 200nm`; the CDI scale after a clean powe
 ETE and ETA in OBS mode with a groundspeed; ACTIVATE in the hidden OBS mode (for the maintainer, block 13).
 
 **No source: the calls of session 14** (design, sections 7 to 15, the ledger of the build and the build). They stay as
-built until a source says otherwise: ALT dropping the SUA, FSS and CTR pages as it drops the Direct To page and the
-menu, and acting on the page it uncovered, so that the ALT pages never stack; an entry open beneath closed with its
-old value at ALT; the pulled inner knob with the cursor off on an ALT page acting on the page beneath; the keys after
+built until a source says otherwise (the trainer, 2026-12-31, confirmed that ALT drops the SUA, FSS and CTR pages as it
+drops the Direct To page and the menu, and that it closes an entry open beneath with its old value; with the Direct To
+page over ALT 1 it starts at ALT 1 again, #718); the pulled inner knob with the cursor off on an ALT page acting on the page beneath; the keys after
 MSG over an ALT page, the cursor on (a knob moves the cursor or steps the field, CRSR turns it off); ALT in OBS mode
 opening on the page's opening field, not the course; the barometer read-only with an air data computer, `Leg` then
 ALT 1's one stop; the tops of 99900 ft (30440 m) for the altitudes, 999 for the groundspeed and 3010 m a minute for a

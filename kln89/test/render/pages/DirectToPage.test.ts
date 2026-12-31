@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit, scratchpad} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, pressKeys, startedUnit, scratchpad} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -672,6 +672,20 @@ describe('the cursor of the Direct To page (the trainer, 2026-12-07, report-dire
             await expectCursorOff(unit);
         }
         expect(activeIdent(props)).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    // MSG: the KLN 89 trainer, 2026-12-31. It ignored NRST and ALT there, taken for a defect of it (decisions.md, #718)
+    it.each([
+        ['MSG', pressKeys('msg', 'msg')], ['NRST', pressKeys('nrst', 'clr')], ['ALT', pressKeys('alt', 'alt', 'alt')],
+    ])('with the cursor off %s drops the page, and the page beneath shows after it', async (_, cover) => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        unit.panel.crsr();
+        await expectCursorOff(unit);
+        await cover(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
         expect(unit.errors).toEqual([]);
     });
 

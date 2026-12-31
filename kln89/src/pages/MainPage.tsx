@@ -1,11 +1,11 @@
 import {DisplayComponent, Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {NO_CHILDREN, Page, PageProps} from "./Page";
-import {FourLinePage} from "./FourLinePage";
+import {CoverKind, FourLinePage} from "./FourLinePage";
 import {FullScreenPage} from "./FullScreenPage";
 import {PowerOffPromptPage} from "./PowerOffPromptPage";
 import {StatusColumn} from "../controls/StatusColumn";
-import {PageTreeController} from "./PageTreeController";
+import {PageSlot, PageTreeController} from "./PageTreeController";
 import {buildPageTree} from "./PageTrees";
 import {
     EVT_ALT,
@@ -85,8 +85,8 @@ class PageStack {
     }
 
     /**
-     * Removes the pushed page wherever it is in the stack and destroys it: a page that closes itself, also from an async
-     * path while another page was pushed over it (the NRST menu)
+     * Removes the pushed page wherever it is in the stack and destroys it: a page that closes itself, which need not be
+     * the one on top
      * @returns whether the page was on top
      * @throws Error for the base page and for a page that is not in the stack
      */
@@ -282,6 +282,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.pageTreeController.setPage(page);
     }
 
+    /** The page class of the type the type comes back on, the one viewed last (3-12; pageViewed) */
+    public slotOf(type: PageType): PageSlot {
+        return this.pageTreeController.slotOf(type);
+    }
+
     /** Shows a page outside the page tree over the page shown, from the next display tick, until it is popped */
     public pushPage(page: FourLinePage): void {
         page.setModeField(this.modeField);
@@ -305,8 +310,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * Closes and destroys a pushed page; the page beneath shows from the next display tick when it was on top. A pushed
-     * page that closes itself names itself, so that a page pushed over it in the meantime stays (NRST pushes the menu
-     * over any page, also over one that waits for an async answer, the creation of a user waypoint). A pop of the page on
+     * page that closes itself names itself, so that a page pushed over it in the meantime stays. A pop of the page on
      * top tells the page it leaves on top that it shows again (tellUncoveredPage)
      * @param page the page to close; the page on top when none is given
      * @throws Error for the base page and for a page that is not in the stack
@@ -668,11 +672,13 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
-     * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu,
-     * over a page the menu opened (the SUA, FSS and CTR pages) it gives way to a new menu, so that CLR on that menu returns to the page before the
-     * first NRST, over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below stays
-     * on its field, an entry open in it closed (coverPage; #668). During the start-up pages NRST does nothing:
-     * onOverlayEvent does not take it
+     * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu.
+     * A page it drops (closesForNearestMenu: the SUA, FSS and CTR pages the menu opened, the Direct To page, the ALT
+     * pages, and the Save page of NAV 2, the trainer, 2026-12-31, #718) gives way to a new menu, so that CLR on that menu
+     * returns to the page before it. So does every such page the Direct To page lies over, the menu too: one new menu
+     * opens, its cursor on `APT?` (the trainer, 2026-12-31, report-overlay-pages.md, Follow-up 3, #718). Over any other
+     * page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below stays on its field, an entry
+     * open in it closed (coverPage; #668). During the start-up pages NRST does nothing: onOverlayEvent does not take it
      */
     private nearestPressed(page: FourLinePage): boolean {
         page = this.endEntry(page);
@@ -681,23 +687,42 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             return true;
         }
         if (page.closesForNearestMenu()) {
-            //A page the menu opened gives way to the menu, so that CLR on the menu returns to the page before it
-            this.popPage(page);
+            this.dropPages(page);
         } else {
-            this.coverPage(page);
+            this.coverPage(page, 'page');
         }
         this.pushPage(new NearestMenuPage(this.props, this));
         return true;
     }
 
     /**
-     * What NRST and MSG do with the page they cover: its cursor stays on its field, and an open entry or a waypoint's
-     * delete question is closed as D-> closes it (closeOpenEntry; the KLN 89 trainer, 2026-12-31, #668, and 2026-12-28 on
-     * FPL 0). `Delete FPL?` turns the cursor off through its own closeEntry, and `DELETE STAR?` stays (read for a STAR;
-     * the other procedures by the same rule)
+     * Drops the page shown and the ones beneath it, down to the first page that NRST does not drop (closesForNearestMenu),
+     * for NRST and ALT (the KLN 89 trainer, 2026-12-31, report-overlay-pages.md, Follow-up 3, #718)
+     * @param page the page shown
+     * @returns the page then shown
      */
-    private coverPage(page: FourLinePage): void {
+    private dropPages(page: FourLinePage): FourLinePage {
+        while (page.closesForNearestMenu()) {
+            this.popPage(page);
+            page = this.getPage();
+        }
+        return page;
+    }
+
+    /**
+     * What NRST, MSG, ALT and D-> do with the page they cover: the page is told (FourLinePage.covered) and may give way to
+     * another one; its cursor stays on its field, and an open entry or a waypoint's delete question is closed
+     * (closeOpenEntry; the KLN 89 trainer, 2026-12-31, #668, and 2026-12-28 on FPL 0). `Delete FPL?` turns the cursor off
+     * through its own closeEntry, and `DELETE STAR?` stays (read for a STAR; the other procedures by the same rule)
+     * @param page the page shown, which stays beneath the page the key opens
+     * @param by the kind of key
+     * @returns the page then shown, the one covered
+     */
+    private coverPage(page: FourLinePage, by: CoverKind): FourLinePage {
+        page.covered(by);
+        page = this.getPage();
         this.closeOpenEntry(page);
+        return page;
     }
 
     /**
@@ -722,27 +747,33 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             page.toggleActivate();
             return true;
         }
-        this.closeOpenEntry(page);
+        page = this.coverPage(page, 'page');
         this.pushPage(new DirectToPage(this.props, this, page));
         return true;
     }
 
     /**
-     * NRST, MSG, ALT and D-> end an entry whose approval, Duplicate Waypoint page or `Used as:` page shows, before they act (the
-     * KLN 89 trainer, 2026-12-29, #694, on the use page; for the fly-over question a call, UsedAsPage.endEntry;
-     * FourLinePage.endEntry)
+     * NRST, MSG, ALT and D-> end an entry that waits on a page of its own, before they act (FourLinePage.endEntry):
+     * - the approval of a waypoint, the Duplicate Waypoint page and the use page of the Direct To (the KLN 89 trainer,
+     *   2026-12-29, #694);
+     * - the creation of a user waypoint started from an ident field (the trainer, 2026-12-31, #718), also when the
+     *   Duplicate Waypoint page of its `Ref` ended first (a call);
+     * - the fly-over question (a call, UsedAsPage.endEntry).
      * @returns the page shown then, on which the key acts
      */
     private endEntry(page: FourLinePage): FourLinePage {
         page.endEntry();
-        return this.getPage();
+        while (this.getPage() !== page) {
+            page = this.getPage();
+            page.endEntry();
+        }
+        return page;
     }
 
     /**
      * Closes an entry open in the page with its old value, as CRSR closes it, the cursor staying on its field; a field
      * with stops of its own keeps its stop (Field.closeEntry: the rows of an FPL list), and `Delete FPL?` turns the cursor
-     * off (the trainer, 2026-12-28). D->, ALT and OBS (directToPressed, altPressed, cursorToCourse), and NRST and MSG
-     * (coverPage)
+     * off (the trainer, 2026-12-28). NRST, MSG, ALT and D-> (coverPage), and OBS (cursorToCourse)
      */
     private closeOpenEntry(page: FourLinePage): void {
         const cursor = page.cursorController;
@@ -846,13 +877,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * MSG over a page of the frame (KLN 89 3-17; design of session 8b, sections 7.3 and 7.4): pushes the message page on
-     * the overlay stack. A pushed page that MSG drops (closesForMessagePage, by default the pages NRST drops: the pages
-     * the NRST menu opened, the Direct To page, the menu itself) is dropped first, so that the second MSG returns to the
-     * page beneath it (the KLN 89 trainer, 2026-12-06, for the Direct To page; a call for the others). An approval, the
-     * Duplicate Waypoint page and the `Used as:` pages (the use page and the fly-over question) end first (endEntry). Any other pushed page (a creation, the ALT pages) stays beneath the
-     * message page. A cursor
-     * that is on in the page stays on its field, as under NRST (coverPage; the KLN 89 trainer, 2026-12-31, #668), so that
-     * the page comes back as it was.
+     * the overlay stack. The Direct To page is dropped first (closesForMessagePage), so that the second MSG returns to the
+     * page beneath it (the KLN 89 trainer, 2026-12-06). An approval, the Duplicate Waypoint page, the `Used as:` pages (the
+     * use page and the fly-over question) and a creation started from an ident field end first (endEntry). Any other
+     * pushed page (the NRST menu and the pages it opened, the Save page of NAV 2, the ALT pages) stays beneath the message
+     * page (the trainer, 2026-12-31, #718). A cursor that is on in the page stays on its field, as under NRST (coverPage;
+     * the trainer, 2026-12-31, #668), so that the page comes back as it was.
      * During the start-up pages MSG does nothing: onOverlayEvent does not take it
      */
     public messagePressed(page: FourLinePage): boolean {
@@ -860,7 +890,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         if (page.closesForMessagePage()) {
             this.popPage(page);
         } else {
-            this.coverPage(page);
+            this.coverPage(page, 'message');
         }
         this.pushOverlayPage(new MessagePage(this.props));
         return true;
@@ -962,11 +992,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      *
      * - On ALT 1, ALT 2 replaces it with its cursor on the selected altitude; on ALT 2 it pops, and the page beneath shows
      *   as it was, its cursor included.
-     * - A pushed page that NRST drops (closesForNearestMenu: the Direct To page, the NRST menu, the SUA, FSS and CTR pages)
-     *   is dropped first, so that the third ALT returns to the page beneath it (the trainer, for the Direct To page and the
-     *   menu; a call for the others), and ALT then acts on the page it uncovered by these rules: over ALT 1 it gives ALT 2,
-     *   over ALT 2 it pops it, so that the ALT pages never stack (a call).
-     * - Over any other page ALT 1 is pushed with its cursor on the barometer. An entry open in the page beneath is closed
+     * - Any other pushed page that NRST drops (closesForNearestMenu: the Direct To page, the NRST menu, the SUA, FSS and CTR
+     *   pages, the Save page of NAV 2) is dropped first, so that the third ALT returns to the page beneath it (the trainer;
+     *   for the SUA, FSS and CTR pages and the Save page 2026-12-31, #718), and so is every such page the Direct To page lies
+     *   over: over ALT 1 the cycle starts at ALT 1 again (the trainer, 2026-12-31, report-overlay-pages.md, Follow-up 3,
+     *   #718; over ALT 2 a call), and the ALT pages never stack.
+     * - Over the page then shown ALT 1 is pushed with its cursor on the barometer. An entry open in the page beneath is closed
      *   with its old value first, as D-> closes it, and the page keeps its cursor (the trainer, 2026-12-31,
      *   report-overlay-pages.md, 1.5).
      *
@@ -984,11 +1015,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             this.popPage(page);
             return true;
         }
-        if (page.closesForNearestMenu()) {
-            this.popPage(page);
-            return this.altPressed(this.getPage());
-        }
-        this.closeOpenEntry(page);
+        this.coverPage(this.dropPages(page), 'page');
         this.openAltPage(new Alt1Page(this.props, this));
         return true;
     }

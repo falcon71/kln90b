@@ -53,7 +53,8 @@ class MenuChoice extends Button {
  * - The outer knob walks the choices in reading order and stops at `CTR?` and, counter-clockwise, at `APT?`: the trainer
  *   goes on from there to the mode field `Leg` of the frame (design of session 13, section 8.3).
  * - The inner knob, pushed or pulled, and CRSR do nothing; the page takes them, so that MainPage never pops it for them.
- * - CLR pops the menu: the page before shows with its cursor as it was (#668). NRST again does the same (MainPage).
+ * - CLR pops the menu: the page before shows with its cursor as it was (#668). NRST again does the same (MainPage). MSG
+ *   and D-> leave the menu beneath the page they open, the cursor on its choice (the trainer, 2026-12-31, #718).
  * - ENT on a waypoint type: with the type's nearest list empty (also before its first search has answered) `No Nrst`
  *   shows in the scratchpad (3-11; 5 s, the trainer measured about 5.5 s) and the menu stays with the cursor on the
  *   choice. Otherwise the menu goes and page 1 of the type shows the list's rank 1 as a nearest waypoint, the cursor
@@ -115,7 +116,7 @@ export class NearestMenuPage extends FourLinePage {
         return false;
     }
 
-    /** CLR returns to the page before, with its cursor off (the trainer, 2026-12-06) */
+    /** CLR returns to the page before (the trainer, 2026-12-06), its cursor as it was (#668) */
     public override clear(): boolean {
         this.mainPage.popPage(this);
         return true;
@@ -126,8 +127,9 @@ export class NearestMenuPage extends FourLinePage {
     }
 
     /**
-     * MSG drops the menu, so that the second MSG returns to the page beneath (a call of the design of session 8b,
-     * section 7.4). NRST on the menu pops it before it asks this (MainPage.nearestPressed)
+     * ALT drops the menu, so that the third ALT returns to the page beneath (the KLN 89 trainer, 2026-12-09). NRST on the
+     * menu pops it before it asks this; on the Direct To page over the menu NRST drops both and opens a new one
+     * (MainPage.nearestPressed; the trainer, 2026-12-31, #718)
      */
     public override closesForNearestMenu(): boolean {
         return true;

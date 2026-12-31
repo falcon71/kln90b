@@ -38,7 +38,7 @@ const NOT_ENTERED = '_';
 const NO_SUCH_WPT: ScratchpadMessage = ['NoSuch', 'Wpt'];
 
 /** A USR page class, which a swap builds over the same state */
-type UsrPageClass = new (props: PageProps, approval?: UserFacility | null, own?: UsrPageState | null) => UsrPage;
+export type UsrPageClass = new (props: PageProps, approval?: UserFacility | null, own?: UsrPageState | null) => UsrPage;
 
 
 /**
@@ -248,6 +248,35 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
             return;
         }
         this.props.pageManager.getMainPage()!.setPage(page);
+    }
+
+    /**
+     * This page of a creation pushed from an ident field, built anew over the type's state, which gets the ident and the
+     * creation so far: the page is the type's own from then on (UserWaypointCreationPage.endEntry). The waypoint the type
+     * showed becomes its last match, a nearest one as a nearest one, and what the page gives back when it is left. The
+     * caller shows the page
+     * @param slot the page the type was left on, which the choices of USR 0 stand in for
+     */
+    public becomeTypePage(slot: UsrPageClass): UsrPage {
+        const own = this.state() as UsrPageState;
+        const type = this.typeState();
+        const shown = type.facility as UserFacility | null;
+        if (shown !== null) {
+            type.lastMatch = shown.icaoStruct;
+        }
+        type.facility = null;
+        type.ident = own.ident;
+        type.creation = own.creation;
+        const page = this.onTypeState(slot);
+        if (shown !== null) {
+            page.lastShown = shown;
+        }
+        return page;
+    }
+
+    /** A page like this one over the type's state; USR 0 stands in for the slot */
+    protected onTypeState(slot: UsrPageClass): UsrPage {
+        return new (this.constructor as UsrPageClass)(this.props);
     }
 
     /**
@@ -886,6 +915,10 @@ export class Usr0Page extends UsrPage {
     /** The inner knob does nothing on USR 0 (the trainer, 2026-12-05: four clicks both ways) */
     public override innerKnobWalksPages(): boolean {
         return false;
+    }
+
+    protected override onTypeState(slot: UsrPageClass): UsrPage {
+        return new Usr0Page(this.props, slot);
     }
 
     /** USR 0 is the page an ident without a match asks for */

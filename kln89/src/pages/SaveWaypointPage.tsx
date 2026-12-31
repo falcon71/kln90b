@@ -128,6 +128,9 @@ type SaveChildren = {
  * - **CRSR** turns the cursor off, and the status column's row 3 shows `SAV`: then ENT, CLR and the inner knob do
  *   nothing, and the outer knob, either way, pops the page without acting on NAV 2. CRSR turns the cursor on again, on
  *   the ident. CRSR on the question drops it first (a call).
+ * - **MSG and D->** leave the page beneath the page they open, the cursor on or off, the question too. The ident of an open
+ *   entry stays as typed, the entry closed, so that ENT saves it: the one page where an open entry keeps its text. **NRST
+ *   and ALT** drop the page, and nothing is saved (the KLN 89 trainer, 2026-12-31, report-overlay-pages.md, F1; #718).
  */
 export class SaveWaypointPage extends FourLinePage {
     readonly pageType = null;
@@ -281,6 +284,16 @@ export class SaveWaypointPage extends FourLinePage {
     /** USR 1 of the waypoint, as page 1 of the type with the cursor off; this page and NAV 2 beneath it close */
     private showSaved(facility: UserFacility): void {
         this.mainPage.showFirstPage('USR', page => (page as UsrPage).showWaypoint(facility));
+    }
+
+    /** The text of an open entry becomes the ident, before the entry is closed (the KLN 89 trainer, 2026-12-31, #718) */
+    public override covered(): void {
+        this.ident = this.editor().openValue() ?? this.ident;
+    }
+
+    /** NRST and ALT drop the page: NAV 2 shows, and nothing is saved (the KLN 89 trainer, 2026-12-31, #718) */
+    public override closesForNearestMenu(): boolean {
+        return true;
     }
 
     /** With the cursor off the inner knob does nothing (the trainer) */

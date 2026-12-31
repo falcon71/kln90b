@@ -46,7 +46,8 @@ field (SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 and USR 2) is ap
 several waypoints of one ident are told apart on the Duplicate Waypoint page. A user waypoint is created on USR 0 by
 coordinates, by a radial and a distance from a
 reference, or at the present position, and also from an ident no waypoint has, entered in SET 1 or a `Ref` field,
-through a creation page pushed over the field. NRST pushes the menu over any page of the frame (the page beneath keeps
+through a creation page pushed over the field; a key that covers that page (MSG, NRST, D->, ALT) ends the entry of the field,
+and the page is a USR page as any other from then on. NRST pushes the menu over any page of the frame (the page beneath keeps
 its cursor on its field, as under MSG, an open entry closed), and ENT on a waypoint type shows page 1 of the type at
 rank 1 of its nearest list, the nine nearest within 200 NM, searched about every 16 s; each list lies in front of its type's scan list, a waypoint reached through it shows its rank on every
 page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and the cursor parked on the rank of APT 1
@@ -54,7 +55,8 @@ or APT 2 follows the nearest airport. ENT on `SUA?`, `FSS?` or `CTR?` pushes tha
 shows an area's name, type, rank, limits and the bearing line to its nearest border point or whether the aircraft is
 inside, above or below it, from the five nearest areas within 200 NM, kept in the background; the FSS page takes its
 contacts from the nearest airports, and the CTR page shows the Center, searched in the background every 16 s. A choice
-with nothing to show answers `No` / `Nrst`, and a SUA, FSS or CTR page whose entry leaves its list closes by itself. In
+with nothing to show answers `No` / `Nrst`. NRST on the Direct To page also drops the menu, a SUA, FSS or CTR page, the
+Save page or an ALT page it was opened over, and shows one new menu (#718). A SUA, FSS or CTR page whose entry leaves its list closes by itself. In
 keyboard mode
 the PC keyboard types into every field. The unit runs the GPS receiver of the core: after an acquisition time it has
 a fix, its clock follows the satellites, and SET 2 and the Initialization page lock the date and the time while it has
@@ -162,7 +164,8 @@ the approach's variation instead, in Auto and over a manual value, and so do FPL
 `MagVar` at the approach's airport (the maintainer, 2026-12-10), with `Mag Var for Published` / `Approach Being Used`
 over a manual value (4-46, 4-47); every other magnetic number keeps the variation at the aircraft or the manual value.
 **The altitude pages** (3-58 to 3-60, 4-14 to 4-21): ALT pushes ALT 1 over any page of the frame, ALT again gives ALT 2,
-and a third ALT returns to the page before as it was. ALT 1 sets the barometer in the unit of SET 8 and shows the MSA of
+and a third ALT returns to the page before as it was. On a Direct To page over an ALT page it starts at ALT 1 again
+(#718). ALT 1 sets the barometer in the unit of SET 8 and shows the MSA of
 the present position and the ESA to the active waypoint and on along FPL 0, to an approach's missed approach point at
 the most, from the core's grid.
 ALT 2 has VNAV by vertical speed and groundspeed: the indicated altitude (entered by hand without an altitude input),

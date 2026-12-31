@@ -81,6 +81,15 @@ export class PageTreeController {
     }
 
     /**
+     * The slot the type comes back on: the one viewed last (pageViewed)
+     * @param type the page type, one of the groups in the order of PAGE_TYPES
+     */
+    public slotOf(type: PageType): PageSlot {
+        const pageIndex = PAGE_TYPES.indexOf(type);
+        return this.tree[pageIndex][this.subPageIndices[pageIndex]];
+    }
+
+    /**
      * Selects the next subpage in the right pagetree. The screens of the page shown are read at each step, so a page
      * whose number of screens changes while it shows (OTH 2) is walked by the number it has now (FourLinePage.numPages).
      * In a type with one slot (ACT) the screens wrap: the pushed inner knob walks the pages of the waypoint ACT shows

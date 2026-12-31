@@ -837,12 +837,16 @@ describe('the ALT button (section 7; the trainer, sections A1, A4, A5)', () => {
         }
     });
 
-    it('gives ALT 2 on a Direct To page pushed over ALT 1', async () => {
+    // The KLN 89 trainer, 2026-12-31, #718. NearestMenuPage.test.ts has the other pages the Direct To page can lie over
+    it('gives ALT 1 anew on a Direct To page pushed over ALT 1, the cursor on the baro', async () => {
         const {unit} = await poweredUnit();
         unit.panel.alt();
         unit.panel.directTo();
         await unit.ticks();
         expect(shownPage(unit)).toBeInstanceOf(DirectToPage);
+        unit.panel.alt();
+        expect(await cursorCells(unit)).toEqual(['r0 14-18']);
+        expect(shownPage(unit)).toBeInstanceOf(Alt1Page);
         unit.panel.alt();
         await unit.ticks();
         expect(shownPage(unit)).toBeInstanceOf(Alt2Page);

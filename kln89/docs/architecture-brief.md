@@ -276,7 +276,8 @@ and [font.md](font.md) the display's.
       the mode field `Leg`, no page bar, the page id in the status column's row 3 while the cursor is off; with the
       cursor off the outer knob closes them without acting on the page beneath and the pushed inner knob walks their
       screens, a page whose entry has left its list closes itself (`hasNothingToShow`, #654), and NRST over one of them pops it before it pushes the menu (`closesForNearestMenu`), so that CLR on the
-      menu returns to the page before the first NRST.
+      menu returns to the page before the first NRST. NRST on the Direct To page drops every such page beneath it too, the
+      menu and the ALT pages included, and opens one new menu (`dropPages`, #718). MSG and D-> leave the menu and its pages beneath the page they open (#718).
     - **The mode field and the OBS button** (4-35 to 4-37; design of session 13, sections 7 and 8). The status column
       owns the one `ModeField` (`controls/ModeField.tsx`, cells 3 to 5 of row 2: `Leg`, or the OBS course as three
       zero-padded digits; the hidden OBS mode shows `Leg`) and ticks it in every display tick; the shown page's cursor
@@ -352,10 +353,10 @@ and [font.md](font.md) the display's.
       barometer of row 1 is a `StepField` before `Ok?`, stepped by `stepBaro` of `data/UnitFormat.ts` as ALT 1's, and
       the cursor starts on `Ok?`; the approval of `Ok?` plays five short tones (`props.audio.shortBeeps(5)`, IM 2-68),
       which the generator plays only with alerting installed, whatever SET 9 says.
-    - **Messages.** MSG pushes `MessagePage` on the overlay stack (`MainPage.messagePressed`), dropping first a pushed
-      page that MSG drops (`FourLinePage.closesForMessagePage`, by default `closesForNearestMenu`: the Direct To page,
-      the NRST menu and its pages; not the ALT pages, which stay beneath it). The cursor of the page beneath stays on
-      its field, as under NRST, an open entry closed (`coverPage`, #668); CRSR on the message page toggles it. It lists the
+    - **Messages.** MSG pushes `MessagePage` on the overlay stack (`MainPage.messagePressed`), dropping first the
+      Direct To page (`FourLinePage.closesForMessagePage`); the NRST menu, its pages, the Save page and the ALT pages stay
+      beneath it (#718). MSG, NRST, D-> and ALT cover a page by one path (`coverPage`): the page is told, with the kind of
+      key (`FourLinePage.covered`), and puts itself in order, its cursor stays on its field, and an open entry is closed (#668); CRSR on the message page toggles it. It lists the
       messages of the moment, newest first and whole, four rows a page, marks a page's messages read in the display
       tick that first shows it, keeps the page bar of the page beneath while it lists one (`keepsPageBar`), and has
       key rules of its own (`MainPage.onMessagePageEvent`; OBS, D-> and NRST close it and act on the page beneath). A
@@ -614,7 +615,8 @@ and [font.md](font.md) the display's.
       the tree and no page bar, the page id `ALT 1` / `ALT 2` in status row 3, the mode field's stop kept.
       **`MainPage.altPressed`** (over any page of the frame, and over the message page, which it closes first; nothing
       during the start-up pages): on ALT 1 ALT 2 replaces it, on ALT 2 it pops and the page beneath shows as it was,
-      a pushed page that NRST drops is dropped first, and otherwise an open entry beneath is closed and ALT 1 is pushed.
+      any other pushed page that NRST drops is dropped first, with every such page the Direct To page lies over, the ALT
+      pages included (#718); then an open entry beneath is closed and ALT 1 is pushed.
       Each opens with the cursor on (ALT 1 on the barometer, ALT 2 on the selected altitude, `openWithCursor`); with
       the cursor off the pushed inner knob swaps them, the outer knob pops the page and acts beneath, CLR and ENT do
       nothing; NRST drops them; MSG keeps them beneath the message page with their cursor on. ALT 1's barometer is the

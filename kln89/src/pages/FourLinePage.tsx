@@ -5,6 +5,12 @@ import {CursorController, EnterResult, Field} from "./CursorController";
 import {ModeField} from "../controls/ModeField";
 
 /**
+ * The kind of key that covers a page (FourLinePage.covered): `message` for MSG, `page` for NRST, D-> and ALT, which leave
+ * a page alike but not as MSG does (the KLN 89 trainer, 2026-12-31, report-overlay-pages.md)
+ */
+export type CoverKind = 'message' | 'page';
+
+/**
  * A page of the page area: 16 cells by 4 rows, right of the status column (3-8). SixLineHalfPage on the KLN 90B, whose
  * screen has two half pages where the KLN 89B has one page area.
  *
@@ -221,31 +227,43 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /**
      * NRST, MSG, ALT or D-> was pressed on the page, before MainPage acts on it: a pushed page of an entry that waits for
      * the pilot ends the entry and leaves another page in its place, on which the key then acts (the approval of a
-     * waypoint, the Duplicate Waypoint page, the use page of the Direct To; the KLN 89 trainer, 2026-12-29, #694; and the
-     * fly-over question, a call, UsedAsPage.endEntry). The default does nothing
+     * waypoint, the Duplicate Waypoint page, the use page of the Direct To; the KLN 89 trainer, 2026-12-29, #694; the
+     * creation of a user waypoint, the trainer, 2026-12-31, #718; and the fly-over question, a call, UsedAsPage.endEntry).
+     * The page it leaves is asked too. The default does nothing
      */
     public endEntry(): void {
     }
 
     /**
-     * Whether NRST and MSG drop the page before they open the NRST menu or the message page in its place. NRST: so that
-     * CLR on the menu returns to the page before the first NRST (MainPage.nearestPressed). MSG: so that the second MSG
-     * returns to the page beneath (MainPage.messagePressed; design of session 8b, section 7.4), through
-     * closesForMessagePage, which a page may answer apart (the ALT pages). ALT drops such a page too
-     * (MainPage.altPressed). The pages the menu opened (NearestResultPage), the Direct To page, the NRST menu itself and
-     * the ALT pages say yes
+     * A key puts a page over this one, which stays beneath it: told at the key, before an open entry is closed
+     * (MainPage.coverPage), because a key on the message page already acts on the page as it comes back (the KLN 89
+     * trainer, 2026-12-31). The page puts itself in order for it, and may give way to another page of the tree
+     * (MainPage.setPage), which is then the one covered. A page the key drops is not told. A page can be told
+     * `'page'` twice in a row and must bear it: ALT drops the NRST menu or the Direct To page over it and then covers it
+     * itself (MainPage.altPressed). The default does nothing
+     * @param by the kind of key
+     */
+    public covered(by: CoverKind): void {
+    }
+
+    /**
+     * Whether NRST drops the page before it opens the NRST menu in its place, so that CLR on the menu returns to the page
+     * before the first NRST (MainPage.nearestPressed). ALT drops such a page too (MainPage.altPressed). Both also drop the
+     * page when the Direct To page lies over it (MainPage.dropPages; the trainer, 2026-12-31, #718). The pages the menu
+     * opened (NearestResultPage), the Direct To page, the NRST menu itself, the Save page of NAV 2 and the ALT pages say yes
      */
     public closesForNearestMenu(): boolean {
         return false;
     }
 
     /**
-     * Whether MSG drops the page before it opens the message page (MainPage.messagePressed): by default the pages NRST
-     * drops, so that the second MSG returns to the page beneath. The ALT pages say no: they stay beneath the message page,
-     * whose second MSG returns to them (the KLN 89 trainer, 2026-12-09, report-session-14-alt.md, section A5)
+     * Whether MSG drops the page before it opens the message page (MainPage.messagePressed), so that the second MSG returns
+     * to the page beneath it: only the Direct To page (the KLN 89 trainer, 2026-12-06). Every other page stays beneath the
+     * message page, whose second MSG returns to it: the ALT pages (the trainer, 2026-12-09, report-session-14-alt.md,
+     * section A5), the NRST menu, its pages and the Save page of NAV 2 (the trainer, 2026-12-31, #718)
      */
     public closesForMessagePage(): boolean {
-        return this.closesForNearestMenu();
+        return false;
     }
 
     /**

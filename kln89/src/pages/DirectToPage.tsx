@@ -405,6 +405,11 @@ export class DirectToPage extends FourLinePage {
         return true;
     }
 
+    /** MSG drops the page, so that the second MSG returns to the page beneath (the trainer, 2026-12-06) */
+    public override closesForMessagePage(): boolean {
+        return true;
+    }
+
     /** Leaving the page or a power-off: an answer still to come for the field changes nothing */
     public override destroy(): void {
         this.children.get('ident').cancel();

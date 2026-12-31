@@ -3,7 +3,7 @@ import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
-import {Usr0Page, Usr1Page, Usr2Page, Usr3Page, UsrPage, UsrPageHost} from "./UsrPage";
+import {Usr0Page, Usr1Page, Usr2Page, Usr3Page, UsrPage, UsrPageClass, UsrPageHost} from "./UsrPage";
 import {UsrPageState} from "../data/VolatileMemory";
 import {ApprovalEntry} from "./WaypointConfirmPage";
 import type {MainPage} from "./MainPage";
@@ -41,6 +41,8 @@ const FORMS: readonly (new (props: PageProps, approval: UserFacility | null, own
  *   and walks USR 1, 2, 3 and around once a choice is made, as on the USR type's own creation (a call, spec section 11);
  *   the outer knob ends the creation and the field's entry and shows the next page type counted from USR, INT or ACT
  *   (the maintainer, 2026-12-05). Nothing is created then.
+ * - **NRST, MSG, ALT and D->** end the field's entry and make the USR page shown the type's own, before they act (endEntry;
+ *   the KLN 89 trainer, 2026-12-31, #718). OBS leaves the creation as it is.
  * - The pulled inner knob scans within the typed prefix with the cursor on an ident cell; with the cursor off it does
  *   nothing, as on the approval.
  */
@@ -184,6 +186,26 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
 
     public override outerRight(): boolean {
         return this.leaveType(1);
+    }
+
+    /**
+     * The entry of the field ends, and the USR page shown becomes the page of the tree over the type's state, with what was
+     * entered so far and the cursor on its field: the waypoint can still be created there, and then USR shows it, without
+     * an approval (the KLN 89 trainer, 2026-12-31, report-overlay-pages.md, 1.2 and F2; #718). An entry open in the page
+     * and an answer still to come go with the old page
+     */
+    public override endEntry(): void {
+        const cursor = this.view.cursorController;
+        //Asked first: a field that vanished under the cursor moves it
+        const focused = cursor.getCurrentFocusedField() === null ? null : cursor.cursorField;
+        this.editor.cancel();
+        const page = this.view.becomeTypePage(this.mainPage.slotOf('USR') as UsrPageClass);
+        //Closes this page, and the page it was pushed over. It hands the page the mode field, which the cursor may be on
+        this.mainPage.setPage(page);
+        if (focused !== null) {
+            page.cursorController.setCursorActive(true);
+            page.cursorController.focusIndex(focused);
+        }
     }
 
     /** Ends the creation and the entry, and shows the next page type counted from USR */

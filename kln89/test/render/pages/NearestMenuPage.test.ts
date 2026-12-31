@@ -1,13 +1,18 @@
 import {describe, expect, it} from 'vitest';
-import {ICAO} from '@microsoft/msfs-sdk';
+import {BoundaryType, FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {airport, vor} from '@klncore/testing/navdata/builders';
-import {flashLooks, HOME, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnit, poweredUnitWithoutFix, pressKeys, startedUnit} from '../../harness/pages';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
 import {PageProps} from '../../../src/pages/Page';
+import {PageType} from '../../../src/Screen';
 import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
+import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {SaveWaypointPage} from '../../../src/pages/SaveWaypointPage';
+import {Alt1Page, Alt2Page} from '../../../src/pages/AltPage';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
@@ -453,8 +458,9 @@ describe('the NRST menu over a pushed page', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    // The scan's answer arrives after NRST: the creation page closes itself under the menu, its approval comes on top
-    it('keeps the menu when a creation page under it closes itself by an async answer', async () => {
+    // The KLN 89 trainer, 2026-12-31, #718: NRST ends the entry that started the creation, whose page is the USR type's own
+    // then. The scan's answer arrives after NRST, for a page that is gone (the late answer itself is our own case)
+    it('keeps the menu when a creation it covers has a scan still to answer, whose waypoint goes to no approval', async () => {
         const {unit, props} = await set1Unit(false);
         addUserWaypoint(props, 'ZQA', 47 + 10 / 60, 8 + 20 / 60);
         await showPage(unit, 'USR', 1);
@@ -472,16 +478,98 @@ describe('the NRST menu over a pushed page', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
         await unit.ticks(2);
         unit.panel.pushScan();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
-        expect(pageRows(unit)[0]).toBe(' ZQA            ');
-
-        unit.panel.clr();
-        await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         unit.panel.clr();
         await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(mainPage(unit).getPage().pageType).toBe('USR');
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, Follow-up 3), #718. ALT 2 beneath the Direct To page is a call, by the
+// rule read for ALT 1
+describe('NRST and ALT on the Direct To page over a page that NRST drops too (#718)', () => {
+    const CASES: { name: string, type: PageType, number: number, open: (unit: HeadlessUnit) => Promise<void>, shows: string }[] = [
+        {
+            name: 'the menu with its cursor on INT?', type: 'CAL', number: 2, shows: MENU_ROWS[0],
+            open: async unit => {
+                await nrst(unit);
+                unit.panel.outer(3);
+                await unit.ticks();
+                expect(await cursorCells(unit)).toEqual(['r2 0-3']);
+            },
+        },
+        {
+            name: 'SUA 1', type: 'CAL', number: 2, shows: 'AREA            ',
+            open: async unit => {
+                await nrst(unit);
+                unit.panel.outer(5);
+                unit.panel.ent();
+                await unit.ticks();
+            },
+        },
+        {name: 'ALT 1', type: 'CAL', number: 2, shows: '  BARO:', open: pressKeys('alt')},
+        {name: 'ALT 2', type: 'CAL', number: 2, shows: 'Vnv ', open: pressKeys('alt', 'alt')},
+        {
+            name: 'the Save page with an ident typed', type: 'NAV', number: 2, shows: '  Save WPT at   ',
+            open: async unit => {
+                unit.panel.ent();
+                await unit.ticks();
+                await typeIdent(unit, 'BA', 3, 14);
+                expect(mainPage(unit).getPage()).toBeInstanceOf(SaveWaypointPage);
+                expect(pageRows(unit)[3]).toBe('WPT Id:BA       ');
+            },
+        },
+    ];
+
+    /** The unit on the page of the case, opened from CAL 2 or NAV 2 with the cursor off, under the Direct To page */
+    async function underDirectTo({type, number, open, shows}: typeof CASES[number]): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const booted = await poweredUnit({
+            facilities: FACILITIES, storage: {[SET5_KEY]: 'B'},
+            airspaces: [circularAirspace('AREA', BoundaryType.Restricted, [HOME.lat, HOME.lon + 0.3], 3)],
+        });
+        const {unit} = booted;
+        await unit.ticks(4 * CALC_TICK);
+        await showPage(unit, type, number);
+        await open(unit);
+        expect(pageRows(unit)[0].substring(0, shows.length)).toBe(shows);
+        await pressKeys('directTo')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        return booted;
+    }
+
+    /** The page the case was opened from shows, its cursor off, and nothing was saved */
+    function expectStart({unit, props}: { unit: HeadlessUnit, props: PageProps }, {type, number}: typeof CASES[number]): void {
+        expect(pageId(unit)).toBe(`${type} ${number} `);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(props.facilityRepository.size([FacilityType.USR])).toBe(0);
+        expect(unit.errors).toEqual([]);
+    }
+
+    it.each(CASES)('NRST opens one new menu over $name, and CLR then shows the page before', async testCase => {
+        const booted = await underDirectTo(testCase);
+        const {unit} = booted;
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(await cursorCells(unit)).toEqual(['r1 0-3']);
+        await pressKeys('clr')(unit);
+        expectStart(booted, testCase);
+        await pressKeys('clr', 'clr')(unit);
+        expectStart(booted, testCase);
+    });
+
+    it.each(CASES)('ALT over $name gives ALT 1, ALT 2 and the page before', async testCase => {
+        const booted = await underDirectTo(testCase);
+        const {unit} = booted;
+        await pressKeys('alt')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
+        await pressKeys('alt')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt2Page);
+        await pressKeys('alt')(unit);
+        expectStart(booted, testCase);
+        await pressKeys('alt')(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Alt1Page);
     });
 });

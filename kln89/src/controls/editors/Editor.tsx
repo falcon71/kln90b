@@ -254,12 +254,17 @@ export abstract class Editor<T> implements Field {
         return this.open;
     }
 
+    /** The value ENT would take from the open entry; null while none is open, or when the entry is no value */
+    public openValue(): T | null {
+        //A part never touched takes its lowest value: `05 ___ __` gives `05 JAN 00` (the trainer)
+        return this.open ? this.partsToValue(this.entry.map(v => v ?? 0)) : null;
+    }
+
     enter(): Promise<EnterResult> {
         if (!this.open) {
             return Promise.resolve(EnterResult.Not_Handled);
         }
-        //A part never touched takes its lowest value: `05 ___ __` gives `05 JAN 00` (the trainer)
-        const value = this.partsToValue(this.entry.map(v => v ?? 0));
+        const value = this.openValue();
         this.close();
         if (value === null) {
             //The old value comes back and the cursor stays on the closed field (the trainer, SET 2)

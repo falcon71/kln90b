@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {FacilityType, ICAO, UserFacility} from '@microsoft/msfs-sdk';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
 import {HeadlessUnit} from '../../harness/boot';
-import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix} from '../../harness/pages';
+import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, press, pressKeys} from '../../harness/pages';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {testDatabase} from '../../harness/navdata';
 import {addUserWaypoint} from '../../harness/userWaypoints';
@@ -484,6 +484,110 @@ describe('the outer knob on the Save page with the cursor on', () => {
         unit.panel.outer(6);
         looks = await flashLooks(unit);
         expect(looks.lit[3].substring(7)).toBe('.......UUUUI....');
+    });
+});
+
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, F1), #718
+describe('the Save page under another page (#718)', () => {
+    const OLD = {lat: 46.5, lon: 7.5};
+    //Without an active waypoint the Direct To page is blank, so that one CLR leaves it; a second one acts on the Save page
+    const KEEPS = [
+        {name: 'MSG MSG', cover: pressKeys('msg', 'msg')},
+        {name: 'D-> CLR', cover: pressKeys('directTo', 'clr')},
+    ];
+    const DROPS = [
+        {name: 'NRST CLR', cover: pressKeys('nrst', 'clr')},
+        {name: 'NRST NRST', cover: pressKeys('nrst', 'nrst')},
+        {name: 'ALT ALT ALT', cover: pressKeys('alt', 'alt', 'alt')},
+    ];
+
+    /** The Save page with the user waypoint ZZA stored, the ident typed when one is given */
+    async function typed(ident: string | null): Promise<{ unit: HeadlessUnit, props: PageProps, at: Position }> {
+        const booted = await saveUnit(props => addUserWaypoint(props, 'ZZA', OLD.lat, OLD.lon));
+        if (ident !== null) {
+            await typeIdent(booted.unit, ident, IDENT_ROW, IDENT_COLUMN);
+        }
+        return booted;
+    }
+
+    /** The overwrite question of ZZA */
+    async function question(): Promise<{ unit: HeadlessUnit, props: PageProps, at: Position }> {
+        const booted = await typed('ZZA');
+        await press(booted.unit, 'ent');
+        expect(pageRows(booted.unit)[3]).toBe('Overwrite:ZZA  ?');
+        return booted;
+    }
+
+    it.each(KEEPS)('$name keeps the page with the default ident and the cursor on it', async ({cover}) => {
+        const {unit, props, at} = await typed(null);
+        await cover(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))).toEqual(saveRows(at, identRow('USR01')));
+        expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, PLAIN, ON_IDENT]);
+        expect(userWaypointCount(props)).toBe(1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(KEEPS)('$name keeps the ident typed, the entry no longer open, and ENT saves it', async ({cover}) => {
+        const {unit, props, at} = await typed('BA');
+        expect((await flashLooks(unit)).lit[3]).toContain('I');
+        await cover(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))).toEqual(saveRows(at, identRow('BA')));
+        expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, PLAIN, ON_IDENT]);
+        await press(unit, 'ent');
+        expect(userWaypoint(props, 'BA')).toMatchObject({lat: at.lat, lon: at.lon});
+        expect(userWaypointCount(props)).toBe(2);
+        expectUsr1(unit, 'BA', at);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(KEEPS)('$name: the inner knob then starts a new ident, and CLR brings the default back', async ({cover}) => {
+        const {unit} = await typed('BA');
+        await cover(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[3]).toBe(identRow('A'));
+        const cleared = await typed('BA');
+        await cover(cleared.unit);
+        await press(cleared.unit, 'clr');
+        expect(pageRows(cleared.unit)[3]).toBe(identRow('USR01'));
+        expect(mainPage(cleared.unit).getPage()).toBeInstanceOf(SaveWaypointPage);
+    });
+
+    it.each(KEEPS)('$name keeps the overwrite question, whose ENT moves the waypoint', async ({cover}) => {
+        const {unit, props, at} = await question();
+        await cover(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))).toEqual(saveRows(at, 'Overwrite:ZZA  ?'));
+        expect(looks.lit[3].substring(7)).toBe('U'.repeat(16));
+        expect(userWaypoint(props, 'ZZA')).toMatchObject(OLD);
+        await press(unit, 'ent');
+        expect(userWaypoint(props, 'ZZA')).toMatchObject({lat: at.lat, lon: at.lon});
+        expectUsr1(unit, 'ZZA', at);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(KEEPS)('$name keeps the page with its cursor off', async ({cover}) => {
+        const {unit, at} = await typed(null);
+        await press(unit, 'crsr');
+        await cover(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))).toEqual(saveRows(at, identRow('USR01')));
+        expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, PLAIN, PLAIN]);
+        expect(statusRows(unit)[1]).toBe('SAV   ');
+    });
+
+    it.each(DROPS)('$name drops the page: NAV 2 with the cursor off, nothing saved', async ({cover}) => {
+        for (const open of [() => typed(null), () => typed('BA'), question]) {
+            const {unit, props} = await open();
+            await cover(unit);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Nav2Page);
+            expect(statusRows(unit)[1]).toBe('NAV 2 ');
+            expect(userWaypointCount(props)).toBe(1);
+            expect(userWaypoint(props, 'ZZA')).toMatchObject(OLD);
+            expect(unit.errors).toEqual([]);
+        }
     });
 });
 
