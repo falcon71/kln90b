@@ -76,6 +76,22 @@ describe('APT 1 page on a nearest entry', () => {
         expect(Screen.read().rows('R')[5]).toBe('     11.4nm');
     });
 
+    // The KLN 89 trainer, 2026-12-31: the scan goes on in the nearest list from the rank of the last match. The guide does
+    // not describe the case. KAAA is 11.4 NM away and KCCC 12.6 NM, so KAAA is nr 2
+    it.fails('scans on in the nearest list from a typed ident without a match (#714)', async () => {
+        const unit = await bootAtNearest();
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 2);
+        await setChar(unit, 'N'); // KBN: no airport
+        expect(Screen.read().rows('R')[0]).toBe(' KBN       ');
+        await unit.panel.cursor('R');
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(400);
+
+        expect(Screen.read().rows('R')[0]).toBe(' KAAA  nr 2');
+    });
+
     describe('after the entry dropped off the list (characterization)', () => {
         it('shows the airport with a blank nr and its coordinates (c2e7b8e, d202f4a)', async () => {
             const unit = await bootAtNearest();

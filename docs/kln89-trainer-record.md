@@ -3656,5 +3656,5 @@ The last match was a plain waypoint in all of these runs; for one reached throug
 - **After a nearest waypoint the scan goes on in the nearest list** (high; two independent rounds, N 44.9 W 89.6, the waypoint reached by the NRST menu, the second character then changed to no match).
   VOR `RHI` rank 3: `GRB` 4 and `OSH` 5 clockwise, `STE` 2 and `AUW` 1 counter-clockwise. `AUW` rank 1, also the first entry of the scan list: it stays at rank 1 counter-clockwise, `STE` 2 clockwise.
   `MTW` rank 9: `AUW` plain clockwise, then `BAE`. APT `KRRL` rank 3: `KSTE` 4 clockwise. Another page type and back instead of a step shows `RHI` with its rank 3. With the cursor on a later cell
-  the scan runs in the scan list. Our units do not do this yet: an issue of its own.
+  the scan runs in the scan list. Our units do not do this yet (#714).
 - Outcome: #642, fixed in both units, the KLN 90B by the trainer because its guide does not describe the case. The KLN 89 shows USR 1 in every case (`kln89/docs/decisions.md`).

@@ -862,6 +862,30 @@ describe('the scan into the nearest list', () => {
         expect(identAndRank(unit)).toBe(`${ranks[ranks.length - 1]} ${ranks.length}`);
     });
 
+    // The KLN 89 trainer, 2026-12-31: from RHI at rank 3, its ident changed to one without a match, a step went to rank 4
+    // or 2. The first cell is clicked once, to a character no VOR starts with
+    it.fails.each([
+        {rank: 3, direction: 1, arrives: 4},
+        {rank: 2, direction: -1, arrives: 1},
+    ])('goes on in the nearest list from an ident without a match after rank $rank ($direction, #714)', async o => {
+        const ranks = vorRanks(testDatabase(), HOME);
+        const {unit} = await scanningVorUnit(testDatabase());
+        unit.panel.pushScan();
+        await showNearest(unit, 'VOR', o.rank);
+        await unit.ticks();
+        expect(identAndRank(unit)).toBe(`${ranks[o.rank - 1]} ${o.rank}`);
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toContain('---.--');
+        unit.panel.crsr();
+        unit.panel.pullScan();
+
+        await slowClicks(unit, o.direction);
+
+        expect(identAndRank(unit)).toBe(`${ranks[o.arrives - 1]} ${o.arrives}`);
+    });
+
     // AAA, the first entry, 300 NM north of HOME; NNN, the list's only VOR, 3 NM north
     it('leaves a list of one clockwise to the first entry', async () => {
         const facilities = [vor('AAA', HOME.lat + NM(300), HOME.lon), vor('NNN', HOME.lat + NM(3), HOME.lon)];
