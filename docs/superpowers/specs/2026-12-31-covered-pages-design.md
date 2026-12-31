@@ -55,8 +55,8 @@ entered Ref stays; the Direct To page with its cursor off ignores NRST, ALT, D->
   ALT, as in that trainer.
 - **Leaving the page (#720):** an ident without a match gives way to the last waypoint matched, with its place in the nearest list, when the page is left by a knob or by
   another page of the tree taking its place. A type without a last match comes back on its empty ident.
-  This follows the KLN 89 trainer on every page. The third-party KLN 90B trainer agrees on VOR and NDB, keeps the typed ident on SUP, and is defective on APT; a call, for
-  the maintainer to confirm with the plan.
+  This follows the KLN 89 trainer on every page. The third-party KLN 90B trainer agrees on VOR and NDB, keeps the typed ident on SUP, and is defective on APT. The maintainer
+  ruled for the KLN 89 trainer, SUP included (2026-12-31): it is based on the real unit, and the other one has proven unreliable before.
 
 ## 4. Approaches
 
