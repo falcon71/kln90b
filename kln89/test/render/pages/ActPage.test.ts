@@ -145,6 +145,15 @@ describe('the ACT pages (4-11)', () => {
         await unit.ticks();
         expect(pageId(unit)).toBe('ACT 1 ');
         expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', '820ft'));
+        //In meters the m stands in cell 21 and cell 22 is blank (the KLN 89 trainer, 2026-12-31, #716)
+        const altitudeUnit = mainPage(unit).getPage().props.userSettings.getSetting('altitudeUnit');
+        altitudeUnit.set('m');
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', '250m '));
+        altitudeUnit.set('ft');
         unit.panel.inner(-1);
         await unit.ticks();
         expect(pageId(unit)).toBe('ACT 8 ');

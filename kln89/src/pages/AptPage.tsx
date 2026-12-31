@@ -227,14 +227,15 @@ function fit(text: string, cells: number): string {
 }
 
 /**
- * The elevation and its unit of SET 8, right aligned in seven cells (3-45): the unit holds it in tens of feet, so to the
+ * The elevation and its unit of SET 8, right aligned in seven cells, the `m` with a blank after it so that the digits stand
+ * where they stand in feet (3-45; the KLN 89 trainer, 2026-12-31, APT 1 and ACT 1, #716): the unit holds it in tens of feet, so to the
  * nearest 10 ft, or in meters those tens converted and rounded to the single meter (the KLN 89 trainer, 2026-12-29).
  * `-----ft` without an airport (the trainer, 2026-12-05) and for an airport of unknown elevation. The sim gives the
  * elevation in meters, so a whole number of feet comes back a little off (815 ft as 814.99...): it is rounded to the
  * whole foot first, then to the 10 ft
  */
 function formatElevation(unitFormat: UnitFormat, facility: AirportFacility | null): string {
-    const unit = unitFormat.altitudeUnit();
+    const unit = unitFormat.altitudeUnit().padEnd(2, ' ');
     //The sim's unknown elevation is -1 m; the KLN 90B shows dashes for it as well
     if (facility === null || facility.altitude === -1) {
         return `-----${unit}`.padStart(ELEVATION_CELLS, ' ');

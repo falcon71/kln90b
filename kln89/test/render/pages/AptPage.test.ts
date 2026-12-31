@@ -70,19 +70,20 @@ describe('APT 1', () => {
         ]);
     });
 
+    // The KLN 89 trainer, 2026-12-31 (#716): the digits stand where they stand in feet, the m in cell 21, cell 22 blank
     it('shows the elevation in meters with SET 8 on meters', async () => {
         const {unit, props} = await aptUnit('KLIT', 1);
         props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(unit, 'APT', 2);
         await showPage(unit, 'APT', 1);
         //KLIT shows 260 ft, which are 79.2 m
-        expect(pageRows(unit)[0]).toBe(' KLIT        79m');
+        expect(pageRows(unit)[0]).toBe(' KLIT       79m ');
         //815 ft are 820 ft in the unit's tens, which are 249.9 m
         const fortWayne = await aptUnit('KFWA');
         fortWayne.props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(fortWayne.unit, 'APT', 2);
         await showPage(fortWayne.unit, 'APT', 1);
-        expect(pageRows(fortWayne.unit)[0]).toBe(' KFWA       250m');
+        expect(pageRows(fortWayne.unit)[0]).toBe(' KFWA      250m ');
     });
 
     it('cuts a long city to fourteen cells and rounds the elevation to 10 ft', async () => {
@@ -118,17 +119,7 @@ describe('APT 1', () => {
         expect(pageRows(heliport.unit)[0]).toBe(' KHEL     1020ft');
     });
 
-    // The KLN 89 trainer, 2026-12-31: `|02C       259m |` and `|Q       -----m |`, the m in cell 21, where the digits stand as
-    // in feet. The two tests that hold cell 22 (above and below) change with the fix
-    it.fails('keeps the digits of the elevation in their cells in meters, cell 22 blank (#716)', async () => {
-        const {unit, props} = await aptUnit('KLIT', 1);
-        props.userSettings.getSetting('altitudeUnit').set('m');
-        await showPage(unit, 'APT', 2);
-        await showPage(unit, 'APT', 1);
-        expect(pageRows(unit)[0]).toBe(' KLIT       79m ');
-    });
-
-    it('right aligns the dashes of the elevation in meters to cell 22', async () => {
+    it('keeps the dashes of the elevation in their cells in meters, cell 22 blank (#716)', async () => {
         const {unit, props} = await aptUnit('KLIT');
         props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(unit, 'APT', 2);
@@ -136,7 +127,7 @@ describe('APT 1', () => {
         unit.panel.crsr();
         unit.panel.inner(-9); //K to B: no airport
         await unit.ticks();
-        expect(pageRows(unit)[0]).toBe(' B        -----m');
+        expect(pageRows(unit)[0]).toBe(' B       -----m ');
     });
 
     // The KLN 89 trainer, 2026-12-29: the elevation in tens of feet, converted and rounded to the single meter
@@ -161,11 +152,11 @@ describe('APT 1', () => {
         props.userSettings.getSetting('altitudeUnit').set('m');
         await showPage(unit, 'APT', 2);
         await showPage(unit, 'APT', 1);
-        expect(pageRows(unit)[0]).toBe(` KELV${m.padStart(11, ' ')}`);
+        expect(pageRows(unit)[0]).toBe(` KELV${m.padStart(10, ' ')} `);
     });
 
     // The sim gives -1 for an airport without an elevation; the KLN 90B shows dashes for it (Apt2Page)
-    it.each<['ft' | 'm', string]>([['ft', ' KUNK    -----ft'], ['m', ' KUNK     -----m']])('shows the dashes of the elevation for an airport of unknown elevation, in %s', async (altitudeUnit, row) => {
+    it.each<['ft' | 'm', string]>([['ft', ' KUNK    -----ft'], ['m', ' KUNK    -----m ']])('shows the dashes of the elevation for an airport of unknown elevation, in %s', async (altitudeUnit, row) => {
         const unknown = {...airport('KUNK', 41, -88), altitude: -1};
         const {unit, props} = await aptUnit(null, 1, {
             facilities: [...testDatabase(), unknown],

@@ -3683,4 +3683,5 @@ character changed until nothing matches; every line SEEN, nothing read in the pr
 **2026-12-31, two readings beside #714** (hidden instances, the screens read from the text buffer; every line SEEN)
 - **A page over a waypoint page ends an ident without a match:** `C` typed over `BAE` on VOR 1, the cursor off, then MSG and MSG, NRST and CLR, or D-> and CLR twice: VOR 1 shows `BAE` again. Over
   `RHI` 3 of the nearest list MSG and MSG show it with its rank. OBS opens no page there and leaves the ident. Ours keeps the ident: #715.
-- **APT 1's elevation in meters:** `259m` of `02C` and the dashes `-----m` stand in cells 18 to 21 and 16 to 21, cell 22 blank, so the digits keep their cells of feet. Ours ends in cell 22: #716.
+- **APT 1's elevation in meters:** `259m` of `02C` and the dashes `-----m` stand in cells 18 to 21 and 16 to 21, cell 22 blank, so the digits keep their cells of feet. ACT 1
+  shows `259m` in the same cells. Outcome: #716, fixed.
