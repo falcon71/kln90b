@@ -15,7 +15,7 @@ import {courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 import {NavMode} from '../../../../src/data/VolatileMemory';
-import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
+import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {SuperNav5Field2, SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {EVT_CLR, EVT_DCT, EVT_R_SCAN, EVT_R_SCAN_LEFT, EVT_R_SCAN_RIGHT} from '../../../../src/HEvents';
@@ -465,8 +465,8 @@ describe('Super NAV 5 page', () => {
     });
 
     // 3-38: pulling out the right inner knob opens a small window at the bottom right that starts on the active
-    // waypoint, inverted; turning the knob steps through FPL 0 up to its last and down to its first waypoint, and
-    // pushing the knob in closes the window again
+    // waypoint, inverted; turning the knob steps through FPL 0, and pushing the knob in closes the window again. The scan
+    // wraps, as the KLN 89 trainer's does although both guides let it end at the ends of the plan (#736)
     it('scans FPL 0 in the window of the pulled right inner knob (3-38)', async () => {
         const {unit} = await superNav5OnRoute();
         await unit.panel.scan();
@@ -476,11 +476,11 @@ describe('Super NAV 5 page', () => {
         expect(window().classList.contains('inverted')).toBe(true);
 
         const seen: string[] = [];
-        for (const step of [1, 1, -1, -1, -1]) {
+        for (const step of [1, 1, 1, -1, -1, -1]) {
             await unit.panel.inner('R', step);
             seen.push(SuperNav5.read().directTo!);
         }
-        expect(seen).toEqual(['KBBB  ', 'KBBB  ', 'ABC   ', 'KAAA  ', 'KAAA  ']);
+        expect(seen).toEqual(['KBBB  ', 'KAAA  ', 'ABC   ', 'KAAA  ', 'KBBB  ', 'ABC   ']);
 
         await unit.panel.scan();
         await vi.advanceTimersByTimeAsync(250);
@@ -1382,9 +1382,8 @@ describe('Super NAV 5 under another page', () => {
     });
 });
 
-// 3-38: the window initially contains the active waypoint, and the scan stops at both ends of FPL 0. The KLN 89 trainer on its
-// NAV 4 (2027-01-01, three runs) starts on an active waypoint outside the plan too; a click clockwise gives the first waypoint
-// of the plan, counterclockwise the last
+// 3-38: the window initially contains the active waypoint. The KLN 89 trainer on its NAV 4 (2027-01-01, three runs) starts on an
+// active waypoint outside the plan too, which is a step between the last and the first waypoint in both directions (#736)
 describe('Super NAV 5 scan window with the active waypoint outside FPL 0 (3-38, #733)', () => {
     /** Super NAV 5 after a Direct To to LOW, which is not in FPL 0 (KAAA, ABC, KBBB), the right knob pulled out */
     async function scanOffPlan(): Promise<HeadlessUnit> {
@@ -1418,15 +1417,29 @@ describe('Super NAV 5 scan window with the active waypoint outside FPL 0 (3-38, 
         expect(unit.errors).toEqual([]);
     });
 
-    it.each([[1, 'KAAA  '], [-1, 'KBBB  ']])('a click of %i goes into FPL 0: %s', async (click, ident) => {
+    it.each([[1, ['KAAA', 'ABC', 'KBBB', 'LOW', 'KAAA']], [-1, ['KBBB', 'ABC', 'KAAA', 'LOW', 'KBBB']]])('clicks of %i go through FPL 0 and come back to it (#736)', async (click, idents) => {
         const unit = await scanOffPlan();
-        await unit.panel.inner('R', click);
-        await vi.advanceTimersByTimeAsync(250);
-        expect(SuperNav5.read().directTo).toBe(ident);
+        const seen: string[] = [];
+        for (let i = 0; i < idents.length; i++) {
+            await unit.panel.inner('R', click);
+            await vi.advanceTimersByTimeAsync(250);
+            seen.push(SuperNav5.read().directTo!.trim());
+        }
+        expect(seen).toEqual(idents);
+        expect(unit.errors).toEqual([]);
+    });
 
-        await unit.panel.inner('R', -click); // The end of the plan: it stops there
+    it('takes the place in FPL 0 of the active waypoint when an edit of FPL 0 puts it into the plan', async () => {
+        const unit = await scanOffPlan();
+        const active = unit.props.memory.navPage.activeWaypoint;
+        unit.props.memory.fplPage.flightplans[0].insertLeg(1, {type: KLNLegType.USER, wpt: active.getActiveWpt()!});
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(active.getActiveFplIdx()).toBe(1); // Precondition (#555)
+        expect(SuperNav5.read().directTo).toBe('LOW   ');
+        await unit.panel.inner('R', 1);
         await vi.advanceTimersByTimeAsync(250);
-        expect(SuperNav5.read().directTo).toBe(ident);
+
+        expect(SuperNav5.read().directTo).toBe('ABC   ');
     });
 
     it('CLR on it declutters and asks nothing', async () => {

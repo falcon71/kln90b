@@ -2240,7 +2240,8 @@ read as V2 whatever `userDataFormat` says.
   overlay's own right cursor decides, not that of the right page beneath (#394).
 - `EVT_R_SCAN` (the pull or push itself; `hardware.isScanPulled` is already toggled) →
   `SuperNav5Page.followKnob()` when Super NAV 5 shows, else not handled. A pull
-  with the menu open (its right cursor on) closes the menu and shows the scan window. The menu and the window never meet:
+  with the menu open (its right cursor on) closes the menu and shows the scan window. The scan starts on the active waypoint
+  and wraps, with an active waypoint outside FPL 0 as a step between the last and the first one (#733, #736). The menu and the window never meet:
   the right CRSR does nothing on Super NAV 5 while the knob is pulled (`SuperNav5Page.menuPressed`; the KLN 89 trainer,
   2026-12-31, and the maintainer's ruling of that day, which replaces the one of #394; #731).
 - `EVT_L_CURSOR`/`EVT_R_CURSOR` → with an overlay shown, `toggleCursor()` of the overlay's cursor controller of that

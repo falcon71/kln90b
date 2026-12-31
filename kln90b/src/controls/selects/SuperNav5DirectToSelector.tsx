@@ -63,9 +63,12 @@ export class SuperNav5DirectToSelector implements UiElement {
         this.isInitialized = true;
     }
 
-    /** The leg of FPL 0 shown; null for a waypoint outside the plan. A leg FPL 0 has lost gives way to the active waypoint */
+    /**
+     * The leg of FPL 0 shown; null for a waypoint outside the plan. A leg FPL 0 has lost gives way to the active waypoint, and
+     * the active waypoint that an edit has put into FPL 0 takes its place there
+     */
     private getLeg(): KLNFlightplanLeg | null {
-        if (this.idx !== OFF_PLAN && this.legs[this.idx] === undefined) {
+        if (this.idx === OFF_PLAN ? this.activeWpt.getActiveFplIdx() !== -1 : this.legs[this.idx] === undefined) {
             this.restart();
             this.start();
         }
@@ -83,22 +86,30 @@ export class SuperNav5DirectToSelector implements UiElement {
         this.isMovingArc = false;
     }
 
-    /**
-     * 3-38: clockwise to the end of FPL 0. From the active waypoint outside the plan (#733) a click goes to the first waypoint,
-     * counterclockwise to the last one (the KLN 89 trainer, 2027-01-01); only a new pull comes back to it, because the scan
-     * stops at the ends of the plan
-     */
     public scanRight(): boolean {
-        this.start();
-        this.isMovingArc = false;
-        this.idx = Math.min(this.idx + 1, this.legs.length - 1);
-        return true;
+        return this.scan(1);
     }
 
     public scanLeft(): boolean {
+        return this.scan(-1);
+    }
+
+    /**
+     * 3-38: steps through FPL 0 and wraps, with the active waypoint outside the plan between the last and the first one, as the
+     * KLN 89 trainer does on its NAV 4 in both directions (2026-12-08 and 2027-01-01, #736; the maintainer, 2027-01-01).
+     * 3-38 lets the scan end at both ends of the plan, but so does the KLN 89 guide in the same words
+     */
+    private scan(direction: 1 | -1): boolean {
         this.start();
         this.isMovingArc = false;
-        this.idx = this.idx === OFF_PLAN ? this.legs.length - 1 : Math.max(this.idx - 1, 0);
+        const leg = this.getLeg();
+        const isOffPlanActive = this.activeWpt.getActiveFplIdx() === -1 && this.activeWpt.getActiveWpt() !== null;
+        const steps = this.legs.length + (isOffPlanActive ? 1 : 0);
+        if (steps > 0) {
+            const at = leg === null ? this.legs.length : this.idx;
+            const next = (at + direction + steps) % steps;
+            this.idx = next === this.legs.length ? OFF_PLAN : next;
+        }
         return true;
     }
 

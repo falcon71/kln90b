@@ -3758,7 +3758,8 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
   Pulled and pushed in again there, the menu is still open with its cursor (2027-01-01, 4 runs: the Direct To page twice, the NRST menu, ALT 1): only the position of the knob when NAV 4 shows again counts.
 - **The scan field keeps another waypoint scanned** under the message page, also when D-> was pressed before MSG (one run each), and goes back to the active one after NRST and CLR and after ALT three times (one run each). Ours does the same.
 - **The scan field with the active waypoint outside the plan** (2027-01-01, high, 3 runs; FPL 0 with KUGN NDB 23, a Direct To to BAE): the pull shows `BAE`; counterclockwise come `UGh`, `RW23m`, clockwise back over `UGh`, `BAE` to `UGi`. So `BAE`
-  is a step between the last and the first waypoint in both directions, as ours has it, and D-> offers it. Outcome: #733, fixed for the KLN 90B, whose scan window started on the first waypoint of FPL 0; by its guide (3-38) the scan stops at the ends of the plan.
+  is a step between the last and the first waypoint in both directions, as ours has it, and D-> offers it. Outcome: #733, fixed for the KLN 90B, whose scan window started on the first waypoint of FPL 0, and #736, by which its scan wraps too. Both guides
+  say in the same words that the scan ends at the ends of the plan (KLN 90B 3-38, KLN 89 3-44); the KLN 89 trainer does not do so.
 - **CRSR does nothing on NAV 4 while the knob is pulled** (high, 2 runs): no cursor, and the next click scans. With the knob pushed in CRSR turns the cursor on again. A
   pending `MOVE?` of the scan field stays and CLR withdraws it (2 runs), and OBS lays the course but puts no cursor on it (1 run). Outcome: #731, fixed in both units; on the KLN 90B by the maintainer's ruling of this
   day, which replaces the one of #394 (CRSR opened the menu of Super NAV 5 with the knob pulled).
