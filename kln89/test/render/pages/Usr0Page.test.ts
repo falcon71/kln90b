@@ -296,6 +296,49 @@ describe('USR 0', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    // The KLN 89 trainer, 2026-12-31 (#642). The waypoint is far outside the 200 NM of the nearest list
+    it.each([1, -1])('a scan step (%i) from an ident without a match shows the only user waypoint (#642)', async direction => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}});
+        addUserWaypoint(props, 'FARR', 30, -20);
+        await showPage(unit, 'USR', 1);
+        await unit.ticks(2);
+        const shown = pageRows(unit);
+        expect(shown[0]).toBe(' FARR           ');
+        unit.panel.crsr();
+        unit.panel.inner(2); //F to H
+        await unit.ticks(2);
+        expect(pageRows(unit)).toEqual(usr0Rows('H'));
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        unit.panel.inner(direction);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageRows(unit)).toEqual(shown);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a short last match keeps its blanks in the prefix of the scan, as a waypoint shown does (#642)', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}});
+        addUserWaypoint(props, 'AB', 46.5, 7.5);
+        addUserWaypoint(props, 'ABC', 46.6, 7.6);
+        await showPage(unit, 'USR', 1);
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(' AB             ');
+        unit.panel.crsr();
+        unit.panel.inner(1); //A to B, no user waypoint
+        await unit.ticks(2);
+        expect(pageRows(unit)).toEqual(usr0Rows('B'));
+        unit.panel.outer(3); //the fourth cell: the prefix is AB and a blank, which ABC does not start with
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(' AB             ');
+        unit.panel.inner(1); //from AB shown, the prefix is the same
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(' AB             ');
+        expect(unit.errors).toEqual([]);
+    });
+
     it('without any user waypoint the type shows USR 0 for the ident 0', async () => {
         const {unit} = await poweredUnit({facilities: testDatabase()});
         await showPage(unit, 'USR', 0);

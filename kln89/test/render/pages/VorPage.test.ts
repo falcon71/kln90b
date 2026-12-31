@@ -270,6 +270,50 @@ describe('the scan of the VOR pages', () => {
         expect(ident(unit)).toBe('KLO');
     });
 
+    // The KLN 89 trainer, 2026-12-31 (#642): a step without a neighbor arrives at the last match, which is not on the page
+    // yet, so that the step shows it. Position 0 N 0 E: no nearest VOR in front of the list
+    it.each([
+        {end: 'last', last: 'ZUE', click: 1, typed: '0  ', direction: 1, back: 'TRA'},
+        {end: 'first', last: 'BAE', click: -1, typed: 'A  ', direction: -1, back: 'BAL'},
+    ])('shows the last match when it is the $end VOR and the scan steps outward from an ident without a match (#642)', async o => {
+        const unit = await vorUnit(o.last, 1, {position: {lat: 0, lon: 0}});
+        const shown = pageRows(unit);
+        unit.panel.crsr();
+        unit.panel.inner(o.click);
+        await unit.ticks();
+        expect(ident(unit)).toBe(o.typed);
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        await slowClicks(unit, o.direction);
+        expect(pageRows(unit)).toEqual(shown);
+
+        await slowClicks(unit, o.direction); //the end of the list
+        expect(ident(unit)).toBe(o.last);
+        await slowClicks(unit, -o.direction);
+        expect(ident(unit)).toBe(o.back);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The KLN 89 trainer, 2026-12-31 (#642): C typed over BAE, the cursor on the second cell, the knob pulled: BJB
+    // clockwise and BAE counter-clockwise, so the prefix is the last match's B and not the typed C
+    it.each([
+        {last: 'BAE', direction: 1, shows: 'BAL'},
+        {last: 'BZ', direction: -1, shows: 'BAL'},
+        {last: 'BAE', direction: -1, shows: 'BAE'},
+        {last: 'BZ', direction: 1, shows: 'BZ '},
+    ])('scans within the cells of the last match $last with the cursor on a later cell ($direction, #642)', async o => {
+        const unit = await vorUnit(o.last);
+        unit.panel.crsr();
+        unit.panel.inner(1); //C, no VOR
+        await unit.ticks();
+        expect(ident(unit)).toBe('C  ');
+        unit.panel.outer(1);
+        unit.panel.pullScan();
+        await slowClicks(unit, o.direction);
+        expect(ident(unit)).toBe(o.shows);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('speeds up when the knob turns fast', async () => {
         const unit = await vorUnit();
         unit.panel.pullScan();

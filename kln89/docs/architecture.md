@@ -2616,7 +2616,7 @@ type shares.
   visit show the same waypoint. A page changes it only through `changeFacility(facility, ident)`: a waypoint becomes the
   state's, the scan list's position (`sync`) and the type's last waypoint, saved as a V2 ICAO by the core's
   `SavedWaypoint` (`lastVor`, `lastNdb`, `lastInt`); a typed ident without a match keeps the waypoint before it as
-  `lastMatch`, where the scan starts (#202). Leaving the page with an ident without a match brings back the last
+  `lastMatch`, where the scan starts (#202) and which a step without a neighbor shows (#642). Leaving the page with an ident without a match brings back the last
   waypoint the page showed (the trainer), also when the page left was entered after a page turn: the page takes
   what it shows as that waypoint at every display tick, because the page tree builds the next page before the page
   left gives its waypoint back (a bug of session 4, fixed in session 5).
@@ -2640,7 +2640,8 @@ type shares.
   has the KLN 90B's `ScanHandler` with its speed-up, but takes every event: a
   step starts where the one before it arrives, and only the latest step's waypoint shows. With the cursor on an ident
   cell the pulled knob scans within the idents that share the cells before the cursor (`getNextWithPrefix`, step by
-  step at the speed-up's count, stopping at the group's end); on the first cell that is the whole list. With the
+  step at the speed-up's count, stopping at the group's end); on the first cell that is the whole list. An ident without a
+  match scans within the cells of the last match, not the typed ones (the trainer, 2026-12-31, #642). With the
   cursor on another field the page returns false and the turn acts as the pushed knob (UI 2).
 - **Late answers.** A click, a scan step and the load of the first waypoint each count their requests, so that an
   answer a later input or leaving the page has made stale changes nothing; `destroy()` cancels them all, also at a
@@ -3089,7 +3090,8 @@ of 2026-12-06. The lists themselves are in Core 11.
   the whole list, as with the cursor off), on a page of the tree: on a nearest waypoint of rank r counter-clockwise goes to rank r - 1 and stops at
   rank 1, clockwise to rank r + 1, and past the last rank to the scan list's first entry, plain (the same waypoint, made
   plain, when it is that entry). On the scan list's first entry, or on an ident without a match whose scan starts
-  there (#202), counter-clockwise goes to the last rank; with an empty list nothing happens. The end of the scan list
+  there (#202), counter-clockwise goes to the last rank; with an empty list nothing happens, but an ident without a match gives way to
+  the last match (#642). The end of the scan list
   does not wrap into the nearest list. One click is one step in the nearest list, without the speed-up (a call). A step
   into or within the list shows at once from the list in memory; the step out loads the scan list's entry
   (`ScanHandler.jump`), and while it loads, a clockwise click chains from that entry and a counter-clockwise click

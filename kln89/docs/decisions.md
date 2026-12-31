@@ -178,3 +178,8 @@ before you change what the unit does in an area it names,** and add a decision h
   Calls of the design: a new leg shows in every place with its calculation, without the 0.1 s its needle takes in the trainer, and nothing is
   carried while the position stands still, so that the needle does not creep on in a paused sim. **The filter of the D-bar stays:** that the
   unit has the circuit is an inference from the KLN 94's, and the trainer's software smooths nothing.
+- **A scan from an ident without a match on USR 0 always ends on the waypoint's page** (#642; the maintainer, 2026-12-31). The
+  trainer keeps USR 0 on the screen under the ident of the waypoint reached when a counter-clockwise step finds no neighbor or goes into the
+  nearest list, and `Present Pos?` there creates a waypoint of the ident typed before. It shows USR 1 after any visit elsewhere, so this
+  looks like a missed redraw. The trainer's port to Windows has other redraw faults, so the real unit may not have this one, and it is
+  left out ([trainer record](../../docs/kln89-trainer-record.md), 2026-12-31).

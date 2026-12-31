@@ -220,6 +220,55 @@ describe('APT 1 page scanning from a typed ident that matches no airport (3-21)'
     });
 });
 
+/**
+ * The KLN 89 trainer, 2026-12-31 (#642; the KLN 90B's guide does not describe the case): a scan step from a typed ident
+ * without a match that finds no neighbor of the last match shows the last match itself. Counterclockwise the nearest list
+ * comes first, as from the first airport shown (3-23)
+ */
+describe('APT 1 page scanning outward from a last match at an end of the list (3-21, #642)', () => {
+    /** An ident typed char by char, whose last character matches nothing, then one click of the scan */
+    async function scanAfterMiss(ident: string, clicks: number, position: { lat: number, lon: number }): Promise<HeadlessUnit> {
+        const unit = await bootUnit({...world(), position});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        for (let i = 0; i < ident.length; i++) {
+            if (i > 0) {
+                await unit.panel.outer('R', 1);
+            }
+            await setChar(unit, ident[i]);
+        }
+        expect(Screen.read().rows('R')[0]).toBe(` ${ident.padEnd(10, ' ')}`);
+        await unit.panel.cursor('R');
+        await unit.panel.scan();
+        await unit.panel.inner('R', clicks);
+        await vi.advanceTimersByTimeAsync(400);
+        return unit;
+    }
+
+    const FAR = {lat: 0, lon: 0};
+
+    // ZZXA is the harness's own airport, the last of every world
+    it('shows the last airport clockwise', async () => {
+        const unit = await scanAfterMiss('ZA', 1, FAR);
+        expect(Screen.read().rows('R')[0]).toBe(' ZZXA      ');
+        expect(unit.props.memory.aptPage.lastMatch).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the first airport counterclockwise without a nearest airport', async () => {
+        const unit = await scanAfterMiss('KAZ', -1, FAR);
+        expect(Screen.read().rows('R')[0]).toBe(' KAAA      ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes to the far end of the nearest list counterclockwise from the first airport', async () => {
+        const unit = await scanAfterMiss('KAZ', -1, world().position);
+        expect(Screen.read().rows('R')[0]).toBe(' KDDD  nr 4');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('APT 1 page scanning after a typed ident matched again (characterization, #202)', () => {
     // Characterization: the clockwise scan starts from the last match too. KCB sorts before its last match KCCC, so a
     // scan from the typed ident would show KCCC and one from the last match shows KDDD. The trainer record shows only the

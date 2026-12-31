@@ -580,8 +580,11 @@ describe('Dup Ident', () => {
     });
 });
 
-describe('the scan within the prefix of a typed ident', () => {
-    it('keeps the blank of the prefix: nothing starts with it, and the typed ident stays', async () => {
+// The KLN 89 trainer, 2026-12-31 (#642): BADAN edited to an ident without a match, the cursor on the cell after it: the
+// scan runs within the cells of BADAN, the last match, and a step without a neighbor there shows BADAN.
+// That the prefix is the last match's is held by VorPage.test.ts: here no other intersection starts with BA
+describe('the scan with the cursor on, from a typed ident without a match', () => {
+    it.each([1, -1] as const)('shows the last match when a blank stands among the typed cells (%i, #642)', async direction => {
         const {unit} = await gatedTypeUnit('INT', 'BADAN');
         unit.panel.crsr();
         unit.panel.outer(1);
@@ -590,28 +593,24 @@ describe('the scan within the prefix of a typed ident', () => {
         unit.panel.inner(1); //cell 10: the blank to A
         await unit.ticks();
         expect(identCells(unit)).toBe('B A  ');
-        unit.panel.pullScan(); //cursor on cell 10: the prefix is "B " with its blank
-        await scanStep(unit, 1);
-        expect(identCells(unit)).toBe('B A  ');
-        await scanStep(unit, -1);
-        expect(identCells(unit)).toBe('B A  ');
-        expect(pageRows(unit)[1]).toBe(`   - --\u00B0--.--'  `);
+        unit.panel.pullScan(); //cursor on cell 10: the prefix is BA
+        await scanStep(unit, direction);
+        expect(identCells(unit)).toBe('BADAN');
+        expect(pageRows(unit)[1]).not.toContain('--');
         expect(unit.errors).toEqual([]);
     });
 
-    it('does nothing after a typed ident without a match, whose prefix nothing starts with', async () => {
+    it.each([1, -1] as const)('shows the last match when nothing starts with the typed cells (%i, #642)', async direction => {
         const {unit} = await gatedTypeUnit('INT', 'BADAN');
         unit.panel.crsr();
         unit.panel.outer(1);
         unit.panel.inner(-2); //cell 9: A, the blank, 9: B9, no intersection
         await unit.ticks();
         expect(identCells(unit)).toBe('B9   ');
-        unit.panel.outer(1); //cell 10: the prefix B9
+        unit.panel.outer(1); //cell 10: the typed cells are B9, those of the last match BA
         unit.panel.pullScan();
-        await scanStep(unit, 1);
-        expect(identCells(unit)).toBe('B9   ');
-        await scanStep(unit, -1);
-        expect(identCells(unit)).toBe('B9   ');
+        await scanStep(unit, direction);
+        expect(identCells(unit)).toBe('BADAN');
         expect(unit.errors).toEqual([]);
     });
 });

@@ -148,7 +148,8 @@ class ScanHandler {
  * - **An ident without a match** shows the typed characters and the dashes. Leaving the page, also to the type's other
  *   page, brings back the last waypoint the page really showed (the trainer, 2026-12-05).
  * - **The scan** with the cursor off, or on the first ident cell (the KLN 89 trainer, 2026-12-05), steps the list from
- *   the waypoint shown, or from the last match when the ident has none (#202), and stops at its end. In front of its first entry lies the type's nearest list, from the last rank
+ *   the waypoint shown, or from the last match when the ident has none (#202), and stops at its end. From the last match
+ *   a step without a neighbor shows the last match itself (#642). In front of its first entry lies the type's nearest list, from the last rank
  *   down to rank 1, where it stops (scanNearest; KLN 89 3-27, 3-28; the KLN 89 trainer, 2026-12-05); with an empty
  *   list it stops at the first entry. It does nothing while the state is fresh.
  * - **The nearest state** (KLN 89 3-27, 3-29; spec of session 7a, section 8.3; the KLN 89 trainer, 2026-12-06): a
@@ -544,7 +545,8 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     /**
      * The pulled inner knob. With the cursor off it scans the whole list (3-23). With the cursor on an ident cell it
      * scans within the idents that share the cells before the cursor (3-23, 3-24; spec of session 4, section 7): on the
-     * first cell that is the whole list. With the cursor on another field it returns false, and the knob acts as the
+     * first cell that is the whole list. An ident without a match shares the cells of the last match, where the scan starts,
+     * and not the typed ones (the KLN 89 trainer, 2026-12-31, #642). With the cursor on another field it returns false, and the knob acts as the
      * pushed one (MainPage)
      */
     private scanEvent(direction: -1 | 1): boolean {
@@ -556,7 +558,10 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         if (cell === null) {
             return false;
         }
-        this.scan(direction, this.selector().shownIdent().substring(0, cell));
+        const state = this.state();
+        const fromLastMatch = state.facility === null && state.lastMatch !== null;
+        const ident = fromLastMatch ? state.lastMatch!.ident.padEnd(5, ' ') : this.selector().shownIdent();
+        this.scan(direction, ident.substring(0, cell));
         return true;
     }
 
@@ -664,9 +669,10 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             if (shown !== null && sameWaypoint(icao, shown.icaoStruct)) {
                 return; //The end of the list
             }
-            if (shown === null && sameWaypoint(icao, start)) {
+            if (shown === null && this.state().lastMatch === null && sameWaypoint(icao, start)) {
                 return; //Nothing to step to from the typed ident
             }
+            //A step from the last match that finds no neighbor shows the last match (the KLN 89 trainer, 2026-12-31, #642)
             const facility = await this.props.facilityLoader.tryGetFacility(ICAO.getFacilityTypeFromValue(icao), icao);
             if (!this.scanHandler.isCurrent(count) || facility === null || !this.selector().accepts(facility)) {
                 return;

@@ -3637,3 +3637,24 @@ and started again at least four times from the same `user.dat` unless noted). RE
 - Outcome: #641. NAV 1 was right for the types the issue asks about. Fixed in both units, the KLN 90B by the maintainer's ruling (2026-12-31): an active approach waypoint counts as the
   approach's airport while FPL 0 holds the approach, and nothing is remembered once nothing is active, where the KLN 90B shows its SUP page. Fixed in the KLN 89 alone: NAV 1 for an airport without frequencies. The KLN 90B
   keeps APT 4 there, and the page of any other waypoint, because its guide says so (KLN 90B 3-8).
+
+**2026-12-31, the scan from an ident without a match (#642)** (hidden instances with one user waypoint, `FARR`, or three, `B`, `FARR` and `T`, each case in an instance
+of its own; the screens read from the text buffer. Every line SEEN, nothing read in the program. The scan starts at the last match, as found on 2026-10-07.
+The last match was a plain waypoint in all of these runs; for one reached through the nearest list see the end.)
+- **A step without a neighbor shows the last match itself** (high). APT 1, VOR 1 and NDB 1: with the first entry of the list as the last match counter-clockwise, and on VOR 1 with the last
+  entry (`STE`) clockwise. USR with one waypoint, 409 NM away or 43 NM away: a clockwise step from `H` shows USR 1 of `FARR`. The next step goes on from there.
+- **With a neighbor the step goes to the neighbor** and passes over the last match, in both directions (`FARR` typed over with `H`: `T` clockwise, `B` counter-clockwise).
+- **Counter-clockwise from the first entry the nearest list comes first** when it is not empty (VOR `AV` after `AUW`: `MTW` at rank 9).
+- **With the cursor on a later ident cell the prefix is the last match's, not the typed one** (high): `C` typed over `BAE`, the cursor on the second cell: `BJB` clockwise, `BAE` counter-clockwise.
+  `BB` over `BAE` with the cursor on the third cell: `BAE` both ways. `Q` after `PACKR`, the cursor on the third cell: `PAKKR`, `PAPPI`. A step without a neighbor in that
+  group shows the last match, here on INT 1 too (`B` over `BADAN`, the cursor on the fourth cell).
+- **USR 0 stays on the screen after some of these steps** (high): when a counter-clockwise step from the first entry finds no neighbor, when it goes into the nearest list, and when a step within the
+  prefix finds no neighbor, either way. The ident cells then show the waypoint reached (`FARR`), with `USR at:` and the three prompts beneath, and further steps change the ident
+  alone until one goes to a neighbor, or clockwise past the end. CRSR and the pushed knob do not change it; the message page, the NRST menu or another page type and back show USR 1 of `FARR`.
+- **That screen contradicts itself:** `Present Pos?` on it, under the ident `FARR`, created the waypoint `H`, the ident typed before. So the scan did reach the waypoint, and the page is only not exchanged:
+  a missed redraw (inference), perhaps only of the port to Windows, which has other redraw faults (the maintainer).
+- **After a nearest waypoint the scan goes on in the nearest list** (high; two independent rounds, N 44.9 W 89.6, the waypoint reached by the NRST menu, the second character then changed to no match).
+  VOR `RHI` rank 3: `GRB` 4 and `OSH` 5 clockwise, `STE` 2 and `AUW` 1 counter-clockwise. `AUW` rank 1, also the first entry of the scan list: it stays at rank 1 counter-clockwise, `STE` 2 clockwise.
+  `MTW` rank 9: `AUW` plain clockwise, then `BAE`. APT `KRRL` rank 3: `KSTE` 4 clockwise. Another page type and back instead of a step shows `RHI` with its rank 3. With the cursor on a later cell
+  the scan runs in the scan list. Our units do not do this yet: an issue of its own.
+- Outcome: #642, fixed in both units, the KLN 90B by the trainer because its guide does not describe the case. The KLN 89 shows USR 1 in every case (`kln89/docs/decisions.md`).

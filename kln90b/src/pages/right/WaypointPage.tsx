@@ -182,12 +182,11 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         } else {
             this.scanHandler.scanLeft(this.getScanStart()).then(nextFacility => {
                 if (nextFacility === null) { //End of waypointlist, move to the nearestlist if avaiable
-                    const nearestListGenerator = this.getNearestList();
-                    if (nearestListGenerator !== null) {
-                        const nearestlist = nearestListGenerator.getNearestList();
-                        if (nearestlist.length > 0) {
-                            this.changeFacility(nearestlist[nearestlist.length - 1] as any);
-                        }
+                    const nearestlist = this.getNearestList()?.getNearestList() ?? [];
+                    if (nearestlist.length > 0) {
+                        this.changeFacility(nearestlist[nearestlist.length - 1] as any);
+                    } else {
+                        this.showLastMatch();
                     }
                 } else {
                     this.changeFacility(nextFacility as any);
@@ -220,6 +219,8 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             this.scanHandler.scanRight(this.getScanStart()).then(nextFacility => {
                 if (nextFacility !== null) {
                     this.changeFacility(nextFacility as any);
+                } else {
+                    this.showLastMatch();
                 }
             });
         }
@@ -251,6 +252,18 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         }
         const lastMatch = this.getMemory().lastMatch;
         return lastMatch ? lastMatch.icaoStruct : buildIcaoStructIdentOnly(this.ident.padEnd(5, " "));
+    }
+
+    /**
+     * #642: a scan step that finds no neighbor arrives where it started. From a typed ident without a match that is the
+     * last match, which is not on the page yet (the KLN 89 trainer, 2026-12-31; 3-21 does not describe the case).
+     * Nothing happens at the end of the list with a waypoint shown
+     */
+    private showLastMatch(): void {
+        const lastMatch = this.getMemory().lastMatch;
+        if (this.facility === null && lastMatch !== null) {
+            this.changeFacility(lastMatch);
+        }
     }
 
     protected abstract getNearestList(): AirportNearestList | VorNearestList | NdbNearestList | null;

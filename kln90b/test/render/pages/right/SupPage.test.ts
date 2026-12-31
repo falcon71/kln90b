@@ -1070,3 +1070,23 @@ describe('SUP page of a waypoint at its reference VOR (#569)', () => {
         expect(rightRows().slice(4)).toEqual(["N 47°00.00'", "E 10°30.00'"]);
     });
 });
+
+// The KLN 89 trainer, 2026-12-31 (#642; the KLN 90B's guide does not describe the case)
+describe('SUP page scanning from an ident without a match', () => {
+    it.each([1, -1])('shows the only user waypoint after a step of the scan (%i, #642)', async direction => {
+        const unit = await bootUnit({
+            facilities: [abc()], position: POSITION, storage: savedUserWaypoints([{kind: 'sup', ident: 'USUP', lat: 47.2, lon: 10.5}]),
+        });
+        await unit.panel.selectPage('R', 'SUP  ');
+        expect(rightRows()[0]).toBe(' USUP      ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'QQ');
+        expect(rightRows()[0]).toBe(' QQ        ');
+        await unit.panel.cursor('R');
+        await unit.panel.scan();
+        await unit.panel.inner('R', direction);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(rightRows()[0]).toBe(' USUP      ');
+        expect(unit.errors).toEqual([]);
+    });
+});
