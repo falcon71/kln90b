@@ -58,7 +58,8 @@ class MenuChoice extends Button {
  *   shows in the scratchpad (3-11; 5 s, the trainer measured about 5.5 s) and the menu stays with the cursor on the
  *   choice. Otherwise the menu goes and page 1 of the type shows the list's rank 1 as a nearest waypoint, the cursor
  *   off, whatever page of the type was shown last.
- * - ENT on `CTR?`: the CTR page (NearestCtrPage) in the menu's place.
+ * - ENT on `CTR?`: the CTR page (NearestCtrPage) in the menu's place; outside every Center (also before the first search
+ *   has answered) `No Nrst` shows and the menu stays (the trainer, 2026-12-31, #654).
  * - ENT on `FSS?`: the FSS page (NearestFssPage) in the menu's place, page 1; with no contact `No Nrst` shows and the
  *   menu stays (spec of session 7b, section 7.4).
  * - ENT on `SUA?`: SUA 1 (NearestSuaPage) in the menu's place, at rank 1 of the SUA list; with the list empty (also
@@ -134,6 +135,10 @@ export class NearestMenuPage extends FourLinePage {
 
     private choose(choice: NearestChoice): void {
         if (choice === 'CTR') {
+            if (this.props.nearestCenter.frequencies().length === 0) {
+                showScratchpad(this.props.bus, ['No', 'Nrst']);
+                return;
+            }
             this.mainPage.popPage(this);
             this.mainPage.pushPage(new NearestCtrPage(this.props, this.mainPage));
             return;

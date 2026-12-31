@@ -1,20 +1,22 @@
-import {describe, expect, it, vi} from 'vitest';
-import {BitFlags, BoundaryFacility, BoundaryType, FacilitySearchType} from '@microsoft/msfs-sdk';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
+import {describe, expect, it} from 'vitest';
+import {BitFlags, BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {circularAirspace} from '@klncore/testing/navdata/airspaces';
-import {flashLooks, HOME, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {pageRows, showPage} from '../../harness/waypointPages';
-import {CALC_TICK, moveAircraft, NM} from '../../harness/nearest';
+import {CALC_TICK, failingBoundaryClient, moveAircraft, NM} from '../../harness/nearest';
 
 // Sectors of one Center are airspaces of different shapes here: the core's areas() keeps one representative of airspaces that are copies of one another (AirspaceAreas)
 // The CTR page of the NRST menu (KLN 89 3-32, figure 3-98; spec of session 7b, sections 7.3 and 7.5; the KLN 89
 // trainer, 2026-12-06)
 
 const HOME_AT: [number, number] = [HOME.lat, HOME.lon];
-/** The look-up period: 10 s in display ticks of 250 ms */
-const TEN_SECONDS = 40;
+/** The Center is searched every 16 s: 64 display ticks of 250 ms, a calculation tick for the answer and a display tick for the page */
+const SEARCH_PERIOD = 64;
+const NEXT_SEARCH = SEARCH_PERIOD + CALC_TICK + 2;
+/** A place no Center of a test covers */
+const OUTSIDE: [number, number] = [HOME.lat + 5, HOME.lon];
+const MENU_ROWS = ['   NEAREST      ', 'APT? VOR? NDB?  ', 'INT? USR? SUA?  ', 'FSS? CTR?       '];
 const BLANK = ' '.repeat(16);
 
 function center(name: string, mhz: number, at: [number, number] = HOME_AT, radiusNm = 5): BoundaryFacility {
@@ -27,7 +29,7 @@ async function unitWith(airspaces: BoundaryFacility[]): Promise<HeadlessUnit> {
     return unit;
 }
 
-/** NRST, the choice CTR? (the eighth), ENT: the page is created, and no display tick has run since */
+/** NRST, the choice CTR? (the eighth), ENT, and no display tick since */
 async function chooseCtr(unit: HeadlessUnit): Promise<void> {
     unit.panel.nrst();
     await unit.ticks();
@@ -35,40 +37,15 @@ async function chooseCtr(unit: HeadlessUnit): Promise<void> {
     unit.panel.ent();
 }
 
-/** chooseCtr, and the display ticks until the first look-up has answered */
+/** chooseCtr, and a display tick */
 async function openCtr(unit: HeadlessUnit): Promise<void> {
     await chooseCtr(unit);
-    await unit.ticks(3);
+    await unit.ticks();
 }
 
 const CENTER_MASK = BitFlags.createFlag(BoundaryType.Center);
-
-
-/** A client over the memory navdata whose Center searches reject while `failing` is true; the other boundary searches answer */
-function failingCenterClient(airspaces: BoundaryFacility[]): { client: ActualFacilityClient, fail: (on: boolean) => void } {
-    const base = new MemoryFacilityClient([], airspaces);
-    let failing = false;
-    const client = Object.assign(Object.create(base), {
-        startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
-            const session = await base.startNearestSearchSessionWithIcaoStructs(type);
-            if (type === FacilitySearchType.Boundary) {
-                const search = (session as any).searchNearest.bind(session);
-                let mask = ~0;
-                for (const name of ['setFilter', 'setBoundaryFilter']) {
-                    const set = (session as any)[name].bind(session);
-                    (session as any)[name] = (m: number) => {
-                        mask = m;
-                        set(m);
-                    };
-                }
-                (session as any).searchNearest = (...args: unknown[]) =>
-                    failing && mask === CENTER_MASK ? Promise.reject(new Error('the Center search failed')) : search(...args);
-            }
-            return session;
-        },
-    }) as ActualFacilityClient;
-    return {client, fail: on => failing = on};
-}
+const centerSearches = (unit: HeadlessUnit) => unit.navdata.boundarySearches.filter(s => s.mask === CENTER_MASK).length;
+const scratchpadRows = (unit: HeadlessUnit) => unit.screen.text().map(row => row.substring(0, 6)).slice(2);
 
 function statusRow4(unit: HeadlessUnit): string {
     return unit.screen.text()[3].substring(0, 6);
@@ -96,67 +73,120 @@ describe('the CTR page', () => {
         expect(pageRows(unit)[0]).toBe('ALBUQUERQUE CTR ');
     });
 
-    it('shows blank rows outside every Center', async () => {
-        const unit = await unitWith([center('FAR', 125.9, [HOME.lat + 5, HOME.lon])]);
+    // The KLN 89 trainer, 2026-12-31, #654
+    it('gives No Nrst on CTR? outside every Center, and the menu stays with the cursor on CTR?', async () => {
+        const unit = await unitWith([center('FAR', 125.9, OUTSIDE)]);
         await openCtr(unit);
-        expect(pageRows(unit)).toEqual([BLANK, BLANK, BLANK, BLANK]);
-        expect(statusRow4(unit)).toBe('CTR   ');
-    });
-
-    it('looks up again 10 s after its creation, not before', async () => {
-        const {unit, props} = await poweredUnit({airspaces: [center('HERE', 118.55), center('THERE', 121.5, [HOME.lat + NM(100), HOME.lon])]});
-        await unit.ticks(CALC_TICK);
-        const asked = vi.spyOn(props.nearestUtils, 'getAirspacesAt');
-        const centerLookUps = () => asked.mock.calls.filter(call => call[3] === CENTER_MASK).length;
-        await chooseCtr(unit);
-        await unit.ticks(3);
-        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
-        moveAircraft(HOME.lat + NM(100), HOME.lon);
-        //The look-up is due in the 40th display tick since the creation (3 so far); its answer shows within 3 ticks
-        await unit.ticks(36);
-        expect(centerLookUps()).toBe(1);
-        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
-        await unit.ticks(5);
-        expect(centerLookUps()).toBe(2);
-        expect(pageRows(unit)).toEqual(['THERE CTR       ', '      121.50    ', BLANK, BLANK]);
-    });
-
-    it('runs one look-up at a time, also when an answer is late', async () => {
-        const {unit, props} = await poweredUnit({airspaces: [center('HERE', 118.55)], airspaceSearchDelayMs: 15000});
-        await unit.ticks(CALC_TICK);
-        //The core queues its searches, so the look-ups are counted where the page asks for them
-        const asked = vi.spyOn(props.nearestUtils, 'getAirspacesAt');
-        const centerLookUps = () => asked.mock.calls.filter(call => call[3] === CENTER_MASK).length;
-        await chooseCtr(unit);
-        await unit.ticks(1);
-        expect(centerLookUps()).toBe(1);
-        //The 10 s period passes at tick 40; the answer comes after 15 s, at tick 60
-        await unit.ticks(54);
-        expect(centerLookUps()).toBe(1);
-        expect(pageRows(unit)[0]).toBe(BLANK);
-        await unit.ticks(10);
-        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(scratchpadRows(unit)).toEqual(['  No  ', ' Nrst ']);
+        //5 s later the message is gone and the cursor still on the choice: ENT asks again
+        await unit.ticks(24);
+        expect(statusRow4(unit)).toBe('*CRSR*');
+        const looks = await flashLooks(unit);
+        expect(looks.lit[3].substring(12, 16)).toBe('UUUU');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(scratchpadRows(unit)).toEqual(['  No  ', ' Nrst ']);
         expect(unit.errors).toEqual([]);
     });
 
-    it('keeps its rows and reports a rejected look-up, and looks up again afterwards', async () => {
-        const {client, fail} = failingCenterClient([center('HERE', 118.55), center('THERE', 121.5, [HOME.lat + NM(100), HOME.lon])]);
-        const {unit} = await poweredUnit({facilityClient: client});
+    // The trainer: the answer comes from the list of the last search, not from one that ENT starts (2026-12-31)
+    it('answers CTR? from the last search, before the next one', async () => {
+        const unit = await unitWith([center('HERE', 118.55)]);
+        moveAircraft(...OUTSIDE);
         await unit.ticks(CALC_TICK);
         await openCtr(unit);
         expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+
+        const away = await unitWith([center('FAR', 125.9, OUTSIDE)]);
+        moveAircraft(...OUTSIDE);
+        await away.ticks(CALC_TICK);
+        await openCtr(away);
+        expect(pageRows(away)).toEqual(MENU_ROWS);
+        await away.ticks(NEXT_SEARCH);
+        away.panel.ent();
+        await away.ticks();
+        expect(pageRows(away)[0]).toBe('FAR CTR         ');
+    });
+
+    // The trainer, 2026-12-31, #654: from CAL 2 and NAV 2, and with the cursor on Leg
+    it.each([false, true])('closes to the page before NRST, cursor off, when the aircraft leaves every Center (cursor on Leg: %s)', async cursorOn => {
+        const unit = await unitWith([center('HERE', 118.55)]);
+        await showPage(unit, 'SET', 8);
+        const set8 = unit.screen.text();
+        await openCtr(unit);
+        if (cursorOn) {
+            unit.panel.crsr();
+            await unit.ticks();
+            expect(statusRow4(unit)).toBe('*CRSR*');
+        }
+        moveAircraft(...OUTSIDE);
+        await unit.ticks(CALC_TICK);
+        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+        await unit.ticks(NEXT_SEARCH);
+        expect(unit.screen.text()).toEqual(set8);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('follows the Center of a new position, with a search every 16 s', async () => {
+        const unit = await unitWith([center('HERE', 118.55), center('THERE', 121.5, [HOME.lat + NM(100), HOME.lon])]);
+        expect(centerSearches(unit)).toBe(1);
+        await openCtr(unit);
+        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+        moveAircraft(HOME.lat + NM(100), HOME.lon);
+        await unit.ticks(SEARCH_PERIOD - 2 * CALC_TICK);
+        expect(centerSearches(unit)).toBe(1);
+        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+        await unit.ticks(2 * CALC_TICK + 2);
+        expect(centerSearches(unit)).toBe(2);
+        expect(pageRows(unit)).toEqual(['THERE CTR       ', '      121.50    ', BLANK, BLANK]);
+    });
+
+    it('runs one search at a time, also when an answer is late', async () => {
+        const {unit} = await poweredUnit({airspaces: [center('HERE', 118.55)], airspaceSearchDelayMs: 20000});
+        await unit.ticks(CALC_TICK);
+        expect(centerSearches(unit)).toBe(1);
+        //The period passes after 16 s, the answer comes after 20 s
+        await unit.ticks(17 * CALC_TICK);
+        expect(centerSearches(unit)).toBe(1);
+        await openCtr(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        moveAircraft(HOME.lat + NM(2), HOME.lon);
+        await unit.ticks(5 * CALC_TICK);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe('HERE CTR        ');
+        //The core queues its searches, so one asked for at 16 s would start only now, and at the position of then
+        expect(centerSearches(unit)).toBe(2);
+        const second = unit.navdata.boundarySearches.filter(s => s.mask === CENTER_MASK)[1];
+        expect(second.lat).toBeCloseTo(HOME.lat + NM(2), 6);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps its Center and reports a rejected search, and searches again after the period', async () => {
+        const {client, fail} = failingBoundaryClient(
+            [center('HERE', 118.55), center('THERE', 121.5, [HOME.lat + NM(100), HOME.lon])], CENTER_MASK, 'the Center search failed');
+        const {unit} = await poweredUnit({facilityClient: client});
+        await unit.ticks(CALC_TICK);
+        await openCtr(unit);
         fail(true);
         moveAircraft(HOME.lat + NM(100), HOME.lon);
-        await unit.ticks(TEN_SECONDS + 4);
-        //The inner knob takes the page and redraws it, so that a state the rejection had blanked would show
-        unit.panel.inner(1);
-        await unit.ticks(1);
+        await unit.ticks(NEXT_SEARCH);
         expect(pageRows(unit)).toEqual(['HERE CTR        ', '      118.55    ', BLANK, BLANK]);
         expect(unit.errors.map(e => e.message)).toEqual(['the Center search failed']);
         fail(false);
-        await unit.ticks(TEN_SECONDS);
+        await unit.ticks(SEARCH_PERIOD);
         expect(pageRows(unit)).toEqual(['THERE CTR       ', '      121.50    ', BLANK, BLANK]);
         expect(unit.errors.map(e => e.message)).toEqual(['the Center search failed']);
+    });
+
+    it('searches at the first calculation tick after a power-on, whatever the period says', async () => {
+        const unit = await unitWith([center('HERE', 118.55), center('THERE', 121.5, [HOME.lat + NM(100), HOME.lon])]);
+        moveAircraft(HOME.lat + NM(100), HOME.lon);
+        await powerCycleToFrame(unit);
+        await unit.ticks(CALC_TICK);
+        await openCtr(unit);
+        expect(pageRows(unit)[0]).toBe('THERE CTR       ');
     });
 
     it('returns to the page before NRST on the outer knob either way, with its page number', async () => {

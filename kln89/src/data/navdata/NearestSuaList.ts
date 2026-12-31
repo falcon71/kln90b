@@ -60,6 +60,7 @@ export class NearestSuaList implements CalcTickable {
     /** Counts the resets of the radius, so that an answer that comes after one does not adapt the radius it reset */
     private resets = 0;
     private hasSearched = false;
+    private complete = false;
 
     //Reused by every tick: the refresh allocates nothing
     private readonly searchCenter = new GeoPoint(0, 0);
@@ -124,6 +125,14 @@ export class NearestSuaList implements CalcTickable {
         return null;
     }
 
+    /**
+     * Whether the list holds the five nearest, or all within 200 NM. False while the radius still grows after an answer
+     * with fewer than five: an area beyond the radius searched is then missing, though it may be one of the five
+     */
+    public isComplete(): boolean {
+        return this.complete;
+    }
+
     /** The radius of the next search in NM, for tests */
     public radiusNm(): number {
         return this.radius;
@@ -164,6 +173,7 @@ export class NearestSuaList implements CalcTickable {
         }
         candidates.sort((a, b) => a.distance - b.distance);
         const five = candidates.slice(0, SUA_COUNT);
+        this.complete = five.length === SUA_COUNT || radius >= SUA_MAX_RADIUS_NM;
         this.nearest = five.map(c => ({area: c.area, distanceNm: c.distance, bearingTrue: null}));
         const current = this.position();
         this.refresh(current.lat, current.lon);

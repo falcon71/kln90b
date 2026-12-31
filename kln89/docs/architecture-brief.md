@@ -47,7 +47,8 @@ and [font.md](font.md) the display's.
   radius adapts,** because the sim hands an answer over in one piece and stalls the frame in proportion to its size (a
   first answer at 100 NM around London stalled about half a second): 25 NM at every power-on and after a jump of more
   than 10 NM, doubled at once while fewer than five areas lie within it, up to 200 NM, and halved when the fifth lies
-  within half of it. `modeController` is the core's `ModeController` of the navigation engine, which arms an approach in
+  within half of it. `nearestCenter` (`data/navdata/NearestCenter.ts`) searches the Center at `gps.coords` every 16 s,
+  through a boundary session of its own (#654). `modeController` is the core's `ModeController` of the navigation engine, which arms an approach in
   FPL 0 by itself within 30 NM of its airport and activates it 2 NM before the FAF (5-2, 5-3; design of session 18,
   section 9a), which the GPS APR switch (`EVT_APPR_ARM`) arms, disarms and returns from ACTV to ARM through
   `armApproachPressed` (`MainPage.approachArmPressed`: no page is asked, it acts over any page of the frame and over the
@@ -103,7 +104,8 @@ and [font.md](font.md) the display's.
   fails wipes the user waypoints and the plans, a plan slot that fails only the plans; the empty state is written and
   `User Data Base Lost` (B-2) posted.
   Every power-on asks each nearest list for a search at the next calculation tick (`requestSearch()`), so that NRST
-  right after it finds the nearest, and the SUA list to start again at 25 NM (`onPowerOn()`). `KLN89BPlatform` supplies
+  right after it finds the nearest, the Center search the same, and the SUA list to start again at 25 NM
+  (`onPowerOn()`). `KLN89BPlatform` supplies
   what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot waits for the facility database through the
@@ -193,7 +195,7 @@ and [font.md](font.md) the display's.
   `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
   the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
   lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
-  was requested, then the SUA list, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
+  was requested, then the SUA list and the Center search, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
   nearest state of a type whose waypoint left its list, whatever page shows; then the core's `ModeController` and
   `NavCalculator`, then the core's `AirspaceAlert` (3-69, 3-70; its state on `memory.nav`, its texts
   `data/navdata/AirspaceAlertTexts.ts`, which take SET 8's altitude unit and which the alert gives an open message
@@ -273,7 +275,7 @@ and [font.md](font.md) the display's.
       in the menu's place, pages on the base `NearestResultPage`: no field of their own, so CRSR puts the cursor on
       the mode field `Leg`, no page bar, the page id in the status column's row 3 while the cursor is off; with the
       cursor off the outer knob closes them without acting on the page beneath and the pushed inner knob walks their
-      screens, and NRST over one of them pops it before it pushes the menu (`closesForNearestMenu`), so that CLR on the
+      screens, a page whose entry has left its list closes itself (`hasNothingToShow`, #654), and NRST over one of them pops it before it pushes the menu (`closesForNearestMenu`), so that CLR on the
       menu returns to the page before the first NRST.
     - **The mode field and the OBS button** (4-35 to 4-37; design of session 13, sections 7 and 8). The status column
       owns the one `ModeField` (`controls/ModeField.tsx`, cells 3 to 5 of row 2: `Leg`, or the OBS course as three

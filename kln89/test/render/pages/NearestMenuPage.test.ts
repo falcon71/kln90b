@@ -357,15 +357,17 @@ describe('the NRST menu', () => {
         expect(await cursorCells(unit)).toEqual([CHOICES[0]]);
     });
 
-    it('leads CTR? to the CTR page', async () => {
-        const unit = await nearestUnit();
+    // FSS? and CTR? have the same case in the tests of their pages. The trainer, 2026-12-31: all eight choices (#654)
+    it.each(CHOICES.map((_, index) => index))('says No Nrst for choice %i with nothing about, and keeps the menu and its cursor', async index => {
+        const {unit} = await poweredUnit();
+        await unit.ticks(4 * CALC_TICK);
         await nrst(unit);
-        unit.panel.outer(7);
+        unit.panel.outer(index);
         unit.panel.ent();
-        await unit.ticks(3);
-        expect(pageId(unit)).toBe('CTR   ');
-        expect(unit.screen.pageBarColumn()).toBeNull();
-        expect(pageRows(unit)).toEqual([' '.repeat(16), ' '.repeat(16), ' '.repeat(16), ' '.repeat(16)]);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(unit.screen.text().map(row => row.substring(0, 6)).slice(2)).toEqual(['  No  ', ' Nrst ']);
+        expect(await cursorCells(unit)).toEqual([CHOICES[index]]);
         expect(unit.errors).toEqual([]);
     });
 

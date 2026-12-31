@@ -83,6 +83,29 @@ describe('NearestList options and hooks', () => {
         expect(idents(list)).toEqual(['CCC', 'BBB']);
     });
 
+    // A page that shows the list, or closes when it is empty, never sees one half exchanged (#654)
+    it('keeps the old waypoints until the new ones of a search have loaded', async () => {
+        let position = pos;
+        const client = new MemoryFacilityClient([vor('AAA', 47.1, 8.0), vor('FAR', 57.1, 8.0)]);
+        const list = new TestVorList(client, () => position, {periodMs: 16000, resortEachTick: false});
+        list.requestSearch();
+        await list.init();
+        await ticks(list, 1);
+        expect(idents(list)).toEqual(['AAA']);
+
+        let answer: () => void = () => undefined;
+        const load = (client as any).tryGetFacility;
+        (client as any).tryGetFacility = (...args: unknown[]) => new Promise(resolve => answer = () => resolve(load(...args)));
+        position = {lat: 57.0, lon: 8.0};
+        list.requestSearch();
+        const searching = list.tick();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(idents(list)).toEqual(['AAA']);
+        answer();
+        await searching;
+        expect(idents(list)).toEqual(['FAR']);
+    });
+
     it('re-sorts at every tick by default', async () => {
         let position = pos;
         const list = new TestVorList(threeVors(), () => position);

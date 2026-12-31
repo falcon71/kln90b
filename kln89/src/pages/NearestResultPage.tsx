@@ -19,6 +19,9 @@ import type {MainPage} from "./MainPage";
  * - CRSR puts the cursor on the mode field `Leg` of the frame, the page's one stop (while the course is not read from the indicator), with `*CRSR*` in place of the page
  *   id, and the outer knob keeps it there; CRSR again turns it off (the KLN 89 trainer, 2026-12-06, FSS and CTR; design
  *   of session 13, section 8.2). With the cursor on, the knobs go to the mode field (MainPage).
+ * - The page closes by itself, as by the outer knob, in the display tick that finds nothing to show any more: no Center,
+ *   no point of contact, or the area not among the five nearest. The cursor on the mode field does not hold it (the
+ *   KLN 89 trainer, 2026-12-31, #654).
  * - NRST closes the page and opens the menu in its place (MainPage.nearestPressed), so that CLR on the menu returns to
  *   the page before the first NRST.
  *
@@ -41,8 +44,19 @@ export abstract class NearestResultPage extends FourLinePage {
     /** The page id: `CTR`, `FSS+1`; it shows in the six cells of the status column's row 3 */
     abstract pageId(): string;
 
+    /** Whether what the page shows has left its nearest list for good, so that the page closes */
+    protected abstract hasNothingToShow(): boolean;
+
     /** The rows of the page area; each is padded to 16 cells, and the rows beyond the fourth are dropped */
     protected abstract rows(): readonly string[];
+
+    override tick(blink: boolean): void {
+        if (this.hasNothingToShow()) {
+            this.mainPage.popPage(this);
+            return;
+        }
+        super.tick(blink);
+    }
 
     render(): VNode {
         return (<pre ref={this.rowsRef}>{this.rowsText()}</pre>);

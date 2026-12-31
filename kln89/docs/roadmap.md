@@ -3041,13 +3041,13 @@ without a trailing word that repeats its type, and a TMA or CTA by its stem; the
 and blank limits from the surface to unlimited; the arrow of the relative bearing blank below 2 kt; a bearing under 100
 blank-padded (` 12°`), as the waypoint pages' bearing line, where figure 3-93 shows `012°` (kept by the maintainer,
 2026-12-06: the trainer pads every bearing line of the unit with blanks where the guide's figures show zeros); the
-bearing line dashed without a fix; the area kept on SUA 1 after it left the list, without a rank; the pulled inner knob
-stopping at rank 1 and at the last rank, and going to rank 1 from an area without one; the SUA pages taking the keys of
-the FSS and CTR pages; SUA 2 blank and without the jump (#210); `FSS 1` with a single contact; `No Nrst` on `FSS?`
-without a contact; the FSS page left blank while its contacts are gone; the CTR page shown blank outside every Center
-and before its first answer; the name of the first Center at a boundary between two; three frequencies at most on FSS
+bearing line dashed without a fix; the pulled inner knob on a SUA page stopping at rank 1; the SUA pages taking the keys
+of the FSS and CTR pages; SUA 2 blank and without the jump (#210); `FSS 1` with a single contact; the name of the first
+Center at a boundary between two; three frequencies at most on FSS
 and CTR; the adaptive radius of the SUA search, its
-jump of 10 NM that resets it, and a rejected search waiting for the period.
+jump of 10 NM that resets it, and a rejected search waiting for the period. **Settled by the trainer since** (2026-12-31,
+#654): `No Nrst` on every choice, and a page that closes when its entry has gone, in place of the blank pages and the area
+kept without a rank; the pulled knob stopping at the last rank.
 
 **No source: the calls of session 8a** (design, section 10, and the build). They stay as built until a source says
 otherwise: `Fly` with two decimals below 10 and one from 10, whole numbers from 100 as the status column, the thresholds

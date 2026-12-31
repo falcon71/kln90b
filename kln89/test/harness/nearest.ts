@@ -1,6 +1,8 @@
-import {Facility} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, Facility, FacilitySearchType} from '@microsoft/msfs-sdk';
 import {vi} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {destination, Position} from './geo';
 import {HeadlessUnit} from './boot';
 import {mainPage} from './pages';
@@ -61,4 +63,32 @@ export async function moveUntilCalcTick(unit: HeadlessUnit, props: PageProps, to
         await unit.ticks();
     }
     calculation.mockRestore();
+}
+
+/**
+ * A client over the memory navdata whose boundary searches with the type mask reject while `fail(true)` holds; those of
+ * the unit's other lists, which have other masks, go on answering
+ */
+export function failingBoundaryClient(airspaces: BoundaryFacility[], failingMask: number, message: string): { base: MemoryFacilityClient, client: ActualFacilityClient, fail: (on: boolean) => void } {
+    const base = new MemoryFacilityClient([], airspaces);
+    let failing = false;
+    const client = Object.assign(Object.create(base), {
+        startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
+            const session = await base.startNearestSearchSessionWithIcaoStructs(type) as any;
+            if (type === FacilitySearchType.Boundary) {
+                const search = session.searchNearest.bind(session);
+                let mask = ~0;
+                for (const name of ['setFilter', 'setBoundaryFilter']) {
+                    const set = session[name].bind(session);
+                    session[name] = (m: number) => {
+                        mask = m;
+                        set(m);
+                    };
+                }
+                session.searchNearest = (...args: unknown[]) => failing && mask === failingMask ? Promise.reject(new Error(message)) : search(...args);
+            }
+            return session;
+        },
+    }) as ActualFacilityClient;
+    return {base, client, fail: on => failing = on};
 }

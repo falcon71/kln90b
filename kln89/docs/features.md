@@ -53,7 +53,9 @@ page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and 
 or APT 2 follows the nearest airport. ENT on `SUA?`, `FSS?` or `CTR?` pushes that page in the menu's place: SUA 1
 shows an area's name, type, rank, limits and the bearing line to its nearest border point or whether the aircraft is
 inside, above or below it, from the five nearest areas within 200 NM, kept in the background; the FSS page takes its
-contacts from the nearest airports, and the CTR page looks up the Center every 10 s while it shows. In keyboard mode
+contacts from the nearest airports, and the CTR page shows the Center, searched in the background every 16 s. A choice
+with nothing to show answers `No` / `Nrst`, and a SUA, FSS or CTR page whose entry leaves its list closes by itself. In
+keyboard mode
 the PC keyboard types into every field. The unit runs the GPS receiver of the core: after an acquisition time it has
 a fix, its clock follows the satellites, and SET 2 and the Initialization page lock the date and the time while it has
 one. Bearings are magnetic by the unit's own model, or by the pilot's variation of SET 2.

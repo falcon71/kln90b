@@ -42,11 +42,14 @@ type SuaChildren = {
  * - Laterally inside, row 3 shows `*A/C INSIDE SUA*`, or `*A/C ABOVE SUA*` and `*A/C BELOW SUA*` by the indicated
  *   altitude (3-30, 3-69); without an altitude input every altitude counts as inside (SuaRules.verticalPosition).
  * - SUA 2 shows rows 0 and 1 only; CLR does not jump from it (spec section 4).
- * - The page holds its area while the list changes (3-29, by analogy with the waypoint pages): each display tick looks
- *   the rank up anew, an area that left the five shows no rank, and its bearing and distance are refreshed from the
- *   area held, at each new position of the receiver.
+ * - The page holds its area while the list changes: each display tick looks the rank up anew, and its bearing and
+ *   distance are refreshed from the area held, at each new position of the receiver. When the area is no longer one of
+ *   the five the page closes, also with others in the list (the KLN 89 trainer, 2026-12-31, #654). While the search
+ *   still grows to its radius (NearestSuaList.isComplete) an area missing from the list may be one of the five all the
+ *   same: the page then stays, without a rank.
  * - The pulled inner knob steps to the next or the previous rank of the list (3-31) and stops at rank 1 and at the last
- *   (the builder's call); from an area without a rank it goes to rank 1. The other keys are those of the base.
+ *   (the last: the trainer, 2026-12-31); from an area without a rank it goes to rank 1. The other keys are those of the
+ *   base.
  */
 export class NearestSuaPage extends NearestResultPage {
     override readonly children: UIElementChildren<SuaChildren>;
@@ -84,6 +87,10 @@ export class NearestSuaPage extends NearestResultPage {
 
     public pageId(): string {
         return `SUA ${this.currentPage + 1}`;
+    }
+
+    protected hasNothingToShow(): boolean {
+        return this.props.nearestSua.isComplete() && this.props.nearestSua.rankOf(this.area.key) === null;
     }
 
     protected rows(): readonly string[] {

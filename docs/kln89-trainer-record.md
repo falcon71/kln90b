@@ -3685,3 +3685,27 @@ character changed until nothing matches; every line SEEN, nothing read in the pr
   `RHI` 3 of the nearest list MSG and MSG show it with its rank. OBS opens no page there and leaves the ident. Ours keeps the ident: #715.
 - **APT 1's elevation in meters:** `259m` of `02C` and the dashes `-----m` stand in cells 18 to 21 and 16 to 21, cell 22 blank, so the digits keep their cells of feet. ACT 1
   shows `259m` in the same cells. Outcome: #716, fixed.
+
+**2026-12-31, the NRST menu and its pages with nothing to show (#654)** (hidden instances with the original data base, the aircraft moved by memory; the screens read from
+the text buffer; every line SEEN, nothing read in the program. "Far away" is N 47 W 142, over the ocean. The pages were opened from CAL 2 or NAV 2.)
+- **Every choice of the menu answers `No Nrst` far away** (high): `APT?`, `VOR?`, `NDB?`, `INT?`, `USR?`, `SUA?`, `FSS?` and `CTR?`, for about 4.5 s, the menu kept with the cursor on the choice.
+- **CTR, FSS, SUA 1 and SUA 2 close by themselves** (high) when the aircraft is moved far away: the page shown before NRST comes back with its page number and its cursor off. The same from the second
+  FSS page, and from CTR and SUA 1 with the cursor on `Leg`. Under the message page CTR waited: it showed for 0.6 s after the second MSG and then closed.
+- **A SUA page closes when its area leaves the five,** with other areas still in the list (high; three cases: `MINNOW` from Green Bay to Volk Field, `VOLK SOUTH` from there to Green Bay and to Duluth).
+  While the area is in the list the page keeps it and the rank changes (`MINNOW` 1, 3, 2; `VOLK SOUTH` 1, 4).
+- **APT, VOR, NDB and INT do not close** (high): the page keeps the waypoint, loses the rank and turns to its plain layout.
+- **The Center is searched in the background,** as the lists are (high): `CTR?` right after a move to far away still opened `MINNEAPOLIS CTR`, and right after the move back it gave `No Nrst`. So did `FSS?` and
+  `SUA?`. With the aircraft moved between Green Bay and N 43.12 W 88.28 right after each change, CTR and FSS changed 13.9 to 15.3 s after the move, which with the time of the move fits a search every 16 s.
+- **The demo data base has special use airspaces,** other than the blocks of 2026-12-05, 2026-12-06 and 2026-12-29 say; why `SUA?` found none then is not known. At N 43.12 W 88.28, where 2026-12-06 read
+  `No Nrst`, it lists five. SUA 1 on the screen, and SUA 2, whose row 2 names the controlling agency:
+
+  ```
+  MILWAUKEE       |    MINNOW          |    VOLK SOUTH      |    MINNOW          |
+  CL C  1         |    MOA   1         |    MOA   1         |    MOA   1         |
+   Below  4700ft  |     10000ft-18000ft|     Below 18000ft  |     CHI Center     |
+   121°      9.8nm|     132°     35.9nm|    *A/C INSIDE SUA*|                    |
+  ```
+
+- **The pulled inner knob on SUA 1** walks the ranks up to 5 and stops there (high, five places).
+- **MSG over the menu or one of its pages leaves it there** (high): after the second MSG the menu, SUA 1, SUA 2, either FSS page and CTR show again. So do SUA 1 and CTR after D-> and CLR. Ours drops them on MSG: #718.
+- Outcome: #654, fixed. The KLN 90B has neither the menu nor these pages; its OTH 1 and OTH 2 have texts of their own.

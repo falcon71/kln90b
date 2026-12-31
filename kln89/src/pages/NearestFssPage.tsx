@@ -33,7 +33,7 @@ export function fssNameLine(contact: FssContact): string {
  * ```
  *
  * As the KLN 90B's OTH 1, the contacts are derived in every display tick from the airports of the nearest airport list,
- * and the page keeps its number below the number of contacts. Without a contact the rows are blank. The contacts through
+ * and the page keeps its number below the number of contacts. Without a contact it closes (NearestResultPage). The contacts through
  * a VOR (`Tx` and `Rec`, figure 3-97) are not built: the sim has no such data.
  */
 export class NearestFssPage extends NearestResultPage {
@@ -47,6 +47,10 @@ export class NearestFssPage extends NearestResultPage {
 
     public pageId(): string {
         return this.numPages > 1 ? 'FSS+1' : 'FSS 1';
+    }
+
+    protected hasNothingToShow(): boolean {
+        return this.contacts.length === 0;
     }
 
     protected rows(): readonly string[] {

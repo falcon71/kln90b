@@ -12,6 +12,7 @@ import {RemarksManager, RemarkSettingsTypes} from "@klncore/settings/RemarksMana
 import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
+import {NearestCenter} from "./data/navdata/NearestCenter";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {Approval, hasAltitudeInput, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
@@ -685,6 +686,9 @@ export class KLN89BCore {
         //The five nearest special use airspaces, around the same position, with a boundary session of their own (3-30)
         const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
         reportErrors(nearestSua.init(), this.bus);
+        //The Center at the same position, with a boundary session of its own too (3-32, #654)
+        const nearestCenter = new NearestCenter(facilityLoader, () => gps.coords);
+        reportErrors(nearestCenter.init(), this.bus);
         //3-69, 3-70: the core's airspace alert with the KLN 89's texts, its state on the engine's (memory.nav, cleared at a
         //power-on); its search sessions open in the background as the SUA list's
         const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, kln89AirspaceTexts(unitFormat));
@@ -785,6 +789,7 @@ export class KLN89BCore {
             nearestUtils: nearestUtils,
             nearestLists: nearestLists,
             nearestSua: nearestSua,
+            nearestCenter: nearestCenter,
             modeController: modeController,
             messageHandler: this.messageHandler,
             outputs: navOutputs,
@@ -835,6 +840,7 @@ export class KLN89BCore {
             new AltAlert(memory.altAlert, () => memory.vnav.selectedAltitude, planeSettings.output.altitudeAlertEnabled, airdata, this.audioGenerator, userSettingManager),
             ...nearestLists.tickables(),
             nearestSua,
+            nearestCenter,
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
@@ -876,6 +882,7 @@ export class KLN89BCore {
             }
             //The first search of each list at the next calculation tick, so that NRST right after a power-on finds the nearest (KLN 89 3-29)
             nearestLists.requestSearch();
+            nearestCenter.requestSearch();
             //The SUA list starts again at 25 NM, with a search at the next calculation tick (spec 6.3 of session 7b)
             nearestSua.onPowerOn();
             //Each list is built again at every power-on, in the background: no page waits for it, as the

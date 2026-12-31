@@ -24,6 +24,7 @@ import {NearestVor} from "../data/navdata/NearestVor";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {NearestLists} from "../data/navdata/NearestLists";
 import {NearestSuaList} from "../data/navdata/NearestSuaList";
+import {NearestCenter} from "../data/navdata/NearestCenter";
 import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {ModeController} from "@klncore/services/ModeController";
 import {MessageHandler} from "@klncore/data/MessageHandler";
@@ -81,6 +82,8 @@ export interface PageProps extends ComponentProps {
     nearestLists: NearestLists;
     /** The five nearest special use airspaces (3-30), with the adaptive radius of their search */
     nearestSua: NearestSuaList;
+    /** The Center at the present position (3-32), searched in the background */
+    nearestCenter: NearestCenter;
     /** The core's mode controller of the navigation engine; the engine's state is `memory.nav` */
     modeController: ModeController;
     /** The messages of the message page, ticked after the navigation engine and cleared at every power-off */

@@ -702,7 +702,7 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   starts again after a failure. Its filter is the KLN 90B's of `NearestUtils`: VOR, VOR-DME and VORTAC, so no DME-only
   station becomes a reference. INT 2 uses it (UI 10).
 - **The airspace search** (`props.nearestUtils`): the core's `NearestUtils`, of which the unit uses only
-  `getAirspacesAt`, for the environment of APT 3 (UI 10) and the Center of the CTR page (UI 12). The boot starts its
+  `getAirspacesAt`, for the environment of APT 3 (UI 10); the Center search has an instance of its own. The boot starts its
   `init()` in the background, which opens
   its sessions at the facility database; a call before that has answered rejects, and APT 3 asks again later. The
   unit builds it with `{vorSearches: false}`, so it opens none of the VOR sessions, and its VOR searches reject: the
@@ -738,7 +738,7 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
 - **The nearest special use airspaces** (`data/navdata/NearestSuaList.ts`, `props.nearestSua`; 3-29 to 3-31, the
   design of session 7b, section 6): the five areas nearest by their border (0 inside), a calculation tickable after
   the five nearest lists (Core 2). It opens a boundary session of its own at the facility loader (`init()`, in the
-  background, as the lists), not the shared one of `NearestUtils`, so that APT 3's and the CTR page's look-ups never
+  background, as the lists), not the shared one of `NearestUtils`, so that APT 3's look-ups never
   wait behind it; its filter is `SUA_SEARCH_FILTER`, Class A to E and the seven restrictive types. Its tick refreshes
   distance and bearing (true, to the nearest border point by the core's `nearestEdgePointOfArea`; null inside) of the
   five without allocating, and searches around `gps.coords` when 16 s (`NEAREST_PERIOD_MS`) are up or a search is
@@ -746,7 +746,9 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   (#95). The sim answers with the difference to the session's last search; an `AirspaceAreas` holds the boundaries
   `suaTypeOf` keeps and groups them with `SUA_SECTOR_KEY`, and the five nearest areas within the searched radius are
   the list (an area beyond it may be nearer than one the search missed). The order changes only with a search.
-  `list()` gives the same objects until the next search, `rankOf(areaKey)` the rank 1 to 5 or null.
+  `list()` gives the same objects until the next search, `rankOf(areaKey)` the rank 1 to 5 or null, and `isComplete()`
+  whether the last answer had five areas or reached 200 NM: before that an area may be missing only because the radius
+  has not grown to it yet.
     - **The adaptive radius** (the maintainer, 2026-12-06): the sim hands an answer over in one piece and stalls the
       frame in proportion to its size, so the search starts at `SUA_MIN_RADIUS_NM` (25) at every power-on
       (`onPowerOn()`, which also requests a search at the next tick). After an answer with fewer than five areas the
@@ -3018,8 +3020,8 @@ of 2026-12-06. The lists themselves are in Core 11.
   pops itself by identity and `MainPage.showFirstPage` shows page 1 of the type with the list's rank 1 as a nearest
   waypoint (`showNearest`), the cursor off; every page pushed under the menu closes with it. ENT on `SUA?`, `FSS?` or
   `CTR?` pops the menu and pushes `NearestSuaPage` (at rank 1 of the SUA list), `NearestFssPage` or `NearestCtrPage`
-  in its place (below); `SUA?` with an empty SUA list (also before its first search has answered) and `FSS?` without a
-  contact show `No` / `Nrst` instead, and the menu stays.
+  in its place (below); `SUA?` with an empty SUA list, `CTR?` outside every Center (both also before the first search
+  has answered) and `FSS?` without a contact show `No` / `Nrst` instead, and the menu stays.
 - **The pages of the menu** (`pages/NearestResultPage.tsx` and its three subclasses; 3-29 to 3-32, the design of
   session 7b, section 7; the trainer, 2026-12-06): pages of the page area pushed on the page stack, no page type of the
   tree, without a field, a slot or a page bar. With the cursor off the base takes the keys: the outer knob either way
@@ -3029,31 +3031,36 @@ of 2026-12-06. The lists themselves are in Core 11.
   a controller over none: CRSR puts the cursor on the mode field, their one stop, where the outer knob keeps it and the
   pushed inner knob does nothing (the trainer, FSS and CTR; SUA by the same rule). Its `statusRow()` puts the page id
   (`pageId()`) in row 3 of the status column while the cursor is off, else `*CRSR*` shows. A subclass gives its
-  four rows by `rows()`, and the page redraws when they change, in the display tick. **NRST over such a page:**
+  four rows by `rows()`, and the page redraws when they change, in the display tick. **A page closes itself** as by the
+  outer knob, also with the cursor on, in the display tick in which its `hasNothingToShow()` is true (the trainer,
+  2026-12-31, #654). It must be true only when the entry is gone for good, not in a gap of our own searches: SUA asks
+  `isComplete()`, and the core's `NearestList` keeps the old waypoints until the new ones of a search have loaded.
+  **NRST over such a page:**
   `closesForNearestMenu()` (false on `FourLinePage`, true here) makes `MainPage.nearestPressed` pop the page before it
   pushes the menu, so that CLR on the menu returns to the page before the first NRST (the trainer). Every opening
   starts on the first screen.
     - **SUA 1 and SUA 2** (`NearestSuaPage`, 3-30, 3-31): two screens, the ids `SUA 1` and `SUA 2`. The page holds
       its area, as a nearest waypoint page holds its waypoint: each display tick looks its rank up anew (the digit in
-      screen cell 14 of row 1, `RankField`'s look, flashing, no cursor stop), and an area that left the five shows no
-      rank, its bearing and distance computed from the area held. SUA 1 shows the name, the type and the rank, the
+      screen cell 14 of row 1, `RankField`'s look, flashing, no cursor stop), with the bearing and distance computed
+      from the area held, and it closes when the area has left the five. SUA 1 shows the name, the type and the rank, the
       limits (`suaLimits`) and either the bearing line (the magnetic bearing to the nearest border point by
       `props.magvar`, the arrow of the bearing relative to the ground track, one of four, blank below 2 kt, and the
       distance in the unit of SET 8; dashed without a fix) or, laterally inside, `*A/C INSIDE SUA*`, `*A/C ABOVE SUA*`
       or `*A/C BELOW SUA*` by `verticalPosition` at the indicated altitude. SUA 2 shows rows 0 and 1 only, and CLR
       does not jump from it (#210). The pulled inner knob steps to the next or the previous rank of the list and stops
-      at rank 1 and at the last; from an area without a rank it goes to rank 1.
+      at rank 1 and at the last; from an area without a rank (while the search still grows) it goes to rank 1.
     - **The FSS page** (`NearestFssPage`, 3-31): the core's `nearestFssContacts` over the APT list, in every display
       tick, the two nearest contacts, one per screen; the id `FSS+1` on both screens, `FSS 1` with one contact. Row 0
       is `fssNameLine` (station and service in 16 cells, the station cut first), rows 1 to 3 up to three frequencies
-      from page cell 6. The page keeps its screen while the list changes, down to the number of contacts, and shows
-      blank rows while there is none. `hasFssContact(props)` tells the menu whether `FSS?` has anything to show.
-    - **The CTR page** (`NearestCtrPage`, 3-32): one screen, the id `CTR`. A look-up of the Center sectors at
-      `gps.coords` through `NearestUtils.getAirspacesAt` when the page is created, and every 10 s while it shows, one
-      at a time; the core's `centerFrequencies` turns the sectors into their frequencies, once each, sorted. Row 0 is
+      from page cell 6. The page keeps its screen while the list changes, down to the number of contacts, and closes
+      when there is none. `hasFssContact(props)` tells the menu whether `FSS?` has anything to show.
+    - **The CTR page** (`NearestCtrPage`, 3-32): one screen, the id `CTR`, over `props.nearestCenter`
+      (`data/navdata/NearestCenter.ts`), a calculation tickable after the SUA list: a search of the Center sectors at
+      `gps.coords` every 16 s, and at the first calculation tick after a power-on, one at a time, through a
+      `NearestUtils` of its own (so with its own boundary session); the core's `centerFrequencies` turns the sectors
+      into their frequencies, once each, sorted. The trainer searches it in the background too (2026-12-31). Row 0 is
       the name of the first frequency with ` CTR`, cut so that ` CTR` stays within 16 cells, rows 1 to 3 up to three
-      frequencies. Outside every Center and before the first answer the rows are blank; a rejected look-up keeps the
-      rows and goes to the error page.
+      frequencies. Outside every Center it closes; a rejected search keeps the Center and goes to the error page.
 - **The nearest state** (3-27, 3-29): `WaypointPage.showNearest(facility)` shows a waypoint as `changeFacility` does
   (saved as the type's last waypoint, the scan synced), drops a click's search, a scan step and the load of the first
   waypoint that still run, and sets the state's `nearest` (Core 6). The menu, the scan into the list and the

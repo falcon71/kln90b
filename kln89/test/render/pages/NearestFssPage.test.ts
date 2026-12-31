@@ -122,15 +122,22 @@ describe('the FSS page', () => {
         expect(unit.screen.text().map(row => row.substring(0, 6)).slice(2)).toEqual(['  No  ', ' Nrst ']);
     });
 
-    it('shows blank rows when the contacts go while it shows', async () => {
+    // The KLN 89 trainer, 2026-12-31, #654: from page 1 and from page 2
+    it.each([0, 1])('closes to the page before NRST when the contacts go while it shows page index %i', async index => {
         const unit = await unitWith(apt('AAA', 3, fss('GREEN BAY', 118.7)), apt('BBB', 60, fss('FAR', 122.0)));
+        await showPage(unit, 'SET', 8);
+        const set8 = unit.screen.text();
         await openFss(unit);
-        expect(pageRows(unit)[0]).toBe('GREEN BAY FSS    '.substring(0, 16));
+        unit.panel.inner(index);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(['GREEN BAY FSS   ', 'FAR FSS         '][index]);
         //Far away, no airport is within the search radius any more
         moveAircraft(HOME.lat - NM(3000), HOME.lon);
+        await unit.ticks(CALC_TICK);
+        expect(pageId(unit)).toBe('FSS+1 ');
         await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
-        expect(pageRows(unit)).toEqual([BLANK, BLANK, BLANK, BLANK]);
-        expect(pageId(unit)).toBe('FSS 1 ');
+        expect(unit.screen.text()).toEqual(set8);
+        expect(unit.errors).toEqual([]);
     });
 
     it('has two pages at most, with three contacts about', async () => {

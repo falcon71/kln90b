@@ -141,6 +141,10 @@ export abstract class NearestList<SearchType extends NearestSearchType, FacType 
         const distanceMeters = UnitType.NMILE.convertTo(NEAREST_SEARCH_RADIUS_NM, UnitType.METER);
         const diff = await this.session!.searchNearest(position.lat, position.lon, distanceMeters, this.searchSize());
 
+        //#95: a facility that cannot be loaded is left out; the others of the same search are listed
+        const addedFacilities = await Promise.all(diff.added.filter(addedIcao => this.keeps(addedIcao)).map(addedIcao => this.facilityLoader.tryGetFacility(this.facilityType, addedIcao)));
+        //Only now, so that the list goes from one result to the next at once: while the new ones load, a list without the
+        //old ones would look empty to a page that closes on an empty list (#654)
         for (const removedIcao of diff.removed) {
             for (let i = this.nearestList.length - 1; i >= 0; i--) {
                 if (sameWaypoint(this.nearestList[i].facility.icaoStruct, removedIcao)) {
@@ -149,9 +153,6 @@ export abstract class NearestList<SearchType extends NearestSearchType, FacType 
                 }
             }
         }
-
-        //#95: a facility that cannot be loaded is left out; the others of the same search are listed
-        const addedFacilities = await Promise.all(diff.added.filter(addedIcao => this.keeps(addedIcao)).map(addedIcao => this.facilityLoader.tryGetFacility(this.facilityType, addedIcao)));
         for (const addedFacility of addedFacilities) {
             if (addedFacility === null) {
                 continue;

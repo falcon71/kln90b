@@ -1,11 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {BoundaryFacility, BoundaryType, FacilitySearchType} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {airspace, circularAirspace} from '@klncore/testing/navdata/airspaces';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {HOME, powerCycleToFrame, poweredUnit as poweredUnitWithAlert} from '../harness/pages';
-import {CALC_TICK, moveAircraft, NM} from '../harness/nearest';
+import {CALC_TICK, failingBoundaryClient, moveAircraft, NM} from '../harness/nearest';
 import {SUA_SEARCH_FILTER} from '@klncore/data/navdata/SuaRules';
 import {PageProps} from '../../src/pages/Page';
 
@@ -47,22 +45,8 @@ const radii = (unit: HeadlessUnit) => suaSearches(unit).map(s => Math.round(s.ra
 /** Five areas north of HOME at 30 to 150 NM: the radius grows to 200 NM over four calculation ticks */
 const FAR = () => [30, 60, 90, 120, 150].map(d => square(`FAR${d}`, d));
 
-/** A client over the memory navdata whose boundary searches reject while `failing` is true */
-function failingClient(airspaces: BoundaryFacility[]): { base: MemoryFacilityClient, client: ActualFacilityClient, fail: (on: boolean) => void } {
-    const base = new MemoryFacilityClient([], airspaces);
-    let failing = false;
-    const client = Object.assign(Object.create(base), {
-        startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
-            const session = await base.startNearestSearchSessionWithIcaoStructs(type);
-            if (type === FacilitySearchType.Boundary) {
-                const search = (session as any).searchNearest.bind(session);
-                (session as any).searchNearest = (...args: unknown[]) => failing ? Promise.reject(new Error('the boundary search failed')) : search(...args);
-            }
-            return session;
-        },
-    }) as ActualFacilityClient;
-    return {base, client, fail: on => failing = on};
-}
+/** A client whose searches of the SUA list reject while `fail(true)` holds */
+const failingClient = (airspaces: BoundaryFacility[]) => failingBoundaryClient(airspaces, SUA_SEARCH_FILTER, 'the boundary search failed');
 
 describe('the nearest special use airspaces of the KLN 89', () => {
     it('lists the five nearest areas by their edge, nearest first', async () => {

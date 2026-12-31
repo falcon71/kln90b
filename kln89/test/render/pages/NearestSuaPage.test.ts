@@ -268,55 +268,82 @@ describe('the keys of SUA 1 and SUA 2', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('keeps its area when the list changes, with the new rank or none, and refreshes its distance', async () => {
-        //At HOME: T 2, S4 4, S6 6, S8 8, S10 10, S12 out. 2.5 NM south: S4 1.5, S6 3.5, T 4.5. 8.3 NM south: S8 inside,
-        //S6 1.3, S10 1.7, S4 3.3, S12 3.7, T 10.3 out
-        const {unit} = await unitWith([square('T', 2), ...[4, 6, 8, 10, 12].map(d => square(`S${d}`, -d))]);
+    /** At HOME: T 2, S4 4, S6 6, S8 8, S10 10, S12 out. 2.5 NM south: S4 1.5, S6 3.5, T 4.5. 8.3 NM south: S8 inside, S6 1.3, S10 1.7, S4 3.3, S12 3.7, T 10.3 out */
+    const T_AND_SOUTH = () => [square('T', 2), ...[4, 6, 8, 10, 12].map(d => square(`S${d}`, -d))];
+
+    // The KLN 89 trainer, 2026-12-31, #654: the area keeps its page with a new rank, and closes it when it is no longer one of the five
+    it.each([0, 1])('keeps its area with the new rank, and closes to the page before NRST when the area leaves the five (page index %i)', async index => {
+        const {unit, props} = await unitWith(T_AND_SOUTH());
+        await showPage(unit, 'SET', 8);
+        const set8 = unit.screen.text();
         await openSua(unit);
+        unit.panel.inner(index);
+        await unit.ticks();
         expect(pageRows(unit).slice(0, 2)).toEqual(['T               ', 'REST   1        ']);
         moveAircraft(HOME.lat - NM(2.5), HOME.lon);
         await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
         expect(pageRows(unit).slice(0, 2)).toEqual(['T               ', 'REST   3        ']);
-        expect(pageRows(unit)[3].substring(10)).toBe(' 4.5nm');
 
         moveAircraft(HOME.lat - NM(8.3), HOME.lon);
         await unit.ticks(CALC_TICK);
-        //Before the next search the distance follows already
-        expect(pageRows(unit)[3].substring(10)).toBe('10.3nm');
+        expect(pageRows(unit).slice(0, 2)).toEqual(['T               ', 'REST   3        ']);
+        if (index === 0) {
+            //Before the next search the distance follows already
+            expect(pageRows(unit)[3].substring(10)).toBe('10.3nm');
+        }
         await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
-        expect(pageRows(unit).slice(0, 2)).toEqual(['T               ', 'REST            ']);
-        expect(pageRows(unit)[3].substring(10)).toBe('10.3nm');
-        moveAircraft(HOME.lat - NM(9.3), HOME.lon);
-        await unit.ticks(CALC_TICK + 1);
-        expect(pageRows(unit)[3].substring(10)).toBe('11.3nm');
+        expect(props.nearestSua.list()).toHaveLength(5);
+        expect(unit.screen.text()).toEqual(set8);
         expect(unit.errors).toEqual([]);
     });
 
-    it('the pulled knob from a blank rank goes to rank 1', async () => {
-        for (const turn of [1, -1]) {
-            const {unit} = await unitWith([square('T', 2), ...[4, 6, 8, 10, 12].map(d => square(`S${d}`, -d))]);
-            await openSua(unit);
-            moveAircraft(HOME.lat - NM(8.3), HOME.lon);
-            await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
-            expect(pageRows(unit)[1], `turn ${turn}`).toBe('REST            ');
-            await scan(unit, turn);
-            expect(pageRows(unit).slice(0, 2), `turn ${turn}`).toEqual(['S8              ', 'REST   1        ']);
-        }
-    });
-
-    it('keeps its area on the pulled knob when the list is empty', async () => {
+    it('closes when no area is left within 200 NM', async () => {
         const {unit, props} = await unitWith([KANSAS_CITY()]);
+        await showPage(unit, 'SET', 8);
+        const set8 = unit.screen.text();
         await openSua(unit);
         //About 300 NM away: the jump resets the radius, which grows to 200 NM, and the list is empty
         moveAircraft(HOME.lat + 5, HOME.lon);
         await unit.ticks(SEARCH_PERIOD + 5 * CALC_TICK);
         expect(props.nearestSua.list()).toEqual([]);
-        expect(pageRows(unit).slice(0, 2)).toEqual(['KANSAS CITY     ', 'CL B            ']);
-        for (const turn of [1, -1]) {
-            await scan(unit, turn);
-            expect(pageRows(unit).slice(0, 2), `turn ${turn}`).toEqual(['KANSAS CITY     ', 'CL B            ']);
-        }
+        expect(unit.screen.text()).toEqual(set8);
         expect(unit.errors).toEqual([]);
+    });
+
+    // The radius of the search grows in steps, and an area beyond the one searched is missing from the list until it has
+    // grown: that is no reason to close, whatever the trainer's list does (#654)
+    it('stays while its area is out of the list only because the search has not grown to it yet', async () => {
+        const {unit, props} = await unitWith([square('T', 24), ...[2, 4, 6, 8].map(d => square(`S${d}`, -d))]);
+        await openSua(unit);
+        await scan(unit, 4);
+        expect(pageRows(unit).slice(0, 2)).toEqual(['T               ', 'REST   5        ']);
+        expect(props.nearestSua.radiusNm()).toBe(25);
+        //T is 27 NM away then, beyond the 25 NM of the next search
+        moveAircraft(HOME.lat - NM(3), HOME.lon);
+        let missing = 0;
+        for (let i = 0; i < SEARCH_PERIOD + 4 * CALC_TICK; i++) {
+            await unit.ticks();
+            missing += props.nearestSua.list().length === 4 ? 1 : 0;
+            expect(pageRows(unit)[0], `tick ${i}`).toBe('T               ');
+        }
+        expect(missing).toBeGreaterThan(0);
+        expect(pageRows(unit)[1]).toBe('REST   5        ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes to rank 1 on the pulled knob while its area is out of the list that way', async () => {
+        for (const turn of [1, -1]) {
+            const {unit, props} = await unitWith([square('T', 24), ...[2, 4, 6, 8].map(d => square(`S${d}`, -d))]);
+            await openSua(unit);
+            await scan(unit, 4);
+            moveAircraft(HOME.lat - NM(3), HOME.lon);
+            for (let i = 0; i < SEARCH_PERIOD + CALC_TICK && props.nearestSua.list().length === 5; i++) {
+                await unit.ticks();
+            }
+            expect(props.nearestSua.list(), `turn ${turn}`).toHaveLength(4);
+            await scan(unit, turn);
+            expect(pageRows(unit)[1], `turn ${turn}`).toBe('REST   1        ');
+        }
     });
 
     it('gives No Nrst on SUA? with no area within 200 NM, and the menu stays', async () => {
