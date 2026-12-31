@@ -56,7 +56,10 @@ through an electrical failure of the aircraft, and switches itself off after a n
   above 99.9 V stays *no reading* (the maintainer, 2026-12-09), because an aircraft may not drive the SimVar (the Duke's avionics bus reads 0).
 - **Battery installed:** `Input.EmergencyBattery.ElectricitySimVar` has a name. **Battery supplies:** it is installed and reads true.
 - **On the battery:** the battery supplies, and the circuit is off or the measured voltage is below `UseBelowVoltage` [IM 2-63].
-- **Bus lost:** the measured voltage is 3.0 V or less [T-run: 3.0 V kept the prompt, 3.1 V canceled it]. No reading is not a lost bus.
+- **Bus lost:** the measured voltage is 3.0 V or less [T-run: 3.0 V kept the prompt, 3.1 V canceled it].
+- **No reading while the circuit is on** changes neither of the two: the last valid reading since the circuit came on decides, and without one
+  the bus is neither low nor lost (a call). So a bus that decays over 2 V to 0 V stays lost, and an aircraft whose SimVar always reads 0 is
+  never taken for one without power. SET 10 and the bus monitor treat no reading as before.
 
 ## 4. Behavior
 
@@ -69,7 +72,7 @@ through an electrical failure of the aircraft, and switches itself off after a n
 4. **Shut down:** after the prompt has run out, the unit is off although its knob is on and the battery supplies. It is a normal power-off:
    the power event, the time off and the saved state are those of any power-off, and `L:KLN90B_Power` stays true, because it is the knob.
 5. A shut-down unit starts again [KLN 94]
-    - when the bus is back: the circuit is on and the measured voltage is not 3.0 V or less (no reading counts as back), or
+    - when the bus is back: the circuit is on and the bus is not lost by section 3, or
     - when the knob is turned off and on, on whatever source supplies it then.
    Each is a normal power-on with the start-up pages.
 6. A unit whose circuit is off can be switched on by the knob on the battery alone [KLN 94].
@@ -106,7 +109,8 @@ monitor's on MNT 4]. Its text wraps on the message page as `*Using Emergency` / 
    page: there it waits without counting, and starts with 30 on the first start-up page.
 7. **Navigation, outputs and messages go on under it** [T-run for the calculations and a new message; the lamps T-read]. The count is one step
    per calculation [T-run], so it needs no clock of its own.
-8. A calculation in which the receiver's time stands still (the sim is paused) does not count [I]: a paused sim must not switch the unit off.
+8. **It counts in a paused sim too,** as everything in the unit does: the sim's time and the unit run on in both kinds of pause
+   (`kln90b/docs/sim-flight-record.md`, 2026-11-02), and no signal tells a pause from an aircraft at rest.
 
 9. **The page beneath comes back exactly as it was,** an open entry and its cursor included [T-run on the APT, ALT, FPL and CAL pages]. Not
    copied: in the trainer an open waypoint entry on FPL 0, FPL 1 and the Direct To page is kept but stands blank until the next knob click. It
@@ -151,11 +155,14 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
 - **`BatteryPowerSupply.ts` (new), the subclass:** takes both sources from the poll and passes *circuit on or battery supplies* to
   `setElectricityAvailable`; keeps the shut-down state, which `shutDown()` sets and the knob's off position or `busReturned()` clears.
 - **`data/EmergencyBattery.ts` (new), a calculation tickable right after `BusMonitor`:** holds *on the battery* and *bus lost*, the message's
-  flag, and the prompt's state (none, counting with its seconds, answered). It calls `shutDown()` at zero. Its state is of the power-on: a
-  power-off clears it. Pure logic over functions passed in, so that a unit test can drive it without a boot.
+  flag, and the prompt's state (none, counting with its seconds, answered). Its state is of the power-on: a power-off clears it.
+  **At zero it only asks for the shutdown,** which happens after the calculation has finished, at most one poll of 100 ms later. `tickCalc` runs its
+  whole list without looking at the power, so a power-off inside it would let the navigation write its outputs, and in OBS mode the sim's OBS
+  mode (#632), over the null state of the unit that has just gone off. Pure logic over functions passed in, so that a unit test can drive it without a boot.
 - **`data/BusMonitor.ts`:** the measured voltage of section 3 in place of the raw reading.
 - **`SimVarSync.ts`:** the poll of 100 ms also reads the battery's SimVar, and only while the unit is shut down the bus voltage, because the
-  calculations that read it otherwise do not run then.
+  calculations that read it otherwise do not run then. It carries out the shutdown the battery asked for.
+- **`LVars.ts`, `data/NavOutputs.ts`:** the LVar of section 9.
 - **`pages/PowerOffPromptPage.tsx` (new):** the full-screen page. It shows above the frame **and** above the overlay stack of `MainPage`, in a
   slot of its own, so that the pages beneath keep their stacks and state, also when one of them changes its stack while the prompt shows. What
   asks whether a full-screen page covers the page area (the keyboard mode, `VnavAlert`, `Press ALT To Set Baro`) counts the prompt as one. It
@@ -170,10 +177,11 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
 ## 7. Tests
 
 - **Unit:** `EmergencyBattery` (each condition of section 3 at its edge: 3.0 and 3.1 V, just below and at `UseBelowVoltage`, no reading, a flat
-  battery; the count; answered and lost again; a paused clock), `BatteryPowerSupply` (change of source without a power event, both gone, shut
+  battery, a bus that decays to no reading, no reading from the start; the count; answered and lost again), `BatteryPowerSupply` (change of source without a power event, both gone, shut
   down, both ways back, the power knob during the count), `BusMonitor` with the circuit off, the parser.
 - **Render:** a unit in a flight that loses its circuit stays on and keeps its page, plan and fix; the prompt's screen; each input that answers
-  it; the return of the page beneath; the power-off at zero with the knob LVar still true; the start when the bus is back and by the knob; the
+  it, OBS with its action; the return of the page beneath with an open entry; the power-off at zero with the knob LVar still true and the outputs
+  left in their null state, also from OBS mode; the start when the bus is back and by the knob; the
   prompt over a start-up page; both SET 10 screens and the knob through them; the message on the message page.
 - **An aircraft without the battery:** the present tests of `Power.test.ts` and `Set10Page.test.ts` pass unchanged, and a lost circuit shows
   neither the message nor the prompt in the 1.5 s before the unit goes off.
@@ -183,12 +191,14 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
 
 One more bool SimVar read per poll of 100 ms, only with a battery installed, and one comparison per calculation. Nothing to measure.
 
-## 9. Open for the maintainer
+## 9. An LVar for the battery's load (a call, for the maintainer to confirm)
 
-**An LVar that says the unit draws from the battery.** The sim drains a battery by the load of the circuits on it. After the prompt has switched
-the unit off, an aircraft cannot see that: `L:KLN90B_Power` is the knob and still on, so a sim battery would go on draining, which is what the
-prompt is there to prevent. Proposed: `L:<prefix>EmergencyBatteryInUse`, bool, true while the unit is on and on the battery. Fictional, one write
-at each change.
+`L:<prefix>EmergencyBatteryInUse`, bool, fictional: true while the unit is on and on the battery, false otherwise. Written at each change and at a
+power-off.
+
+The sim drains a battery by the load of the circuits on it. After the prompt has switched the unit off, an aircraft cannot see that:
+`L:KLN90B_Power` is the knob and still on, so a sim battery would go on draining, which the prompt is there to prevent. The aircraft uses the LVar
+for the load only. `EmergencyBattery.ElectricitySimVar` must go on saying whether the battery *can* supply, or the unit could not take it over.
 
 ## 10. Left to the builder
 
