@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, AirportPrivateType, BoundaryType, RunwayLightingType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
+import {unpackFacility} from '../../../../kln90b/data/navdata/NearestList';
 import {Screen} from '../../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {airspace} from '../../../harness/navdata/airspaces';
@@ -284,7 +285,7 @@ describe('APT 1 page scanning after a typed ident matched again (characterizatio
         const unit = await typeKc();
         await unit.panel.outer('R', 1);
         await setChar(unit, 'Z'); // KCZ: the miss keeps KCCC as the last match
-        expect(unit.props.memory.aptPage.lastMatch?.icaoStruct.ident).toBe('KCCC');
+        expect(unpackFacility(unit.props.memory.aptPage.lastMatch)?.icaoStruct.ident).toBe('KCCC');
 
         await unit.panel.outer('R', -1);
         await setChar(unit, 'B'); // KB matches KBBB

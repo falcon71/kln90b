@@ -56,6 +56,7 @@ import {Apt4Page} from "./right/Apt4Page";
 import {Apt5Page} from "./right/Apt5Page";
 import {Apt6Page} from "./right/Apt6Page";
 import {VorPage} from "./right/VorPage";
+import {WaypointPage} from "./right/WaypointPage";
 import {NdbPage} from "./right/NdbPage";
 import {IntPage} from "./right/IntPage";
 import {SupPage} from "./right/SupPage";
@@ -175,6 +176,10 @@ export class PageTreeController {
      * @private
      */
     public movePage(direction: number) {
+        if (this.currentPage instanceof WaypointPage) {
+            this.currentPage.restoreLastMatch();
+        }
+
         this.pageIndex += direction;
         if (this.pageIndex < 0) {
             this.pageIndex = this.tree.length - 1;

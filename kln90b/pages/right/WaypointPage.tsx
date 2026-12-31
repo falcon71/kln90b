@@ -129,6 +129,20 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         this.scanHandler = new ScanHandler(this.getScanlist(), this.props.facilityLoader);
     }
 
+    // #720: the KLN 89 trainer returns to the last match when leaving a waypoint type. Keep the nearest
+    // list entry itself so its rank follows the waypoint while the page is away.
+    public restoreLastMatch(): void {
+        if (!this.followsMemory) {
+            return;
+        }
+        const memory = this.getMemory();
+        if (memory.facility === null && memory.lastMatch !== null) {
+            memory.facility = memory.lastMatch;
+            memory.ident = unpackFacility(memory.lastMatch).icaoStruct.ident;
+            memory.lastMatch = null;
+        }
+    }
+
     public abstract getScanlist(): Scanlist;
 
     tick(blink: boolean) {
@@ -238,7 +252,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         if (fac) {
             return fac.icaoStruct;
         }
-        const lastMatch = this.getMemory().lastMatch;
+        const lastMatch = unpackFacility(this.getMemory().lastMatch);
         return lastMatch ? lastMatch.icaoStruct : buildIcaoStructIdentOnly(this.ident.padEnd(5, " "));
     }
 
@@ -279,7 +293,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         if (typeof fac === "string") {
             //#202: a typed ident that matches nothing replaces the last match. Nested pages call this again with the memory
             //already cleared, so the memory decides
-            const memoryFacility = unpackFacility(this.getMemory().facility);
+            const memoryFacility = this.getMemory().facility;
             if (memoryFacility !== null) {
                 this.getMemory().lastMatch = memoryFacility;
             }

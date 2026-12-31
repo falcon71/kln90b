@@ -144,6 +144,22 @@ describe('waypoint page memory over a page change', () => {
 
         expect(identRow()).toBe(' NCA       ');
     });
+
+    it('shows the last matching intersection after leaving an unmatched ident (#720)', async () => {
+        const unit = await bootUnit({facilities: alphabet(), position: {lat: 46.0, lon: 10.5}});
+        await unit.panel.selectPage('R', 'INT  ');
+        expect(identRow()).toBe(' ZZXIN     ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'QQ');
+        await unit.panel.cursor('R');
+        const rows = Screen.read().rows('R');
+        expect([rows[0], rows[2], rows[3]]).toEqual([' QQ        ', 'CREATE NEW ', 'WPT AT:    ']);
+
+        await unit.panel.outer('R', -1); // NDB
+        await unit.panel.outer('R', 1); // INT
+
+        expect(identRow()).toBe(' ZZXIN     ');
+    });
 });
 
 describe('waypoint page memory over a page change (characterization)', () => {
@@ -166,20 +182,5 @@ describe('waypoint page memory over a page change (characterization)', () => {
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
 
         expect(identRow()).toBe(' NBB   nr 1');
-    });
-
-    // An ident typed with no waypoint stays as typed: the page offers to create it again
-    it('shows the creation prompt for an ident typed without a waypoint when the page comes back', async () => {
-        const unit = await bootUnit({facilities: alphabet(), position: {lat: 46.0, lon: 10.5}});
-        await unit.panel.selectPage('R', 'INT  ');
-        await unit.panel.cursor('R');
-        await unit.panel.enterIdent('R', 'QQ');
-        await unit.panel.cursor('R');
-
-        await unit.panel.outer('R', -1); // NDB
-        await unit.panel.outer('R', 1); // INT
-
-        const rows = Screen.read().rows('R');
-        expect([rows[0], rows[2], rows[3]]).toEqual([' QQ        ', 'CREATE NEW ', 'WPT AT:    ']);
     });
 });

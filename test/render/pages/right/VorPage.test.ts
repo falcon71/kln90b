@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {ICAO, VorClass, VorType} from '@microsoft/msfs-sdk';
-import {bootUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
+import {OneTimeMessage} from '../../../../kln90b/data/MessageHandler';
+import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
 import {vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {blinkCycle} from '../../../harness/render/blink';
@@ -221,6 +222,44 @@ async function nearestAbc(magvar: number, lat = 47.4, lon = 8.3) {
     await unit.panel.inner('R', -1);
     return unit;
 }
+
+describe('VOR page with an unmatched ident (#720)', () => {
+    async function enterUnmatchedIdent(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'B');
+        await unit.panel.cursor('R');
+        expect(identAndName()).toEqual([' B         ', '           ']);
+    }
+
+    it.each([
+        ['complete list', () => vorPageOf(vor('ABC', 47.4, 8.3)), ' ABC D     '],
+        ['nearest list', async () => {
+            const unit = await nearestAbc(0);
+            await unit.panel.scan();
+            return unit;
+        }, ' ABC D nr 1'],
+    ] as const)('restores the last VOR from the %s when the page comes back', async (_list, open, expected) => {
+        const unit = await open();
+        expect(identAndName()[0]).toBe(expected);
+        await enterUnmatchedIdent(unit);
+
+        await unit.panel.outer('R', 1);
+        expect(Screen.read().status().right).toBe('NDB');
+        await unit.panel.outer('R', -1);
+
+        expect(identAndName()[0]).toBe(expected);
+    });
+
+    it('keeps the typed ident when the message overlay closes', async () => {
+        const unit = await vorPageOf(vor('ABC', 47.4, 8.3));
+        await enterUnmatchedIdent(unit);
+        unit.props.messageHandler.addMessage(new OneTimeMessage(['TEST MESSAGE']));
+
+        expect(await unit.panel.readMessages()).toContain('TEST MESSAGE');
+
+        expect(identAndName()).toEqual([' B         ', '           ']);
+    });
+});
 
 describe('VOR page nearest view (3-22, 3-49)', () => {
     // 3-49, figure 3-152: in the nearest list the position rows give the bearing to the VOR and its distance instead. ABC
