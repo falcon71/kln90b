@@ -78,6 +78,13 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
     public shownAgain(): void {
     }
 
+    /**
+     * The page of the tree is left: a knob turns to another page, or another page takes its place. Called before a knob builds the next
+     * page, which may read the same memory (#720). A page pushed over it, the message page and a step between its own pages leave nothing
+     */
+    public left(): void {
+    }
+
     public setCurrentPage(page: number): void {
         this.currentPage = Utils.Clamp(page, 0, this.numPages - 1);
         this.requiresRedraw = true;

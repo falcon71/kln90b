@@ -6,7 +6,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../harness/readers';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {airport, intersection} from '@klncore/testing/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {approachWorld, arcStarWorld, arcWorld, sidStarWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
@@ -1796,6 +1796,59 @@ describe('FlightplanList, the SID and STAR headers (characterization)', () => {
         expect(Screen.read().status().right).toBe('APT+7');
         expect(Screen.read().rows('R')[0]).toContain('KPRC');
         expect(Screen.read().rows('R')[1].trimEnd()).toBe('SELECT STAR');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The page the header opens takes the place of the right page, which gives an ident without a match up (#720). The KLN 89 trainer did that for
+// the knobs (2026-12-31); that the procedure page counts too is our own decision
+describe('FlightplanList, a procedure header over a VOR page with an ident without a match (#720)', () => {
+    /** ENRAA and KPRC in FPL 0 with the procedure of APT 7 or APT 8 loaded, whose list is `page` clicks after APT 6 */
+    async function loaded(page: number, enters: number): Promise<HeadlessUnit> {
+        const position = approachWorld().north(40);
+        const facilities = page === 3 ? approachWorld().facilities : sidStarWorld({sids: ['DEP1'], stars: true}).facilities;
+        const [kprc, enraa] = facilities;
+        const unit = await bootUnit({
+            facilities: [...facilities, vor('NAA', position.lat + 0.1, position.lon)], position, storage: savedFlightplan(0, [enraa, kprc]),
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', page === 3 ? 'APT 8' : 'APT 6');
+        await unit.panel.inner('R', page === 3 ? 0 : page);
+        await unit.panel.cursor('R');
+        for (let i = 0; i < enters; i++) {
+            await unit.panel.ent();
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs().some(leg => leg.procedure !== undefined)).toBe(true); // Precondition
+        if (Screen.read().status().right === 'CRSR') {
+            await unit.panel.cursor('R');
+        }
+        return unit;
+    }
+
+    it.each([
+        {header: 'CHANGE SID?', page: 1, enters: 4, opened: 'APT+7'},
+        {header: 'CHANGE \u00C6?', page: 2, enters: 2, opened: 'APT+7'},
+        {header: 'CHANGE APR?', page: 3, enters: 2, opened: 'APT 8'},
+    ])('$header gives the last VOR matched back', async ({header, page, enters, opened}) => {
+        const unit = await loaded(page, enters);
+        await unit.panel.selectPage('R', 'VOR  ');
+        expect(Screen.read().rows('R')[0]).toBe(' NAA D     '); // Precondition
+        await unit.panel.cursor('R');
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        expect(Screen.read().rows('R')[0]).toBe(' O         '); // Precondition
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', header);
+
+        await unit.panel.ent();
+        expect(Screen.read().status().right).toBe(opened); // Precondition
+        await unit.panel.outer('R', 1);
+
+        expect(Screen.read().status().right).toBe('VOR');
+        expect(Screen.read().rows('R')[0]).toBe(' NAA D     ');
         expect(unit.errors).toEqual([]);
     });
 });

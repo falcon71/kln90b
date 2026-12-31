@@ -236,9 +236,15 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
      */
     public makeCurrent(): void {
         const memory = this.getMemory();
-        memory.lastMatch = null;
         memory.facility = this.facility;
         memory.ident = this.ident;
+    }
+
+    /** #720: gives an ident without a match up. The pages of an approval and of ACT show no memory, so they leave it alone */
+    public override left(): void {
+        if (this.followsMemory) {
+            this.getMemory().showLastMatch();
+        }
     }
 
     protected abstract getMemory(): WaypointPageState<T>;
@@ -317,7 +323,6 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             this.facility = null;
             this.ident = fac;
         } else {
-            this.getMemory().lastMatch = null; //#202: the ident matches a waypoint again
             this.facility = fac;
             const facility = unpackFacility(this.facility);
             this.ident = facility.icaoStruct.ident;

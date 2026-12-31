@@ -53,8 +53,7 @@ export class PageTreeController {
             this.pageIndex = 0;
         }
 
-        const type = this.tree[this.pageIndex][this.getPageSubIndex()];
-        this.setPage(this.createPage(type));
+        this.turnToPage();
     }
 
     /**
@@ -84,8 +83,7 @@ export class PageTreeController {
                 }
                 if (newIdx !== this.getPageSubIndex()) {
                     this.setPageSubIndex(newIdx);
-                    const type = this.tree[this.pageIndex][this.getPageSubIndex()];
-                    this.setPage(this.createPage(type));
+                    this.turnToPage();
                     this.currentPage.showLastPage();
                 }
             }
@@ -100,12 +98,17 @@ export class PageTreeController {
                 }
                 if (newIdx !== this.getPageSubIndex()) {
                     this.setPageSubIndex(newIdx);
-                    const type = this.tree[this.pageIndex][this.getPageSubIndex()];
-                    this.setPage(this.createPage(type));
+                    this.turnToPage();
                     this.currentPage.setCurrentPage(0);
                 }
             }
         }
+    }
+
+    /** Leaves the current page for the one the indices name. The new page is built last: it may read what the old one gives back (#720) */
+    private turnToPage(): void {
+        this.currentPage.left();
+        this.setPage(this.createPage(this.tree[this.pageIndex][this.getPageSubIndex()]));
     }
 
     private createPage(type: any): SixLineHalfPage {

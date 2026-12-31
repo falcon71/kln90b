@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
-import {savedUserWaypoints} from '../../../harness/storage';
+import {savedIcao, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import type {MainPage} from '../../../../src/pages/MainPage';
 import {DirectToPage} from '../../../../src/pages/left/DirectToPage';
 import {MessagePage} from '../../../../src/controls/MessagePage';
@@ -171,21 +171,6 @@ describe('waypoint page memory over a page change (characterization)', () => {
 
         expect(identRow()).toBe(' NBB   nr 1');
     });
-
-    // An ident typed with no waypoint stays as typed: the page offers to create it again
-    it('shows the creation prompt for an ident typed without a waypoint when the page comes back', async () => {
-        const unit = await bootUnit({facilities: alphabet(), position: {lat: 46.0, lon: 10.5}});
-        await unit.panel.selectPage('R', 'INT  ');
-        await unit.panel.cursor('R');
-        await unit.panel.enterIdent('R', 'QQ');
-        await unit.panel.cursor('R');
-
-        await unit.panel.outer('R', -1); // NDB
-        await unit.panel.outer('R', 1); // INT
-
-        const rows = Screen.read().rows('R');
-        expect([rows[0], rows[2], rows[3]]).toEqual([' QQ        ', 'CREATE NEW ', 'WPT AT:    ']);
-    });
 });
 
 // The maintainer, 2026-12-31, after the third-party KLN 90B trainer of that day (docs/kln89-trainer-data/2026-12-31 of the
@@ -314,5 +299,308 @@ describe('waypoint page with an ident without a match under another page (charac
         const created = Screen.read().rows('R');
         expect([created[0], created[4], created[5]]).toEqual([' O         ', "N 47\u00B012.00'", "W100\u00B030.00'"]);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// #720. The KLN 89 trainer, 2026-12-31 (docs/kln89-trainer-data/2026-12-31 of the repository root, report-overlay-pages.md, 1.1): its APT, VOR,
+// NDB and INT pages come back on the last waypoint matched after the outer and the inner knob. The nearest rank it saw come back under a
+// covering page, which its report puts on a level with the knobs. The Pilot's Guide is silent, and the maintainer ruled on 2026-12-31 that
+// every page of the KLN 90B follows that trainer, SUP included. What else takes the page's place (ENT on the message page, the end of an
+// approval, NAV 1 after a Direct To), the creation form, an approval over the page and a type without a last match are our own decision
+describe('waypoint page left on an ident without a match (#720)', () => {
+    const POSITION = {lat: 47.0, lon: 10.5};
+    const PROMPT = ['CREATE NEW ', 'WPT AT:    '];
+    const rows = () => Screen.read().rows('R');
+
+    const FACILITIES = [airport('NAA', 47.2, 10.5), airport('ZULU', 49.0, 10.5), vor('NAA', 47.2, 10.5), ndb('NAA', 47.2, 10.5), intersection('NAA', 47.2, 10.5)];
+
+    /** The page with the first character of its ident clicked once, which no waypoint matches, and the cursor off again */
+    async function clickedOnce(unit: HeadlessUnit, name: string, shown: string, typed: string): Promise<void> {
+        await unit.panel.selectPage('R', name);
+        expect(identRow()).toBe(shown); // Precondition
+        await unit.panel.cursor('R');
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        expect(identRow()).toBe(typed); // Precondition
+        expect(Screen.read().status().right).toBe(name.trim()); // Precondition: the cursor is off
+    }
+
+    const boot = (user = true) => bootUnit({
+        facilities: FACILITIES, position: POSITION,
+        storage: user ? savedUserWaypoints([{kind: 'sup', ident: 'NAA', lat: 47.2, lon: 10.5}]) : {},
+    });
+
+    it.each([
+        {name: 'APT 1', shown: ' NAA       '},
+        {name: 'VOR  ', shown: ' NAA D     '},
+        {name: 'NDB  ', shown: ' NAA       '},
+        {name: 'INT  ', shown: ' NAA       '},
+        {name: 'SUP  ', shown: ' NAA       '},
+    ].flatMap(page => [1, -1].map(clicks => ({...page, clicks}))))(
+        'comes back on the last waypoint matched on $name after the outer knob ($clicks)', async ({name, shown, clicks}) => {
+            const unit = await boot();
+            await unit.panel.selectPage('R', name);
+            await vi.advanceTimersByTimeAsync(1000); // SUP looks its reference up
+            const before = rows();
+            await clickedOnce(unit, name, shown, ' O         ');
+
+            await unit.panel.outer('R', clicks);
+            expect(Screen.read().status().right).not.toBe(name.trim()); // Precondition
+            await unit.panel.outer('R', -clicks);
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(rows()).toEqual(before);
+            expect(Screen.read().status().right).toBe(name.trim());
+            expect(unit.errors).toEqual([]);
+        });
+
+    it('gives back the waypoint matched while typing, not the one shown before the entry, and saves it', async () => {
+        const unit = await bootUnit({facilities: [ndb('ABC', 47.2, 10.5), ndb('ABD', 47.3, 10.5)], position: POSITION});
+        await unit.panel.selectPage('R', 'NDB  ');
+        expect(identRow()).toBe(' ABC       '); // Precondition
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 2);
+        await unit.panel.inner('R', 1);
+        expect(rows()[4]).toBe("N 47\u00B018.00'"); // Precondition: ABD matched
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        expect(identRow()).toBe(' ABE       '); // Precondition
+        expect(rows()[3]).toBe('FREQ ____._');
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+
+        expect([rows()[0], rows()[4]]).toEqual([' ABD       ', "N 47\u00B018.00'"]);
+        expect(storedSetting(unit, 'ndbPageWpt')).toBe(savedIcao('N', 'K1', 'ABD'));
+    });
+
+    it('gives a nearest waypoint back with its rank, and the scan goes on in the nearest list', async () => {
+        const unit = await bootUnit({
+            facilities: [vor('NAA', 47.1, 10.5), vor('NBB', 47.2, 10.5), vor('NCC', 47.3, 10.5)], position: POSITION,
+        });
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.scan();
+        await slowStep(unit, -2);
+        await unit.panel.scan();
+        await clickedOnce(unit, 'VOR  ', ' NBB D nr 2', ' O         ');
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+        expect(identRow()).toBe(' NBB D nr 2');
+
+        await unit.panel.scan();
+        await slowStep(unit, 1);
+        expect(identRow()).toBe(' NCC D nr 3');
+    });
+
+    it.each([1, -1])('shows the last airport matched on the next APT page after the inner knob (%i), and on APT 1 after the knob back', async clicks => {
+        const unit = await boot();
+        await unit.panel.selectPage('R', 'APT 1');
+        const before = rows();
+        await clickedOnce(unit, 'APT 1', ' NAA       ', ' O         ');
+
+        await unit.panel.inner('R', clicks);
+        expect(Screen.read().status().right).toBe(clicks === 1 ? 'APT 2' : 'APT 7');
+        expect(identRow()).toBe(' NAA       ');
+        expect(rows()[2]).not.toBe(PROMPT[0]);
+
+        await unit.panel.inner('R', -clicks);
+        expect(Screen.read().status().right).toBe('APT 1');
+        expect(rows()).toEqual(before);
+    });
+
+    // The nested pages of APT 2 and APT 3 share the memory of the page: building them must not give anything back
+    it.each([{name: 'APT 2', pages: 0}, {name: 'APT 3', pages: 1}, {name: 'APT 7', pages: 0}])('keeps the ident typed on $name until the page is left', async ({name, pages}) => {
+        const unit = await boot();
+        await unit.panel.selectPage('R', name.replace('APT 3', 'APT+3'));
+        await unit.panel.inner('R', pages); // The diagram of APT 3 has no ident
+        await unit.panel.cursor('R');
+        await unit.panel.cursorToTop('R');
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        expect([rows()[0], rows()[2]]).toEqual([' O         ', PROMPT[0]]);
+        expect(unit.props.memory.aptPage.facility).toBeNull();
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+        expect(Screen.read().status().right.replace('+', ' ')).toBe(name);
+        await unit.panel.inner('R', pages);
+        expect(identRow()).toBe(' NAA       ');
+    });
+
+    it('stays on the typed ident while the inner knob has no other page to go to (VOR)', async () => {
+        const unit = await boot();
+        await clickedOnce(unit, 'VOR  ', ' NAA D     ', ' O         ');
+
+        await unit.panel.inner('R', 1);
+        await unit.panel.inner('R', -1);
+
+        expect(identRow()).toBe(' O         ');
+        expect(unit.props.memory.vorPage.facility).toBeNull();
+    });
+
+    it('comes back on the empty ident and the prompt on SUP without a user waypoint', async () => {
+        const unit = await boot(false);
+        await clickedOnce(unit, 'SUP  ', ' 0         ', ' 1         ');
+
+        await unit.panel.outer('R', -1);
+        await unit.panel.outer('R', 1);
+
+        expect([rows()[0], rows()[2], rows()[3]]).toEqual([' 0         ', ...PROMPT]);
+    });
+
+    it('gives the VOR back when ENT on the message page puts the nearest airport in its place', async () => {
+        const unit = await boot();
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await clickedOnce(unit, 'VOR  ', ' NAA D     ', ' O         ');
+
+        await unit.panel.msg();
+        await unit.panel.ent();
+        expect(identRow()).toBe(' NAA   nr 1'); // Precondition: APT 1
+        await unit.panel.outer('R', 1);
+
+        expect(Screen.read().status().right).toBe('VOR');
+        expect(identRow()).toBe(' NAA D     ');
+    });
+
+    it('gives the VOR back also when NAV 4 beside the ALT page covered it at that ENT', async () => {
+        const unit = await boot();
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await clickedOnce(unit, 'VOR  ', ' NAA D     ', ' O         ');
+
+        await unit.panel.alt();
+        await unit.panel.msg();
+        await unit.panel.ent();
+        expect(identRow()).toBe(' NAA   nr 1'); // Precondition: APT 1
+        await unit.panel.outer('R', 1);
+
+        expect(Screen.read().status().right).toBe('VOR');
+        expect(identRow()).toBe(' NAA D     ');
+    });
+
+    it('shows the nearest airport after that ENT also over an APT page left on an ident without a match', async () => {
+        const unit = await bootUnit({facilities: [airport('KAAA', 48.5, 10.5), airport('KBBB', 47.01, 10.5)], position: POSITION});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await clickedOnce(unit, 'APT 1', ' KAAA      ', ' L         ');
+
+        await unit.panel.msg();
+        await unit.panel.ent();
+        expect(identRow()).toBe(' KBBB  nr 1');
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+
+        expect(identRow()).toBe(' KBBB  nr 1');
+    });
+
+    it('gives that nearest airport back with its rank when an ident without a match is typed over it', async () => {
+        const unit = await boot();
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.msg();
+        await unit.panel.ent();
+        await clickedOnce(unit, 'APT 1', ' NAA   nr 1', ' O         ');
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+
+        expect(identRow()).toBe(' NAA   nr 1');
+    });
+
+    // #694: the page of an approval that MSG, ALT or D-> ends takes the place of the page beneath
+    it.each(['msg', 'alt', 'dct'] as const)('gives the VOR back when %s ends the approval of an airport over it', async key => {
+        const unit = await boot();
+        await clickedOnce(unit, 'VOR  ', ' NAA D     ', ' O         ');
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'ZULU');
+        await unit.panel.ent();
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(mainPage.isWaypointConfirmationShown()).toBe(true); // Precondition
+
+        await unit.panel[key]();
+        if (key === 'msg') {
+            await unit.panel.readMessages();
+        } else if (key === 'alt') {
+            await unit.panel.alt();
+        } else {
+            for (let i = 0; i < 3 && mainPage.getLeftPage() instanceof DirectToPage; i++) {
+                await unit.panel.clr();
+            }
+        }
+        expect([Screen.read().status().right, identRow()]).toEqual(['APT 1', ' ZULU      ']); // Precondition: a page of the tree now
+        expect(mainPage.isWaypointConfirmationShown()).toBe(false);
+        await unit.panel.outer('R', 1);
+
+        expect(Screen.read().status().right).toBe('VOR');
+        expect(identRow()).toBe(' NAA D     ');
+    });
+
+    it('gives the VOR back when an approved Direct To puts NAV 1 in its place', async () => {
+        const unit = await boot();
+        await clickedOnce(unit, 'VOR  ', ' NAA D     ', ' O         ');
+        await unit.panel.directTo('ZULU');
+        expect(Screen.read().status().right).toBe('NAV 1'); // Precondition
+
+        await unit.panel.selectPage('R', 'VOR  ');
+
+        expect(identRow()).toBe(' NAA D     ');
+    });
+
+    // 3-14: the approval of a Direct To shows APT 1 of the waypoint on the right, whose inner knob turns to APT 2 of it
+    it.each([
+        {name: 'VOR  ', shown: ' NAA D     ', memory: 'vorPage' as const},
+        {name: 'APT 1', shown: ' NAA       ', memory: 'aptPage' as const},
+    ])('stays on the typed ident of $name under an approval whose pages are turned', async ({name, shown, memory}) => {
+        const unit = await boot();
+        await clickedOnce(unit, name, shown, ' O         ');
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'ZULU');
+        await unit.panel.ent();
+        expect(identRow()).toBe(' ZULU      '); // Precondition
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(mainPage.isWaypointConfirmationShown()).toBe(true); // Precondition
+
+        await unit.panel.inner('R', 1);
+        expect(Screen.read().status().right).toBe('APT 2'); // Precondition
+        await unit.panel.clr();
+
+        expect(mainPage.isWaypointConfirmationShown()).toBe(false); // Precondition
+        expect(identRow()).toBe(' O         ');
+        expect(unit.props.memory[memory].facility).toBeNull();
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+        expect(identRow()).toBe(shown);
+    });
+
+    // APT 1 in its creation form takes the place of the page that offers the creation: the entry goes on there
+    it('goes on with the ident in the creation form of APT 1, from where the scan starts at the last match', async () => {
+        const unit = await bootUnit({facilities: ['KAAA', 'KBBB', 'KCCC'].map((ident, i) => airport(ident, 48 + i / 10, 10.5)), position: POSITION});
+        await clickedOnce(unit, 'APT 1', ' KAAA      ', ' L         ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'USER POS?');
+        await unit.panel.ent();
+        expect(identRow()).toBe(' L         ');
+        expect(rows()[4]).toBe("_ __\u00B0__.__'"); // Precondition: the form
+        await unit.panel.cursor('R');
+
+        await unit.panel.scan();
+        await slowStep(unit, 1);
+
+        expect(identRow()).toBe(' KBBB      ');
+    });
+
+    it('drops the creation form of APT 1 for the last match once it is left', async () => {
+        const unit = await boot();
+        await clickedOnce(unit, 'APT 1', ' NAA       ', ' O         ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'USER POS?');
+        await unit.panel.ent();
+        await unit.panel.cursor('R');
+
+        await unit.panel.outer('R', 1);
+        await unit.panel.outer('R', -1);
+
+        expect(identRow()).toBe(' NAA       ');
     });
 });

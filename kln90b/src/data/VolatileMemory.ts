@@ -76,9 +76,29 @@ export class WaypointPageState<T extends Facility> {
         return this._facility;
     }
 
+    /**
+     * A waypoint shown is itself the last one matched, so an earlier match goes (#202): once the waypoint is deleted, the page has nothing
+     * to give back (#487, #720)
+     */
     set facility(value: T | NearestWpt<T> | null) {
         this._facility = value;
+        if (value !== null) {
+            this.lastMatch = null;
+        }
         this.saved.save(unpackFacility(value));
+    }
+
+    /**
+     * #720: a page left on an ident without a match comes back on the last waypoint matched, with its place in the nearest list; without
+     * one on its empty ident. The Pilot's Guide is silent; the KLN 89 trainer did so on 2026-12-31, and the maintainer ruled the same day
+     * that every page follows it, SUP included. The empty ident of a type without a last match is our own decision
+     */
+    public showLastMatch(): void {
+        if (this._facility !== null) {
+            return;
+        }
+        this.ident = unpackFacility(this.lastMatch)?.icaoStruct.ident ?? this.emptyIdent;
+        this.facility = this.lastMatch;
     }
 
     /**

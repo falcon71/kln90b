@@ -90,8 +90,12 @@ class PageStack {
         return this.stack.some(p => p.page === page);
     }
 
+    public getBasePage(): SixLineHalfPage {
+        return this.stack[0].page;
+    }
+
     public isBasePage(page: SixLineHalfPage): boolean {
-        return this.stack[0].page === page;
+        return this.getBasePage() === page;
     }
 
     /**
@@ -211,7 +215,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         super(props);
 
         this.leftTreeController = new PageTreeController(buildLeftPageTree(this.props), this.props.lPage, this.props, this.setLeftPage.bind(this));
-        this.rightTreeController = new PageTreeController(buildRightPageTree(this.props), this.props.rPage, this.props, this.setRightPage.bind(this));
+        this.rightTreeController = new PageTreeController(buildRightPageTree(this.props), this.props.rPage, this.props, this.continueOnRightPage.bind(this)); //It tells the page left itself (#720)
 
         this.leftPageStack.push(this.props.lPage, null);
         this.rightPageStack.push(this.props.rPage, null);
@@ -272,7 +276,14 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         this.setLeftPage(page);
     }
 
+    /** The page takes the place of the right base page, which is left (#720), also with a page pushed over it (NAV 4 beside the ALT page) */
     public setRightPage(page: SixLineHalfPage) {
+        this.rightPageStack.getBasePage().left();
+        this.continueOnRightPage(page);
+    }
+
+    /** As setRightPage, for a page that goes on with the entry of the one shown: the creation form of APT 1 keeps the ident typed (#720) */
+    public continueOnRightPage(page: SixLineHalfPage): void {
         this.rightPageStack.setCurrentPage(page);
         this.rightTreeController.setPage(page);
         this.rerenderRightPage = true;

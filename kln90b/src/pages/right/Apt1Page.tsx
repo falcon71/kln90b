@@ -127,7 +127,7 @@ export class Apt1Page extends WaypointPage<AirportFacility> {
         };
         const page = new Apt1Page(actualProps);
         const mainPage = props.pageManager.getCurrentPage() as MainPage;
-        mainPage.setRightPage(page);
+        mainPage.continueOnRightPage(page);
     }
 
     public static createAtPresentPosition(props: PageProps): void {
@@ -137,7 +137,7 @@ export class Apt1Page extends WaypointPage<AirportFacility> {
         };
         const page = new Apt1Page(actualProps);
         const mainPage = props.pageManager.getCurrentPage() as MainPage;
-        mainPage.setRightPage(page);
+        mainPage.continueOnRightPage(page);
     }
 
     public render(): VNode {

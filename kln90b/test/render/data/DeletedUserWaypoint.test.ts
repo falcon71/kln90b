@@ -124,6 +124,55 @@ describe('a deleted user waypoint leaves the waypoint page states (KLN 89 traine
     });
 });
 
+// #720: a page left on an ident without a match comes back on the last waypoint matched. What a deletion does to that is our own decision:
+// the page has nothing to give back, as it shows its empty state with other user waypoints left (#487)
+describe('a deleted user waypoint is not the one a SUP page left on an ident without a match comes back on (#720)', () => {
+    const sup = () => Screen.read().rows('R')[0];
+
+    async function leaveAndReturn(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.outer('R', -1);
+        await unit.panel.outer('R', 1);
+        expect(Screen.read().status().right).toBe('SUP'); // Precondition
+    }
+
+    /** SUP on HOME with an ident without a match typed over it, the cursor on */
+    async function typedOverHome(): Promise<HeadlessUnit> {
+        const unit = await boot({supPageWpt: HOME_ICAO});
+        await unit.panel.selectPage('R', 'SUP  ');
+        expect(sup()).toBe(' HOME      '); // Precondition
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'QQ');
+        expect(sup()).toBe(' QQ        '); // Precondition
+        return unit;
+    }
+
+    it('comes back on the empty ident after the last waypoint matched was deleted', async () => {
+        const unit = await typedOverHome();
+        await unit.panel.cursor('R');
+        await deleteOnOth3(unit, 'HOME');
+        expect(sup()).toBe(' QQ        ');
+
+        await leaveAndReturn(unit);
+
+        expect(sup()).toBe(' 0         ');
+    });
+
+    it('stays on the empty ident after the waypoint created from the typed ident was deleted', async () => {
+        const unit = await typedOverHome();
+        await unit.panel.cursorTo('R', 'PRES POS?');
+        await unit.panel.ent();
+        expect(sup()).toBe(' QQ        ');
+        expect(unpackFacility<Facility>(unit.props.memory.supPage.facility)?.icaoStruct.ident).toBe('QQ'); // Precondition
+        await deleteOnOth3(unit, 'QQ');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(sup()).toBe(' 0         ');
+
+        await leaveAndReturn(unit);
+
+        expect(sup()).toBe(' 0         ');
+    });
+});
+
 describe('a deleted user waypoint leaves the TRI pages (#487)', () => {
     it('empties TRI 1, TRI 3 from and TRI 3 to when their waypoint is deleted (#487)', async () => {
         const unit = await boot({tri1To: HOME_ICAO, tri3From: HOME_ICAO, tri3To: HOME_ICAO});
