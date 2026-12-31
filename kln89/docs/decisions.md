@@ -183,7 +183,7 @@ before you change what the unit does in an area it names,** and add a decision h
   nearest list, and `Present Pos?` there creates a waypoint of the ident typed before. It shows USR 1 after any visit elsewhere, so this
   looks like a missed redraw. The trainer's port to Windows has other redraw faults, so the real unit may not have this one, and it is
   left out ([trainer record](../../docs/kln89-trainer-record.md), 2026-12-31).
-- **No cursor stop on a rank that does not show** (#714, a call that the maintainer has not ruled on). With an ident without a match typed over
+- **No cursor stop on a rank that does not show** (#714, a call for now; #717 is open to decide it). With an ident without a match typed over
   the nearest airport the trainer's cursor still stops for one click on the blank cell of the rank, mostly without a visible cursor and without
   following the nearest airport. Ours goes from the ident to the bearing field: the stop has no effect, looks like a leftover of the rank's
   stop, and would only make the cursor disappear for a click.
