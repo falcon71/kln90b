@@ -1223,3 +1223,44 @@ describe('Super NAV 5 desired track up without an active waypoint (checked in th
         expect(orientationLine()).toMatch(/^---\u00b0/);
     });
 });
+
+// Seen in the review of #728; the expected behavior is the KLN 89 trainer's on its NAV 4 (2026-12-31)
+describe('Super NAV 5 under another page', () => {
+    // ABC, the second waypoint of FPL 0, is active; the scan window takes its waypoint only in a display tick
+    it.fails('offers the active waypoint on the DIRECT TO page after a pull of the right knob on the MSG page (#721)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.msg();
+        await unit.panel.scan();
+        await unit.panel.dct();
+        await vi.advanceTimersByTimeAsync(250);
+
+        const rows = Screen.read().rows('L');
+        expect(rows[0].trim()).toBe('DIRECT TO:');
+        expect(rows[2].trim()).toBe('ABC');
+    });
+
+    it.fails('keeps the left cursor on the map scale under the ALT page (#730)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.cursor('L');
+        await vi.advanceTimersByTimeAsync(250);
+        const focused = focusedLeft();
+        expect(focused).toHaveLength(1);
+        await unit.panel.alt();
+        await unit.panel.alt();
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(focusedLeft()).toEqual(focused);
+    });
+
+    it.fails('keeps the declutter under the ALT page (#730)', async () => {
+        const {unit, map} = await superNav5OnRoute({storage: ALL_LAYERS});
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(labels(map.drawn)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        await unit.panel.alt();
+        await unit.panel.alt();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(labels(map.drawn)).toEqual(['KAAA', 'ABC', 'KBBB']);
+    });
+});

@@ -1515,6 +1515,45 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //The KLN 89 trainer, 2026-12-31, as D-> does (above)
+    it.fails('NRST and CLR end the declutter (#729)', async () => {
+        const {unit, props} = await nav4Unit();
+        unit.panel.clr();
+        unit.panel.nrst();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(props.memory.nav4.declutter).toBe(false);
+    });
+
+    //The KLN 89 trainer, 2026-12-31: the scan field alone shows, on the active waypoint
+    it.fails('the inner knob pulled on the Direct To page closes the menu of NAV 4 beneath (#721)', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        await dto(unit);
+        unit.panel.pullScan();
+        unit.panel.ent();
+        await unit.ticks();
+        expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([false, false]);
+    });
+
+    //The KLN 89 trainer, 2026-12-31, two runs each way
+    it.fails.each(['pullScan', 'pushScan'] as const)('%s on the message page closes it (#721)', async key => {
+        const {unit} = await nav4Unit();
+        if (key === 'pushScan') {
+            unit.panel.pullScan();
+        }
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel[key]();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage() === null).toBe(true);
+    });
+
     it('ALT keeps the declutter', async () => {
         const {unit, props, page} = await nav4Unit();
         unit.panel.clr();
