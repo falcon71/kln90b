@@ -3745,5 +3745,17 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
 - **ACT 1 on the MAP and FPL 0 with the cursor on the MAP offer the MAP** (high).
 - **Before the MAP** (KUGN) NAV 4 with the knob pushed in offers the active `RW23m`.
 - **After ENT the unit is on NAV 4 again when D-> was pressed there** (high): past the MAP with the knob in or out, and with it in on a plain Direct To to BAE and MSN. From NAV 2, NAV 3 and VOR 1 it is on NAV 1. Until
-  now this was known only from an empty NAV 4 (2026-12-27). A typed ident was not tried.
+  now this was known only from an empty NAV 4 (2026-12-27). The next block has the rest.
 - Outcome: #653, fixed. The KLN 90B's Super NAV 5 already offers the missed approach while its scan window is hidden (pinned).
+
+**2026-12-31, the page after a Direct To made on NAV 4 (#728)** (hidden instances with the original data base, a Direct To to BAE active, read from the text buffer; every line SEEN, one run per case)
+- **NAV 4 comes back as it was** (high): after a typed `MSN` with its approval on VOR 1, with the cursor on the range (`Menu?` shown), with the menu open and its cursor on `SUA:off`, in OBS mode with the cursor on the
+  course, and with the message page closed by D->. With the inner knob pulled the scan field shows the new active waypoint.
+- **The declutter ends with D-> on NAV 4** (high; the map read from pictures of the window): the VOR layer hidden with CLR is back after ENT (2 runs) and after D->, CLR, CLR (2 runs), and after NRST, CLR (1 run). After ALT three
+  times (1 run) and MSG twice (1 run) it stays hidden.
+- **The knob pulled on the Direct To page closes NAV 4's menu beneath** (high): after ENT, and after CLR twice, NAV 4 shows the scan field on the active waypoint, no menu and no cursor. Ours keeps the menu (#721).
+- **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.
+- **The third-party AVsoftech KLN 90B trainer** (the maintainer's own checks): after a Direct To made on Super NAV 5 it stays on Super NAV 5, and a menu that was open
+  is open again. Pulling the inner knob closes the menu there, as on the KLN 89 (#394).
+- Outcome: #728, fixed in both units. The KLN 90B keeps the menu's cursor on its field and keeps the menu over the ALT page and a Direct To page left with CLR too, by the KLN 89 trainer (the block
+  "what a covered page looks like once it shows again"). On the KLN 90B only Super NAV 5 stays; every other pair of pages follows 3-28 of its guide.

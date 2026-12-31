@@ -4,6 +4,7 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
 import type {MainPage} from "./MainPage";
+import {Nav4Page} from "./Nav4Page";
 import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from "../HEvents";
 import {STATUS_COLUMNS} from "../Screen";
 import {TextDisplay} from "../controls/displays/TextDisplay";
@@ -91,7 +92,9 @@ const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
  *   KLN 90B). ENT on a blank field cancels the Direct To (3-35) and pops the page: the unit stays on the page beneath,
  *   back on the leg of FPL 0 nearest the aircraft (3-35, 4-12; the core's ActiveWaypoint.cancelDirectTo), with nothing
  *   active when FPL 0 is empty (the trainer). After every Direct To flown, every pushed page closes and NAV 1 shows (the
- *   trainer).
+ *   trainer), but D-> pressed on NAV 4 returns to NAV 4: its cursor and its open menu come back, not its declutter, and the scan
+ *   field of the pulled knob starts on the new active waypoint, after a default as after a typed ident (the trainer,
+ *   2026-12-31, #728; a real unit in a video does it too). A page pushed over NAV 4 (ALT 1, the NRST menu) leads to NAV 1.
  * - **The approach modes:** every Direct To flown cancels APR ACTV, back to ARM and the scale of 1.0 NM (5-4 step 5; the
  *   core's ModeController.deactivateApproach, as the KLN 90B's page; design of session 18, section 9a). In ARM it changes
  *   nothing: the controller keeps an approach armed while it is loaded and the aircraft within 30 NM (5-2).
@@ -141,7 +144,7 @@ export class DirectToPage extends FourLinePage {
      * @param mainPage the page that shows this one
      * @param beneath the page D-> was pressed on, whose waypoint is the default
      */
-    constructor(props: PageProps, private readonly mainPage: MainPage, beneath: FourLinePage) {
+    constructor(props: PageProps, private readonly mainPage: MainPage, private readonly beneath: FourLinePage) {
         super(props);
         const shown = beneath.shownWaypoint();
         const activeWaypoint = props.memory.nav.activeWaypoint;
@@ -292,7 +295,8 @@ export class DirectToPage extends FourLinePage {
      * Flies the Direct To from a temporary waypoint at the present position, as the KLN 90B's page does; the recentering
      * is the same call with the active waypoint. A waypoint with its index in FPL 0 flies that copy (#493), while FPL 0
      * still holds the waypoint there: FPL 0 may change while the page shows, and then the facility is flown, as the
-     * KLN 90B's page does. Then NAV 1 shows, and every pushed page, this one included, closes
+     * KLN 90B's page does. Then every pushed page, this one included, closes, and NAV 1 shows, or NAV 4 again when D-> was
+     * pressed there (#728)
      * @param facility the waypoint
      * @param fplIdx the index in FPL 0 of the copy to fly; null for the first copy, or a waypoint outside the plan
      */
@@ -312,7 +316,11 @@ export class DirectToPage extends FourLinePage {
         if (this.props.modeController.isObsModeActive()) {
             this.layObsCourse(facility);
         }
-        this.mainPage.showFirstPage('NAV');
+        if (this.beneath instanceof Nav4Page) {
+            this.mainPage.popPage(this);
+        } else {
+            this.mainPage.showFirstPage('NAV');
+        }
     }
 
     /**

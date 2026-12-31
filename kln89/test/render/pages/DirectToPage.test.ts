@@ -1438,3 +1438,154 @@ describe('the Direct To around an approach (design of session 19a, section 9)', 
         });
     });
 });
+
+// The KLN 89 trainer, 2026-12-31: D-> pressed on NAV 4 comes back to NAV 4 as it was; from every other page, one pushed over
+// NAV 4 included, the unit goes to NAV 1
+describe('the page after a Direct To flown from NAV 4 (#728)', () => {
+    /** The unit on NAV 4 with a Direct To to BADAN, the cursor off */
+    async function nav4Unit() {
+        const {unit, props} = await dtoUnit();
+        directTo(props, here(props), testFacility('BADAN'));
+        await unit.ticks(2 * CALC_TICK);
+        await showPage(unit, 'NAV', 4);
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(Nav4Page);
+        return {unit, props, page};
+    }
+
+    it('the default: the same NAV 4 shows, its cursor off, and the Direct To is flown', async () => {
+        const {unit, props, page} = await nav4Unit();
+        const flown = vi.spyOn(props.memory.nav.activeWaypoint, 'directTo');
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(page.isCursorActive()).toBe(false);
+        expect(flown).toHaveBeenCalledTimes(1);
+        expect(activeIdent(props)).toBe('BADAN');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a typed ident: NAV 4 shows after the ENT of its approval, not the approval\'s page', async () => {
+        const {unit, props, page} = await nav4Unit();
+        await dto(unit);
+        unit.panel.clr();
+        await typeIdent(unit, 'ADAME', 2, 11);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBe('ADAME');
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the cursor and the open menu come back', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav4.menuOpen).toBe(true);
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([true, true]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The trainer, 2026-12-31: the layers are back after D-> and ENT, and after D->, CLR, CLR; ALT and MSG keep them hidden
+    it.each<[string, ('ent' | 'clr')[]]>([
+        ['flown', ['ent']],
+        ['left with CLR', ['clr', 'clr']],
+    ])('the declutter has ended after a Direct To page %s', async (_name, keys) => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(props.memory.nav4.declutter).toBe(true);
+        await dto(unit);
+        for (const key of keys) {
+            unit.panel[key]();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(props.memory.nav4.declutter).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ALT keeps the declutter', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.clr();
+        for (let i = 0; i < 3; i++) {
+            unit.panel.alt();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(props.memory.nav4.declutter).toBe(true);
+    });
+
+    it('with the inner knob pulled a typed ident is in the scan field, not the waypoint scanned before', async () => {
+        const {unit, props, page} = await nav4Unit();
+        setFlightplan(props, 0, ['KLO', 'TRA'].map(ident => testFacility(ident)));
+        await unit.ticks(CALC_TICK);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        await dto(unit);
+        unit.panel.clr();
+        await typeIdent(unit, 'ADAME', 2, 11);
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBe('ADAME');
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(unit.screen.mapText()[3].substring(17)).toBe('ADAME ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the inner knob pulled the scan field shows the new active waypoint', async () => {
+        const {unit, props, page} = await nav4Unit();
+        setFlightplan(props, 0, ['KLO', 'TRA'].map(ident => testFacility(ident)));
+        await unit.ticks(CALC_TICK);
+        unit.panel.pullScan();
+        for (let i = 0; i < 4 && page.shownWaypoint()?.icaoStruct.ident !== 'TRA'; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBe('TRA');
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect(unit.screen.mapText()[3].substring(17)).toBe('TRA   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each<[string, (unit: HeadlessUnit) => void]>([
+        ['the NRST menu', unit => unit.panel.nrst()],
+        ['ALT 1', unit => unit.panel.alt()],
+    ])('over NAV 4 with %s between them the unit goes to NAV 1', async (_name, press) => {
+        const {unit, page} = await nav4Unit();
+        press(unit);
+        await unit.ticks();
+        expect(mainPage(unit).getPage() === page).toBe(false);
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([2, 3])('from NAV %i the unit goes to NAV 1', async pageNumber => {
+        const {unit} = await nav4Unit();
+        await showPage(unit, 'NAV', pageNumber);
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+});

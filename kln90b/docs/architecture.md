@@ -2117,7 +2117,10 @@ read as V2 whatever `userDataFormat` says.
   approval counts as a view, however the approval ends, and so does the page beneath once it shows again (the KLN 89
   trainer, 2026-12-29, #692): `MainPage.tellViewedRightPage()` compares the page viewed before every key
   and tells the right controller (`pageViewed`). A Direct To that puts NAV 1 there in the same key leaves the
-  approval's page as the last one viewed.
+  approval's page as the last one viewed. It puts NAV 1 there unless NAV 1 is on the left (3-28) or Super NAV 5 shows again
+  once the Direct To page has gone (#728). A page pushed over Super NAV 5 destroys it, and a new one is built when it shows
+  again: `MainPage.coveredMenuField` opens its menu again with the cursor on its field, unless the knob was pulled or a side
+  left NAV 5 meanwhile.
 - **Leaving a page** (#720): both knobs call `left()` on the page before they build the next one, which may read the same memory
   (APT 1 to APT 2). `WaypointPage.left()` calls `WaypointPageState.showLastMatch()`: an ident without a match gives way to the last
   waypoint matched, with its place in the nearest list, or to the empty ident of the type. The Pilot's Guide is silent; the
@@ -2228,7 +2231,8 @@ read as V2 whatever `userDataFormat` says.
   inner-knob behaviour. The cursor is the one the pilot sees (`isRightCursorActive()`): with an overlay shown, the
   overlay's own right cursor decides, not that of the right page beneath (#394).
 - `EVT_R_SCAN` (the pull or push itself; `hardware.isScanPulled` is already toggled) →
-  `SuperNav5Page.scanPulledChanged()` when Super NAV 5 shows, and not handled otherwise. On Super NAV 5 (#394): a pull
+  `SuperNav5Page.scanPulledChanged()` when Super NAV 5 shows. Otherwise not handled, but a pull forgets the open menu of a
+  covered Super NAV 5 (`coveredMenuField`, #728). On Super NAV 5 (#394): a pull
   with the menu open (its right cursor on) closes the menu and shows the scan window; CRSR while pulled opens the
   menu, the pulled knob then changes the menu's fields, and CRSR again closes it and shows the window; a push with the
   menu open changes nothing. While the menu hides the window (`SuperNav5Page.isScanWindowShown()` is false), the

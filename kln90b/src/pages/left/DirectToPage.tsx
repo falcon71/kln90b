@@ -174,7 +174,10 @@ export class DirectToPage extends SixLineHalfPage {
                 }
 
             }
-            if (!(mainPage.getLeftPage() instanceof Nav1Page)) {
+            //3-28: NAV 1 comes up on the right unless it is on the left. A Direct To made on Super NAV 5, which shows again once
+            //this page has gone, stays there (the maintainer in the AVsoftech KLN 90B trainer, 2026-12-31, and the KLN 89
+            //trainer on its NAV 4, that day; #728)
+            if (!(mainPage.getLeftPage() instanceof Nav1Page) && !(mainPage.getOverlayPage() instanceof SuperNav5Page)) {
                 mainPage.setRightPage(new Nav1Page(this.props));
             }
         }

@@ -134,6 +134,17 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
+    /** The field of the open menu (3-37) that its cursor is on, null while the menu is closed */
+    public getMenuField(): number | null {
+        return this.rCursorController.cursorActive ? this.rCursorController.cursorField : null;
+    }
+
+    /** Opens the menu with its cursor on the field, as it was before another page covered Super NAV 5 (#728) */
+    public openMenuAt(field: number): void {
+        this.rCursorController.setCursorActive(true);
+        this.rCursorController.focusIndex(field);
+    }
+
     public override scanRight(): boolean {
         return this.children.get("directTo").scanRight();
     }

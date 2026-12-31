@@ -67,7 +67,8 @@ a fix, its clock follows the satellites, and SET 2 and the Initialization page l
 one. Bearings are magnetic by the unit's own model, or by the pilot's variation of SET 2.
 The unit navigates: D-> pushes the Direct To page over any page of the frame, with the waypoint the page shows, else
 the active waypoint, as its default; ENT flies a Direct To from the present position by the KLN 90B's navigation
-engine, which is in the core, cancels it from a blank field, or recenters it. NAV 1's CDI scale is a choice of 5.0,
+engine, which is in the core, cancels it from a blank field, or recenters it. NAV 1 shows after it, or NAV 4 again when D->
+was pressed there (#728). NAV 1's CDI scale is a choice of 5.0,
 1.0 and 0.3 NM in the unit of SET 8, and shows the scale in use while the unit changes it. The status column shows the distance to
 the active waypoint and its ident, or the groundspeed on a page that shows the active waypoint (NAV 1, and a waypoint
 page of it, which marks it with the active arrow); before the waypoint the ident or the arrow flashes as the waypoint

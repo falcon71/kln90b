@@ -441,7 +441,7 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
         expect(read.litMap[2]).toBe(shiftedMask('UUUUU'));
     });
 
-    it('a NAV 4 built anew has the menu closed: the menu open, a Direct To flown, NAV 1, back to NAV 4 (a call of the design, 8.7)', async () => {
+    it('a NAV 4 built anew has the menu closed: the menu open, a Direct To flown from ALT 1, NAV 1, back to NAV 4 (a call of the design, 8.7)', async () => {
         const {unit, props} = await nav4();
         directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
         await unit.ticks(2 * CALC_TICK);
@@ -450,7 +450,10 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
         unit.panel.ent();
         await unit.ticks();
         expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
-        // D-> over NAV 4, ENT on its default, the active EB: the Direct To flown shows NAV 1
+        // D-> over ALT 1 over NAV 4, ENT on its default, the active EB: the Direct To flown shows NAV 1 (the trainer,
+        // 2026-12-31, #728; D-> on NAV 4 itself comes back to it with the menu open, DirectToPage.test.ts)
+        unit.panel.alt();
+        await unit.ticks();
         unit.panel.directTo();
         await unit.ticks();
         unit.panel.ent();
@@ -1287,7 +1290,7 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         const active = props.memory.nav.activeWaypoint;
         expect(active.getActiveFplIdx()).toBe(3);
         expect(active.isDctNavigation()).toBe(true);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
         expect(unit.errors).toEqual([]);
     });
 

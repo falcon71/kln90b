@@ -284,14 +284,11 @@ async function obsPressed(unit: HeadlessUnit): Promise<void> {
     await settle(unit);
 }
 
-/** D-> over NAV 4 and ENT on its default, the active waypoint, which shows NAV 1; then back to NAV 4 */
+/** D-> over NAV 4 and ENT on its default, the active waypoint, which returns to NAV 4 (#728) */
 async function directToDefault(unit: HeadlessUnit): Promise<void> {
     unit.panel.directTo();
     await unit.ticks();
     unit.panel.ent();
-    await unit.ticks();
-    expect(mainPage(unit).getPage()).not.toBeInstanceOf(Nav4Page);
-    unit.panel.inner(-1);
     await settle(unit);
     expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
 }

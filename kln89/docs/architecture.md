@@ -1988,7 +1988,8 @@ the one shown, wrapping; the cursor stays.
   `ActiveWaypoint.directTo` from a temporary waypoint at the present position, or, for the default unchanged while FPL 0
   still holds that waypoint at its index, `directToFlightplanIndex`, so that the copy chosen is flown and the plan
   continues after it (3-34, #493); a typed ident flies the first copy in FPL 0 and a stale index the waypoint by
-  facility, as on the KLN 90B, then every pushed page closes and NAV 1 shows (`MainPage.showFirstPage('NAV')`). With the
+  facility, as on the KLN 90B, then every pushed page closes and NAV 1 shows (`MainPage.showFirstPage('NAV')`), or, when
+  D-> was pressed on NAV 4 itself, NAV 4 again with its cursor and its menu as they were (`popPage`, #728). With the
   cursor on the page consumes both knobs. CRSR turns the cursor off (the trainer, 2026-12-07): the default and an open
   entry are dropped, the field shows five steady dashes, and `statusRow()` gives `DIR`; CLR, ENT and D-> then do
   nothing, and the knobs close the page and act on the page beneath, the pushed ones by MainPage's rule for a pushed
@@ -2417,7 +2418,8 @@ cells):
   the menu's first item. The mode field is the stop before row 3, except while the menu is open (`modeStopNow()`).
   **CLR** with the cursor off, on the range,
   on `Menu?` or in the menu toggles the declutter (`memory.nav4.declutter`); in the menu it also closes it back to
-  `Menu?`. Opening the menu ends the declutter, and so does a NAV 4 built anew (NAV 4 left) and a power-on.
+  `Menu?`. Opening the menu ends the declutter, and so do D-> on NAV 4 (`endDeclutter`, #728), a NAV 4 built anew (NAV 4
+  left) and a power-on.
 - **The range:** `data/MapRanges.ts` (`NAV4_RANGES_NM`, the km labels of the same steps `NAV4_RANGE_LABELS_KM`, which
   `UnitFormat.rangeLabel` shows in km while the map keeps the NM scale, and `stepRange`, which wraps through AUTO, 0).
   With the cursor on the field it shows the value right-aligned in four cells, `AUTO` as such; off it, the value

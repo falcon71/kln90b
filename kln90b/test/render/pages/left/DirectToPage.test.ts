@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';
+import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
@@ -338,6 +339,197 @@ describe('DIRECT TO page from Super NAV 1 (3-27, 3-28, 3-32)', () => {
         expect(superNav1Shown(unit)).toBe(true);
         expect(Screen.read().status()).toMatchObject({left: 'NAV 1', right: 'NAV 1'});
         expect(Screen.read().row(2).startsWith('DIS ')).toBe(true); // the Super NAV 1 layout (3-32, figure 3-102)
+    });
+});
+
+// The maintainer in the AVsoftech KLN 90B trainer, 2026-12-31: a Direct To flown from Super NAV 5 stays on Super NAV 5. The KLN 89
+// trainer does the same on its NAV 4 (that day). 3-28 brings up NAV 1 on the right unless NAV 1 is on the left, which
+// holds for every other pair of pages
+describe('DIRECT TO page from Super NAV 5 (3-28, #728)', () => {
+    const superNav5Shown = (unit: HeadlessUnit) => unit.overlay() instanceof SuperNav5Page;
+
+    async function onSuperNav5(): Promise<HeadlessUnit> {
+        const unit = await planOnFirstLeg('NAV 2', 'NAV 1');
+        await showSuperNav5(unit);
+        expect(superNav5Shown(unit)).toBe(true); // Precondition
+        await unit.panel.dct();
+        expect(superNav5Shown(unit)).toBe(false); // Precondition: the Direct To page took its place
+        return unit;
+    }
+
+    it('returns to Super NAV 5 after the ENT that approves the active waypoint', async () => {
+        const unit = await onSuperNav5();
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(superNav5Shown(unit)).toBe(true);
+        expect(SuperNav5.read().right).toBe(null); // The menu was closed and stays closed
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('returns to Super NAV 5 after a typed ident and its approval', async () => {
+        const unit = await onSuperNav5();
+        await unit.panel.enterIdent('L', 'KBBB');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(superNav5Shown(unit)).toBe(false); // Precondition: the approval waits
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(superNav5Shown(unit)).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The maintainer in the AVsoftech KLN 90B trainer, 2026-12-31: the menu stays open over a Direct To, as on the KLN 89
+    // trainer's NAV 4 (that day), whose cursor also stays on its field under D->, CLR and under ALT
+    describe('with its menu open', () => {
+        /** Super NAV 5 with the menu open and its cursor on APT, the third field; layers off */
+        async function menuOnApt(): Promise<HeadlessUnit> {
+            const unit = await planOnFirstLeg('NAV 2', 'NAV 1');
+            await showSuperNav5(unit);
+            await unit.panel.cursor('R');
+            await unit.panel.outer('R', 2);
+            await vi.advanceTimersByTimeAsync(250);
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'}); // Precondition
+            return unit;
+        }
+
+        /** Whether the menu shows, and the row its cursor is on */
+        function menu(): { open: boolean, focused: string | null } {
+            const rows = SuperNav5.read().right;
+            const focused = document.querySelector('.super-nav5-right-controls .inverted');
+            const row = {'ÜVOR:': 0, 'ÝNDB:': 1, 'ŸAPT:': 2}[(focused?.previousSibling?.textContent ?? '').trim()];
+            return {open: rows !== null, focused: rows === null || row === undefined ? null : rows[row].trim()};
+        }
+
+        it('comes back with the menu open and the cursor on its field after the active waypoint', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'});
+            await unit.panel.inner('R', 1);
+            await vi.advanceTimersByTimeAsync(250);
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT: ON'}); // The knob still turns the field
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('comes back with the menu open after a typed ident and its approval', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.enterIdent('L', 'KBBB');
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(activeIdent(unit)).toBe('KBBB');
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'});
+        });
+
+        it('comes back with the menu open when CLR closes the DIRECT TO page', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.clr();
+            await unit.panel.clr();
+            await vi.advanceTimersByTimeAsync(250);
+
+            expect(superNav5Shown(unit)).toBe(true);
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'});
+        });
+
+        it('comes back with the menu open after the ALT page', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.alt();
+            expect(superNav5Shown(unit)).toBe(false); // Precondition
+            await unit.panel.alt();
+            await vi.advanceTimersByTimeAsync(250);
+
+            expect(superNav5Shown(unit)).toBe(true);
+            expect(menu()).toEqual({open: true, focused: 'ŸAPT:OFF'});
+        });
+
+        // #394: pulling the knob closes the menu, on the page beneath too
+        it('comes back with the scan window when the right knob is pulled on the DIRECT TO page', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.scan();
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(superNav5Shown(unit)).toBe(true);
+            expect(menu().open).toBe(false);
+            expect(SuperNav5.read().directTo?.trim()).toBe('ABC');
+        });
+
+        // #394: CRSR opens the menu with the knob pulled, and pushing the knob in changes nothing
+        it('comes back with the menu open when the right knob is pushed in on the DIRECT TO page', async () => {
+            const unit = await planOnFirstLeg('NAV 2', 'NAV 1');
+            await showSuperNav5(unit);
+            await unit.panel.scan();
+            await unit.panel.cursor('R');
+            await vi.advanceTimersByTimeAsync(250);
+            expect(menu().open).toBe(true); // Precondition
+            await unit.panel.dct();
+            await unit.panel.scan(); // Pushed in
+            await unit.panel.ent();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(superNav5Shown(unit)).toBe(true);
+            expect(menu().open).toBe(true);
+        });
+
+        it('is as new, its menu closed, once the left side has left NAV 5', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.inner('L', -1);
+            await vi.advanceTimersByTimeAsync(250);
+            expect(Screen.read().status()).toMatchObject({left: 'NAV 4', right: 'NAV 5'}); // Precondition
+            await unit.panel.inner('L', 1);
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(superNav5Shown(unit)).toBe(true);
+            expect(menu().open).toBe(false);
+        });
+
+        it('is as new, its menu closed, once a side has left NAV 5 beneath the DIRECT TO page', async () => {
+            const unit = await menuOnApt();
+            await unit.panel.dct();
+            await unit.panel.clr(); // The waypoint to approve goes, and the right knob turns the page beneath
+            await unit.panel.inner('R', -1);
+            await unit.panel.clr();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(Screen.read().status()).toMatchObject({left: 'NAV 5', right: 'NAV 4'}); // Precondition
+            await showSuperNav5(unit);
+
+            expect(menu().open).toBe(false);
+        });
+    });
+
+    it('brings up NAV 1 on the right with NAV 5 on the left only (3-28)', async () => {
+        const unit = await planOnFirstLeg('NAV 5', 'NAV 2');
+        await unit.panel.dct();
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().status()).toMatchObject({left: 'NAV 5', right: 'NAV 1'});
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('brings up NAV 1 on the right with NAV 5 on the right only (3-28)', async () => {
+        const unit = await planOnFirstLeg('NAV 2', 'NAV 5');
+        await unit.panel.dct();
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().status()).toMatchObject({left: 'NAV 2', right: 'NAV 1'});
+        expect(unit.errors).toEqual([]);
     });
 });
 

@@ -32,6 +32,7 @@ import {CreationResult, UserWaypointCreationPage} from "./UserWaypointCreationPa
 import {routeKeyboardEvent} from "../services/KeyboardService";
 import {NearestMenuPage} from "./NearestMenuPage";
 import {DirectToPage} from "./DirectToPage";
+import {Nav4Page} from "./Nav4Page";
 import {MessagePage} from "./MessagePage";
 import {ModeField} from "../controls/ModeField";
 import {Alt1Page, Alt2Page, AltPage} from "./AltPage";
@@ -730,7 +731,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * shown, of the tree or pushed. The page beneath keeps its cursor, so that leaving the Direct To page shows it as it
      * was; an entry open in it is closed with its old value first, as CRSR closes it, and the cursor stays on its field
      * (the trainer, 2026-12-28, on FPL 0; 2026-12-31 on the other pages, report-overlay-pages.md, 1.5); a field with stops of its own keeps its stop
-     * (Field.closeEntry: the rows of an FPL list, whose row gives the default). On the Direct To page D-> toggles
+     * (Field.closeEntry: the rows of an FPL list, whose row gives the default). NAV 4's declutter ends (the trainer,
+     * 2026-12-31, #728). On the Direct To page D-> toggles
      * ACTIVATE in OBS mode and does nothing in Leg mode (4-40; DirectToPage.toggleActivate). During the start-up pages
      * D-> does nothing: onOverlayEvent does not take it
      */
@@ -748,6 +750,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             return true;
         }
         page = this.coverPage(page, 'page');
+        if (page instanceof Nav4Page) {
+            page.endDeclutter();
+        }
         this.pushPage(new DirectToPage(this.props, this, page));
         return true;
     }
