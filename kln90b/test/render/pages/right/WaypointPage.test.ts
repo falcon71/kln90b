@@ -1,9 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {Screen} from '../../../harness/render/screen';
+import {readRows, Screen} from '../../../harness/render/screen';
 import {savedIcao, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import type {MainPage} from '../../../../src/pages/MainPage';
+import {userWaypoints} from '../../../harness/readers';
+import {EVT_R_CURSOR, EVT_R_INNER_RIGHT, EVT_R_OUTER_RIGHT} from '../../../../src/HEvents';
 import {DirectToPage} from '../../../../src/pages/left/DirectToPage';
 import {MessagePage} from '../../../../src/controls/MessagePage';
 
@@ -602,5 +604,151 @@ describe('waypoint page left on an ident without a match (#720)', () => {
         await unit.panel.outer('R', -1);
 
         expect(identRow()).toBe(' NAA       ');
+    });
+});
+
+// Older bugs met beside #720. Every setup is a function whose preconditions the green test before the pin holds as well, so that a broken
+// setup fails there and the pin fails for the bug alone
+describe('known bugs beside an ident without a match', () => {
+    const POSITION = {lat: 47.0, lon: 10.5};
+    const CREATION = ['           ', 'CREATE NEW ', 'WPT AT:    ', 'USER POS?  ', 'PRES POS?  '];
+    const rows = () => Screen.read().rows('R');
+    const right = () => Screen.read().status().right;
+
+    async function bootOnNaa(): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [airport('NAA', 47.01, 10.5), vor('NAA', 47.2, 10.5)], position: POSITION});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        return unit;
+    }
+
+    /** MSG and ENT show the nearest airport NAA on APT 1, QQ typed over it, and the cursor on the choice */
+    async function creationOverNearest(choice: string): Promise<HeadlessUnit> {
+        const unit = await bootOnNaa();
+        await unit.panel.msg();
+        await unit.panel.ent();
+        expect([right(), identRow()]).toEqual(['APT 1', ' NAA   nr 1']);
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'QQ');
+        expect(rows()).toEqual([' QQ        ', ...CREATION]);
+        expect(userWaypoints(unit)).toEqual([]);
+        await unit.panel.cursorTo('R', choice);
+        return unit;
+    }
+
+    it.each(['USER POS?', 'PRES POS?'])('offers %s for an ident typed over the nearest airport of the message page', async choice => {
+        const unit = await creationOverNearest(choice);
+        expect(unit.panel.focused('R').text).toBe(choice);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 5-17
+    it.fails('USER POS? shows the form for the ident typed over the nearest airport of the message page (#723)', async () => {
+        const unit = await creationOverNearest('USER POS?');
+        await unit.panel.ent();
+        expect([rows()[0], rows()[4], rows()[5]]).toEqual([' QQ        ', "_ __\u00B0__.__'", "____\u00B0__.__'"]);
+    });
+
+    // 5-16
+    it.fails('PRES POS? creates the airport typed over the nearest airport of the message page (#723)', async () => {
+        const unit = await creationOverNearest('PRES POS?');
+        await unit.panel.ent();
+        expect(userWaypoints(unit).map(wpt => wpt.icaoStruct.ident)).toEqual(['QQ']);
+    });
+
+    /** Every row of the right half, also those past the sixth, at which Screen.read throws */
+    const allRightRows = () => readRows(document.querySelector('#pageContainer .right-page')!).map(row => row.map(cell => cell.ch).join(''));
+
+    /** The APT page with QQ typed on it, after ALT and ALT; every row of the right half before */
+    async function coveredByAlt(name: string): Promise<string[]> {
+        const unit = await bootOnNaa();
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        await unit.panel.selectPage('R', name);
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'QQ');
+        await unit.panel.cursor('R');
+        expect(rows()).toEqual([' QQ        ', ...CREATION]);
+        const before = allRightRows();
+        const page = mainPage.getRightPage();
+        await unit.panel.alt();
+        expect(mainPage.getRightPage()).not.toBe(page);
+        await unit.panel.alt();
+        expect(mainPage.getRightPage()).toBe(page);
+        expect(unit.props.memory.aptPage.ident).toBe('QQ');
+        expect(unit.errors).toEqual([]);
+        return before;
+    }
+
+    it.each(['APT 4', 'APT 5', 'APT 6'])('comes back on %s with its ident after ALT and ALT', async name => {
+        await coveredByAlt(name);
+    });
+
+    it.fails.each(['APT 4', 'APT 5', 'APT 6'])('shows %s with the choices of a creation as before after ALT and ALT (#724)', async name => {
+        const before = await coveredByAlt(name);
+        expect(allRightRows()).toEqual(before);
+    });
+
+    /** The VOR page with its cursor on, and APT 1 of the nearest airport by ENT on the message page, over the ALT page or not */
+    async function nearestOverVor(alt: boolean): Promise<HeadlessUnit> {
+        const unit = await bootOnNaa();
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        if (alt) {
+            await unit.panel.alt();
+        }
+        await unit.panel.msg();
+        await unit.panel.ent();
+        expect([right(), identRow()]).toEqual(['APT 1', ' NAA   nr 1']);
+        return unit;
+    }
+
+    it('shows the nearest airport by ENT on the message page over the ALT page', async () => {
+        const unit = await nearestOverVor(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('turns from the nearest airport of the message page to NAV, the type before APT', async () => {
+        const unit = await nearestOverVor(false);
+        await unit.panel.outer('R', -1);
+        expect(right()).toBe('NAV 1');
+    });
+
+    it.fails('turns to NAV also when the message page was over the ALT page, with the cursor on in the VOR page beneath (#725)', async () => {
+        const unit = await nearestOverVor(true);
+        await unit.panel.outer('R', -1);
+        expect(right()).toBe('NAV 1');
+    });
+
+    /** The VOR page left by the knob after one click on its ident, which no VOR matches, and shown again; the look-up has answered at the knob or not */
+    async function leftAfterClick(answered: boolean): Promise<void> {
+        const unit = await bootOnNaa();
+        await unit.panel.selectPage('R', 'VOR  ');
+        expect(identRow()).toBe(' NAA D     ');
+        await unit.panel.cursor('R');
+        unit.send(EVT_R_INNER_RIGHT);
+        if (answered) {
+            await vi.advanceTimersByTimeAsync(500);
+            expect(identRow()).toBe(' O         ');
+        }
+        unit.send(EVT_R_CURSOR);
+        expect(unit.props.memory.vorPage.facility === null).toBe(answered);
+        unit.send(EVT_R_OUTER_RIGHT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(right()).toBe('NDB');
+        await unit.panel.outer('R', -1);
+        expect(right()).toBe('VOR');
+    }
+
+    it('comes back on the VOR page left before the look-up has answered', async () => {
+        await leftAfterClick(false);
+    });
+
+    it('comes back on the last VOR matched when the look-up of the ident has answered before the page is left', async () => {
+        await leftAfterClick(true);
+        expect(identRow()).toBe(' NAA D     ');
+    });
+
+    it.fails('comes back on the last VOR matched also when the look-up answers after the page was left (#726)', async () => {
+        await leftAfterClick(false);
+        expect(identRow()).toBe(' NAA D     ');
     });
 });
