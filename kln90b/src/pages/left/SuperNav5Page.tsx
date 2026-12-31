@@ -81,7 +81,7 @@ export class SuperNav5Page extends SevenLinePage {
             canvas: new Canvas(CanvasSize.FULLPAGE),
             left: new SuperNav5Left(props),
             right: new SuperNav5Right(props, this.rCursorController),
-            directTo: new SuperNav5DirectToSelector(this.props.bus, this.props.hardware, this.props.memory.fplPage.flightplans[0], this.props.memory.navPage.activeWaypoint, this.props.sensors, () => this.isScanWindowShown()),
+            directTo: new SuperNav5DirectToSelector(this.props.bus, this.props.hardware, this.props.memory.fplPage.flightplans[0], this.props.memory.navPage.activeWaypoint, this.props.sensors),
         });
 
         this.lCursorController = new CursorController(this.children.get("left").children);
@@ -105,15 +105,16 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     /**
-     * 3-38: the scan window shows while the right inner knob is pulled. #394: the open menu takes its place, and a
-     * hidden window takes neither DCT, CLR nor ENT; it keeps its waypoint for when the menu closes
+     * 3-37: CRSR on the right opens or closes the menu. While the right inner knob is pulled it does nothing, so that the menu
+     * and the scan window never meet: the KLN 89 trainer's NAV 4 (2026-12-31, #731), by the maintainer's ruling of that day,
+     * which replaces the one of #394
      */
-    private isScanWindowShown(): boolean {
-        return this.props.hardware.isScanPulled && !this.rCursorController.cursorActive;
+    public menuPressed(): boolean {
+        return this.props.hardware.isScanPulled || this.rCursorController.toggleCursor();
     }
 
     public override clear(): boolean {
-        if (this.isScanWindowShown()) {
+        if (this.props.hardware.isScanPulled) {
             const didSomething = this.children.get("directTo").clear();
             if (!didSomething) {
                 this.isDecluttered = !this.isDecluttered;
@@ -126,7 +127,7 @@ export class SuperNav5Page extends SevenLinePage {
 
     /**
      * #394, the maintainer's own check on the KLN 89 trainer (2026-10-17): pulling the right knob while the menu is open
-     * closes the menu, and the scan window shows. Pushing it in changes nothing (the maintainer's ruling, #394)
+     * closes the menu, and the scan window shows (3-38)
      */
     public scanPulledChanged(): void {
         this.children.get("directTo").restart();
@@ -154,13 +155,13 @@ export class SuperNav5Page extends SevenLinePage {
         return this.children.get("directTo").scanLeft();
     }
 
-    /** 3-27 rule 2: the waypoint of the scan window, null while the window is not shown (#394) */
+    /** 3-27 rule 2: the waypoint of the scan window, null while the window is not shown */
     public getDirectToTarget(): FlightPlanWaypint | null {
         return this.children.get("directTo").getDirectToTarget();
     }
 
     public override enter(): boolean {
-        if (this.isScanWindowShown() && this.children.get("directTo").enter()) {
+        if (this.props.hardware.isScanPulled && this.children.get("directTo").enter()) {
             return true;
         }
         return super.enter();

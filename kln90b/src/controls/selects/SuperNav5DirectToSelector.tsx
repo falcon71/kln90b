@@ -20,10 +20,8 @@ export class SuperNav5DirectToSelector implements UiElement {
     private isMovingArc = false;
 
 
-    /**
-     * @param isWindowShown #394: the knob is pulled and the page's menu is closed (SuperNav5Page.isScanWindowShown)
-     */
-    constructor(private readonly bus: EventBus, private readonly hardware: Hardware, private readonly flightplan: Flightplan, private readonly activeWpt: ActiveWaypoint, private readonly sensors: Sensors, private readonly isWindowShown: () => boolean) {
+    /** The window shows while the right inner knob is pulled (3-38); the menu is never open then (SuperNav5Page.menuPressed) */
+    constructor(private readonly bus: EventBus, private readonly hardware: Hardware, private readonly flightplan: Flightplan, private readonly activeWpt: ActiveWaypoint, private readonly sensors: Sensors) {
         this.legs = flightplan.getLegs();
     }
 
@@ -35,12 +33,7 @@ export class SuperNav5DirectToSelector implements UiElement {
     public tick(blink: boolean): void {
         if (this.hardware.isScanPulled) {
             this.start();
-            //#394: the open menu takes the place of the scan window; the window keeps its waypoint
-            if (this.isWindowShown()) {
-                this.ref.instance.classList.remove("d-none");
-            } else {
-                this.ref.instance.classList.add("d-none");
-            }
+            this.ref.instance.classList.remove("d-none");
             if (this.legs.length === 0) {
                 this.ref.instance.textContent = "      ";
             } else if (this.isMovingArc) {
@@ -57,8 +50,8 @@ export class SuperNav5DirectToSelector implements UiElement {
     }
 
     /**
-     * Puts the window on the active waypoint once after every pull: in the display tick, or before a knob or D-> that comes
-     * before that tick acts on it (#721)
+     * Puts the window on the active waypoint once after every pull: in the display tick, or before a knob, CLR or D-> that
+     * comes before that tick acts on it (#721)
      */
     private start(): void {
         if (this.isInitialized) {
@@ -97,8 +90,7 @@ export class SuperNav5DirectToSelector implements UiElement {
      * twice (the rule of the KLN 89 trainer check of 2026-11-27 for the ACT pages)
      */
     public getDirectToTarget(): FlightPlanWaypint | null {
-        //#394: a window hidden by the menu offers no waypoint
-        if (!this.isWindowShown()) {
+        if (!this.hardware.isScanPulled) {
             return null;
         }
         this.start();
@@ -115,6 +107,7 @@ export class SuperNav5DirectToSelector implements UiElement {
      * arc included, the CLR is the page's (the KLN 89 trainer, 2026-12-15, docs/kln89-trainer-record.md, #603)
      */
     public clear(): boolean {
+        this.start();
         if (this.isMovingArc) {
             this.isMovingArc = false;
             return true;

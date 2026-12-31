@@ -2234,12 +2234,11 @@ read as V2 whatever `userDataFormat` says.
 - `EVT_R_SCAN` (the pull or push itself; `hardware.isScanPulled` is already toggled) →
   `SuperNav5Page.scanPulledChanged()` when Super NAV 5 shows. Otherwise not handled, but a pull forgets the open menu of a
   covered Super NAV 5 (`coveredMenuField`, #728). On Super NAV 5 (#394): a pull
-  with the menu open (its right cursor on) closes the menu and shows the scan window; CRSR while pulled opens the
-  menu, the pulled knob then changes the menu's fields, and CRSR again closes it and shows the window; a push with the
-  menu open changes nothing. While the menu hides the window (`SuperNav5Page.isScanWindowShown()` is false), the
-  window keeps its waypoint but takes neither DCT (no Direct To suggestion), CLR (the map declutters instead) nor ENT.
+  with the menu open (its right cursor on) closes the menu and shows the scan window. The menu and the window never meet:
+  the right CRSR does nothing on Super NAV 5 while the knob is pulled (`SuperNav5Page.menuPressed`; the KLN 89 trainer,
+  2026-12-31, and the maintainer's ruling of that day, which replaces the one of #394; #731).
 - `EVT_L_CURSOR`/`EVT_R_CURSOR` → with an overlay shown, `toggleCursor()` of the overlay's cursor controller of that
-  side. Otherwise `SixLineHalfPage.cursorPressed()` of that side, which toggles the cursor by default. `MakeRoomPage`
+  side (the right one of Super NAV 5 through `menuPressed`, above). Otherwise `SixLineHalfPage.cursorPressed()` of that side, which toggles the cursor by default. `MakeRoomPage`
   overrides it to cancel its question as CLR does (checked in the KLN 89 trainer, 2026-10-23, #385).
 - `EVT_ENT` → `handleEnter()`:
     1. If left `isEnterAccepted()` → left.enter; else if right accepts → right.enter. A waypoint editor that waits for

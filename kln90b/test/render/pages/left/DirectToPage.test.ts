@@ -467,23 +467,6 @@ describe('DIRECT TO page from Super NAV 5 (3-28, #728)', () => {
             expect(SuperNav5.read().directTo?.trim()).toBe('ABC');
         });
 
-        // #394: CRSR opens the menu with the knob pulled, and pushing the knob in changes nothing
-        it('comes back with the menu open when the right knob is pushed in on the DIRECT TO page', async () => {
-            const unit = await planOnFirstLeg('NAV 2', 'NAV 1');
-            await showSuperNav5(unit);
-            await unit.panel.scan();
-            await unit.panel.cursor('R');
-            await vi.advanceTimersByTimeAsync(250);
-            expect(menu().open).toBe(true); // Precondition
-            await unit.panel.dct();
-            await unit.panel.scan(); // Pushed in
-            await unit.panel.ent();
-            await vi.advanceTimersByTimeAsync(1000);
-
-            expect(superNav5Shown(unit)).toBe(true);
-            expect(menu().open).toBe(true);
-        });
-
         it('is as new, its menu closed, once the left side has left NAV 5', async () => {
             const unit = await menuOnApt();
             await unit.panel.inner('L', -1);

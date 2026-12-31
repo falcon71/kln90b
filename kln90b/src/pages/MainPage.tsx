@@ -535,7 +535,8 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 return this.getLeftPage().cursorPressed();
             case EVT_R_CURSOR:
                 if (this.overlayPageStack.isShown()) {
-                    return this.getOverlayPage()!.rCursorController.toggleCursor();
+                    const overlay = this.getOverlayPage()!;
+                    return overlay instanceof SuperNav5Page ? overlay.menuPressed() : overlay.rCursorController.toggleCursor();
                 }
                 return this.getRightPage().cursorPressed();
             case EVT_L_OUTER_LEFT:

@@ -2480,7 +2480,8 @@ cells):
   fixes of an arc included (#603), toggles the declutter as before. The question holds the leg
   (`pendingMove`), so that the leg's going ends it; ENT calls the core's `moveArcEntry`, and on `moved` the field
   follows
-  the leg's new fix. A second CLR, CRSR, an inner click (which steps nothing), the knob pushed in and a new scan end it.
+  the leg's new fix. A second CLR, an inner click (which steps nothing), the knob pushed in and a new scan end it; CRSR does
+  nothing while the knob is pulled (#731).
   A field whose waypoint FPL 0 no longer holds at its
   index falls back to the active waypoint at once. `shownAgain()` puts the field back on the active waypoint when the
   Direct To page closes over NAV 4. A pull or a push that NAV 4 was not told of is made up for when it shows again, in the

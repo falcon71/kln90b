@@ -3755,8 +3755,11 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
   times (1 run) and MSG twice (1 run) it stays hidden.
 - **The knob pulled on a page over NAV 4 closes NAV 4's menu and turns its cursor off** (high; one run a case, the Direct To page two): on the Direct To page left with ENT or with CLR twice, the NRST menu left with CLR, ALT 1 left
   with ALT twice, and the message page, which the pull closes at once. NAV 4 then shows the scan field on the active waypoint, and the next click scans (#721).
+  Pulled and pushed in again there, the menu is still open with its cursor (2027-01-01, 4 runs: the Direct To page twice, the NRST menu, ALT 1): only the position of the knob when NAV 4 shows again counts.
 - **The scan field keeps another waypoint scanned** under the message page, also when D-> was pressed before MSG (one run each), and goes back to the active one after NRST and CLR and after ALT three times (one run each). Ours does the same.
-- **CRSR does nothing on NAV 4 while the knob is pulled** (high, 2 runs): no cursor, and the next click scans. With the knob pushed in CRSR turns the cursor on again. Ours turns the cursor on beside the scan field.
+- **CRSR does nothing on NAV 4 while the knob is pulled** (high, 2 runs): no cursor, and the next click scans. With the knob pushed in CRSR turns the cursor on again. A
+  pending `MOVE?` of the scan field stays and CLR withdraws it (2 runs), and OBS lays the course but puts no cursor on it (1 run). Outcome: #731, fixed in both units; on the KLN 90B by the maintainer's ruling of this
+  day, which replaces the one of #394 (CRSR opened the menu of Super NAV 5 with the knob pulled).
 - **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.
 - **The third-party AVsoftech KLN 90B trainer** (the maintainer's own checks): after a Direct To made on Super NAV 5 it stays on Super NAV 5, and a menu that was open
   is open again. Pulling the inner knob closes the menu there, as on the KLN 89 (#394).

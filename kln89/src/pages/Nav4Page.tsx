@@ -144,9 +144,11 @@ class MenuPrompt extends Button {
  *   (`CursorLook.UnderlineStaysLit`; the maintainer in the trainer, 2026-12-09).
  *   Pushing the knob in removes it. Every pull starts on the active waypoint, and so does NAV 4 shown again after a
  *   pushed page closed (`shownAgain`: D->, CLR, CLR came back to the active waypoint with the knob still pulled), and a
- *   NAV 4 that finds the knob pulled in its display tick without having been told (under a full-screen page).
- * - The pull turns the cursor off and closes the menu (the trainer), also under a page that covers NAV 4 (#721). With the cursor on, the pulled knob is the
- *   pushed one (MainPage), so only a page with its cursor off scans.
+ *   NAV 4 that finds the knob pulled without having been told (`followKnob`: the pull answered the power-off prompt).
+ * - The pull turns the cursor off and closes the menu (the trainer). Under a page that covers NAV 4 only the position of the
+ *   knob when NAV 4 shows again counts: a pull and a push there leave the menu open (the trainer, 2027-01-01; #721). While
+ *   the knob is pulled NAV 4 never has a cursor: CRSR does nothing, a pending `MOVE?` stays, and OBS puts no cursor on
+ *   the course (the trainer, 2026-12-31, #731).
  * - The pulled knob steps through FPL 0 in plan order and wraps, with the Direct To target off the plan between the
  *   last and the first waypoint (the trainer, clockwise; the guide's "no wrap" of 3-44 is overruled; counterclockwise
  *   the same steps backwards, a call of the design). A waypoint twice in FPL 0 is two steps, each with its index.
@@ -282,14 +284,24 @@ export class Nav4Page extends FourLinePage {
     /** The pull: the field on the active waypoint, the cursor off and the menu closed (the trainer, section 9) */
     public override scanPulled(): void {
         if (this.cursorController.cursorActive) {
-            this.cursorPressed();
+            this.toggleCursor();
         }
         this.startScan(true);
+    }
+
+    /** OBS lays the course without a cursor on it while the knob is pulled (the KLN 89 trainer, 2026-12-31, #731) */
+    public override obsMovesCursor(): boolean {
+        return super.obsMovesCursor() && !this.props.hardware.isScanPulled;
     }
 
     public override scanPushed(): void {
         this.moveLeg = null;
         this.startScan(false);
+    }
+
+    /** The message page above has closed: a pull it was not told of counts before the key that closed the page acts (#721) */
+    public override uncovered(): void {
+        this.followKnob();
     }
 
     /**
@@ -329,8 +341,15 @@ export class Nav4Page extends FourLinePage {
         return this.shownEntry()?.fplIdx ?? null;
     }
 
-    /** CRSR turns the cursor on at the range, or off, which closes the menu */
+    /**
+     * CRSR turns the cursor on at the range, or off, which closes the menu. While the knob is pulled it does nothing, and a
+     * `MOVE?` of the scan field stays (the KLN 89 trainer, 2026-12-31, #731): the page never has a cursor then
+     */
     public override cursorPressed(): boolean {
+        return this.props.hardware.isScanPulled || this.toggleCursor();
+    }
+
+    private toggleCursor(): boolean {
         this.moveLeg = null; //The cursor takes ENT and CLR from the scan field
         const wasOn = this.cursorController.cursorActive;
         const handled = this.cursorController.toggleCursor();
@@ -478,8 +497,8 @@ export class Nav4Page extends FourLinePage {
     }
 
     /**
-     * The pulled knob: the next or previous step of the scan, wrapping. With the cursor on it is the pushed knob
-     * (MainPage); with nothing to scan it does nothing
+     * The pulled knob: the next or previous step of the scan, wrapping; with nothing to scan it does nothing. The page has
+     * no cursor while the knob is pulled (#731); should it have one, the knob is the pushed one (MainPage)
      */
     private scan(direction: 1 | -1): boolean {
         if (this.cursorController.cursorActive) {

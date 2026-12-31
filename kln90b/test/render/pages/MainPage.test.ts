@@ -251,14 +251,14 @@ describe('the knobs and CRSR on the MSG page (#56, KLN 89 trainer 2026-10-09 T3 
         expect(names()).toEqual(['NAV 2', 'SUP']);
     });
 
-    it('leaves the MSG page when the pulled right inner knob is turned and scans beneath (#721)', async () => {
+    it.each([[1, 'scanRight'], [-1, 'scanLeft']] as const)('leaves the MSG page when the pulled right inner knob is turned (%i) and scans beneath (#721)', async (clicks, handler) => {
         const unit = await bootUnit();
         const main = unit.props.pageManager.getCurrentPage() as MainPage;
         await unit.panel.scan();
         await msgPage(unit);
-        const scan = vi.spyOn(main.getRightPage(), 'scanRight');
+        const scan = vi.spyOn(main.getRightPage(), handler);
 
-        await unit.panel.inner('R', 1);
+        await unit.panel.inner('R', clicks);
 
         expect(unit.overlay()).toBeNull();
         expect(scan).toHaveBeenCalledTimes(1);

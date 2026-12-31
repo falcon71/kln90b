@@ -1589,6 +1589,23 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //The trainer, 2027-01-01, four runs (D-> twice, NRST, ALT): only the position of the knob when NAV 4 shows again counts
+    it('the inner knob pulled and pushed in again on the Direct To page leaves the menu of NAV 4 beneath open (#721)', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        await dto(unit);
+        unit.panel.pullScan();
+        unit.panel.pushScan();
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([true, true]);
+    });
+
     it('the inner knob pulled on the message page closes it and the menu of NAV 4 beneath (#721; the trainer)', async () => {
         const {unit, props, page} = await nav4Unit();
         unit.panel.crsr();

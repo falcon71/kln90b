@@ -4,6 +4,7 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {HeadlessUnit} from '../../harness/boot';
 import {loseFix, mainPage, powerCycleToFrame, poweredUnit, scratchpad} from '../../harness/pages';
+import {EVT_SCAN_RIGHT} from '../../../src/HEvents';
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan, idents} from '../../harness/flightplan';
@@ -1294,6 +1295,59 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         expect(unit.errors).toEqual([]);
     });
 
+    // The KLN 89 trainer, 2026-12-31, two runs
+    it('CRSR does nothing while the knob is pulled, and turns the cursor on once it is pushed in (#731)', async () => {
+        const {unit, props} = await scanUnit();
+        const range = props.userSettings.getSetting('nav4Range').get();
+        unit.panel.pullScan();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(field(unit)).toBe('LA    ');
+        expect(props.userSettings.getSetting('nav4Range').get()).toBe(range);
+
+        unit.panel.pushScan();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+        expect(field(unit)).toBe('      ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The trainer, that day: `230` in the mode field without its underline, and CRSR does not put the cursor there either
+    it('OBS lays the course without a cursor on it while the knob is pulled (#731)', async () => {
+        const {unit, props} = await scanUnit();
+        unit.panel.pullScan();
+        unit.panel.obs();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        unit.panel.pushScan();
+        unit.panel.obs();
+        await unit.ticks();
+        unit.panel.obs();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+    });
+
+    // The pull answers the power-off prompt over the message page and is told to no page (#711); the click that follows closes
+    // the message page and must scan, not turn the range the cursor was on
+    it('scans with the first click after a pull it was not told of, under the message page (#721)', async () => {
+        const {unit, props} = await scanUnit();
+        const range = props.userSettings.getSetting('nav4Range').get();
+        unit.panel.crsr();
+        unit.panel.msg();
+        await unit.ticks();
+        props.hardware.setScanPulled(true);
+        mainPage(unit).onInteractionEvent(EVT_SCAN_RIGHT);
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBe(null);
+        expect(field(unit)).toBe('LA    ');
+        expect(props.userSettings.getSetting('nav4Range').get()).toBe(range);
+    });
+
     // A knob event that answers the power-off prompt over the message page is told to no page (#711)
     it('follows a knob whose pull and push it was not told of in its display tick', async () => {
         const {unit, props} = await scanUnit();
@@ -1491,7 +1545,7 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         expect(shown(unit)).toEqual(['LA', 3]);
     });
 
-    it('the knob pulled or pushed on the message page (#721), and the pulled knob with the cursor on (a call of the design, 8.8)', async () => {
+    it('the knob pulled or pushed on the message page shows or removes the field (#721)', async () => {
         const {unit, props} = await scanUnit();
         // Pulled on the message page: it closes, and NAV 4 shows the field
         unit.panel.msg();
@@ -1518,22 +1572,6 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         await unit.ticks();
         expect(field(unit)).toBe('      ');
         expect(fieldMask(unit)).toBe('......');
-
-        // The cursor turned on with the knob pulled: the pulled knob is the pushed one (MainPage), the range steps
-        unit.panel.pullScan();
-        unit.panel.crsr();
-        await unit.ticks();
-        unit.panel.inner(1);
-        await unit.ticks();
-        expect(props.userSettings.getSetting('nav4Range').get()).toBe(12);
-        expect(field(unit)).toBe('FA    ');
-        expect(shown(unit)).toEqual(['FA', null]);
-        // The menu opened with the knob pulled: the field and its dark box stay beside it
-        unit.panel.outer(-1);
-        unit.panel.ent();
-        await unit.ticks();
-        expect(unit.screen.mapText()[3]).toBe(shifted('N' + UP + '        FA    '));
-        expect(part(mapRows(), 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
         expect(unit.errors).toEqual([]);
     });
 });
@@ -1828,21 +1866,16 @@ describe('NAV 4: MOVE? on the arc entry in the scan field (KLN 89 5-24, 5-25; th
         expect(unit.errors).toEqual([]);
     });
 
-    it('ends it on CRSR: the field shows the ident, nothing asks, and an ENT afterwards changes no arc entry', async () => {
-        const {unit, props} = await scanUnit();
-        const before = shapes(props);
-        const entry = props.memory.flightplans[0].getLegs()[0];
+    // The KLN 89 trainer, 2026-12-31, two runs (#731)
+    it('CRSR leaves it: the field still asks, and CLR withdraws it', async () => {
+        const {unit} = await scanUnit();
         unit.panel.clr();
-        await unit.ticks();
-        expect(field(unit)).toBe(' MOVE?');
         unit.panel.crsr();
         await unit.ticks();
-        expect(field(unit)).toBe(LOADED);
-        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
-        unit.panel.ent();
+        expect(field(unit)).toBe(' MOVE?');
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        unit.panel.clr();
         await unit.ticks();
-        expect(props.memory.flightplans[0].getLegs()[0]).toBe(entry);
-        expect(shapes(props)).toEqual(before);
         expect(field(unit)).toBe(LOADED);
         expect(unit.errors).toEqual([]);
     });
