@@ -21,8 +21,11 @@ export function nextChoice(choices: readonly FplColumnChoice[], current: FplColu
     return choices[(index + 1) % choices.length];
 }
 
-/** The column's label: `Dis`, `ETE`, the zone's code for the ETA, `Dtk`, or `OBS` for the DTK in OBS mode */
-export function columnLabel(choice: FplColumnChoice, obsMode: boolean, zoneCode: string): string {
+/**
+ * The column's label: `Dis`, `ETE`, the zone's code for the ETA, `Dtk`, or `OBS` where the column has the selected course
+ * in place of the DTK, which is FPL 0's in OBS mode
+ */
+export function columnLabel(choice: FplColumnChoice, showsObsCourse: boolean, zoneCode: string): string {
     switch (choice) {
         case 'dis':
             return 'Dis';
@@ -31,7 +34,7 @@ export function columnLabel(choice: FplColumnChoice, obsMode: boolean, zoneCode:
         case 'eta':
             return zoneCode;
         case 'dtk':
-            return obsMode ? 'OBS' : 'Dtk';
+            return showsObsCourse ? 'OBS' : 'Dtk';
     }
 }
 

@@ -3775,3 +3775,10 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
   - The left cursor, the menu and the declutter stay under MSG, ALT and a flown Direct To. The KLN 89 trainer ends the declutter with D->, and the KLN 90B follows it.
   - The pull and the push of the right inner knob leave the message page open (8 pulls, 3 pushes), against the KLN 89 trainer, which the KLN 90B follows (#721). A knob pulled there had no effect afterwards, which looks like a defect.
 - Outcome: #728, fixed in both units, and #730, by which the KLN 90B's Super NAV 5 also keeps its cursors under the ALT page and the Direct To page, and its declutter under the ALT page. On the KLN 90B only Super NAV 5 stays; every other pair of pages follows 3-28 of its guide.
+
+**2027-01-01, the column title of a numbered flight plan in OBS mode (#663)** (one hidden instance with the original data base, read from the text buffer; FPL 1 with BAE, OSH and MSN, activated with `Use?`, so that BAE - OSH was active; every line SEEN, one run)
+- **The title stays `Dtk` on a numbered plan in OBS mode** (high), over the courses of its own legs, 345° and 212°, with the cursor on the course and with it off. With the course turned to 010 the rows and the title
+  stayed as they were. CLR on the title steps `Dis`, `Dtk`, `Dis` in OBS mode as in Leg mode.
+- **FPL 0 in the same state reads `OBS`** over the selected course (10°) beside the active waypoint, and nothing beside the later one, as on 2026-12-07 and 2026-12-08.
+- An empty numbered plan (FPL 17) reads `Dtk` in OBS mode too, also with a Direct To to GRB, outside FPL 0. So does FPL 1 in the hidden OBS mode without an active waypoint (`No Act Wpt`).
+- Outcome: #663, fixed. The KLN 90B has no such title: the heading of its D/T 3 page is fixed.

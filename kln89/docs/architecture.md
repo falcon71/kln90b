@@ -2350,7 +2350,7 @@ cells):
 - **The column** (4-13, 4-14): the label (`>` in cell 19, the choice in 20 to 22) stands on the top list row and hides
   its value; it is a cursor stop with the data field's look, CLR steps the choice and wraps, and on the ETA the inner
   knob steps the zone of SET 2. The choices are FPL 0's `Dis`, `ETE`, the ETA under the zone's code and `Dtk` (`OBS` in
-  OBS mode), and a numbered plan's `Dis` and `Dtk`, in `memory.fplColumn`, `Dis` at every power-on. The values are the
+  OBS mode), and a numbered plan's `Dis` and `Dtk` (`Dtk` also in OBS mode, #663), in `memory.fplColumn`, `Dis` at every power-on. The values are the
   core's `flightplanColumn`, computed once per display tick up to the largest index shown, into an array the list
   keeps; `data/flightplan/FplColumn.ts` decides per row what shows (`fpl0CellKind`: nothing before the active leg,
   dashes while flagged, with nothing active, during an open entry and in every row of a Direct To off the plan in Leg

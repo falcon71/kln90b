@@ -628,7 +628,8 @@ export class FlightplanList implements MultiStopField {
 
         const choice = this.options.choice.get();
         const obsMode = this.props.modeController.isObsModeActive();
-        const label = columnLabel(choice, obsMode, this.props.timezones.current().code);
+        //A numbered plan shows the courses of its own legs, so its title stays `Dtk` in OBS mode (the trainer, 2027-01-01; #663)
+        const label = columnLabel(choice, obsMode && this.options.live, this.props.timezones.current().code);
         const zoneNow = this.props.timezones.toZone(this.props.clock.now());
         const offset = LINES - this.rows;
         const onRow = this.isFocused && this.stop !== LABEL;

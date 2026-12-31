@@ -694,6 +694,39 @@ describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q
         expect(pageRows(unit)).toEqual(before);
     });
 
+    it('the title of a numbered plan stays Dtk in OBS mode, over the courses of its legs, while FPL 0 reads OBS (the trainer, 2027-01-01; #663)', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        setFlightplan(props, 0, TWENTY.map(wpt)); //An active waypoint, without which OBS mode shows no course
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 2);
+        await cursorOnLabel(unit);
+        await clr(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        const before = pageRows(unit);
+        expect(labelOn(unit, 1)).toBe('>Dtk'); // Precondition
+
+        await pressObs(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true); // Precondition
+        expect(cursorAt(unit)).toBe('mode'); // Precondition: the selected course shows
+        expect(pageRows(unit)).toEqual(before);
+
+        //CLR steps the title in OBS mode as in Leg mode
+        unit.panel.outer(4); //From the course over Use?, the whole header and row 1
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label'); // Precondition
+        await clr(unit);
+        expect(labelOn(unit, 1)).toBe('>Dis');
+        await clr(unit);
+        expect(labelOn(unit, 1)).toBe('>Dtk');
+
+        //FPL 0 in the same mode
+        props.memory.fplColumn.fpl0 = 'dtk';
+        unit.panel.crsr();
+        await showFpl(unit, 0);
+        expect(labelOn(unit, 0)).toBe('>OBS');
+    });
+
     it('a numbered plan cycles Dis and Dtk, and all numbered plans share the choice', async () => {
         const {unit, props} = await planUnit(2, ['KLO', 'TRA']);
         await showFpl(unit, 2);
