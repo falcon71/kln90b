@@ -760,8 +760,12 @@ export class SensorsOut {
         this.setPrevWpt(null);
         this.setNextWpt(null);
         this.setCourseToSteer(null);
-        //Not setMode: K:GPS_OBS_ON/OFF is the position of the aircraft's LEG/OBS switch (GPS OBS ACTIVE), which a power
-        //change must not flip. The next calculation tick writes the real mode
+        //The mode; the next calculation tick writes the real one. With an external LEG/OBS switch GPS OBS ACTIVE is the
+        //position of that switch, which a power change must not flip. Without one, OBS mode is a state of the unit, chosen on
+        //MOD 2, which a unit that is off does not have and which a power-on returns to LEG (#632)
+        if (!this.options.input.externalSwitches.legObsSwitchInstalled) {
+            this.interconnect.gps(this.interconnect.navData).write('K:GPS_OBS_OFF', SimVarValueType.Bool, true);
+        }
         this.interconnect.gps(this.interconnect.navData).write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, false);
         this.interconnect.gps(this.interconnect.approachLamps).write('GPS APPROACH MODE', SimVarValueType.Enum, 0);
     }

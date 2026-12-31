@@ -41,6 +41,11 @@ function gpsWritesFrom(index: number): { name: string, value: unknown }[] {
         .map(write => ({name: write.name, value: write.value}));
 }
 
+/** The key events of the sim's OBS mode the unit sent from the given index of the event log on (GPS OBS ACTIVE is read-only) */
+function obsEventsFrom(index: number): string[] {
+    return coreSimEnv().sim.keyEvents.slice(index).map(event => event.name).filter(name => name.startsWith('K:GPS_OBS'));
+}
+
 async function setDisabled(unit: HeadlessUnit, disabled: boolean): Promise<void> {
     coreSimEnv().sim.set(DEFAULT_LVARS.DISABLE, 'bool', disabled);
     await unit.advance(100);
@@ -212,6 +217,41 @@ describe('hot swap', () => {
         expect(sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
         expect(sim.get('GPS WP DISTANCE', 'meters')).toBe(0);
         expect(sim.get('GPS WP NEXT ID', 'string')).toBe('');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The sim's OBS mode goes with the GPS SimVars: it belongs to the other unit while this one is out of the aircraft
+    it('loses its electricity in OBS mode while disabled: the sim\'s OBS mode ends only when it is put back (#632)', async () => {
+        const {unit, props} = await navigatingUnit(ELECTRICITY_XML);
+        unit.panel.obs();
+        await unit.ticks(4);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS); // Preconditions
+        expect(obsEventsFrom(0).pop()).toBe('K:GPS_OBS_ON');
+        await setDisabled(unit, true);
+        const from = coreSimEnv().sim.keyEvents.length;
+
+        coreSimEnv().sim.set('L:TEST_POWER', 'bool', false);
+        await unit.advance(2000); // Past the ride-through
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0); // Precondition: the power change came
+        expect(obsEventsFrom(from)).toEqual([]);
+
+        await setDisabled(unit, false);
+        await unit.advance(5000);
+        expect(obsEventsFrom(from)).toEqual(['K:GPS_OBS_OFF']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('put back in OBS mode while it is on, it sends OBS again with the next calculation', async () => {
+        const {unit} = await navigatingUnit();
+        unit.panel.obs();
+        await unit.ticks(4);
+        await setDisabled(unit, true);
+        const from = coreSimEnv().sim.keyEvents.length;
+
+        await setDisabled(unit, false);
+        await unit.advance(1000);
+
+        expect(obsEventsFrom(from).pop()).toBe('K:GPS_OBS_ON');
         expect(unit.errors).toEqual([]);
     });
 

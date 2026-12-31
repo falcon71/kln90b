@@ -869,7 +869,8 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
   constants go out with `setXTK` alone. After it `RollCommandTick` calls `setRollCommand` (#702).
 - The OBS mode is set through key events `K:GPS_OBS_ON/OFF`, because the `GPS OBS ACTIVE` SimVar is effectively
   read-only. This happens only when **no** external LEG/OBS switch is installed. With a switch installed, `SimVarSync`
-  *reads* `GPS OBS ACTIVE` and calls `modeController.setExternalObsMode`.
+  *reads* `GPS OBS ACTIVE` and calls `modeController.setExternalObsMode`. The null state follows the same rule (#632):
+  without a switch it sends `K:GPS_OBS_OFF`, because OBS mode is then the unit's own state, and with one it sends nothing.
 - **Not gated** by `writeGPSSimVars`:
     - All KLN LVars, `K:VOR{1,2}_SET` (when `obsTarget` is set and the GPS drives NAV1).
     - Annunciators: `setMessageLight` and `setWptAlertLight` (called from `controls/StatusLine.tsx` in the display

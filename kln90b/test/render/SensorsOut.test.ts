@@ -4,7 +4,7 @@ import {BootOptions, bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, moveU
 import {Screen} from '../harness/render/screen';
 import {approachWorld, legWorld, standardRoute, variationNear} from '../harness/fixtures';
 import {savedFlightplan} from '../harness/storage';
-import {APR_ARM_SWITCH, HEADING_INPUT, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS, panelXml} from '../harness/panelXml';
+import {APR_ARM_SWITCH, HEADING_INPUT, LEG_OBS_SWITCH, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS, panelXml} from '../harness/panelXml';
 import {activeIdent, turnStackLength} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {NavMode} from '../../src/data/VolatileMemory';
@@ -688,16 +688,52 @@ describe('outputs at power-off (public contract)', () => {
         expect(unit.env.sim.keyEvents.slice(keys).map(k => k.name)).toEqual([]);
     });
 
-    // LEG/OBS is the state of a switch the aircraft owns (GPS OBS ACTIVE), not a value the unit clears at a power change
-    it('sends no K:GPS_OBS event at the power-off (#462)', async () => {
-        const unit = await banking();
-        await untilCalcTick(unit);
-        const keys = unit.env.sim.keyEvents.length;
+    /** The key events of the sim's OBS mode (GPS OBS ACTIVE) sent since the snapshot of the event count */
+    const obsEventsSince = (unit: HeadlessUnit, count: number) =>
+        unit.env.sim.keyEvents.slice(count).map(k => k.name).filter(n => n.startsWith('K:GPS_OBS'));
+
+    // With the external switch GPS OBS ACTIVE is the position of a switch the aircraft owns, which a power change must not flip
+    it('sends no K:GPS_OBS event at a power cycle with LegObsSwitchInstalled (#462, #632)', async () => {
+        const unit = await banking({panelXml: panelXml({...HEADING_INPUT, ...LEG_OBS_SWITCH})});
+        unit.env.sim.set('GPS OBS ACTIVE', 'bool', true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS); // Precondition
+
+        unit.send('KLN90B_Power_Off');
+        await vi.advanceTimersByTimeAsync(3000);
+        unit.send('KLN90B_Power_On');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(obsEventsSince(unit, 0)).toEqual([]);
+    });
+
+    // Without the switch OBS mode is a state of the unit, chosen on MOD 2: a unit that is off does not have it, and it comes
+    // back in LEG
+    it('ends the sim\'s OBS mode at once when it is switched off in OBS mode, and a power-on leaves it ended (#632)', async () => {
+        const unit = await inMode(NavMode.ENR_OBS);
+        expect(obsEventsSince(unit, 0).pop()).toBe('K:GPS_OBS_ON'); // Precondition
+
+        let from = unit.env.sim.keyEvents.length;
+        unit.send('KLN90B_Power_Off');
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(obsEventsSince(unit, from)).toEqual(['K:GPS_OBS_OFF']);
+
+        from = unit.env.sim.keyEvents.length;
+        unit.send('KLN90B_Power_On');
+        await unit.panel.approveSelfTest();
+        await settle(unit);
+        expect(obsEventsSince(unit, from)).toContain('K:GPS_OBS_OFF');
+        expect(obsEventsSince(unit, from)).not.toContain('K:GPS_OBS_ON');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('leaves the sim\'s OBS mode alone at a power-off in OBS mode with Output.WriteGPSSimVars off (#632)', async () => {
+        const unit = await inMode(NavMode.ENR_OBS, NO_GPS_SIMVARS);
 
         unit.send('KLN90B_Power_Off');
         await vi.advanceTimersByTimeAsync(3000);
 
-        expect(unit.env.sim.keyEvents.slice(keys).map(k => k.name).filter(n => n.includes('GPS_OBS'))).toEqual([]);
+        expect(obsEventsSince(unit, 0)).toEqual([]);
     });
 
     // Another GPS of a hot-swap aircraft may have written the SimVars while the KLN was off

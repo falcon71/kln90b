@@ -2,7 +2,7 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle, startUnit} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {standardRoute} from '../harness/fixtures';
-import {panelXml} from '../harness/panelXml';
+import {LEG_OBS_SWITCH, panelXml} from '../harness/panelXml';
 import {activeIdent} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {courseDeg} from '@klncore/testing/flight/geo';
@@ -720,6 +720,31 @@ describe('a claim of the GPS while the unit is off (public contract, #610)', () 
 
         expect(unit.env.sim.get('GPS OVERRIDDEN', 'bool')).toBe(1);
         expect(readGps(unit)).toEqual(NULL_STATE);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The sim's OBS mode (GPS OBS ACTIVE, set by key events) goes with the GPS SimVars: it is the other unit's until the
+    // resume. With the external switch it is the switch's, always
+    it.each([
+        {installation: 'without an external LEG/OBS switch', legObsSwitch: false, atResume: ['K:GPS_OBS_OFF']},
+        {installation: 'with an external LEG/OBS switch', legObsSwitch: true, atResume: []},
+    ])('the resume of a unit that is off, $installation: the OBS events $atResume (#632)', async ({legObsSwitch, atResume}) => {
+        const unit = await bootOnStandardRoute({
+            panelXml: panelXml({'Input.ElectricitySimVar': 'CIRCUIT ON:1', ...(legObsSwitch ? LEG_OBS_SWITCH : {})}),
+            simVars: [{name: 'CIRCUIT ON:1', unit: 'bool', value: 1}],
+        });
+        const obsEventsSince = (count: number) =>
+            unit.env.sim.keyEvents.slice(count).map(k => k.name).filter(n => n.startsWith('K:GPS_OBS'));
+        await set(unit, 'L:KLN90B_Disabled', true);
+        const from = unit.env.sim.keyEvents.length;
+        await set(unit, 'CIRCUIT ON:1', false);
+        await vi.advanceTimersByTimeAsync(2000); // Past the ride-through
+        expect(isPowered(unit)).toBe(false); // Precondition
+        expect(obsEventsSince(from)).toEqual([]);
+
+        await set(unit, 'L:KLN90B_Disabled', false);
+
+        expect(obsEventsSince(from)).toEqual(atResume);
         expect(unit.errors).toEqual([]);
     });
 

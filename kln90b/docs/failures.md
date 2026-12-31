@@ -193,9 +193,10 @@ A failed output port sends nothing, so the receiving equipment loses its data, f
   - the `L:KLN90B_*` outputs on it get what `SensorsOut.setPoweredOff` writes: `L:KLN90B_RollCommand` 0,
     `L:KLN90B_XTK` 0, `L:KLN90B_IntegrityWarn` false, `L:KLN90B_GPS_WP_BEARING` 0, and so on;
   - **the GPS SimVars on it are zeroed too**: the null state `SensorsOut.reset` writes at every power change (#462),
-    limited to the SimVars of the failed port. It has no `K:GPS_OBS_ON`/`OFF` event (the LEG/OBS switch belongs to the
-    aircraft), writes `GPS WP CROSS TRK` 0 itself (only the signal tick writes it otherwise), and `setWPIndex` keeps the
-    index within the count. A GPS-coupled autopilot then loses its guidance instead of following a frozen DTK.
+    limited to the SimVars of the failed port. It sends `K:GPS_OBS_OFF` on the nav data port only without an external
+    LEG/OBS switch (#632; with one, `GPS OBS ACTIVE` is the position of the aircraft's switch), writes
+    `GPS WP CROSS TRK` 0 itself (only the signal tick writes it otherwise), and `setWPIndex` keeps the index within the
+    count. A GPS-coupled autopilot then loses its guidance instead of following a frozen DTK.
 - The power-off write of a failed port goes out with the same values as that of every other port: the port holds its
   null state either way, and the power-off pass writes all ports.
 - **The planner follows the nav data port.** The SDK planner `"kln90b"` (FPL 0 and the direct-to plan) holds the plans

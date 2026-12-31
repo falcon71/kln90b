@@ -467,7 +467,10 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.setPrevWpt(null);
         this.setNextWpt(null);
         this.setObs(null);
-        //Not setMode: the null state sends no K:GPS_OBS_* event, as the KLN 90B's
+        //Not setMode, which writes FCS LOC ENG too, a pin and no GPS SimVar. The null state ends the sim's OBS mode
+        //(#632), as the KLN 90B's without an external LEG/OBS switch: the KLN 89 has no input for such a switch, so OBS mode
+        //is a state of the unit, which a unit that is off does not have and which a power-on returns to leg
+        this.interconnect.gps(this.interconnect.rs232Out).write('K:GPS_OBS_OFF', SimVarValueType.Bool, true);
         this.interconnect.gps(this.interconnect.rs232Out).write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, false);
         this.interconnect.gps(this.interconnect.approachLamps).write('GPS APPROACH MODE', SimVarValueType.Enum, 0);
     }

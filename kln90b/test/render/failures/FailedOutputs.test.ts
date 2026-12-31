@@ -146,6 +146,35 @@ describe('a failed output port (#458)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    // LEG/OBS is a bit of label 075 on this port (Sensors.setMode), so it goes with the port's other data. With the external
+    // switch GPS OBS ACTIVE is the switch, which a failure of the unit does not move
+    it.each([
+        {installation: 'without an external LEG/OBS switch', legObsSwitch: false, atFailure: ['K:GPS_OBS_OFF'], atRepair: ['K:GPS_OBS_ON']},
+        {installation: 'with an external LEG/OBS switch', legObsSwitch: true, atFailure: [], atRepair: []},
+    ])('a failed ARINC 429 port in OBS mode, $installation: the OBS events $atFailure (#632)', async ({legObsSwitch, atFailure, atRepair}) => {
+        const unit = await offCourse({'Input.ExternalSwitches.LegObsSwitchInstalled': legObsSwitch});
+        const obsEventsSince = (count: number) =>
+            unit.env.sim.keyEvents.slice(count).map(k => k.name).filter(n => n.startsWith('K:GPS_OBS'));
+        if (legObsSwitch) {
+            unit.env.sim.set('GPS OBS ACTIVE', 'bool', true);
+        } else {
+            await unit.panel.obsMode();
+        }
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Precondition
+
+        let from = unit.env.sim.keyEvents.length;
+        unit.props.failures.fail('arinc429Out');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(obsEventsSince(from)).toEqual(atFailure);
+
+        from = unit.env.sim.keyEvents.length;
+        unit.props.failures.repair('arinc429Out');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(obsEventsSince(from)).toEqual(atRepair);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('the null values equal the power-off values', async () => {
         const unit = await offCourse();
         const mark = unit.env.sim.writes.length;

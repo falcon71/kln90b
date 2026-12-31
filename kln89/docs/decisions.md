@@ -97,6 +97,9 @@ before you change what the unit does in an area it names,** and add a decision h
   its program never compares the two. This replaces the ruling of 2026-12-11, which took the band from the bearing to
   the arc's end fix on an arc too. The trainer does not show the output itself. On a straight leg and in OBS mode the
   band of IM 1-4 and 2-8 stays.
+- **`GPS OBS ACTIVE` always shows the unit's mode** (the maintainer, 2026-12-31, #632), although the real unit has no
+  annunciator output for LEG/OBS: with `Output.WriteGPSSimVars` it follows the mode while the unit is on and is 0 while
+  it is off. Only a unit that is disabled for hot swapping leaves it to the unit that replaced it.
 - **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **The GPS altitude of OTH 1 overflows as the real unit's does** (the maintainer, 2026-12-29, #683): the number shown

@@ -41,6 +41,11 @@ function written(name: string): number | string | undefined {
     return coreSimEnv().sim.lastWrite(name)?.value;
 }
 
+/** The key events of the sim's OBS mode the unit sent from the given index of the event log on (GPS OBS ACTIVE is read-only) */
+function obsEventsFrom(index: number): string[] {
+    return coreSimEnv().sim.keyEvents.slice(index).map(event => event.name).filter(name => name.startsWith('K:GPS_OBS'));
+}
+
 /** Every SimVar the unit wrote whose name starts with GPS */
 function gpsWrites(): string[] {
     return coreSimEnv().sim.writes.filter(write => write.name.startsWith('GPS ')).map(write => write.name);
@@ -231,6 +236,7 @@ describe('the navigation engine of the KLN 89B', () => {
         // The null state, written with the claim
         expect(written('GPS WP DISTANCE')).toBe(0);
         expect(written('GPS WP NEXT ID')).toBe('');
+        expect(obsEventsFrom(0)).toEqual(['K:GPS_OBS_OFF']);
     });
 
     it('the TO/FROM output: 1 before the waypoint, 2 past it, 0 without an active waypoint', async () => {
@@ -391,8 +397,48 @@ describe('the navigation engine of the KLN 89B', () => {
         expect(written('GPS IS APPROACH ACTIVE')).toBe(0);
         expect(written('GPS APPROACH MODE')).toBe(0);
         expect(coreSimEnv().sim.writeCount('GPS APPROACH MODE')).toBe(approachModes + 1);
-        // The null state sends no OBS key event, as the KLN 90B's
-        expect(coreSimEnv().sim.keyEvents).toEqual([]);
+        expect(coreSimEnv().sim.keyEvents.map(event => event.name)).toEqual(['K:GPS_OBS_OFF']);
+    });
+
+    // GPS OBS ACTIVE is the state of the unit itself, which has no input for a LEG/OBS switch: a unit that is off is not in
+    // OBS mode, and it comes back in Leg
+    it('switched off in OBS mode, it ends the sim\'s OBS mode at once, and a power-on leaves it ended (#632)', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(zzsh(), 225, 10), zzsh());
+        await unit.ticks(4);
+        unit.panel.obs();
+        await unit.ticks(4);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS); // Preconditions
+        expect(obsEventsFrom(0).pop()).toBe('K:GPS_OBS_ON');
+
+        let from = coreSimEnv().sim.keyEvents.length;
+        unit.panel.power();
+        await unit.advance(10_000);
+        expect(obsEventsFrom(from)).toEqual(['K:GPS_OBS_OFF']);
+
+        from = coreSimEnv().sim.keyEvents.length;
+        unit.panel.power();
+        await unit.advance(60_000);
+        expect(obsEventsFrom(from)).toContain('K:GPS_OBS_OFF');
+        expect(obsEventsFrom(from)).not.toContain('K:GPS_OBS_ON');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('without Output.WriteGPSSimVars a power-off in OBS mode leaves the sim\'s OBS mode alone (#632)', async () => {
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+        });
+        directTo(props, destination(zzsh(), 225, 10), zzsh());
+        await unit.ticks(4);
+        unit.panel.obs();
+        await unit.ticks(4);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS); // Precondition
+
+        unit.panel.power();
+        await unit.ticks(4);
+
+        expect(obsEventsFrom(0)).toEqual([]);
     });
 
     it('a power-on resets the navigation state in place', async () => {

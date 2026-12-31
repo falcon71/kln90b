@@ -211,8 +211,9 @@ and [font.md](font.md) the display's.
   its signal and its IM page, or says that it is fictional,** in a `//Real unit:` comment. A GPS SimVar goes through
   `interconnect.gps(port)`, which reads `Output.WriteGPSSimVars` at every call and gives the null port without it; an
   `L:KLN90B_*` output never does, so it is written whatever that key says. The outputs claim the GPS (`GPS OVERRIDDEN`)
-  and write its null state at the boot and at every power change, unless the unit is disabled for hot swapping, and
-  write the null state of the LVars at every power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1
+  and write its null state, `K:GPS_OBS_OFF` included (#632), at the boot and at every power change, unless the unit is
+  disabled for hot swapping, and write the null state of the LVars at every power change.
+  `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1
   valid with neither, by the real unit's band of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last
   of the engine's calls in a calculation), which a DME arc does not have: there it is the engine's TO/FROM;
   `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B

@@ -217,7 +217,7 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 | `GPS FLIGHT PLAN WP COUNT`, `GPS FLIGHT PLAN WP INDEX` | The legs of the active flight plan and the active one | RS-232 item w |
 | `GPS IS APPROACH ACTIVE` | An approach mode | RS-232 item t |
 | `GPS APPROACH MODE` | 0 en route, 1 armed, 2 active, 3 the self test (both lamps) | approach arm and active lamps (IM 1-3, 2-5) |
-| `K:GPS_OBS_ON`, `K:GPS_OBS_OFF` | The OBS mode, sent as events | RS-232 item t |
+| `K:GPS_OBS_ON`, `K:GPS_OBS_OFF` | The OBS mode, sent as events because `GPS OBS ACTIVE` is read-only. The null state sends `K:GPS_OBS_OFF`, so `GPS OBS ACTIVE` is 0 while the unit is off (#632) | RS-232 item t |
 | `GPS GSI SCALING`, `GPS VERTICAL ANGLE`, `GPS VERTICAL ANGLE ERROR`, `GPS VERTICAL ERROR`, `GPS HAS GLIDEPATH` | Constants, 0 and false | fictional: the vertical pins are reserved (IM 1-3, 2-5 to 2-7) |
 
 The approach modes run by the core's rules: with an approach in FPL 0 the unit arms within 30 NM of its airport and
@@ -395,7 +395,8 @@ need (#710). **The unit reads and checks these keys, and nothing uses them yet.*
 - **No OBS/LEG annunciator output.** The lamp outputs are WPT, MSG, APR ARM, APR ACTV and ALT ALERT, and four spares
   reserved for future use (IM 1-3, 2-5, 2-9); the factory test page of the unit's program names no other. IM 2-41 shows
   the inside of an OBS/LEG lamp, but the KLN 89's accessories (IM 1-9, 1-10) do not have it. The mode leaves the unit
-  only as RS-232 item t (`K:GPS_OBS_ON`, `K:GPS_OBS_OFF`).
+  only as RS-232 item t (`K:GPS_OBS_ON`, `K:GPS_OBS_OFF`). An aircraft that has an OBS annunciator all the same can bind
+  it to `GPS OBS ACTIVE`, which follows the unit's mode and is 0 while the unit is off.
 - **No roll steering.** The KLN 89 has no ARINC 429 output at all (IM 1-2 to 1-4, 2-4 to 2-8); an autopilot couples to
   it in NAV mode on the analog deviation (1-1). So neither `L:KLN90B_RollCommand` nor `GPS COURSE TO STEER` is
   written. An autopilot in GPS mode follows the GPS SimVars above.

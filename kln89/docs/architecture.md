@@ -1015,8 +1015,10 @@ lists them for aircraft developers.
   start with the engine running alike. A disabled unit keeps its value.
 - **The claim:** `claimGps()` claims `GPS OVERRIDDEN` and writes the null state of the GPS SimVars
   (`writeGpsNullState`): at the construction in the boot (spec of session 9, section 7.4, as the KLN 90B's
-  constructor), at every power change, and at the resume from hot swapping. While the unit is disabled it does nothing,
-  at a power change (the KLN 90B's #350) as at the boot (the KLN 90B's #609). Its early return without
+  constructor), at every power change, and at the resume from hot swapping. The null state sends `K:GPS_OBS_OFF` (#632),
+  because OBS mode is the unit's own state; the KLN 90B's does the same unless an external LEG/OBS switch is installed,
+  which the KLN 89 has no input for. While the unit is disabled it does nothing, at a power change (the KLN 90B's
+  #350) as at the boot (the KLN 90B's #609). Its early return without
   `Output.WriteGPSSimVars` mirrors the KLN 90B's `reset()` and is redundant, since every write in it goes through
   `gps()` anyway: no test can tell it from its absence. What the tests hold is the behavior: a power cycle with the
   override off writes no GPS SimVar.
