@@ -60,8 +60,9 @@ const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
  *   else blank; with the missed approach point active and passed (`toFrom` FROM) the waypoint after it in FPL 0, the
  *   first of the missed approach, with its index (rule 4; 5-4 step 6; the KLN 89 trainer, 2026-12-10,
  *   report-session-19a-approaches.md, section 5: `RW23m` before it, `UGh` past it, flown by one ENT). Rule 2: NAV 4
- *   offers the waypoint of its scan field (Nav4Page). A default from FPL 0, an ACT page or
- *   NAV 4, and the active waypoint of a plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0
+ *   offers the waypoint of its scan field while the inner knob is pulled, the passed MAP included; with the knob pushed
+ *   in rule 4 applies (Nav4Page; the trainer, 2026-12-31, #653). A default from FPL 0, an ACT page or
+ *   NAV 4's scan, and the active waypoint of a plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0
  *   (FourLinePage.shownFplIdx), and flying that
  *   default unchanged flies that copy of a waypoint the plan holds twice (#493: the KLN 89 trainer, 2026-11-27, for the
  *   ACT page and the recentering; design of session 10, section 11.4). Any other waypoint, a typed one included, is

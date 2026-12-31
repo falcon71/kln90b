@@ -7,6 +7,7 @@ import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
+import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
 import {activeIdent, userWaypoints} from '../../../harness/readers';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {MainPage} from '../../../../src/pages/MainPage';
@@ -400,6 +401,30 @@ describe('DIRECT TO page at the missed approach point (3-27)', () => {
         const unit = await beforeTheMap();
         expect(activeIdent(unit)).toBe('MAPAA'); // Precondition
         expect(unit.props.memory.navPage.toFrom).toBe(true); // TO
+
+        await unit.panel.dct();
+
+        expect(Screen.read().rows('L')[2]).toBe('   MAPAA   ');
+    });
+
+    // 3-27 rule 2 holds only while the scan window shows; with the knob pushed in rule 4 applies. The KLN 89 trainer does the
+    // same on its NAV 4 (2026-12-31, #653, which the KLN 90B did not have)
+    it('offers the first waypoint of the missed approach from Super NAV 5 with the scan knob pushed in (3-27, #653)', async () => {
+        const unit = await pastTheMap();
+        await showSuperNav5(unit);
+        expect(SuperNav5.read().directTo).toBe(null); // Precondition: no scan window
+
+        await unit.panel.dct();
+
+        expect(Screen.read().rows('L')[2]).toBe('   MAHAA   ');
+    });
+
+    it('offers the waypoint of the scan window from Super NAV 5, MAPAA itself (3-27 rule 2, #653)', async () => {
+        const unit = await pastTheMap();
+        await showSuperNav5(unit);
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250); // The next display tick shows the window
+        expect(SuperNav5.read().directTo?.substring(0, 5)).toBe('MAPAA'); // Precondition
 
         await unit.panel.dct();
 

@@ -3733,3 +3733,17 @@ the program; one run per case and key unless a number stands there. The keys: MS
   APT, VOR, NDB, INT and SUP, half typed entries, `DEL KORD ?`, `DELETE FPL?`, the approval of a waypoint (against #694), the ALT page, the Direct To page and Super NAV 5. Leaving the page is mixed: after the outer knob VOR and
   NDB show the last waypoint matched, SUP keeps the typed ident and the creation page, and APT shows the typed ident over the data of another airport. MSG and ENT over VOR left the typed ident there (one run).
 - Outcome: #668 and #718 confirmed, #718 and #715 widened, #719 and #720 filed. #720, for the KLN 90B, follows the KLN 89 trainer on every page.
+
+**2026-12-31, the Direct To default past the MAP, by page (#653)** (hidden instances with the original data base, read from the text buffer; every line SEEN, nothing read in the program. KUGN NDB 23,
+`UGi UGf RW23m UGh`, and KAUW VOR/D 12, whose MAP is `MA12m` and whose holding point is `AUWh`: a Direct To to the MAP, flown over it at 120 kt and stopped 1.0 to 1.6 NM past it. The lines hold for both
+approaches. The first runs on NAV 4 were discarded, because the trainer's pages were frozen before the MAP; the runs used showed NAV 1's bearing back to the MAP right before.)
+- **NAV 4 with the inner knob pushed in offers the holding point** (high), as NAV 1, CAL 2 and FPL 0 without a cursor do, and one ENT flies it.
+- **NAV 4 with the knob pulled out offers the waypoint of the scan field** (high): the MAP itself before the first click, and again after a click right and one left; ENT flies the Direct To back to the MAP. One
+  click right offers the holding point. After a click to another waypoint, pushing the knob in brings the holding point back.
+- **The knob pulled or pushed on the message page closes that page** (high; both approaches, each way, #721), and D-> then offers the default of the knob's new position: the MAP after a pull, the holding
+  point after a push.
+- **ACT 1 on the MAP and FPL 0 with the cursor on the MAP offer the MAP** (high).
+- **Before the MAP** (KUGN) NAV 4 with the knob pushed in offers the active `RW23m`.
+- **After ENT the unit is on NAV 4 again when D-> was pressed there** (high): past the MAP with the knob in or out, and with it in on a plain Direct To to BAE and MSN. From NAV 2, NAV 3 and VOR 1 it is on NAV 1. Until
+  now this was known only from an empty NAV 4 (2026-12-27). A typed ident was not tried.
+- Outcome: #653, fixed. The KLN 90B's Super NAV 5 already offers the missed approach while its scan window is hidden (pinned).

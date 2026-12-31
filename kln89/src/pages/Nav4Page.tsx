@@ -150,7 +150,9 @@ class MenuPrompt extends Button {
  *   last and the first waypoint (the trainer, clockwise; the guide's "no wrap" of 3-44 is overruled; counterclockwise
  *   the same steps backwards, a call of the design). A waypoint twice in FPL 0 is two steps, each with its index.
  * - **The Direct To default** (3-44) is the field's waypoint with its index in FPL 0 (`shownWaypoint`, `shownFplIdx`),
- *   so that D-> flies that copy (#493); with the knob pushed in it is the active waypoint with its index.
+ *   so that D-> flies that copy (#493), the MAP too once it is passed. With the knob pushed in the page names no
+ *   waypoint, and the Direct To page's rule for the active waypoint applies: past the MAP the first waypoint of the
+ *   missed approach (the KLN 89 trainer, 2026-12-31, #653).
  * - **FPL 0 changed under the field** (a call of the design, Review Focus 3): a waypoint that is no longer a step of
  *   the scan, a plan waypoint whose index now holds another waypoint or none, or an off-plan target that is no longer
  *   the active one, falls back to the active waypoint at once, also for D->; with nothing active the field is blank,
@@ -308,12 +310,15 @@ export class Nav4Page extends FourLinePage {
         return this.scan(1);
     }
 
-    /** The Direct To default (3-44): the field's waypoint while the knob is pulled, else the active waypoint */
+    /**
+     * The Direct To default (3-44): the field's waypoint while the knob is pulled. Null with the knob pushed in, so that the
+     * Direct To page takes the active waypoint by its own rule, which knows the passed MAP (#653)
+     */
     public override shownWaypoint(): Facility | null {
         return this.shownEntry()?.facility ?? null;
     }
 
-    /** The index in FPL 0 of the copy shownWaypoint names (#493); null off the plan and with nothing */
+    /** The index in FPL 0 of the copy shownWaypoint names (#493); null off the plan, with nothing and with the knob pushed in */
     public override shownFplIdx(): number | null {
         return this.shownEntry()?.fplIdx ?? null;
     }
@@ -394,10 +399,7 @@ export class Nav4Page extends FourLinePage {
             this.promptRef.instance.classList.toggle('d-none', !this.isPromptShown());
             this.rangeRef.instance.classList.toggle('d-none', open);
         }
-        if (this.props.hardware.isScanPulled !== this.scanShown) {
-            //Pulled or pushed while the page was not told (under a full-screen page)
-            this.startScan(this.props.hardware.isScanPulled);
-        }
+        this.followKnob();
         if (TickController.checkRef(this.scanRef, this.scanRowRef)) {
             this.scanRowRef.instance.classList.toggle('d-none', !this.scanShown);
             const text = this.fieldText();
@@ -549,9 +551,21 @@ export class Nav4Page extends FourLinePage {
         return true;
     }
 
-    /** The field's waypoint while it shows, else the active waypoint */
+    /**
+     * Shows or removes the scan field when the knob was pulled or pushed while the page was not told (under a full-screen
+     * page): in the display tick, and before D-> asks for the default, which a key on the message page does without a tick
+     * in between (#653)
+     */
+    private followKnob(): void {
+        if (this.props.hardware.isScanPulled !== this.scanShown) {
+            this.startScan(this.props.hardware.isScanPulled);
+        }
+    }
+
+    /** The field's waypoint while it shows, else null */
     private shownEntry(): ScanEntry | null {
-        return this.scanShown ? this.validScanned() : this.activeEntry();
+        this.followKnob();
+        return this.scanShown ? this.validScanned() : null;
     }
 
     /**

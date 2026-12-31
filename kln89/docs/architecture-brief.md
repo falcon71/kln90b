@@ -401,11 +401,11 @@ and [font.md](font.md) the display's.
       (`MainPage.directToPressed`; it closes an open entry of the page beneath first and does nothing on the Direct To
       page or during the start-up). Its field is a `WaypointEditor` over all types; the default is the page beneath's
       `shownWaypoint()` with its `shownFplIdx()` (FPL 0 with the cursor on a waypoint row, an ACT page, NAV 4's scan
-      field while the inner knob is pulled: that copy of the waypoint in FPL 0, #493), else the active waypoint with its
-      index; with the missed approach point active and passed (FROM), the next waypoint of FPL 0 with its index, blank
-      when none follows (3-33 rule 4, 5-4 step 6). The default shows in reverse video with the Ent prompt, an approach
-      copy with its suffix while it fits the five cells (the editor's option `suffix`; `UGf`, `RW23m`, `UGh`, the
-      trainer, 2026-12-10); a blank field shows five flashing dashes over its underline. With the cursor on it consumes
+      field while the inner knob is pulled: that copy of the waypoint in FPL 0, #493; NAV 4 with the knob pushed in names
+      none, #653), else the active waypoint with its index; with the missed approach point active and passed (FROM),
+      the next waypoint of FPL 0 with its index, blank when none follows (3-33 rule 4, 5-4 step 6). The default shows
+      in reverse video with the Ent prompt, an approach copy with its suffix while it fits the five cells (the editor's
+      option `suffix`; `UGf`, `RW23m`, `UGh`, the trainer, 2026-12-10); a blank field shows five flashing dashes over its underline. With the cursor on it consumes
       both knobs; CRSR turns the cursor off (`DIR`,
       five steady dashes, the default dropped), and then CLR and ENT do nothing and the knobs, pushed or pulled,
       close the page and act on the page beneath. D-> on the page does nothing in Leg mode; in OBS mode it toggles the

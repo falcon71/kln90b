@@ -1263,10 +1263,13 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         unit.panel.inner(-1);
         await unit.ticks();
         expect(shown(unit)).toEqual(['LA', 3]);
-        // The knob pushed in: NAV 4 offers the active waypoint with its index (the brief's interface)
+        // The knob pushed in: NAV 4 names no waypoint, and D-> offers the active one by its own rule (#653)
         unit.panel.pushScan();
         await unit.ticks();
-        expect(shown(unit)).toEqual(['LB', 1]);
+        expect(shown(unit)).toEqual([null, null]);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    LB          ');
     });
 
     it('D-> takes the scanned copy of FPL 0 (#493)', async () => {

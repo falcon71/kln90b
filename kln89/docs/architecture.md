@@ -2470,7 +2470,8 @@ cells):
   the pulled knob steps through FPL 0, wrapping, with an off-plan Direct To target between the last and the first;
   the push removes it. The field shows an approach waypoint of FPL 0 with its suffix (`D020Ui`, `MA12m`), while the
   map's labels stay bare. `shownWaypoint()` and `shownFplIdx()` give the field's waypoint with its index, so that D->
-  flies that copy (#493); with the knob pushed in, the active waypoint. **`MOVE?`** (design of session 19b, section
+  flies that copy (#493); with the knob pushed in they give null, and the Direct To page's rule for the active waypoint
+  applies, with the first waypoint of the missed approach past the MAP (#653). **`MOVE?`** (design of session 19b, section
   6.2): CLR with the field shown and the cursor off on a movable arc entry of FPL 0 shows ` MOVE?` in cells 17 to 22
   (cell 17 blank), the text flashing over its lit underline, and the Ent prompt (`isEnterAccepted`), or `No` / `Intcpt`
   at once when the aircraft is not in motion (`canMoveArcEntry`, as on FPL 0); CLR on any other waypoint, the other

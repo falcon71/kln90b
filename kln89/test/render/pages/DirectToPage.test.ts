@@ -16,6 +16,7 @@ import {PageProps} from '../../../src/pages/Page';
 import {DirectToPage} from '../../../src/pages/DirectToPage';
 import {SCRATCHPAD_TICKS} from '../../../src/controls/StatusColumn';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {Nav4Page} from '../../../src/pages/Nav4Page';
 import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
 import {Ndb1Page} from '../../../src/pages/NdbPage';
 import {Apt1Page} from '../../../src/pages/AptPage';
@@ -1359,5 +1360,81 @@ describe('the Direct To around an approach (design of session 19a, section 9)', 
         expect(active.getActiveWpt()?.icaoStruct.ident).toBe('UG');
         expect(active.isDctNavigation()).toBe(true);
         expect(unit.errors).toEqual([]);
+    });
+
+    // #653: the KLN 89 trainer, 2026-12-31, KUGN NDB 23 and KAUW VOR/D 12, 1 NM past the MAP
+    describe('from NAV 4 past the MAP (#653)', () => {
+        /** The unit on NAV 4, the inner knob pushed in, RW23m active and passed */
+        async function nav4PastMap() {
+            const {unit, props, world} = await approachUnit(w => destination(w.rw23, fromTo(w.ug, w.rw23).bearing, 0.8));
+            await activate(unit, props, {lat: world.ug.lat, lon: world.ug.lon}, MAP_IDX);
+            expect(props.memory.nav.toFrom).toBe(FROM);
+            await showPage(unit, 'NAV', 4);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+            return {unit, props};
+        }
+
+        it('with the inner knob pushed in the default is UGh, as on every page without a waypoint, and one ENT flies it', async () => {
+            const {unit, props} = await nav4PastMap();
+            const ask = spyAsk();
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('UGh'));
+            unit.panel.ent();
+            await unit.ticks();
+            expect(ask).not.toHaveBeenCalled();
+            const active = props.memory.nav.activeWaypoint;
+            expect(active.getActiveFplIdx()).toBe(MAP_IDX + 1);
+            expect(active.isDctNavigation()).toBe(true);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('with the inner knob pulled out the default is the scan field\'s waypoint, RW23m itself before the first click', async () => {
+            const {unit, props} = await nav4PastMap();
+            unit.panel.pullScan();
+            await unit.ticks();
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('RW23m'));
+            unit.panel.ent();
+            await unit.ticks();
+            expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(MAP_IDX);
+            expect(unit.errors).toEqual([]);
+        });
+
+        //D-> on the message page closes it and acts at once, with no display tick of NAV 4 in between. The trainer offers the same
+        //defaults there, where the pull or the push has closed the message page already (#721)
+        it('the knob pushed in under the message page: UGh', async () => {
+            const {unit} = await nav4PastMap();
+            unit.panel.pullScan();
+            await unit.ticks();
+            unit.panel.msg();
+            await unit.ticks();
+            unit.panel.pushScan();
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('UGh'));
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('the knob pulled out under the message page: RW23m, the scan field\'s first waypoint', async () => {
+            const {unit} = await nav4PastMap();
+            unit.panel.msg();
+            await unit.ticks();
+            unit.panel.pullScan();
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('RW23m'));
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('the knob pushed in again drops the scanned UGf, and the default is UGh', async () => {
+            const {unit} = await nav4PastMap();
+            unit.panel.pullScan();
+            unit.panel.inner(-1);
+            await unit.ticks();
+            expect(mainPage(unit).getPage().shownFplIdx()).toBe(FAF_IDX);
+            unit.panel.pushScan();
+            await unit.ticks();
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('UGh'));
+            expect(unit.errors).toEqual([]);
+        });
     });
 });
