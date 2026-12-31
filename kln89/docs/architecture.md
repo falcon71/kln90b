@@ -1532,9 +1532,9 @@ and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), APT 7 (`Apt7Page`) a
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
-| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, unless the page keeps it (as MSG), then the menu pushed; over the menu, whose cursor is always on, the menu popped |
+| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor kept on its field, an open entry closed (as MSG; #668), then the menu pushed; over the menu, whose cursor is always on, the menu popped |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9); on the Direct To page (its cursor off) `toggleActivate()`: `DIRECT TO:` and `ACTIVATE:` in OBS mode, nothing in Leg mode | An open entry of the field closed, the cursor kept (by the field's `closeEntry()` where it has one: the FPL list keeps the row, whose waypoint is the default), then the Direct To page pushed; on the Direct To page `toggleActivate()` |
-| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor off as by CRSR, unless the page keeps it (`keepsCursorWhenCovered()`: the ALT pages, and the flight plan pages but on `Delete FPL?`, the trainer, 2026-12-28, #665; an open entry closed first), then the message page pushed |
+| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor kept on its field, an open entry or `Del XXXXX ?` closed, `Delete FPL?` dropped with the cursor off (`coverPage`; the trainer, 2026-12-28 and 2026-12-31, #665, #668), then the message page pushed |
 | OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()` | The same, from a page field too; an open entry closed first |
 | ALT | `altPressed(page)`: ALT 1, ALT 2, back (UI 14) | An open entry closed first, the cursor kept, then as with the cursor off |
 | The GPS APR switch (`EVT_APPR_ARM`) | `approachArmPressed()`, before any page or overlay is asked: the mode controller's `armApproachPressed()` (Core 13), the page, its cursor and an open entry left as they are; over the message page the same, the message page staying open; over another full-screen page (the start-up pages) nothing (calls of the design of session 19a, section 5) | The same |
@@ -1548,8 +1548,8 @@ do nothing during the start-up pages.
 
 The message page (`pages/MessagePage.tsx`, design of session 8b, section 7.3) has rules of its own
 (`MainPage.onMessagePageEvent`): MSG shows its next page and pops it after the last; the knobs, pushed or pulled, pop it
-and go on to the page beneath, to a cursor kept there too (the trainer, 2026-12-28, over FPL 0); CRSR pops it and turns
-the cursor on beneath, or off beneath on a page that kept it (the ALT and the flight plan pages), and the page is told
+and go on to the page beneath, to a cursor kept there too (the trainer, 2026-12-28, over FPL 0); CRSR pops it and toggles
+the cursor of the page beneath (#668), and the page is told
 that it shows again after that, so that a flight plan page goes by the cursor's state after the key (the trainer; #665); D->, NRST, OBS and ALT pop it and act on the page beneath (OBS so puts the cursor on the course
 there, the trainer; ALT, MSG, ALT gives ALT 2, the trainer); CLR and ENT do nothing. It lists the messages of
 the moment it was pushed, newest first and whole, four rows a page (`packMessages`), and marks a page's messages read in
@@ -2212,8 +2212,8 @@ cells):
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the
   plan's first item, and a scrolled view is given up (the list's `setDeleteQuestion`; the trainer, 2026-12-28; #648).
-  D-> and ALT drop the question too, and the cursor goes off with it (`FplHeader.closeEntry`), as MSG and NRST do by
-  turning the cursor off (the trainer, 2026-12-28, for D->, MSG and NRST), so that the page comes back with the automatic
+  D-> and ALT drop the question too, and the cursor goes off with it (`FplHeader.closeEntry`), as MSG and NRST do
+  (the trainer, 2026-12-28, for D->, MSG and NRST), so that the page comes back with the automatic
   view and no cursor. OBS drops it where it puts the cursor on the course, then over that view; with a course read from
   the indicator or without an active waypoint the question stays. The page tells the list of the question when its cursor goes on or off
   (`cursorChanged`).
@@ -2255,7 +2255,7 @@ cells):
   **After another page covered it** (MSG, NRST, D->, ALT), a flight plan page with its cursor off shows the view of a
   page newly opened, FPL 0 on the active leg and a numbered plan at its start, in the first tick that shows it
   (`FplPage.uncovered`, the list's `dropKeptView`); with its cursor on, the rows, the cursor and the kept view stay, also
-  under MSG and NRST, which turn the cursor of other pages off (`keepsCursorWhenCovered`; the trainer, 2026-12-28; #665).
+  under MSG and NRST (the trainer, 2026-12-28; #665).
   CRSR on the message page counts by the state it leaves the cursor in: turned off, the view is set anew; turned on, the
   scrolled rows stay. An entry open under a covering page and `Del XXXXX ?` are closed, the cursor on their row (read for
   MSG, NRST and D->), while `DELETE APPR?`, `DELETE SID?` and `DELETE STAR?` stay with the cursor on them (read for the
@@ -2373,14 +2373,15 @@ cells):
   page), and one `Button` per entry, `%1d %8.8s?` from cell 10, rows 1 to 3 scrolling to keep the cursor's
   entry in view. The cursor is on from the start, on entry 1, with the prompt's look and the Ent prompt flashing; the
   outer knob moves one entry and stops at both ends (counter-clockwise a call), the inner knob does nothing; ENT pops
-  the page and answers the entry's index, CLR and CRSR pop it and answer null, and so do NRST and MSG, which press CRSR
-  on a page with the cursor on; a page destroyed otherwise (a power-off, a Direct To flown) answers null; D-> and ALT push
-  their page over it, OBS switches the mode (ruling R5 of session 19a). The use page ends with its entry at NRST, MSG, ALT
-  and D-> (`endEntry()`, the trainer, 2026-12-29, #694). No page bar and no mode stop.
+  the page and answers the entry's index, CLR and CRSR pop it and answer null; a page destroyed otherwise (a
+  power-off, a Direct To flown, another page of the tree) answers null. NRST, MSG, ALT and D-> end it with its entry
+  (`endEntry()`: the trainer, 2026-12-29, #694, on the use page; a call for the fly-over question, from that and from
+  an open insertion being dropped by the four keys, 2026-12-31, #668), OBS switches the mode and it stays (ruling R5
+  of session 19a). No page bar and no mode stop.
 - **`pages/WaypointTypePage.tsx`** (4-3, figure 4-6), over `UsedAsPage`: the waypoint, `Used as:` (the program's title,
   where the figure shows `used as`; a call of the design of session 19a, section 9.2), its number and `1 En Route?`,
-  `2 SID/STAR?`; ENT answers (`SID/STAR?` stores the leg with `flyOver`, which the store keeps in its trailer), CLR and
-  CRSR drop the entry. `WaypointTypePage.ask` returns the promise the list awaits.
+  `2 SID/STAR?`; ENT answers (`SID/STAR?` stores the leg with `flyOver`, which the store keeps in its trailer), CLR,
+  CRSR, NRST, MSG, ALT and D-> drop the entry. `WaypointTypePage.ask` returns the promise the list awaits.
 - **`pages/ApproachWaypointUsePage.tsx`** (3-33; design of session 19a, section 9.2), over `UsedAsPage`: the bare
   ident, the count and one entry per use of the fix by FPL 0's approach (`IAF`, `FAF`, `MAP`, `MAHP`, then `SID` and
   `STAR` for the first copy of each type, then `En Route`; the labels the program's, their place a call of the design
@@ -2933,7 +2934,7 @@ current; the trainer, 2026-12-29): it builds that page again through the shown v
 alone, so every class of a view keeps a constructor `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). However the approval ends, the type
 comes back on the page the approval was on (UI 2, #692). NRST, MSG, ALT and D-> end both too, before they act: `MainPage` asks the page shown for
 its `endEntry()`, and the approval leaves the page shown as the page of the tree as CRSR does, but with the cursor off, so
-that it is what shows beneath the page the key opens. The Duplicate Waypoint page and the use page answer `endEntry()` as CLR and go. A Direct
+that it is what shows beneath the page the key opens. The Duplicate Waypoint page and the two `Used as:` pages (`UsedAsPage`) answer `endEntry()` as CLR and go. A Direct
 To page that such a page covered goes with it at each of the keys, so that D-> opens a new one with its default. The approval
 of a `Ref` in the form of a new user waypoint ends the whole creation, as leaving it for a page of the tree does. OBS
 ends none (the trainer, 2026-12-29, #694; `test/render/pages/EntryEndedByKey.test.ts`). The pulled knob does nothing.
@@ -2986,7 +2987,8 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
   input, and every display tick in which `MainPage.isKeyboardAvailable()` is false: the cursor goes off (CRSR, `Ok?`
   of SET 1, the approval's exits), the page changes, an overlay shows, or NAV 4 shows with its cursor still on, when the
   Direct To or ALT page over it closes (#636). A new full page (a power-off or a power-on)
-  ends it too. A left click while the mode is on does nothing, as on the KLN 90B, because the sim turns repeated Enter
+  ends it too. Over the NRST menu, the Direct To page and an ALT page, whose cursors are on, the mode stays on, so that
+  it goes on after NRST and CLR over a page with its cursor on, as after D-> and ALT (#668). A left click while the mode is on does nothing, as on the KLN 90B, because the sim turns repeated Enter
   keys into left clicks.
 - **The keys.** `KLN89BCore` turns a key code into an event: Enter ENT, Delete CLR, Page Up and Page Down the inner
   knob right and left, Home the outer knob right, End and Backspace the outer knob left, a letter or a digit of the
@@ -3009,9 +3011,8 @@ of 2026-12-06. The lists themselves are in Core 11.
 
 - **The NRST menu** (`pages/NearestMenuPage.tsx`, 3-26): `NEAREST` and the choices `APT?` to `CTR?`, three to a row, a
   page of the page area that `MainPage` pushes on NRST over any page of the frame, a pushed page included; NRST over
-  the menu, or CLR, pops it, and the page before shows with its cursor off. A cursor that was on in the page below is
-  turned off first as by CRSR, which cancels an entry in progress; a flight plan page keeps it
-  (`keepsCursorWhenCovered`; #665). The cursor is on from the start, on `APT?` every
+  the menu, or CLR, pops it, and the page before shows with its cursor as it was. A cursor that was on in the page
+  below stays on its field, an entry in progress closed (`coverPage`; #668). The cursor is on from the start, on `APT?` every
   time, so the status column shows `*CRSR*` and `Ent` flashes; no page bar. Each choice is a `MenuChoice`, a `Button`
   with the data field's look whose ENT keeps the cursor. The outer knob walks the choices in reading order and stops
   at `APT?` and `CTR?`; the inner knob, pushed or pulled, and CRSR do nothing and are taken, so that `MainPage` never
@@ -3242,8 +3243,8 @@ the cursor is off, the active waypoint's ident in row 1, and the mode field's st
   the NRST menu, the SUA, FSS and CTR pages) that page is dropped first and ALT acts on the page it uncovered by these
   rules, so that the ALT pages never stack; otherwise an open entry beneath is closed with its old value
   (`closeOpenEntry`, as D->) and ALT 1 is pushed. Over the message page `onMessagePageEvent` closes it first, so that
-  ALT, MSG, ALT gives ALT 2. The ALT pages are told apart by class for the cycle; MSG asks page predicates
-  (`closesForMessagePage` false and `keepsCursorWhenCovered` true on the ALT pages, UI 2).
+  ALT, MSG, ALT gives ALT 2. The ALT pages are told apart by class for the cycle; MSG asks a page predicate
+  (`closesForMessagePage`, false on the ALT pages, UI 2).
 - **The keys on an ALT page:** each opens with the cursor on (`openWithCursor`: ALT 1 on the barometer, ALT 2 on the
   selected altitude, whatever it was before); CRSR from off lands on the first own field. With the cursor off the
   pushed inner knob swaps ALT 1 and ALT 2 with the cursor off; the outer knob and the pulled inner knob are not

@@ -221,7 +221,8 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /**
      * NRST, MSG, ALT or D-> was pressed on the page, before MainPage acts on it: a pushed page of an entry that waits for
      * the pilot ends the entry and leaves another page in its place, on which the key then acts (the approval of a
-     * waypoint, the Duplicate Waypoint page, the use page of the Direct To; the KLN 89 trainer, 2026-12-29, #694). The default does nothing
+     * waypoint, the Duplicate Waypoint page, the use page of the Direct To; the KLN 89 trainer, 2026-12-29, #694; and the
+     * fly-over question, a call, UsedAsPage.endEntry). The default does nothing
      */
     public endEntry(): void {
     }
@@ -245,17 +246,6 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
      */
     public closesForMessagePage(): boolean {
         return this.closesForNearestMenu();
-    }
-
-    /**
-     * Whether the page keeps its cursor on beneath the message page and beneath the NRST menu (MainPage.messagePressed,
-     * nearestPressed), so that it comes back with its cursor on its field; CRSR on the message page then turns it off
-     * (MainPage.onMessagePageEvent). False by default: MSG and NRST turn the cursor off as CRSR does, which the trainer
-     * does on no page it was asked on (#668). The ALT pages say yes (the KLN 89 trainer, 2026-12-09, report-session-14-alt.md, section A5; NRST drops them), and so do the flight
-     * plan pages (the trainer, 2026-12-28; #665)
-     */
-    public keepsCursorWhenCovered(): boolean {
-        return false;
     }
 
     /**

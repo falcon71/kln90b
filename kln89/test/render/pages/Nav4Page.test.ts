@@ -490,6 +490,24 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
     });
 });
 
+describe('NAV 4: CRSR on the message page over the open menu', () => {
+    it('closes the menu, as CRSR pressed on NAV 4 does (#668)', async () => {
+        const {unit} = await nav4();
+        await openMenu(unit);
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect((await looks(unit)).map[0]).not.toBe(shifted('SUA:off'));
+        unit.panel.crsr(); //The cursor comes on at the range, the menu closed
+        expect((await looks(unit)).map[2]).toBe(shifted('Menu?'));
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('NAV 4: the declutter (the KLN 89 trainer, 2026-12-08, section 10)', () => {
     it('CLR declutters from every stop and the menu ends it', async () => {
         const {unit, props} = await nav4();

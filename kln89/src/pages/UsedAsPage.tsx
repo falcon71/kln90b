@@ -39,13 +39,11 @@ const HIDDEN = 'd-none';
  *   trainer: `4 2 FAF ?` over `3 MAHP ?` and `4 En Route?`). The inner knob, pushed or pulled, does nothing: the prompts
  *   take no knob.
  * - **ENT** pops the page and answers the index of the cursor's entry, from 0.
- * - **CLR** pops the page and answers null; **CRSR** does the same, as on the make-room question (FplMakeRoomPage); so
- *   do NRST and MSG, which press CRSR on a page with the cursor on (MainPage). A page destroyed otherwise (a power-off, a
- *   Direct To flown, which closes every pushed page) answers null too, so that no promise is left waiting. D->, OBS and
- *   ALT do what they do over any pushed page without its own rule: D-> pushes a Direct To page over it, OBS switches the
- *   mode and the cursor stays on the entry, ALT pushes ALT 1 over it; the page stays beneath them and waits. The use page
- *   has a rule of its own for NRST, MSG, ALT and D-> (ApproachWaypointUsePage.endEntry); the trainer's data base raises no
- *   fly-over question, so that one keeps these.
+ * - **CLR** pops the page and answers null; **CRSR** does the same, as on the make-room question (FplMakeRoomPage). A
+ *   page destroyed otherwise (a power-off, a Direct To flown or another page of the tree shown, which closes every pushed
+ *   page) answers null too, so that no promise is left waiting.
+ * - **NRST, MSG, ALT and D->** end the entry and the page with it (endEntry). **OBS** switches the mode, and the page
+ *   stays with its cursor on the entry.
  * - In keyboard mode Enter is ENT and Delete is CLR, as everywhere (KLN89BCore); no other key does anything here.
  */
 export abstract class UsedAsPage extends FourLinePage {
@@ -121,6 +119,16 @@ export abstract class UsedAsPage extends FourLinePage {
                 this.leadRefs[i].instance.textContent = lead;
             }
         });
+    }
+
+    /**
+     * NRST, MSG, ALT and D-> drop the page, as the Duplicate Waypoint page (the KLN 89 trainer, 2026-12-29, #694, on the
+     * use page of the Direct To). For the fly-over question (WaypointTypePage) it is a call from two readings, its data
+     * base raising none: the program draws both questions with one page, and an insertion open in a plan row is dropped
+     * by each of the four keys (the KLN 89 trainer, 2026-12-31, #668)
+     */
+    public override endEntry(): void {
+        this.close(null);
     }
 
     /** Answers, then pops the page: the answer first, so that the destroyed page's null comes late */

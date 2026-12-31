@@ -46,9 +46,9 @@ field (SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 and USR 2) is ap
 several waypoints of one ident are told apart on the Duplicate Waypoint page. A user waypoint is created on USR 0 by
 coordinates, by a radial and a distance from a
 reference, or at the present position, and also from an ident no waypoint has, entered in SET 1 or a `Ref` field,
-through a creation page pushed over the field. NRST pushes the menu over any page of the frame, and ENT on a
-waypoint type shows page 1 of the type at rank 1 of its nearest list, the nine nearest within 200 NM, searched about
-every 16 s; each list lies in front of its type's scan list, a waypoint reached through it shows its rank on every
+through a creation page pushed over the field. NRST pushes the menu over any page of the frame (the page beneath keeps
+its cursor on its field, as under MSG, an open entry closed), and ENT on a waypoint type shows page 1 of the type at
+rank 1 of its nearest list, the nine nearest within 200 NM, searched about every 16 s; each list lies in front of its type's scan list, a waypoint reached through it shows its rank on every
 page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and the cursor parked on the rank of APT 1
 or APT 2 follows the nearest airport. ENT on `SUA?`, `FSS?` or `CTR?` pushes that page in the menu's place: SUA 1
 shows an area's name, type, rank, limits and the bearing line to its nearest border point or whether the aircraft is

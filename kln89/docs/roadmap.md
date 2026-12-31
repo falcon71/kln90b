@@ -3076,8 +3076,8 @@ says otherwise: the Direct To kept over a power-off shorter than 5 minutes, the 
 show because it does not model the time off; the page bar of the page beneath kept while the message page lists a
 message, and none with `No Message` or over a page without a bar; NRST on the message page closes it and shows the
 NRST menu over the page beneath, ENT does nothing, the pulled inner knob closes it and acts on the page beneath as the
-pushed one does, and CRSR over an approval ends the approval; MSG with the cursor on turns it off first, as NRST does
-(but a flight plan page keeps it under both, the trainer, 2026-12-28, #665, which keeps it on the other pages too, #668);
+pushed one does, and CRSR over an approval ends the approval; MSG and NRST leave the cursor of the page beneath on its field (no call
+any more: the trainer, 2026-12-28 for the flight plan pages, #665, and 2026-12-31 for the other pages, #668);
 MSG drops the NRST menu as it drops the Direct To page, and a creation stays beneath the message page and comes back
 after it (an approval and the Duplicate Waypoint page end, the trainer, 2026-12-29, #694); a page of the message page counts as read in the display tick that
 first shows it, and the `M` goes off in the tick that leaves the page; a message of more than four lines stands alone

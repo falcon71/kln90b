@@ -306,22 +306,25 @@ describe('the NRST menu', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('goes back with CLR and with NRST to the page before, cursor off', async () => {
+    // The KLN 89 trainer, 2026-12-31, #668
+    it.each([false, true])('goes back with CLR and with NRST to the page before with the cursor as it was (on: %s)', async on => {
         const unit = await nearestUnit();
         await showPage(unit, 'SET', 8); //A page whose rows do not change with the time
-        const set8 = unit.screen.text();
+        if (on) {
+            unit.panel.crsr();
+        }
+        const before = await flashLooks(unit);
+        expect(pageId(unit)).toBe(on ? '*CRSR*' : 'SET 8 ');
 
         await nrst(unit);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         unit.panel.clr();
-        await unit.ticks();
-        expect(unit.screen.text()).toEqual(set8);
-        expect(pageId(unit)).toBe('SET 8 ');
+        expect(await flashLooks(unit)).toEqual(before);
 
         await nrst(unit);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         await nrst(unit);
-        expect(unit.screen.text()).toEqual(set8);
+        expect(await flashLooks(unit)).toEqual(before);
         expect(unit.screen.pageBarColumn()).not.toBeNull();
     });
 
@@ -371,26 +374,27 @@ describe('the NRST menu', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('cancels an entry in progress below, as CRSR does', async () => {
+    it('cancels an entry in progress below, the cursor staying on its field', async () => {
         const unit = await nearestUnit();
         await showPage(unit, 'SET', 1);
-        const set1 = pageRows(unit);
         unit.panel.crsr();
         unit.panel.outer(1);
+        await unit.ticks();
+        const onLatitude = pageRows(unit); //With the cursor on, the page shows Ok?
         unit.panel.inner(1); //The latitude's hemisphere: the entry starts
         await unit.ticks();
-        expect(pageRows(unit)).not.toEqual(set1);
+        expect(pageRows(unit)).not.toEqual(onLatitude);
 
         await nrst(unit);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         unit.panel.clr();
         await unit.ticks();
-        expect(pageRows(unit)).toEqual(set1);
+        expect(pageRows(unit)).toEqual(onLatitude);
         expect(pageRows(unit)[1]).toBe(`   N 47${DEGREE}00.00'  `);
-        expect(pageId(unit)).toBe('SET 1 ');
+        expect(pageId(unit)).toBe('*CRSR*'); //The cursor stays on (the KLN 89 trainer, 2026-12-31, #668)
     });
 
-    it('turns the cursor of a waypoint page off as CRSR does, which keeps an ident without a match', async () => {
+    it('keeps the cursor of a waypoint page on, and an ident without a match as it is', async () => {
         const {unit} = await poweredUnit({facilities: testDatabase()});
         await showPage(unit, 'VOR', 1);
         await unit.ticks();
@@ -403,7 +407,7 @@ describe('the NRST menu', () => {
         unit.panel.clr();
         await unit.ticks();
         expect(pageRows(unit)[0]).toBe(' C       ---.-- ');
-        expect(pageId(unit)).toBe('VOR 1 ');
+        expect(pageId(unit)).toBe('*CRSR*'); //The KLN 89 trainer, 2026-12-31, #668
     });
 
     it('does nothing during the start-up pages', async () => {

@@ -354,9 +354,8 @@ and [font.md](font.md) the display's.
       which the generator plays only with alerting installed, whatever SET 9 says.
     - **Messages.** MSG pushes `MessagePage` on the overlay stack (`MainPage.messagePressed`), dropping first a pushed
       page that MSG drops (`FourLinePage.closesForMessagePage`, by default `closesForNearestMenu`: the Direct To page,
-      the NRST menu and its pages; not the ALT pages, which stay beneath it). It turns the cursor of the page beneath
-      off first, as NRST does, unless the page keeps it (`keepsCursorWhenCovered`: the ALT pages and the flight plan
-      pages, whose CRSR on the message page then turns it off). It lists the
+      the NRST menu and its pages; not the ALT pages, which stay beneath it). The cursor of the page beneath stays on
+      its field, as under NRST, an open entry closed (`coverPage`, #668); CRSR on the message page toggles it. It lists the
       messages of the moment, newest first and whole, four rows a page, marks a page's messages read in the display
       tick that first shows it, keeps the page bar of the page beneath while it lists one (`keepsPageBar`), and has
       key rules of its own (`MainPage.onMessagePageEvent`; OBS, D-> and NRST close it and act on the page beneath). A

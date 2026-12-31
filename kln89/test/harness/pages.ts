@@ -23,7 +23,7 @@ import {DistanceEditor} from '../../src/controls/editors/DistanceEditor';
 // elements with FSComponent.buildComponent, as the JSX of the units compiles to
 
 /** Presses the keys in turn, a display tick after each, the last one included */
-export function pressKeys(...names: ('msg' | 'nrst' | 'directTo' | 'clr' | 'crsr')[]): (unit: HeadlessUnit) => Promise<void> {
+export function pressKeys(...names: ('msg' | 'nrst' | 'directTo' | 'clr' | 'crsr' | 'alt')[]): (unit: HeadlessUnit) => Promise<void> {
     return async unit => {
         for (const name of names) {
             unit.panel[name]();
@@ -43,6 +43,7 @@ export const COVERS: readonly { name: string, cover: (unit: HeadlessUnit) => Pro
     {name: 'D-> CLR CLR', cover: pressKeys('directTo', 'clr', 'clr')},
     {name: 'D-> MSG MSG', cover: pressKeys('directTo', 'msg', 'msg')},
     {name: 'D-> NRST NRST', cover: pressKeys('directTo', 'nrst', 'nrst')},
+    {name: 'ALT ALT ALT', cover: pressKeys('alt', 'alt', 'alt')},
 ];
 
 /** The time from a power-on by the knob to the Self Test page, in ms: the end of the start-up (StartupTiming.ts) */

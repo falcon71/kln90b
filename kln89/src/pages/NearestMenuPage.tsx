@@ -53,7 +53,7 @@ class MenuChoice extends Button {
  * - The outer knob walks the choices in reading order and stops at `CTR?` and, counter-clockwise, at `APT?`: the trainer
  *   goes on from there to the mode field `Leg` of the frame (design of session 13, section 8.3).
  * - The inner knob, pushed or pulled, and CRSR do nothing; the page takes them, so that MainPage never pops it for them.
- * - CLR pops the menu: the page before shows with its cursor off. NRST again does the same (MainPage).
+ * - CLR pops the menu: the page before shows with its cursor as it was (#668). NRST again does the same (MainPage).
  * - ENT on a waypoint type: with the type's nearest list empty (also before its first search has answered) `No Nrst`
  *   shows in the scratchpad (3-11; 5 s, the trainer measured about 5.5 s) and the menu stays with the cursor on the
  *   choice. Otherwise the menu goes and page 1 of the type shows the list's rank 1 as a nearest waypoint, the cursor

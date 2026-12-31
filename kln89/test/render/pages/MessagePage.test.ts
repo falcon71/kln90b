@@ -3,13 +3,19 @@ import {BoundaryType, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
 import {circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
-import {COVERS, flashLooks, HOME, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, mainPage, NAV1_EMPTY, poweredUnit, press, startedUnit} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY} from '../../harness/identEntry';
 import {CALC_TICK} from '../../harness/nearest';
+import {clearMessages, directTo} from '../../harness/navigation';
+import {idents, setFlightplan} from '../../harness/flightplan';
+import {showApt7, sidStarWorld} from '../../harness/sidStars';
+import {SidStarAirportPage} from '../../../src/pages/SidStarQuestions';
+import {FplMakeRoomPage} from '../../../src/pages/FplMakeRoomPage';
+import {FplPage} from '../../../src/pages/FplPage';
 import {PageProps} from '../../../src/pages/Page';
 import {Alt1Page} from '../../../src/pages/AltPage';
 import {MessagePage} from '../../../src/pages/MessagePage';
@@ -107,17 +113,16 @@ describe('MSG with no message', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('turns a cursor that is on beneath off, as NRST does; the second MSG returns to the page with the cursor off', async () => {
-        // A call of the design (the brief of session 8b, task 8). The trainer shows otherwise since 2026-12-28: the cursor
-        // stays on its field, pinned below (#668)
+    it('leaves a cursor that is on beneath on, as NRST does; the second MSG returns to the page with it', async () => {
+        // The KLN 89 trainer, 2026-12-31, #668 (and 2026-12-28)
         const {unit} = await vorUnit();
         await onVor1(unit, true);
         await msg(unit);
         expect(unit.screen.text()).toEqual(NO_MESSAGE);
         await msg(unit);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
-        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
-        expect(statusRow3(unit)).toBe('VOR 1 ');
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+        expect(statusRow3(unit)).toBe('*CRSR*');
         expect(unit.errors).toEqual([]);
     });
 });
@@ -148,14 +153,172 @@ describe('the cursor of a page of the page tree under MSG and NRST (#668)', () =
         expect(unit.errors).toEqual([]);
     });
 
-    it.fails('MSG MSG leaves the cursor on its field (#668)', async () => {
-        const {before, after} = await coverCal1('MSG MSG');
+    it.each(['MSG MSG', 'NRST NRST'])('%s leaves the cursor on its field (#668)', async name => {
+        const {before, after} = await coverCal1(name);
         expect(after).toEqual(before);
     });
 
-    it.fails('NRST NRST leaves the cursor on its field (#668)', async () => {
-        const {before, after} = await coverCal1('NRST NRST');
-        expect(after).toEqual(before);
+    it('CRSR on the message page over a cursor that is on turns it off', async () => {
+        // The KLN 89 trainer, 2026-12-31, #668: CRSR toggles the cursor of the page beneath
+        const {unit} = await poweredUnit();
+        await showPage(unit, 'CAL', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await msg(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(statusRow3(unit)).toBe('CAL 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** CAL 1 with the cursor on its first ident field and keyboard mode on */
+    async function cal1Keyboard(): Promise<HeadlessUnit> {
+        const {unit} = await poweredUnit();
+        await showPage(unit, 'CAL', 1);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        await unit.ticks();
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(statusRow3(unit)).toBe('*KYBD*');
+        return unit;
+    }
+
+    //So that the case below types a key the field takes
+    it('a letter of keyboard mode changes the field of CAL 1', async () => {
+        const unit = await cal1Keyboard();
+        const before = pageRows(unit);
+        unit.panel.type('K');
+        await unit.ticks();
+        expect(pageRows(unit)).not.toEqual(before);
+    });
+
+    it('a key of keyboard mode on the message page changes nothing beneath', async () => {
+        // Our own rule: only the keys of the unit act from the message page (the design of the covered pages)
+        const unit = await cal1Keyboard();
+        const before = pageRows(unit);
+        unit.panel.msg();
+        unit.panel.type('K'); //Before the display tick that ends keyboard mode
+        await unit.ticks();
+        unit.panel.type('K');
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+        expect(pageRows(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/**
+ * The page as it stands, over a whole cycle of the flash and both grids (NAV 4's menu is on the map's): the distinct
+ * looks, so that the phase of the flash does not matter
+ */
+async function bothGrids(unit: HeadlessUnit): Promise<string[]> {
+    const reads: string[] = [];
+    for (let i = 0; i < 4; i++) {
+        await unit.ticks();
+        const screen = unit.screen;
+        reads.push(JSON.stringify([screen.text(), screen.mask(), screen.mapText(), screen.mapMask()]));
+    }
+    return Array.from(new Set(reads)).sort();
+}
+
+/** A full plan of FPL 1, as FplMakeRoomPage.test.ts builds it */
+const TWENTY = ['ZCD12', 'ZNAMD', 'ZNEAR', 'ZZAA', 'ZZTF', 'ZZSH', 'KLO', 'BADAN', 'TRA', 'ADAME', 'ZUE',
+    'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'ADAME'];
+
+/** A Direct To, so that the Direct To page has a default, which one CLR blanks and a second one leaves the page with */
+async function withActiveWaypoint(unit: HeadlessUnit, props: PageProps): Promise<void> {
+    directTo(props, HOME, testFacility('KLO', 'V'));
+    await unit.ticks(CALC_TICK);
+    clearMessages(props);
+}
+
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.5): every one of these keeps its page and its cursor under
+// all four covering keys, #668. But the make-room question, which was not raised there (see its test)
+describe('a covered page keeps its step and its cursor (#668)', () => {
+    async function coverBy(name: { cover: (unit: HeadlessUnit) => Promise<void> }, unit: HeadlessUnit): Promise<void> {
+        await name.cover(unit);
+        expect(overlay(unit)).toBeNull();
+    }
+
+    it.each(COVERS)('$name closes an entry open in SET 1, the cursor on the whole latitude', async c => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        await withActiveWaypoint(unit, props);
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        const before = await bothGrids(unit);
+        unit.panel.inner(1); //The latitude's hemisphere: the entry starts
+        expect(await bothGrids(unit)).not.toEqual(before);
+
+        await coverBy(c, unit);
+        expect(await bothGrids(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('$name leaves the menu of NAV 4 open, the cursor on its second field', async c => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        await withActiveWaypoint(unit, props);
+        await showPage(unit, 'NAV', 4);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        const first = await bothGrids(unit);
+        unit.panel.outer(1);
+        const before = await bothGrids(unit);
+        expect(before).not.toEqual(first);
+        expect(unit.screen.mapText().join('\n')).toContain('SUA:');
+
+        await coverBy(c, unit);
+        expect(await bothGrids(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('$name leaves APT 7 at its APPROVE? step, and ENT loads the STAR', async c => {
+        const world = sidStarWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities]});
+        await withActiveWaypoint(unit, props);
+        await showApt7(unit, world.kmke, 1);
+        await press(unit, 'crsr');
+        unit.panel.outer(1); //TRUDO1, the second STAR of the list
+        await press(unit, 'ent');
+        await press(unit, 'ent'); //RW01L
+        await press(unit, 'ent'); //ADD TO FPL 0?
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarAirportPage);
+        const before = await bothGrids(unit);
+
+        await coverBy(c, unit);
+        expect(await bothGrids(unit)).toEqual(before);
+        await press(unit, 'ent');
+        expect(idents(props, 0)).toContain('TRUDO');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // A call, by analogy with the steps of a procedure's load: the trainer's report lists the question under "Not covered"
+    it.each(COVERS)('$name leaves the make-room question, which CLR then cancels', async c => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const plan = () => idents(props, 1);
+        setFlightplan(props, 1, TWENTY.map(ident => testFacility(ident)));
+        await withActiveWaypoint(unit, props);
+        await showPage(unit, 'FPL', 1);
+        unit.panel.crsr();
+        unit.panel.outer(2);
+        await unit.ticks();
+        unit.panel.inner(1);
+        const before = await bothGrids(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+
+        await coverBy(c, unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        expect(await bothGrids(unit)).toEqual(before);
+        await press(unit, 'clr');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(plan()).toEqual(TWENTY);
+        expect(unit.errors).toEqual([]);
     });
 });
 

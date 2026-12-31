@@ -87,8 +87,8 @@ const INVERTED = ' Inverted?';
  * **`Delete FPL?`** (4-7; design 7.6): CLR with the page's cursor off asks it (`ask`, FplPage.clear), with the cursor on
  * it in row 0; ENT empties the plan and turns the cursor off. CLR, CRSR and the knobs drop it and turn the cursor off;
  * CLR and the knobs do nothing else (a ruling of the plan for 4-7's "any other key"). D->, ALT, and
- * OBS where it puts the cursor on the course, drop it and turn the cursor off too (closeEntry), and so do NRST and MSG, as
- * CRSR does (keepsCursorWhenCovered).
+ * OBS where it puts the cursor on the course, drop it and turn the cursor off too (closeEntry), and so do NRST and MSG
+ * (MainPage.coverPage; the trainer for MSG, #648).
  *
  * A stop that has vanished under the cursor (the plan emptied, the question dropped) counts as the first stop of now,
  * for the look, the outer knob and ENT alike (currentStop).
@@ -226,7 +226,7 @@ export abstract class FplHeader implements MultiStopField {
     /**
      * D-> and ALT on the question: it goes, and the page's cursor with it (the trainer, 2026-12-28, for D->; #648). OBS too,
      * where it then puts the cursor on the course (MainPage.cursorToCourse): not with a course read from the indicator or
-     * without an active waypoint, where the question stays. NRST and MSG turn the cursor off as CRSR does
+     * without an active waypoint, where the question stays. NRST and MSG drop it through this too
      */
     public closeEntry(): void {
         this.drop();
@@ -462,14 +462,6 @@ export abstract class FplPage extends FourLinePage {
         if (this.isCursorActive()) {
             this.cursorPressed();
         }
-    }
-
-    /**
-     * MSG and NRST leave the cursor on its field, so that the page comes back with nothing changed (the trainer,
-     * 2026-12-28; #665), but `Delete FPL?`, which they drop with the cursor off (the trainer for MSG; #648)
-     */
-    public override keepsCursorWhenCovered(): boolean {
-        return !this.children.get('header').question;
     }
 
     /**

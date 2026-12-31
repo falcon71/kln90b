@@ -19,6 +19,8 @@ type MakeRoomQuestionChildren = {
  * - **CLR and CRSR** pop the page and cancel.
  * - **The knobs** do nothing, and the page stays: its cursor is on, so MainPage gives them to the prompt, which takes
  *   none and never pops the page. The pulled inner knob does nothing either.
+ * - **NRST, MSG, ALT and D->** leave the question live beneath what they show (a call, by analogy with the procedure
+ *   steps, which the KLN 89 trainer keeps, 2026-12-31, #668; the question itself was not raised there).
  * - No timeout (#385). In keyboard mode Enter is ENT and Delete is CLR, as everywhere (KLN89BCore); no other key does
  *   anything on the prompt.
  */

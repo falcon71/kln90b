@@ -26,7 +26,8 @@ const SID_STAR = 1;
  * - **ENT** pops the page and answers: true for `SID/STAR?`, which turns the turn anticipation off at that waypoint
  *   (4-3), false for `En Route?`.
  * - **CLR** pops the page and answers null: the entry drops (a call of the design: the guide does not say). CRSR, NRST,
- *   MSG and a page destroyed otherwise answer null too (UsedAsPage).
+ *   MSG, ALT, D-> and a page destroyed otherwise answer null too (UsedAsPage; for the four keys a call,
+ *   UsedAsPage.endEntry).
  *
  * The trainer cannot show the page (its demo database has no such fix). A page of its own, not shared with another
  * question (the maintainer's rule of distinct pages per context).

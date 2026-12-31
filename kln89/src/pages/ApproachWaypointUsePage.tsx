@@ -25,7 +25,7 @@ import {WaypointUse} from "../data/ApproachWaypointUses";
  *   knob does nothing (the trainer).
  * - ENT answers the cursor's use; the Direct To page then flies that copy (DirectToPage). CLR answers null: the Direct
  *   To page shows a blank field (the trainer). NRST, MSG, ALT and D-> end the entry with the Direct To page (endEntry; the
- *   trainer, 2026-12-29, #694); OBS switches the mode and the page stays (the trainer). CRSR and a page destroyed otherwise
+ *   trainer, 2026-12-29, #694; UsedAsPage.endEntry); OBS switches the mode and the page stays (the trainer). CRSR and a page destroyed otherwise
  *   answer null (a call of the design: as the fly-over question, the closest page of the program).
  * - A page of its own, not the fly-over question's (WaypointTypePage), although the program draws both with one page:
  *   another flow, another class (the maintainer's rule of distinct pages per context).
@@ -43,11 +43,6 @@ export class ApproachWaypointUsePage extends UsedAsPage {
                 result: (use: WaypointUse | null) => void) {
         super(props, mainPage, facility.icaoStruct.ident, uses.length, uses.map(use => use.label),
             index => result(index === null ? null : uses[index]));
-    }
-
-    /** NRST, MSG, ALT and D-> drop the page, as the Duplicate Waypoint page (the trainer, 2026-12-29, #694) */
-    public override endEntry(): void {
-        this.close(null);
     }
 
     /**

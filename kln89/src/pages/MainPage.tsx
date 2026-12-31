@@ -670,8 +670,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     /**
      * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu,
      * over a page the menu opened (the SUA, FSS and CTR pages) it gives way to a new menu, so that CLR on that menu returns to the page before the
-     * first NRST, over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below is turned
-     * off first as by CRSR, which cancels an entry in progress (coverPage; a flight plan page keeps its cursor). During the start-up pages NRST does nothing:
+     * first NRST, over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below stays
+     * on its field, an entry open in it closed (coverPage; #668). During the start-up pages NRST does nothing:
      * onOverlayEvent does not take it
      */
     private nearestPressed(page: FourLinePage): boolean {
@@ -691,27 +691,20 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
-     * What NRST and MSG do with the cursor of the page they cover: off as by CRSR, or, on a page that keeps it
-     * (keepsCursorWhenCovered: the ALT pages and the flight plan pages), on its field, an open entry or a waypoint's delete
-     * question closed as D-> closes it (closeOpenEntry; the trainer, 2026-12-28, on FPL 0). `DELETE STAR?` stays (read for
-     * a STAR; the other procedures by the same rule)
+     * What NRST and MSG do with the page they cover: its cursor stays on its field, and an open entry or a waypoint's
+     * delete question is closed as D-> closes it (closeOpenEntry; the KLN 89 trainer, 2026-12-31, #668, and 2026-12-28 on
+     * FPL 0). `Delete FPL?` turns the cursor off through its own closeEntry, and `DELETE STAR?` stays (read for a STAR;
+     * the other procedures by the same rule)
      */
     private coverPage(page: FourLinePage): void {
-        if (!page.isCursorActive()) {
-            return;
-        }
-        if (page.keepsCursorWhenCovered()) {
-            this.closeOpenEntry(page);
-        } else {
-            page.cursorPressed();
-        }
+        this.closeOpenEntry(page);
     }
 
     /**
      * D-> over a page of the frame (KLN 89 3-32; the KLN 89 trainer, 2026-12-06): pushes the Direct To page over the page
      * shown, of the tree or pushed. The page beneath keeps its cursor, so that leaving the Direct To page shows it as it
      * was; an entry open in it is closed with its old value first, as CRSR closes it, and the cursor stays on its field
-     * (the trainer, 2026-12-28, on FPL 0; a call for the other pages); a field with stops of its own keeps its stop
+     * (the trainer, 2026-12-28, on FPL 0; 2026-12-31 on the other pages, report-overlay-pages.md, 1.5); a field with stops of its own keeps its stop
      * (Field.closeEntry: the rows of an FPL list, whose row gives the default). On the Direct To page D-> toggles
      * ACTIVATE in OBS mode and does nothing in Leg mode (4-40; DirectToPage.toggleActivate). During the start-up pages
      * D-> does nothing: onOverlayEvent does not take it
@@ -735,8 +728,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
-     * NRST, MSG, ALT and D-> end an entry whose approval, Duplicate Waypoint page or use page shows, before they act (the
-     * KLN 89 trainer, 2026-12-29, #694; FourLinePage.endEntry)
+     * NRST, MSG, ALT and D-> end an entry whose approval, Duplicate Waypoint page or `Used as:` page shows, before they act (the
+     * KLN 89 trainer, 2026-12-29, #694, on the use page; for the fly-over question a call, UsedAsPage.endEntry;
+     * FourLinePage.endEntry)
      * @returns the page shown then, on which the key acts
      */
     private endEntry(page: FourLinePage): FourLinePage {
@@ -747,8 +741,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     /**
      * Closes an entry open in the page with its old value, as CRSR closes it, the cursor staying on its field; a field
      * with stops of its own keeps its stop (Field.closeEntry: the rows of an FPL list), and `Delete FPL?` turns the cursor
-     * off (the trainer, 2026-12-28). D->, ALT and OBS (directToPressed, altPressed, cursorToCourse), and NRST and MSG over a
-     * page that keeps its cursor (coverPage)
+     * off (the trainer, 2026-12-28). D->, ALT and OBS (directToPressed, altPressed, cursorToCourse), and NRST and MSG
+     * (coverPage)
      */
     private closeOpenEntry(page: FourLinePage): void {
         const cursor = page.cursorController;
@@ -855,11 +849,10 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * the overlay stack. A pushed page that MSG drops (closesForMessagePage, by default the pages NRST drops: the pages
      * the NRST menu opened, the Direct To page, the menu itself) is dropped first, so that the second MSG returns to the
      * page beneath it (the KLN 89 trainer, 2026-12-06, for the Direct To page; a call for the others). An approval, the
-     * Duplicate Waypoint page and the use page end first (endEntry). Any other pushed page (a creation, the ALT pages) stays beneath the
+     * Duplicate Waypoint page and the `Used as:` pages (the use page and the fly-over question) end first (endEntry). Any other pushed page (a creation, the ALT pages) stays beneath the
      * message page. A cursor
-     * that is on in the page is turned off first as by CRSR, as NRST does (coverPage; the trainer keeps it on, #668), except on a page that keeps it (keepsCursorWhenCovered: the ALT pages, the trainer,
-     * 2026-12-09, A5, and the flight plan pages, the trainer, 2026-12-28, #665, which come back with their cursor on their
-     * field).
+     * that is on in the page stays on its field, as under NRST (coverPage; the KLN 89 trainer, 2026-12-31, #668), so that
+     * the page comes back as it was.
      * During the start-up pages MSG does nothing: onOverlayEvent does not take it
      */
     public messagePressed(page: FourLinePage): boolean {
@@ -877,7 +870,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * The keys on the message page (design of session 8b, section 7.3). MSG shows its next page, and after the last it
      * pops the page. The knobs, pushed or pulled, close it and act on the page beneath (the KLN 89 trainer, 2026-10-09,
      * T3; for the pulled knob a call), on a cursor kept there too (the trainer, 2026-12-28, over FPL 0; #665); CRSR closes it
-     * and turns the cursor on beneath where the page has one (T4), or off where the page kept it on; D->
+     * and toggles the cursor of the page beneath, on where the page has one (T4) or off where it was on (the trainer,
+     * 2026-12-31, #668); D->
      * closes it and presses D-> on the page beneath (T1); OBS closes it and presses OBS on the page beneath (the trainer,
      * 2026-12-08); NRST closes it and shows the NRST menu over the page beneath (a
      * call). CLR (T4) and ENT (the trainer, 2026-12-28) do nothing, nor does any other key
@@ -897,18 +891,14 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_SCAN_RIGHT:
                 this.popOverlayPage();
                 return this.onInteractionEvent(evt);
-            case EVT_CURSOR: {
+            case EVT_CURSOR:
+                //CRSR acts on the page beneath as pressed there: it turns the cursor on, or off where it stayed on (the KLN 89
+                //trainer, 2026-12-31, #668). The page is told that it shows again after the key (tellUncoveredPage), so that
+                //the state of its cursor then decides: off, a flight plan page is as newly opened; on, its rows stay (the
+                //trainer, 2026-12-28; #665)
                 this.popOverlayPage();
-                const page = this.getPage();
-                //A page that kept its cursor on beneath (keepsCursorWhenCovered): CRSR acts on it as pressed there and turns
-                //it off (a flight plan page's the trainer, 2026-12-28; an ALT page's a call, design of session 14, section 7).
-                //The page is told that it shows again after the key (tellUncoveredPage), so that the state of its cursor
-                //then decides: off, a flight plan page is as newly opened; on, its rows stay (the trainer; #665)
-                if (!page.isCursorActive() || page.keepsCursorWhenCovered()) {
-                    page.cursorPressed();
-                }
+                this.getPage().cursorPressed();
                 return true;
-            }
             case EVT_DCT:
                 this.popOverlayPage();
                 return this.directToPressed(this.getPage());
@@ -977,7 +967,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      *   menu; a call for the others), and ALT then acts on the page it uncovered by these rules: over ALT 1 it gives ALT 2,
      *   over ALT 2 it pops it, so that the ALT pages never stack (a call).
      * - Over any other page ALT 1 is pushed with its cursor on the barometer. An entry open in the page beneath is closed
-     *   with its old value first, as D-> closes it, and the page keeps its cursor (a call).
+     *   with its old value first, as D-> closes it, and the page keeps its cursor (the trainer, 2026-12-31,
+     *   report-overlay-pages.md, 1.5).
      *
      * Over the message page, onMessagePageEvent closes it first. During the start-up pages ALT does nothing:
      * onOverlayEvent does not take it

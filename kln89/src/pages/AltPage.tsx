@@ -86,11 +86,6 @@ export abstract class AltPage extends FourLinePage {
         return false;
     }
 
-    /** MSG leaves the cursor on, so that the second MSG returns to the page with its cursor on its field (A5) */
-    public override keepsCursorWhenCovered(): boolean {
-        return true;
-    }
-
     /** The inner knob with the cursor off swaps the two pages, either way (A4) */
     public override innerLeft(): boolean {
         this.swap();

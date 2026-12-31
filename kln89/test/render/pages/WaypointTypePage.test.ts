@@ -1,11 +1,11 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Leg, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {encodeFlyOverTrailer} from '@klncore/data/flightplan/FlyOverTrailer';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
-import {flashLooks, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {COVERS, flashLooks, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
 import {blankEndRow, setFlightplan, idents} from '../../harness/flightplan';
@@ -15,8 +15,6 @@ import {PageProps} from '../../../src/pages/Page';
 import {FplPage} from '../../../src/pages/FplPage';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {WaypointTypePage} from '../../../src/pages/WaypointTypePage';
-import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
-import {DirectToPage} from '../../../src/pages/DirectToPage';
 
 // The waypoint type page (KLN 89 4-3, figure 4-6; design of session 10, section 8): a fix that a SID or STAR flies over
 // (the core's isSidStarFlyOver, #77) asks after the second ENT of an entry how it is flown. The trainer cannot show the
@@ -35,6 +33,10 @@ function database(): Facility[] {
     });
     return [...facilities, ZTRM, lszh];
 }
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 /** The waypoints of FPL 0 before the entry; the entry appends a third */
 const TWO = ['KLO', 'TRA'];
@@ -248,30 +250,24 @@ describe('the question ended otherwise inserts nothing', () => {
         expectEntryDropped(unit, props);
     });
 
-    it('NRST drops the entry before it opens the menu', async () => {
-        const {unit, props} = await asked();
-        unit.panel.nrst();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
-        unit.panel.clr();
-        await unit.ticks();
-        expectEntryDropped(unit, props);
-    });
-
-    it('D-> pushes the Direct To page over the question; a Direct To flown closes it, and nothing is inserted', async () => {
-        const {unit, props} = await asked();
-        unit.panel.directTo();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        expect(idents(props, 0)).toEqual(TWO);
-        //ENT on the default, the active waypoint, flies it: every pushed page closes
-        unit.panel.ent();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).not.toBeInstanceOf(WaypointTypePage);
-        expect(idents(props, 0)).toEqual(TWO);
-        expect(stored(unit)).toBe(storedAs(props, TWO));
-        expect(unit.errors).toEqual([]);
-    });
+    // A call: the trainer cannot raise this page. The use page of the same program page ends so (2026-12-29, #694), and an
+    // insertion open in a plan row is dropped by each of the four keys (the KLN 89 trainer, 2026-12-31, #668)
+    it.each(COVERS.filter(c => ['MSG MSG', 'NRST CLR', 'D-> CLR CLR', 'ALT ALT ALT'].indexOf(c.name) !== -1))(
+        '$name drops the entry with the question, which answers null once', async ({cover}) => {
+            const answers: (boolean | null)[] = [];
+            const ask = WaypointTypePage.ask;
+            vi.spyOn(WaypointTypePage, 'ask').mockImplementation((...args) => {
+                const answer = ask.apply(WaypointTypePage, args);
+                void answer.then(value => answers.push(value));
+                return answer;
+            });
+            const {unit, props} = await asked();
+            await cover(unit);
+            expect(mainPage(unit).getOverlayPage()).toBeNull();
+            expect(mainPage(unit).getPage().cursorController.hasEnteredField()).toBe(false);
+            expectEntryDropped(unit, props);
+            expect(answers).toEqual([null]);
+        });
 
     it('a power-off while it shows inserts nothing', async () => {
         const {unit, props} = await asked();
