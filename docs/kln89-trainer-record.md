@@ -3599,3 +3599,18 @@ written while the page showed; one run each). READ = read in the program, SEEN =
   position kept the old value for 20 s after the entry and took the new one at `Ok?`.
 - Outcome: #639 fixed this way: the page keeps its position when a fix comes, instead of a new search for the reference as the issue suggested. The
   KLN 90B has no such page.
+
+**2026-12-31, the aircraft's emergency battery (#711)** (the trainer's program, `KLN 89B GPS ORS 02`, read with the disassembler, and hidden instances). READ = read in the
+program, SEEN = seen in a run. The trainer is fixed to take-home mode and never enters the maintenance mode, so the runs used patched private copies or values written into memory.
+- **The battery is a working setting of the maintenance page** (SEEN, high). `Emerg Bat` (default N) and `Use Bat` (default 10.2 V, 0 to 33.0 V in steps of 0.1 V) were set with
+  the knobs, and after a relaunch as an installed unit SET 10 had a second screen. In take-home mode the program hides it.
+- **SET 10, second screen** (SEEN): ` EMERGENCY BAT` in row 0, ` Use At 10.2 V` in row 2, the value right-aligned in page-area cells 8 to 11, `SET+10` on both screens. No field: CRSR goes to
+  `Leg`. The inner knob walks SET 9, both screens, SET 11 and back; the outer knob comes back to the first screen.
+- **A message `Using Emergency Battery`** (READ) is in the message table without a caller. The documented `Low Bus Voltage` has none either, and neither have most hardware messages,
+  so the port seems to have no power monitoring (inference). With the battery on and the voltage held at 22, 21, 9, 2, 0 and 28 V for 60 s each nothing was posted (SEEN).
+- **A power-off prompt** without a caller, its start forced in memory: `Turning Power Off` / `in 30 Seconds` / `Press Any Button to` / `Remain On` in a frame of asterisks. SEEN: 30 to 00, one
+  step per calculation; at 00 the program calls a power output that is empty in the port (READ). A bus voltage above 3.0 V ends it (3.0 kept it, 3.1 ended it), and so does every button and knob. The
+  input is swallowed, except OBS, which acts as well. It shows over every page, the message page and the start-up pages, not over the logo and the Power-On page, where it waits.
+- **The page beneath comes back as it was** (SEEN). One flaw: an open waypoint entry on FPL 0, FPL 1 and the Direct To page is kept but stands blank until the next knob click.
+- **Not known from the program:** what starts the message and the prompt, and any delay.
+- Outcome: the design `kln89/docs/superpowers/specs/2026-12-31-711-emergency-battery-design.md`, with inferred triggers (the maintainer).
