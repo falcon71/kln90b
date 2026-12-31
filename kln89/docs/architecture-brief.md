@@ -358,7 +358,8 @@ and [font.md](font.md) the display's.
     - **Messages.** MSG pushes `MessagePage` on the overlay stack (`MainPage.messagePressed`), dropping first the
       Direct To page (`FourLinePage.closesForMessagePage`); the NRST menu, its pages, the Save page and the ALT pages stay
       beneath it (#718). MSG, NRST, D-> and ALT cover a page by one path (`coverPage`): the page is told, with the kind of
-      key (`FourLinePage.covered`), and puts itself in order, its cursor stays on its field, and an open entry is closed (#668); CRSR on the message page toggles it. It lists the
+      key (`FourLinePage.covered`), and puts itself in order, its cursor stays on its field, and an open entry is closed (#668); CRSR on the message page toggles it. An ACT page
+      covered by NRST, D-> or ALT shows ACT 1 of the active waypoint with the cursor off when it shows again (#719). It lists the
       messages of the moment, newest first and whole, four rows a page, marks a page's messages read in the display
       tick that first shows it, keeps the page bar of the page beneath while it lists one (`keepsPageBar`), and has
       key rules of its own (`MainPage.onMessagePageEvent`; OBS, D-> and NRST close it and act on the page beneath). A

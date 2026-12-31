@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {HOME, mainPage, poweredUnit, pageId} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
@@ -7,7 +7,7 @@ import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypoint
 import {setFlightplan} from '../../harness/flightplan';
 import {directTo, temporary} from '../../harness/navigation';
 import {addUserWaypoint} from '../../harness/userWaypoints';
-import {PageProps} from '../../../src/pages/Page';
+import {NO_CHILDREN, PageProps} from '../../../src/pages/Page';
 import {ActPage} from '../../../src/pages/ActPage';
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
 import {approachWorld, setApproach} from '../../harness/approaches';
@@ -336,6 +336,25 @@ describe('the ACT pages (4-11)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    it('CLR in an open remark entry of ACT 6 shows the stored remark', async () => {
+        const {unit} = await actUnit(MIXED, 0);
+        await showAct(unit);
+        unit.panel.inner(5);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.inner(1); //A
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.outer(-1);
+        unit.panel.inner(2); //B
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe('B'.padEnd(16));
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe('A'.padEnd(16));
+        expect(unit.errors).toEqual([]);
+    });
+
     it('with the cursor on the remark of ACT 6 the pulled inner knob changes the remark, not the waypoint', async () => {
         const {unit} = await actUnit(MIXED, 0);
         await showAct(unit);
@@ -583,3 +602,252 @@ describe('the ACT row of an approach waypoint (design of session 18, section 8.3
     });
 });
 
+
+// A covered ACT page (the KLN 89 trainer, 2026-12-31, report-overlay-pages.md 1.5 and F4; #719): NRST, D-> and ALT leave
+// it for ACT 1 of the active waypoint with the cursor off once it shows again, MSG leaves it as it is, and D-> offers the
+// waypoint shown. Calls, not read in the trainer on ACT: a waypoint that turns active under the cover, nothing active, the
+// cursor on `Leg` with nothing active, a knob right after the reset, and the sequences with D-> followed by MSG (1.6 has
+// them for other pages)
+describe('an ACT page that another page covered (#719)', () => {
+    const PLAN = (): Facility[] => [testFacility('KFWA', 'A'), testFacility('BAE', 'V'), testFacility('AIG', 'N')];
+    const ACT1_KFWA = actRow(ARROW, 1, 'KFWA', '820ft');
+    const NO_ACTIVE = [BLANK, '   No Active    ', '    Waypoint    ', BLANK];
+
+    type Keys = (unit: HeadlessUnit) => Promise<void>;
+    /** The keys pressed one at a time, each with its display tick */
+    async function press(unit: HeadlessUnit, ...keys: ('nrst' | 'clr' | 'directTo' | 'alt' | 'msg' | 'crsr' | 'obs')[]): Promise<void> {
+        for (const key of keys) {
+            unit.panel[key]();
+            await unit.ticks(2);
+        }
+    }
+
+    const COVERS: [string, Keys][] = [
+        ['NRST CLR', unit => press(unit, 'nrst', 'clr')],
+        ['D-> CLR CLR', unit => press(unit, 'directTo', 'clr', 'clr')],
+        ['ALT ALT ALT', unit => press(unit, 'alt', 'alt', 'alt')],
+    ];
+
+    /** BAE scanned with KFWA active, turned to ACT 2 */
+    async function scannedAct2(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await actUnit(PLAN, 0);
+        await showAct(unit);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        unit.panel.pushScan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('ACT 2 ');
+        expect(numberAndIdent(unit)).toBe(' 2 BAE  ');
+        return {unit, props};
+    }
+
+    /** ACT 2 of the active KFWA with the cursor on */
+    async function cursorAct2(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await actUnit(PLAN, 0);
+        await showAct(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        await press(unit, 'crsr');
+        expect(pageId(unit)).toBe('*CRSR*');
+        //The cursor on the bearing line of an airport's ACT 2
+        expect(pageMask(unit)[3]).toContain('U');
+        return {unit, props};
+    }
+
+    function expectAct1OfKfwa(unit: HeadlessUnit): void {
+        expect(pageRows(unit)[0]).toBe(ACT1_KFWA);
+        expect(pageId(unit)).toBe('ACT 1 ');
+        expect(onLeg(unit)).toBe(false);
+        expect(unit.errors).toEqual([]);
+    }
+
+    for (const [name, cover] of COVERS) {
+        it(`${name} over a scanned ACT 2 shows ACT 1 of the active waypoint`, async () => {
+            const {unit} = await scannedAct2();
+            await cover(unit);
+            expectAct1OfKfwa(unit);
+        });
+
+        it(`${name} over ACT 2 with the cursor on shows ACT 1 with the cursor off`, async () => {
+            const {unit} = await cursorAct2();
+            await cover(unit);
+            expectAct1OfKfwa(unit);
+        });
+    }
+
+    it('MSG MSG keeps a scanned ACT 2', async () => {
+        const {unit} = await scannedAct2();
+        const rows = pageRows(unit);
+        await press(unit, 'msg', 'msg');
+        expect(pageId(unit)).toBe('ACT 2 ');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('MSG MSG keeps ACT 2 with the cursor on', async () => {
+        const {unit} = await cursorAct2();
+        const rows = pageRows(unit);
+        await press(unit, 'msg', 'msg');
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(pageMask(unit)[3]).toContain('U');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> over the scanned BAE offers BAE', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'directTo');
+        expect(pageRows(unit)[2]).toBe('    BAE         ');
+    });
+
+    it('MSG after NRST CLR does not reset the page a second time', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'nrst', 'clr');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('ACT 2 ');
+        await press(unit, 'msg', 'msg');
+        expect(pageId(unit)).toBe('ACT 2 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('MSG over the NRST menu keeps the cover of NRST: CLR then shows ACT 1', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'nrst', 'msg', 'msg', 'clr');
+        expectAct1OfKfwa(unit);
+    });
+
+    it('NRST on the message page covers the page: CLR then shows ACT 1', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'msg', 'nrst', 'clr');
+        expectAct1OfKfwa(unit);
+    });
+
+    //The knobs act in the same tick as the key that uncovers the page, so the page count has to follow the reset at once:
+    //BAE's type has two pages, KFWA's more
+    for (const [direction, id] of [[1, 'ACT 2 '], [-1, 'ACT 8 ']] as const) {
+        it(`the inner knob right after the reset walks the pages of the active waypoint: ${id}`, async () => {
+            const {unit} = await scannedAct2();
+            await press(unit, 'nrst');
+            unit.panel.clr();
+            unit.panel.inner(direction);
+            await unit.ticks();
+            expect(pageId(unit)).toBe(id);
+            expect(numberAndIdent(unit)).toBe(' 1 KFWA ');
+            expect(unit.errors).toEqual([]);
+        });
+    }
+
+    it('shows the waypoint that is active when it shows again', async () => {
+        const {unit, props} = await scannedAct2();
+        await press(unit, 'nrst');
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 2);
+        await unit.ticks(CALCULATION);
+        await press(unit, 'clr');
+        expect(pageRows(unit)[0]).toBe(actRow(ARROW, 3, 'AIG', '347'));
+        expect(pageId(unit)).toBe('ACT 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with nothing active any more it shows the text with the cursor off, and the next active waypoint after it', async () => {
+        const {unit, props} = await scannedAct2();
+        const page = mainPage(unit).getPage();
+        const destroyed = vi.spyOn(page.children.get('page'), 'destroy');
+        await press(unit, 'nrst');
+        setFlightplan(props, 0, []);
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(CALCULATION);
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toEqual(NO_ACTIVE);
+        expect(pageId(unit)).toBe('ACT   ');
+        expect(mainPage(unit).getPage().shownWaypoint()).toBe(null);
+        //The waypoint's page is gone for good
+        expect(destroyed).toHaveBeenCalledTimes(1);
+        expect(page.children).toBe(NO_CHILDREN);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(NO_ACTIVE);
+        directTo(props, HOME, testFacility('BAE', 'V'));
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(actRow(ARROW, null, 'BAE', '116.40'));
+        expect(pageId(unit)).toBe('ACT 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('nothing active and the cursor on Leg: the cursor is off once the page shows again', async () => {
+        const {unit} = await actUnit(() => [], null);
+        await showAct(unit);
+        await press(unit, 'crsr');
+        expect(onLeg(unit)).toBe(true);
+        await press(unit, 'nrst', 'clr');
+        expect(pageRows(unit)).toEqual(NO_ACTIVE);
+        expect(pageId(unit)).toBe('ACT   ');
+        expect(onLeg(unit)).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+    //D->, MSG: MSG drops the Direct To page, so the ACT page is the one a key on the message page acts on
+    it('D-> MSG MSG shows ACT 1 of the active waypoint', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'directTo', 'msg', 'msg');
+        expectAct1OfKfwa(unit);
+    });
+
+    it('CRSR on the message page after D-> turns the cursor on in ACT 1 of the active waypoint', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'directTo', 'msg', 'crsr');
+        expect(pageRows(unit)[0]).toBe(ACT1_KFWA);
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(onLeg(unit)).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('OBS on the message page after D-> puts the cursor on the course of ACT 1 of the active waypoint', async () => {
+        const {unit, props} = await scannedAct2();
+        await press(unit, 'directTo', 'msg', 'obs');
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(pageRows(unit)[0]).toBe(ACT1_KFWA);
+        expect(pageId(unit)).toBe('*CRSR*');
+        //The course in the mode field, which has the cursor
+        expect(unit.screen.text()[2].substring(0, 6)).toMatch(/\d{3}/);
+        expect(unit.screen.mask()[2].substring(0, 6)).toMatch(/[UuB]/);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> on the message page after D-> offers the active waypoint', async () => {
+        const {unit} = await scannedAct2();
+        await press(unit, 'directTo', 'msg', 'directTo');
+        expect(pageRows(unit)[2]).toBe('    KFWA        ');
+    });
+
+    for (const [name, emptyAfter] of [
+        ['the plan emptied under the Direct To page shows the text for nothing active', 1],
+        ['the plan emptied under the message page keeps ACT 1 of the waypoint active before', 2],
+    ] as const) {
+        it(`D-> MSG MSG, ${name}`, async () => {
+            const {unit, props} = await scannedAct2();
+            const keys = ['directTo', 'msg'] as const;
+            await press(unit, ...keys.slice(0, emptyAfter));
+            setFlightplan(props, 0, []);
+            props.memory.nav.activeWaypoint.cancelDirectTo();
+            await unit.ticks(CALCULATION);
+            await press(unit, ...keys.slice(emptyAfter), 'msg');
+            //Emptied under the message page, the page has been reset by then and keeps KFWA, as a page shown does
+            expect(pageRows(unit)).toEqual(emptyAfter === 1 ? NO_ACTIVE : expect.arrayContaining([actRow(' ', 1, 'KFWA', '820ft')]));
+            expect(unit.errors).toEqual([]);
+        });
+    }
+
+    //The rows of the waypoint's page go with it, also when no key follows that has MainPage render the page
+    it('the page draws the nothing-active text itself, without MainPage rendering it', async () => {
+        const {unit, props} = await scannedAct2();
+        setFlightplan(props, 0, []);
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(CALCULATION);
+        const page = mainPage(unit).getPage();
+        page.covered('page');
+        page.covered('message');
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(NO_ACTIVE);
+    });
+});

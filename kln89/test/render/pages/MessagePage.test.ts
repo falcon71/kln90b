@@ -574,6 +574,35 @@ describe('MSG over a pushed page (design, section 7.4)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    //MSG covers the page beneath the Direct To page it drops: a waypoint page and FPL 0 come back as they were, the cursor
+    //too (the trainer, 2026-12-31, report-overlay-pages.md, 1.4)
+    for (const [name, show] of [
+        ['VOR 1 with the cursor on', (unit: HeadlessUnit) => onVor1(unit, true)],
+        ['FPL 0 with the cursor on a row', async (unit: HeadlessUnit, props: PageProps) => {
+            setFlightplan(props, 0, [testFacility('KLO', 'V'), testFacility('TRA', 'V')]);
+            await showPage(unit, 'FPL', 1);
+            unit.panel.crsr();
+            unit.panel.outer(1);
+            await unit.ticks();
+        }],
+    ] as const) {
+        it(`D-> MSG MSG leaves ${name} as it was`, async () => {
+            const {unit, props} = await vorUnit();
+            await show(unit, props);
+            const look = () => [pageRows(unit), unit.screen.mask().map(row => row.replace(/B/g, 'U'))];
+            await unit.ticks();
+            const before = look();
+            expect(pageId(unit)).toBe('*CRSR*');
+            unit.panel.directTo();
+            await unit.ticks();
+            await msg(unit);
+            await msg(unit);
+            await unit.ticks();
+            expect(look()).toEqual(before);
+            expect(unit.errors).toEqual([]);
+        });
+    }
+
     it('shows no page bar over ALT 1, which has none, and the second MSG returns to it', async () => {
         // A call of the design: the bar kept is the bar of the page beneath, so none where that page has none
         const {unit, props} = await vorUnit();

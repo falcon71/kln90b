@@ -239,8 +239,9 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
      * (MainPage.coverPage), because a key on the message page already acts on the page as it comes back (the KLN 89
      * trainer, 2026-12-31). The page puts itself in order for it, and may give way to another page of the tree
      * (MainPage.setPage), which is then the one covered. A page the key drops is not told. A page can be told
-     * `'page'` twice in a row and must bear it: ALT drops the NRST menu or the Direct To page over it and then covers it
-     * itself (MainPage.altPressed). The default does nothing
+     * `'page'` twice in a row and must bear it: ALT drops the NRST menu, a page it opened (SUA, FSS, CTR) or the Direct To
+     * page over it and then covers it itself (MainPage.altPressed). After MSG drops the Direct To page, the page beneath,
+     * told `'page'` before, is told `'message'`. The default does nothing
      * @param by the kind of key
      */
     public covered(by: CoverKind): void {
@@ -340,7 +341,8 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /**
      * This page shows again after another one covered it, a page pushed over it (told before shownAgain) or a full-screen
      * page (the message page): told at the moments of shownAgain, by its rules. The default does nothing (the flight plan
-     * pages show as newly opened with the cursor off; #665)
+     * pages show as newly opened with the cursor off, #665; an ACT page that NRST, D-> or ALT covered shows ACT 1 of the
+     * active waypoint, #719)
      */
     public uncovered(): void {
     }

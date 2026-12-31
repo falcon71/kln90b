@@ -1,6 +1,6 @@
 import {Facility, FacilityType, FSComponent, ICAO, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
-import {FourLinePage} from "./FourLinePage";
+import {CoverKind, FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {ActContext} from "./WaypointPage";
 import {UsrPageState} from "../data/VolatileMemory";
@@ -116,6 +116,12 @@ const NO_ACTIVE_ROWS = [' '.repeat(PAGE_COLUMNS), centered('No Active'), centere
  *   trainer, 2026-12-07, Q6). A scan shows ACT 1 of the waypoint (a call: the trainer scanned on ACT 1 only).
  * - **A shown page does not follow a sequencing** (the trainer, 2026-11-27, #491): it keeps its waypoint and number, and
  *   only the arrow goes. With nothing active it shows its text, and the active waypoint once there is one (a call).
+ * - **Covered by NRST, D-> or ALT** it comes back as ACT 1 of the active waypoint with the cursor off (the KLN 89
+ *   trainer, 2026-12-31, #719), and D-> still offers the waypoint shown. MSG leaves it as it is (the trainer). The reset
+ *   waits until the page shows again; MSG over the page itself does it at once, which is so only after D->, whose page
+ *   MSG drops, and a key on the message page then acts on the page as restored. Calls, not read in the trainer on ACT:
+ *   those sequences with the Direct To page, a waypoint that turns active under the cover, nothing active, the cursor on
+ *   `Leg` with nothing active, and a knob right after the reset.
  * - **No field of the waypoint takes the cursor** (the trainer, 2026-11-29, #546); the bearing line and the remarks do
  *   (ACT 6 of an airport, ACT 3 of a user waypoint). The waypoint pages make their fields read-only themselves.
  */
@@ -128,6 +134,8 @@ export class ActPage extends FourLinePage {
     private shown: ActEntry | null;
     /** The index of the type's page shown, 0 for ACT 1 */
     private pageIdx = 0;
+    /** NRST, D-> or ALT covered the page, which has not shown again since */
+    private resetWhenUncovered = false;
     /** The frame's mode field, which MainPage handed over and every page shown gets; null before */
     private modeField: ModeField | null = null;
     /**
@@ -184,6 +192,45 @@ export class ActPage extends FourLinePage {
         }
         this.syncScreens();
         super.tick(blink);
+    }
+
+    /**
+     * NRST, D-> and ALT are only remembered here: until the page shows again it keeps the waypoint, which D-> offers. MSG
+     * does a pending reset at once: the pages that covered this one are gone by then (class comment)
+     */
+    public override covered(by: CoverKind): void {
+        if (by === 'page') {
+            this.resetWhenUncovered = true;
+        } else {
+            this.uncovered();
+        }
+    }
+
+    /** ACT 1 of the active waypoint, or the text for nothing active, with the cursor off (class comment) */
+    public override uncovered(): void {
+        if (!this.resetWhenUncovered) {
+            return;
+        }
+        this.resetWhenUncovered = false;
+        //A waypoint's page built below has a cursor of its own, off; this one is kept
+        this.noActiveCursor.setCursorActive(false);
+        this.shown = this.activeEntry();
+        this.pageIdx = 0;
+        if (this.shown !== null) {
+            this.build();
+        } else {
+            this.removeInner();
+        }
+        //A knob may act on the page before its next display tick
+        this.syncScreens();
+    }
+
+    /** Takes the waypoint's page away: nothing is active. The page draws itself anew, whether MainPage renders it or not */
+    private removeInner(): void {
+        this.inner?.destroy();
+        this.inner = null;
+        this.children = NO_CHILDREN;
+        this.requiresRedraw = true;
     }
 
     /** Shows the page built last in place of the one before */
@@ -311,7 +358,7 @@ export class ActPage extends FourLinePage {
             suffix: actSuffix(shown.fplIdx === null ? undefined : this.fpl0Legs()[shown.fplIdx]),
         };
         //A waypoint turned active under the cursor on the mode field (old null): the page built shows with its own
-        //cursor, which is off (a call). The cursor with nothing active is never shown again: the page keeps a waypoint
+        //cursor, which is off (a call). The cursor with nothing active is kept: uncovered turns it off
         const old = this.inner;
         this.inner = pagesOf(this.props, shown.facility)[this.pageIdx](this.props, act);
         if (this.modeField !== null) {

@@ -1423,7 +1423,8 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
   pushed in (`EVT_SCAN`, after the core has set `props.hardware.isScanPulled`), with the cursor off or on, only to the
   page on top and not under a full-screen page; and `shownAgain()`, told when a pop leaves the page on top again
   (below). `uncovered()` is told at the same moments and also when the message page over the page closes: with it a
-  flight plan page whose cursor is off shows as newly opened (UI 9; #665).
+  flight plan page whose cursor is off shows as newly opened (UI 9; #665), and an ACT page covered by NRST, D-> or ALT
+  shows ACT 1 of the active waypoint (#719).
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
   The start-up pages are the full-screen pages so far (UI 7), the Duplicate Waypoint page of the start-up (UI 10) and
   the message page (UI 13).
@@ -1540,10 +1541,12 @@ and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), APT 7 (`Apt7Page`) a
 **A page under another one** (the KLN 89 trainer, 2026-12-31, [the report](../../docs/kln89-trainer-data/2026-12-31/report-overlay-pages.md);
 [the design](../../docs/superpowers/specs/2026-12-31-covered-pages-design.md)). NRST, MSG, ALT and D-> first end an entry that waits
 on a page of its own (`FourLinePage.endEntry()`, asked again of each page that then shows; UI 10). A page the key drops
-is popped. Any other page is covered (`coverPage`): it is told by `covered(by)`, with `'message'` for MSG and `'page'` for NRST, D->
+is popped, and after MSG the page beneath it is covered in its place. Any other page is covered (`coverPage`): it is told by `covered(by)`, with `'message'` for MSG and `'page'` for NRST, D->
 and ALT, and may give way to another page of the tree, and then an entry open in it is closed, its cursor staying on its field. This
 happens at the key, not when the page shows again, because a key on the message page already acts on the page as it comes
-back. The waypoint pages use it for an ident without a match (#715; UI 10).
+back. The waypoint pages use it for an ident without a match (#715; UI 10). `ActPage` only remembers there a `'page'` cover
+and acts in `uncovered()`, because until then D-> takes the waypoint it shows as its default (#719). A `'message'` cover
+does a pending reset at once: it arrives with one pending only after D->, MSG.
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
@@ -2887,7 +2890,9 @@ SID's screens are the STAR's layout with the program's texts, calls of the desig
   (`hasMoreScreens()`: `ACT 1`, `ACT+5`). A shown page does not follow a sequencing or an edit of FPL 0 (#491, #552):
   after an edit that moves its waypoint it has no plan index (`shownFplIdx()` null) and a scan starts from an end.
   With nothing active it shows `No Active` / `Waypoint` (a call) and no page id number, and the active waypoint once
-  there is one. D-> defaults to the waypoint shown and flies its copy (#493, UI 9). **An airport's ACT pages**
+  there is one. D-> defaults to the waypoint shown and flies its copy (#493, UI 9). **Covered by NRST, D-> or ALT**
+  (#719; the trainer, 2026-12-31) the page shows, once it shows again, ACT 1 of the then active waypoint with the cursor
+  off, or the text for nothing active; MSG changes nothing (`covered`, `uncovered`). **An airport's ACT pages**
   (`pagesOf`) are APT 1 to 6, APT 7 as ACT 7 (on every approval, with `SID` or `STAR` in cells 18 to 21, the trainer,
   2026-12-11, F1; its ident no stop) and, by the approval, APT 8 as ACT 8, with `A` in cell 18 of its row 0 where APT 8
   has `IAP` (design of session 18, section 6.1); the inner page is a `FourLinePage` (the type session 18 gave it, while

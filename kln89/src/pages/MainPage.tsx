@@ -889,9 +889,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         page = this.endEntry(page);
         if (page.closesForMessagePage()) {
             this.popPage(page);
-        } else {
-            this.coverPage(page, 'message');
         }
+        //The page beneath a dropped one is covered like any other: a key on the message page acts on it as it comes back
+        this.coverPage(this.getPage(), 'message');
         this.pushOverlayPage(new MessagePage(this.props));
         return true;
     }

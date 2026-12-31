@@ -34,7 +34,8 @@ to 3 (the user waypoints: their creation, position, reference and remarks), OTH 
 the arrow of the active one, the number of a plan that holds one and the refusal to delete either), OTH 5 (the waypoints
 with remarks, with deletion), OTH 6 (the software status), the fuel pages (OTH 7 to 10, with a fuel computer) and the
 air data pages (the two after them, with an air data computer), SET 4 (turn anticipation), SET 6 (the criteria of the
-nearest airports), SET 9 (the altitude alert), CAL 1 to 8 (the calculator, below), the FPL pages, the ACT pages and the
+nearest airports), SET 9 (the altitude alert), CAL 1 to 8 (the calculator, below), the FPL pages, the ACT pages (which,
+after NRST, D-> or ALT, show ACT 1 of the active waypoint again, #719) and the
 NRST menu with every choice are built: the nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA
 2 (the five nearest special use
 airspaces), the FSS page (the two nearest points of contact with a flight service station) and the CTR page (the
