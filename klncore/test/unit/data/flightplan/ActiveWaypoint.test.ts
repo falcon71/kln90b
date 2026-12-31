@@ -505,6 +505,16 @@ describe('ActiveWaypoint, the waypoint remembered for the next power-on (#641)',
         expect(aw.lastactiveWaypoint).toBe(C);
     });
 
+    it.fails('stays outside the plan when an approach that holds its target is loaded during a Direct To (KLN 89 trainer, 2026-12-31, #713)', () => {
+        const position = pointFrom(A, 90, 10);
+        const {aw, fpl} = activeWaypointWith([user(A), user(B)], position);
+        aw.directTo(fromHere(position), C);
+
+        fpl.insertLeg(2, {wpt: C, type: KLNLegType.APP, parentFacility: KDDD});
+
+        expect(aw.getActiveFplIdx()).toBe(-1);
+    });
+
     it('leaves the stored waypoint alone while nothing was active and nothing is remembered', () => {
         // A stored waypoint that did not load is not remembered (restoreLastActiveWaypoint), and its string stays
         const {aw, settings} = activeWaypointWith([], pointFrom(A, 90, 10));
