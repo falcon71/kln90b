@@ -187,6 +187,10 @@ before you change what the unit does in an area it names,** and add a decision h
   drops the page (2026-12-31, two readings, [the report](../../docs/kln89-trainer-data/2026-12-31/report-overlay-pages.md), 1.4),
   while with the cursor on NRST and ALT drop it as well. That looks like a defect of the trainer, so it is left out. CLR does
   nothing there, and D-> only toggles the title in OBS mode, as in the trainer.
+- **A latitude entered for a new user waypoint stays under another page, also with no user waypoint stored** (#715). There
+  the trainer erases it under each of the four keys, while it keeps an entered `Ref`, and the waypoint could then not be completed
+  with the longitude alone (2026-12-31, the same report, 1.2). With a user waypoint stored it keeps the latitude under MSG. That looks like a
+  defect of the trainer, so it is left out.
 - **No cursor stop on a rank that does not show** (#714, a call for now; #717 is open to decide it). With an ident without a match typed over
   the nearest airport the trainer's cursor still stops for one click on the blank cell of the rank, mostly without a visible cursor and without
   following the nearest airport. Ours goes from the ident to the bearing field: the stop has no effect, looks like a leftover of the rank's

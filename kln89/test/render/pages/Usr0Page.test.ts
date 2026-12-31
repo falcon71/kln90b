@@ -1,15 +1,16 @@
 import {describe, expect, it} from 'vitest';
-import {FacilityType, ICAO, UserFacility} from '@microsoft/msfs-sdk';
-import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {FacilityType, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
+import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
 import {
-    enterDigits, flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit, pageId, scratchpad,
+    COVERS, enterDigits, flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit, pageId, press, pressKeys, scratchpad,
 } from '../../harness/pages';
-import {HeadlessUnit} from '../../harness/boot';
+import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
 import {addUserWaypoint} from '../../harness/userWaypoints';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
 import {GatedFacilityClient} from '../../harness/GatedFacilityClient';
+import {CALC_TICK, showNearest} from '../../harness/nearest';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {destination, expectedRows} from '../../harness/geo';
 import {PageProps} from '../../../src/pages/Page';
@@ -721,6 +722,510 @@ describe('the end of a creation', () => {
     });
 });
 
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.2 and 1.6), #715: what a page over a USR page leaves of an ident
+// without a match depends on the key and on the store. D-> counts by itself: under D-> MSG MSG the USR page is beneath D->.
+// By analogy, not read there: USR 3 as the page the choices replaced, the R/D form without a Ref under NRST, D-> and ALT with a
+// user waypoint stored, a user waypoint shown, and every case of a temporary waypoint
+describe('the choices and the forms under another page (#715)', () => {
+    const MSG = COVERS.filter(c => c.name === 'MSG MSG');
+    const PAGES = COVERS.filter(c => c.name !== 'MSG MSG');
+    const NINE_B_ROWS = [' 9B             ', `   N 46${D}36.00'  `, `   E  7${D}36.00'  `];
+    const NO_CURSOR = [PLAIN, PLAIN, PLAIN, PLAIN];
+
+    interface State {
+        name: string;
+        /** From the choices, the cursor on the second ident cell */
+        go: (unit: HeadlessUnit) => Promise<void>;
+        /** The cursor there */
+        mask: string[];
+    }
+
+    /** Turns the outer knob and waits a display tick */
+    async function outer(unit: HeadlessUnit, clicks: number): Promise<void> {
+        unit.panel.outer(clicks);
+        await unit.ticks();
+    }
+
+    async function openLatLon(unit: HeadlessUnit): Promise<void> {
+        await outer(unit, 4);
+        await press(unit, 'ent');
+    }
+
+    async function openRadDis(unit: HeadlessUnit): Promise<void> {
+        await outer(unit, 5);
+        await press(unit, 'ent');
+    }
+
+    const cursorOff = (unit: HeadlessUnit) => press(unit, 'crsr');
+
+    /** The choices of USR 0 */
+    const CHOICES: State[] = [
+        {name: 'the choices, the cursor on the ident', go: async () => undefined, mask: onCell(1)},
+        {name: 'the choices, the cursor on User Pos R/D?', go: unit => outer(unit, 5), mask: ON_RD},
+        {name: 'the choices, the cursor off', go: cursorOff, mask: NO_CURSOR},
+    ];
+    const LL: State[] = [
+        {name: 'the L/L form', go: openLatLon, mask: ON_LATITUDE},
+        {
+            name: 'the L/L form, the cursor off', mask: NO_CURSOR,
+            go: async unit => {
+                await openLatLon(unit);
+                await cursorOff(unit);
+            },
+        },
+        {
+            name: 'the L/L form with its latitude', mask: ON_LONGITUDE,
+            go: async unit => {
+                await openLatLon(unit);
+                await enterNorth44(unit);
+            },
+        },
+    ];
+    const RD: State[] = [
+        {name: 'the R/D form', go: openRadDis, mask: ON_REF},
+        {
+            name: 'the R/D form with its Ref', mask: ON_RAD,
+            go: async unit => {
+                await openRadDis(unit);
+                await enterTra(unit);
+            },
+        },
+    ];
+
+    /** USR 0 without a user waypoint, with 0A typed and the cursor on its second cell */
+    async function emptyUnit(before?: (props: PageProps) => void, options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}, ...options});
+        before?.(props);
+        await showPage(unit, 'USR', 0);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(usr0Rows('0'));
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.inner(1); //the blank to A
+        await unit.ticks(2);
+        expect(pageRows(unit)).toEqual(usr0Rows('0A'));
+        return {unit, props};
+    }
+
+    describe('no user waypoint stored: every key alike', () => {
+        it.each(COVERS.flatMap(cover => CHOICES.map(state => ({cover, state}))))(
+            '$cover.name over $state.name gives the ident 0, and the choices and the cursor stay', async ({cover, state}) => {
+                const {unit} = await emptyUnit();
+                await state.go(unit);
+                await cover.cover(unit);
+                expect(pageRows(unit)).toEqual(usr0Rows('0'));
+                expect((await litLooks(unit)).mask).toEqual(state.mask);
+                expect(mainPage(unit).getPage()).toBeInstanceOf(Usr0Page);
+                expect(unit.errors).toEqual([]);
+            });
+
+        // The trainer erases an accepted latitude and keeps an accepted Ref: taken for a defect of it, ours keeps both
+        // (docs/decisions.md)
+        it.each(COVERS.flatMap(cover => [...LL, ...RD].map(state => ({cover, state}))))(
+            '$cover.name over $state.name leaves it with what was entered', async ({cover, state}) => {
+                const {unit} = await emptyUnit();
+                await state.go(unit);
+                const before = await flashLooks(unit);
+                expect(before.text[0].substring(7)).toBe(' 0A             ');
+                expect((await litLooks(unit)).mask).toEqual(state.mask);
+                await cover.cover(unit);
+                expect(await flashLooks(unit)).toEqual(before);
+                expect(unit.errors).toEqual([]);
+            });
+
+        it.each(COVERS)('$name leaves the creation alive: the longitude completes it', async ({cover}) => {
+            const {unit, props} = await emptyUnit();
+            await openLatLon(unit);
+            await enterNorth44(unit);
+            await cover(unit);
+            await enterWest10(unit);
+            expect(pageRows(unit).slice(0, 3)).toEqual([' 0A             ', `   N 44${D}00.00'  `, `   W 10${D}00.00'  `]);
+            expect(userWaypointCount(props)).toBe(1);
+        });
+
+        /** Adds TMP, a temporary waypoint of an EFB route */
+        function temporary(props: PageProps): void {
+            const icaoStruct = ICAO.value('U', TEMPORARY_WAYPOINT, '', 'TMP');
+            props.facilityRepository.add({
+                icao: ICAO.valueToStringV2(icaoStruct), icaoStruct, name: '', lat: 46, lon: 8, region: TEMPORARY_WAYPOINT, city: '',
+                isTemporary: true, userFacilityType: UserFacilityType.LAT_LONG,
+            } as UserFacility);
+        }
+
+        const TMP_ROWS = [' TMP            ', `   N 46${D}00.00'  `, `   E  8${D}00.00'  `];
+
+        /** USR 1 with TMP, the only waypoint of the type, the cursor on the second ident cell */
+        async function temporaryUnit(): Promise<HeadlessUnit> {
+            const {unit} = await emptyUnit(temporary);
+            unit.panel.outer(-1);
+            unit.panel.inner(-7); //0 to T
+            await unit.ticks(2);
+            await outer(unit, 1);
+            expect(pageRows(unit).slice(0, 3)).toEqual(TMP_ROWS);
+            expect(pageMask(unit)).toEqual(onCell(1));
+            return unit;
+        }
+
+        /** TMP with its second character clicked once: TN, which no user waypoint has */
+        async function temporaryMissed(): Promise<HeadlessUnit> {
+            const unit = await temporaryUnit();
+            unit.panel.inner(1); //M to N
+            await unit.ticks(2);
+            expect(pageRows(unit)).toEqual(usr0Rows('TN'));
+            return unit;
+        }
+
+        // As on the empty USR page (UsrPage.takeEmptyIdent): it is none of the pilot's own
+        it.each(COVERS)('a temporary waypoint of an EFB route alone counts as none under $name', async ({cover}) => {
+            const choices = await emptyUnit(temporary);
+            await cover(choices.unit);
+            expect(pageRows(choices.unit)).toEqual(usr0Rows('0'));
+            const form = await emptyUnit(temporary);
+            await openLatLon(form.unit);
+            await cover(form.unit);
+            expect(pageRows(form.unit)).toEqual([' 0A             ', ...TEMPLATE]);
+        });
+
+        // As leaving the type brings it back (the coordinator's ruling on the plan, 2026-12-31)
+        it.each(COVERS.flatMap(cover => CHOICES.map(state => ({cover, state}))))(
+            '$cover.name over $state.name shows a temporary waypoint the type showed last, a cursor that is on on its first cell', async ({cover, state}) => {
+                const unit = await temporaryMissed();
+                await state.go(unit);
+                await cover.cover(unit);
+                expect(pageRows(unit).slice(0, 3)).toEqual(TMP_ROWS);
+                expect((await litLooks(unit)).mask).toEqual(state.mask === NO_CURSOR ? NO_CURSOR : onCell(0));
+                expect(unit.errors).toEqual([]);
+            });
+
+        it.each(COVERS.flatMap(cover => [...LL, ...RD].map(state => ({cover, state}))))(
+            '$cover.name over $state.name leaves it also when the type showed a temporary waypoint last', async ({cover, state}) => {
+                const unit = await temporaryMissed();
+                await state.go(unit);
+                const before = await flashLooks(unit);
+                expect(before.text[0].substring(7)).toBe(' TN             ');
+                await cover.cover(unit);
+                expect(await flashLooks(unit)).toEqual(before);
+                expect(unit.errors).toEqual([]);
+            });
+
+        it.each(COVERS.flatMap(c => [0, 4].map(clicks => ({...c, clicks}))))(
+            '$name leaves a temporary waypoint shown, and the cursor $clicks stops after the second ident cell', async ({cover, clicks}) => {
+                const unit = await temporaryUnit();
+                await outer(unit, clicks);
+                const before = await flashLooks(unit);
+                expect((await litLooks(unit)).mask).toEqual(clicks === 0 ? onCell(1) : ON_LATITUDE);
+                await cover(unit);
+                expect(await flashLooks(unit)).toEqual(before);
+                expect(unit.errors).toEqual([]);
+            });
+    });
+
+    describe('user waypoints stored', () => {
+        it.each(COVERS.flatMap(c => [0, 4].map(clicks => ({...c, clicks}))))(
+            '$name leaves a user waypoint shown, and the cursor $clicks stops after the second ident cell', async ({cover, clicks}) => {
+                const {unit} = await usrUnit();
+                unit.panel.crsr();
+                await outer(unit, 1 + clicks);
+                const before = await flashLooks(unit);
+                expect(before.text.slice(0, 3).map(row => row.substring(7))).toEqual(NINE_B_ROWS);
+                expect((await litLooks(unit)).mask).toEqual(clicks === 0 ? onCell(1) : ON_LATITUDE);
+                await cover(unit);
+                expect(await flashLooks(unit)).toEqual(before);
+                expect(unit.errors).toEqual([]);
+            });
+
+        it.each(MSG.flatMap(cover => [...CHOICES, ...LL, ...RD].map(state => ({cover, state}))))(
+            '$cover.name over $state.name leaves everything as it is', async ({cover, state}) => {
+                const {unit} = await usrUnit();
+                await typeNineC(unit);
+                await state.go(unit);
+                const before = await flashLooks(unit);
+                expect(before.text[0].substring(7, 11)).toBe(' 9C ');
+                expect((await litLooks(unit)).mask).toEqual(state.mask);
+                await cover.cover(unit);
+                expect(await flashLooks(unit)).toEqual(before);
+                expect(unit.errors).toEqual([]);
+            });
+
+        it('MSG MSG leaves the creation alive: the longitude completes it', async () => {
+            const {unit, props} = await usrUnit();
+            await typeNineC(unit);
+            await openLatLon(unit);
+            await enterNorth44(unit);
+            await MSG[0].cover(unit);
+            await enterWest10(unit);
+            expect(nineC(props)).toMatchObject({lat: 44, lon: -10});
+        });
+
+        it('a knob on the message page acts on the ident kept', async () => {
+            const {unit} = await usrUnit();
+            await typeNineC(unit);
+            await pressKeys('msg')(unit);
+            unit.panel.inner(1); //C to D
+            await unit.ticks(2);
+            expect(pageRows(unit)).toEqual(usr0Rows('9D'));
+        });
+
+        /** No creation is left on 9B: a click on the first ident cell, to an ident without a match, shows the choices */
+        async function expectNoCreationLeft(unit: HeadlessUnit, props: PageProps): Promise<void> {
+            expect(props.memory.usrPage.creation).toBeNull();
+            if (mainPage(unit).getPage().isCursorActive()) {
+                await press(unit, 'crsr');
+            }
+            await press(unit, 'crsr'); //the first cell
+            unit.panel.inner(1); //9 to A, which no user waypoint has
+            await unit.ticks(2);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Usr0Page);
+            expect(pageRows(unit)).toEqual(usr0Rows('A'));
+            expect(nineC(props)).toBeNull();
+            expect(unit.errors).toEqual([]);
+        }
+
+        it.each(PAGES.flatMap(cover => CHOICES.map(state => ({cover, state}))))(
+            '$cover.name over $state.name shows the last user waypoint, a cursor that is on on its first cell', async ({cover, state}) => {
+                const {unit, props} = await usrUnit();
+                await typeNineC(unit);
+                await state.go(unit);
+                await cover.cover(unit);
+                expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+                expect((await litLooks(unit)).mask).toEqual(state.mask === NO_CURSOR ? NO_CURSOR : onCell(0));
+                await expectNoCreationLeft(unit, props);
+            });
+
+        it.each(PAGES.flatMap(cover => LL.map(state => ({cover, state}))))(
+            '$cover.name over $state.name ends the creation on USR 1 of the last user waypoint, the cursor on its field', async ({cover, state}) => {
+                const {unit, props} = await usrUnit(2);
+                await typeNineC(unit);
+                await state.go(unit);
+                await cover.cover(unit);
+                expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+                expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+                expect((await litLooks(unit)).mask).toEqual(state.mask);
+                await expectNoCreationLeft(unit, props);
+            });
+
+        it.each(PAGES.flatMap(cover => RD.map(state => ({cover, state}))))(
+            '$cover.name over $state.name ends the creation on USR 2 of the last user waypoint, the cursor on its field', async ({cover, state}) => {
+                const {unit, props} = await usrUnit(2);
+                await unit.ticks(4);
+                const usr2 = pageRows(unit);
+                expect(usr2[1]).toMatch(/^ Ref: {4}[A-Z]{2,3} {4,5}$/);
+                await typeNineC(unit);
+                await state.go(unit);
+                await cover.cover(unit);
+                await unit.ticks(2); //the search for the reference
+                expect(pageRows(unit)).toEqual(usr2);
+                expect(mainPage(unit).getPage()).toBeInstanceOf(Usr2Page);
+                expect((await litLooks(unit)).mask).toEqual(state.mask);
+                await expectNoCreationLeft(unit, props);
+            });
+
+        it.each(PAGES)('$name over an entry open in the form drops it with the creation', async ({cover}) => {
+            const {unit, props} = await usrUnit();
+            await typeNineC(unit);
+            await openLatLon(unit);
+            unit.panel.inner(1); //N
+            unit.panel.outer(1);
+            unit.panel.inner(5); //4
+            await unit.ticks();
+            await cover(unit);
+            expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+            expect((await litLooks(unit)).mask).toEqual(ON_LATITUDE);
+            await expectNoCreationLeft(unit, props);
+        });
+
+        it.each(PAGES)('$name over the choices comes back on the page they replaced', async ({cover}) => {
+            const {unit} = await usrUnit(3);
+            await typeNineC(unit);
+            await cover(unit);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Usr3Page);
+            expect(pageRows(unit)[0]).toBe(' 9B             ');
+        });
+
+        it.each(COVERS)('the last one matched while typing counts, not the one before the entry ($name)', async ({name, cover}) => {
+            const {unit} = await usrUnit();
+            unit.panel.crsr();
+            unit.panel.outer(1);
+            unit.panel.inner(-1); //B to A: 9A
+            await unit.ticks(2);
+            expect(pageRows(unit)[0]).toBe(' 9A             ');
+            unit.panel.outer(1);
+            unit.panel.inner(1); //the third cell to A
+            await unit.ticks(2);
+            expect(pageRows(unit)).toEqual(usr0Rows('9AA'));
+            await cover(unit);
+            expect(pageRows(unit)[0]).toBe(name === 'MSG MSG' ? usr0Rows('9AA')[0] : ' 9A             ');
+        });
+
+        it.each(PAGES)('$name brings back a nearest user waypoint with its rank', async ({cover}) => {
+            const {unit} = await usrUnit();
+            await unit.ticks(CALC_TICK);
+            await showNearest(unit, 'USR', 2);
+            const shown = pageRows(unit);
+            expect(shown[0]).toBe(' 9B    2        ');
+            await typeNineC(unit);
+            await cursorOff(unit);
+            await cover(unit);
+            expect(pageRows(unit)).toEqual(shown);
+        });
+
+        it('D-> offers the last user waypoint', async () => {
+            const {unit} = await usrUnit();
+            await typeNineC(unit);
+            await pressKeys('directTo')(unit);
+            expect(unit.screen.text()[2].substring(11, 16)).toBe('9B   ');
+        });
+
+        it('OBS covers nothing and leaves the choices', async () => {
+            const {unit} = await usrUnit();
+            await typeNineC(unit);
+            unit.panel.obs();
+            await unit.ticks();
+            expect(pageRows(unit)).toEqual(usr0Rows('9C'));
+        });
+
+        // The type has shown no user waypoint yet: it takes its first one, as after leaving the type (a call; not read)
+        it.each(PAGES.flatMap(c => [
+            {...c, name: `${c.name} over the choices`, go: async () => undefined},
+            {...c, name: `${c.name} over a form`, go: openLatLon},
+        ]))('$name with a user waypoint stored that the type never showed: the type shows it', async ({cover, go}) => {
+            const {unit, props} = await emptyUnit();
+            addUserWaypoint(props, '9B', NINE_B.lat, NINE_B.lon);
+            await unit.ticks();
+            await go(unit);
+            await cover(unit);
+            await unit.ticks(2);
+            expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+            expect(props.memory.usrPage.creation).toBeNull();
+            expect(unit.errors).toEqual([]);
+        });
+
+        // The deletion leaves the type on the ident 0 with nothing to give back (Oth4Page.delete): the same rule (a call)
+        it.each(PAGES.flatMap(c => [
+            {...c, name: `${c.name} over the choices`, go: async () => undefined},
+            {...c, name: `${c.name} over a form`, go: openLatLon},
+        ]))('$name after the waypoint shown was deleted on OTH 4, with others stored: the type shows its first one', async ({cover, go}) => {
+            const {unit, props} = await usrUnit();
+            await showPage(unit, 'OTH', 4);
+            unit.panel.crsr();
+            await outer(unit, 1); //9B, below 9A
+            await press(unit, 'clr');
+            await press(unit, 'ent');
+            expect(props.facilityRepository.get(ICAO.value('U', USER_WAYPOINT, '', '9B'))).toBeUndefined();
+            await press(unit, 'crsr');
+            await showPage(unit, 'USR', 0);
+            expect(pageRows(unit)).toEqual(usr0Rows('0'));
+            unit.panel.crsr();
+            await outer(unit, 1); //the second cell
+            await go(unit);
+            await cover(unit);
+            await unit.ticks(2);
+            expect(pageRows(unit).slice(0, 3)).toEqual([' 9A             ', `   N 46${D}30.00'  `, `   E  7${D}30.00'  `]);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+            expect(props.memory.usrPage.creation).toBeNull();
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    it('NRST ends a form at the key also when the type never showed a user waypoint', async () => {
+        const {unit, props} = await emptyUnit();
+        addUserWaypoint(props, '9B', NINE_B.lat, NINE_B.lon);
+        await openLatLon(unit);
+        await pressKeys('nrst')(unit);
+        expect(props.memory.usrPage).toMatchObject({facility: null, ident: '', creation: null});
+    });
+
+    /** 9B on USR 1 over a facility client that holds its answers from then on, the cursor on the second cell, and C clicked */
+    async function pendingUnit(): Promise<{ unit: HeadlessUnit, gate: GatedFacilityClient }> {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        const {unit, props} = await poweredUnit({facilityClient: gate.asClient(), storage: {[SET5_KEY]: 'A'}});
+        addUserWaypoint(props, '9B', NINE_B.lat, NINE_B.lon);
+        await showPage(unit, 'USR', 1);
+        await unit.ticks(2);
+        expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        gate.close();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(gate.pending().length).toBeGreaterThan(0);
+        return {unit, gate};
+    }
+
+    // The unit's look-ups take time, the trainer's do not (calls, review focus 1)
+    it.each(['nrst', 'directTo', 'alt'] as const)('%s: the answer of a click still to come neither changes the USR page nor closes the page over it', async key => {
+        const {unit, gate} = await pendingUnit();
+        await pressKeys(key)(unit);
+        const over = mainPage(unit).getPage();
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(over);
+        await pressKeys(...(key === 'alt' ? ['alt', 'alt'] as const : key === 'nrst' ? ['clr'] as const : ['clr', 'clr'] as const))(unit);
+        expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // With none stored a form stays, and so must the page over it: the answer would show the choices in place of the form
+    it.each([
+        {name: 'the choices', go: async () => undefined, rows: usr0Rows('0')},
+        {name: 'the L/L form', go: openLatLon, rows: [' 0A             ', ...TEMPLATE]},
+    ])('NRST with no user waypoint stored: the answer of a click over $name still to come leaves the menu and the page', async ({go, rows}) => {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        const {unit} = await emptyUnit(undefined, {facilities: undefined, facilityClient: gate.asClient()});
+        await go(unit);
+        while (pageMask(unit)[0] !== onCell(1)[0]) {
+            await outer(unit, -1);
+        }
+        gate.close();
+        unit.panel.inner(1); //A to B
+        await unit.ticks();
+        expect(pageRows(unit)[0].substring(0, 4)).toBe(' 0B ');
+        expect(gate.pending().length).toBeGreaterThan(0);
+        await pressKeys('nrst')(unit);
+        const menu = mainPage(unit).getPage();
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(menu);
+        await pressKeys('clr')(unit);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('NRST again while the first user waypoint of a type that never showed one still loads leaves the menu', async () => {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        const {unit, props} = await emptyUnit(undefined, {facilities: undefined, facilityClient: gate.asClient()});
+        addUserWaypoint(props, '9B', NINE_B.lat, NINE_B.lon);
+        await unit.ticks(2);
+        const load = props.facilityLoader.tryGetFacility.bind(props.facilityLoader);
+        let answer: () => void = () => undefined;
+        const held = new Promise<void>(resolve => answer = resolve);
+        props.facilityLoader.tryGetFacility = (async (...args: Parameters<typeof load>) => {
+            await held;
+            return load(...args);
+        }) as typeof load;
+        await pressKeys('nrst')(unit);
+        expect(props.memory.usrPage).toMatchObject({facility: null, ident: '', creation: null});
+        await pressKeys('clr', 'nrst')(unit); //The load starts in the tick that shows the page
+        const menu = mainPage(unit).getPage();
+        answer();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBe(menu);
+        await pressKeys('clr')(unit);
+        await unit.ticks(2);
+        expect(pageRows(unit).slice(0, 3)).toEqual(NINE_B_ROWS);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('MSG keeps the ident of a click whose answer is still to come, as it keeps one typed before', async () => {
+        const {unit, gate} = await pendingUnit();
+        await MSG[0].cover(unit);
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(usr0Rows('9C'));
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('the store full', () => {
     /** 500 user waypoints: 9A, 9B and ZQA, and W0000 on */
     function fillStore(props: PageProps): void {
@@ -845,6 +1350,17 @@ describe('the type before the user waypoint list is built', () => {
         await unit.ticks(2);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
         expect(pageRows(unit)[0]).toBe(' 9B             ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('a page over a fresh state changes neither the page nor the cursor ($name)', async ({cover}) => {
+        const {unit} = await heldListUnit(false);
+        unit.panel.crsr();
+        unit.panel.outer(2);
+        await cover(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageRows(unit)[0]).toBe(BLANK);
+        expect(pageMask(unit)).toEqual(onCell(2));
         expect(unit.errors).toEqual([]);
     });
 

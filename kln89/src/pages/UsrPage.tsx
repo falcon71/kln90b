@@ -15,8 +15,9 @@ import {CursorController, Field} from "./CursorController";
 import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
-import {FourLinePage} from "./FourLinePage";
+import {CoverKind, FourLinePage} from "./FourLinePage";
 import {UserWaypointCreation, UsrPageState, WaypointPageState} from "../data/VolatileMemory";
+import {isFresh} from "../data/LastWaypoints";
 import {Button} from "../controls/Button";
 import {UserSelector} from "../controls/selects/UserSelector";
 import {LatitudeEditor} from "../controls/editors/LatitudeEditor";
@@ -82,6 +83,8 @@ function newCreation(): UserWaypointCreation {
  * - **Leaving the type** forgets the typed ident and the creation, and the type comes back on the last waypoint the page
  *   really showed (WaypointPage.destroy), or on the ident `0` when there is none. A page that another USR page has
  *   replaced (the inner knob during a creation, a swap) passes that waypoint on and leaves the state as it is.
+ * - **Under another page** (covered; the KLN 89 trainer, 2026-12-31, #715) the ident and the creation stay or go by the key
+ *   and by whether a user waypoint is stored.
  * - **No user waypoint at all** (the maintainer, 2026-12-05): a fresh state takes the ident `0`, and the type shows USR
  *   0 with the creation choices, without a message.
  */
@@ -300,6 +303,58 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
         this.changeFacility(created, created.icaoStruct.ident);
     }
 
+    /**
+     * What a page put over this one leaves of an ident without a match (the KLN 89 trainer, 2026-12-31,
+     * report-overlay-pages.md, 1.2, #715):
+     *
+     * - **A user waypoint is stored:** MSG leaves the ident, the choices and the forms with what was entered, and the
+     *   creation goes on. NRST, D-> and ALT end the creation and show the last user waypoint matched, from the choices
+     *   with a cursor that is on on the first ident cell, from a form on the field it is on.
+     * - **None is stored:** by every key the choices stay with the ident `0`, the cursor too, and a form stays with what was
+     *   entered. The trainer erases a latitude entered there, taken for a defect of it (docs/decisions.md).
+     *
+     * Calls, not read in the trainer: a temporary waypoint of an EFB route does not count as stored, but the choices give way
+     * to one the type showed last, by every key, as leaving the type does. Where the ident stays under MSG, a click whose
+     * answer is still to come counts as typed. From the choices a cursor on `Leg` or on the OBS course goes to the first ident
+     * cell too; the trainer was read with it on the ident and on a choice. With a user waypoint stored but none to give back, because the type has shown
+     * none yet or the one shown was deleted on OTH 4, NRST, D-> and ALT let the type take its first one, as leaving it does
+     */
+    public override covered(by: CoverKind): void {
+        const stored = this.anyUserWaypointStored();
+        if (stored && by === 'message') {
+            return;
+        }
+        const state = this.state();
+        if (state.facility !== null || isFresh(state)) {
+            super.covered(by);
+            return;
+        }
+        const onChoices = this.creation === null;
+        if (!stored && (!onChoices || this.lastShown === null)) {
+            this.dropAnswers();
+            if (onChoices) {
+                this.changeFacility(null, '0');
+            }
+            return;
+        }
+        if (onChoices && this.isCursorActive()) {
+            this.cursorController.focusField(this.selector().cell(0));
+        }
+        if (this.lastShown === null) {
+            this.creation = null;
+            this.forgetIdent();
+        }
+        //The waypoint shown ends the creation (changeFacility)
+        super.covered(by);
+    }
+
+    /** The state is fresh again: the type then loads its first waypoint (WaypointPage.restoreIfFresh) */
+    private forgetIdent(): void {
+        const state = this.state();
+        state.ident = '';
+        state.lastMatch = null;
+    }
+
     /** A page another USR page has replaced over its state passes it on unchanged */
     protected override givesBackOnLeave(): boolean {
         return this.isApproval() || newestPage.get(this.state()) === this;
@@ -317,8 +372,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
             newestPage.delete(state);
             state.creation = null;
             if (state.facility === null) {
-                state.ident = '';
-                state.lastMatch = null;
+                this.forgetIdent();
             }
         }
     }

@@ -6,12 +6,13 @@ import {answerTimezone} from '@klncore/testing/sim/timezone';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {TimeStamp} from '@klncore/data/Time';
-import {HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, pageId} from '../../harness/pages';
+import {COVERS, flashLooks, HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
+import {CALC_TICK, NM, showNearest} from '../../harness/nearest';
 import {PageProps} from '../../../src/pages/Page';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page} from '../../../src/pages/AptPage';
 
@@ -192,6 +193,100 @@ describe('APT 1', () => {
         await unit.ticks();
         expect(pageMask(unit)[0]).toBe('....U...........');
         expect(pageMask(unit).slice(1)).toEqual(['.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.1), #715
+describe('an ident without a match under another page (#715)', () => {
+    /** The first ident cell's row of the mask with the cursor on it, and a row without a cursor */
+    const ON_CELL_0 = '.U..............';
+    const PLAIN = '.'.repeat(16);
+
+    it.each(COVERS.flatMap(c => ([1, 3] as const).flatMap(number => [true, false].map(cursor => ({...c, number, cursor})))))(
+        '$name brings back KLIT on APT $number (cursor on: $cursor)', async ({cover, number, cursor}) => {
+            const {unit} = await aptUnit('KLIT', number);
+            const off = await flashLooks(unit);
+            unit.panel.crsr();
+            unit.panel.outer(2);
+            const on = await flashLooks(unit);
+            unit.panel.inner(1); //I to J
+            await unit.ticks();
+            if (!cursor) {
+                unit.panel.crsr();
+                await unit.ticks();
+            }
+            expect(ident(unit)).toBe('KLJ ');
+            await cover(unit);
+            expect(ident(unit)).toBe('KLIT');
+            expect(pageMask(unit)[0]).toBe(cursor ? '...U............' : PLAIN);
+            expect(await flashLooks(unit)).toEqual(cursor ? on : off);
+            expect(unit.errors).toEqual([]);
+        });
+
+    it.each(COVERS)('$name brings back the last airport matched while typing', async ({cover}) => {
+        const {unit} = await aptUnit('KLIT');
+        unit.panel.crsr();
+        unit.panel.inner(1); //K to L, the fill-in LWSK
+        await unit.ticks();
+        expect(ident(unit)).toBe('LWSK');
+        unit.panel.inner(1); //M, no airport
+        await unit.ticks();
+        expect(ident(unit)).toBe('M   ');
+        await cover(unit);
+        expect(pageRows(unit)).toEqual([' LWSK      780ft', 'SKOPJE          ', 'SKOPJE          ', 'MCD             ']);
+        expect(pageMask(unit)[0]).toBe(ON_CELL_0);
+    });
+
+    /** APT 1 with BBB, rank 2 of the nearest airports 6 NM north of HOME; AAA, rank 1, lies 3 NM north */
+    async function rankTwoUnit(): Promise<HeadlessUnit> {
+        const facilities = [airport('AAA', HOME.lat + NM(3), HOME.lon), airport('BBB', HOME.lat + NM(6), HOME.lon)];
+        const {unit} = await poweredUnit({facilities});
+        await unit.ticks(CALC_TICK);
+        await showNearest(unit, 'APT', 2);
+        expect(pageRows(unit)[0].substring(0, 8)).toBe(' BBB   2');
+        return unit;
+    }
+
+    it.each(COVERS.flatMap(c => [true, false].map(cursor => ({...c, cursor}))))(
+        '$name brings back a nearest airport with its rank (cursor on: $cursor)', async ({cover, cursor}) => {
+            const unit = await rankTwoUnit();
+            const off = await flashLooks(unit);
+            unit.panel.crsr();
+            const on = await flashLooks(unit);
+            unit.panel.inner(1); //B to C
+            await unit.ticks();
+            if (!cursor) {
+                unit.panel.crsr();
+                await unit.ticks();
+            }
+            expect(pageRows(unit)[0].substring(0, 8)).toBe(' C      ');
+            await cover(unit);
+            expect(pageRows(unit)[0].substring(0, 8)).toBe(' BBB   2');
+            expect(await flashLooks(unit)).toEqual(cursor ? on : off);
+            //The scan goes on from the rank
+            if (cursor) {
+                unit.panel.crsr();
+            }
+            unit.panel.pullScan();
+            unit.panel.inner(-1);
+            await unit.ticks();
+            expect(pageRows(unit)[0].substring(0, 8)).toBe(' AAA   1');
+            expect(unit.errors).toEqual([]);
+        });
+
+    it.each(COVERS)('$name brings back another airport matched on the way plain, although it is in the nearest list', async ({cover}) => {
+        const unit = await rankTwoUnit();
+        unit.panel.crsr();
+        unit.panel.inner(-1); //B to A, the fill-in AAA
+        await unit.ticks();
+        expect(ident(unit)).toBe('AAA ');
+        const before = await flashLooks(unit);
+        unit.panel.inner(-1); //9, no airport
+        await unit.ticks();
+        expect(ident(unit)).toBe('9   ');
+        await cover(unit);
+        expect(pageRows(unit)[0].substring(0, 8)).toBe(' AAA    ');
+        expect(await flashLooks(unit)).toEqual(before);
     });
 });
 

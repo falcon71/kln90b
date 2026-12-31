@@ -5,7 +5,7 @@ import {MAX_SCROLL_SPEED, Scanlist} from "@klncore/data/navdata/Scanlist";
 import {buildIcaoStructIdentOnly} from "@klncore/data/navdata/IcaoBuilder";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
 import {PageProps} from "./Page";
-import {FourLinePage} from "./FourLinePage";
+import {CoverKind, FourLinePage} from "./FourLinePage";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {WaypointSelector} from "../controls/selects/WaypointSelector";
 import {NearestType} from "../data/navdata/NearestLists";
@@ -146,7 +146,8 @@ class ScanHandler {
  *   last waypoint, or the list's first entry when none is saved or the saved one no longer loads, without any input.
  *   An empty list leaves the dashes.
  * - **An ident without a match** shows the typed characters and the dashes. Leaving the page, also to the type's other
- *   page, brings back the last waypoint the page really showed (the trainer, 2026-12-05).
+ *   page, brings back the last waypoint the page really showed (the trainer, 2026-12-05). A page put over it by MSG, NRST,
+ *   D-> or ALT does the same at the key, and the page, the cursor and its cell stay (covered; the trainer, 2026-12-31, #715).
  * - **The scan** with the cursor off, or on the first ident cell (the KLN 89 trainer, 2026-12-05), steps the list from
  *   the waypoint shown, or from the last match when the ident has none (#202), and stops at its end. From the last match
  *   a step without a neighbor shows the last match itself (#642). In front of its first entry lies the type's nearest list, from the last rank
@@ -156,15 +157,15 @@ class ScanHandler {
  *   waypoint reached through the type's nearest list (showNearest) shows its rank on every page of the type (RankField)
  *   while the list holds it; the rank is looked up in each display tick, never stored. Every other way to a waypoint
  *   clears the state. An ident without a match keeps it (the KLN 89 trainer, 2026-12-31, #714): the page keeps its nearest
- *   layout, dashed and without a rank, the scan goes on from the rank of the last match, and leaving the page brings the
+ *   layout, dashed and without a rank, the scan goes on from the rank of the last match, and leaving or covering the page brings the
  *   last match back with its rank. A waypoint that leaves the list (the nine, or an empty list) turns the type plain, and it stays
  *   plain when it comes back into the list (a call, no source; "won't be in the list at all" of 3-29).
  * - **Late answers.** A click, a scan step and the load of the first waypoint each drop an answer that a later input, or
- *   leaving the page, has made stale; a page destroyed at a power-off changes nothing any more.
+ *   leaving or covering the page, has made stale; a page destroyed at a power-off changes nothing any more.
  */
 export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     private readonly scanHandler = new ScanHandler((from, steps, prefix) => this.scanNext(from, steps, prefix));
-    /** The last waypoint this page showed, which comes back when the page is left on an ident without a match */
+    /** The last waypoint this page showed, which comes back when the page is left or covered on an ident without a match */
     private lastReal: T | null;
     /** Whether the cursor was on the rank stop when it went (sendVanishedCursorToIdent); followNearest reads it once */
     private rankStopWent: boolean = false;
@@ -172,7 +173,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     private leaveCount: number | null = null;
     /** Counts the loads of the first waypoint, so that one this page no longer waits for changes nothing */
     private restoreCount = 0;
-    /** Whether this page has started the load of the first waypoint; it tries once */
+    /** Whether this page has started the load of the first waypoint; it tries once, and again after a page covered it */
     private restoreStarted = false;
     /** What the page drew last, so that a change of the state from an answer is drawn in the next tick */
     private drawnFacility: Facility | null | undefined = undefined;
@@ -753,7 +754,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         this.tickArrow(blink);
     }
 
-    /** The last waypoint this page showed, which it gives back when it is left on an ident without a match */
+    /** The last waypoint this page showed, which it gives back when it is left or covered on an ident without a match */
     protected get lastShown(): T | null {
         return this.lastReal;
     }
@@ -775,22 +776,54 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         return true;
     }
 
+    /** The answers of a click, a scan step and the load of the first waypoint that are still to come change nothing any more */
+    protected dropAnswers(): void {
+        this.selector().cancel();
+        this.scanHandler.cancel();
+        this.restoreCount++;
+    }
+
+    /**
+     * An ident without a match gives way to the last waypoint the page showed, with its nearest state: leaving the page and
+     * covering it
+     * @param show puts the waypoint into the state; not called when there is nothing to give back
+     */
+    private giveBack(show: (facility: T) => void): void {
+        const state = this.state();
+        const last = this.lastReal;
+        if (state.facility !== null || last === null || !this.givesBackOnLeave()) {
+            return;
+        }
+        //The nearest state is that of the last match, which the waypoint given back is unless the page never showed it
+        const nearest = state.nearest && state.lastMatch !== null && sameWaypoint(state.lastMatch, last.icaoStruct);
+        show(last);
+        state.nearest = nearest;
+    }
+
+    /**
+     * A page put over this one ends an ident without a match as leaving does: the last waypoint matched shows again, the
+     * page, the cursor and its cell stay (the KLN 89 trainer, 2026-12-31, #715: APT, VOR, NDB and INT, all four keys alike).
+     * A click or a scan step whose answer is still to come is dropped (a call: the trainer answers at once); the load of the
+     * first waypoint starts anew in the next display tick of the page
+     */
+    public override covered(by: CoverKind): void {
+        this.dropAnswers();
+        this.restoreStarted = false;
+        this.giveBack(facility => this.changeFacility(facility, facility.icaoStruct.ident));
+    }
+
     /**
      * Leaving the page, by a page change or a power-off: the answers that are still to come change nothing, and an ident
      * without a match gives way to the last waypoint the page showed
      */
     public override destroy(): void {
-        this.selector().cancel();
-        this.scanHandler.cancel();
-        this.restoreCount++;
-        const state = this.state();
-        if (state.facility === null && this.lastReal !== null && this.givesBackOnLeave()) {
-            //The nearest state is that of the last match, which the waypoint given back is unless the page never showed it
-            state.nearest = state.nearest && state.lastMatch !== null && sameWaypoint(state.lastMatch, this.lastReal.icaoStruct);
-            state.facility = this.lastReal;
-            state.ident = this.lastReal.icaoStruct.ident;
+        this.dropAnswers();
+        this.giveBack(facility => {
+            const state = this.state();
+            state.facility = facility;
+            state.ident = facility.icaoStruct.ident;
             state.lastMatch = null;
-        }
+        });
         super.destroy();
     }
 }

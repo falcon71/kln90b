@@ -1543,7 +1543,7 @@ on a page of its own (`FourLinePage.endEntry()`, asked again of each page that t
 is popped. Any other page is covered (`coverPage`): it is told by `covered(by)`, with `'message'` for MSG and `'page'` for NRST, D->
 and ALT, and may give way to another page of the tree, and then an entry open in it is closed, its cursor staying on its field. This
 happens at the key, not when the page shows again, because a key on the message page already acts on the page as it comes
-back.
+back. The waypoint pages use it for an ident without a match (#715; UI 10).
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
@@ -2630,7 +2630,10 @@ type shares.
   `lastMatch`, where the scan starts (#202) and which a step without a neighbor shows (#642). Leaving the page with an ident without a match brings back the last
   waypoint the page showed (the trainer), also when the page left was entered after a page turn: the page takes
   what it shows as that waypoint at every display tick, because the page tree builds the next page before the page
-  left gives its waypoint back (a bug of session 4, fixed in session 5).
+  left gives its waypoint back (a bug of session 4, fixed in session 5). A page put over it by NRST, MSG, D-> or ALT brings the
+  same waypoint back at the key (`covered`, through `changeFacility`; the trainer, 2026-12-31, #715), with its nearest state as
+  leaving does (`giveBack`); the page, the cursor and its cell stay, D-> offers the waypoint, and a key on the message page acts
+  on it. A page that has shown no waypoint keeps the ident. OBS covers nothing.
 - **The first waypoint after a power-on.** `data/LastWaypoints.ts` loads each type's last waypoint at every power-on,
   after the memory reset, into the type's state (the maintainer's sim check of 2026-12-07: a page that loaded it only
   when first shown showed dashes for about a second, after every power cycle): the saved last waypoint when it loads
@@ -2656,7 +2659,9 @@ type shares.
   cursor on another field the page returns false and the turn acts as the pushed knob (UI 2).
 - **Late answers.** A click, a scan step and the load of the first waypoint each count their requests, so that an
   answer a later input or leaving the page has made stale changes nothing; `destroy()` cancels them all, also at a
-  power-off.
+  power-off. `covered()` cancels them too (`dropAnswers`), and the page loads the first waypoint anew once it shows again: the
+  waypoint before the click stays, where the trainer, which answers at once, would show the click's (a call). An answer that came under
+  another page could otherwise swap a USR page and so close the page over it.
 - **The bearing line** (`controls/BearingField.tsx`, VOR 2, NDB 2, INT 1): `>`, the bearing, the degree sign and `To`
   or `Fr` as one cursor stop, CLR toggling them (3-17), and the distance in the unit of SET 8 outside it. `To` is the
   magnetic bearing by the variation at the present position, `Fr` the magnetic radial from the waypoint by its
@@ -2828,6 +2833,15 @@ SID's screens are the STAR's layout with the program's texts, calls of the desig
   (`UsrPage.takeEmptyIdent`, Core 19). A module-level map of the newest page over each state
   (`newestPage`) tells a page that another USR page replaced from one the pilot left: only leaving the type forgets
   the typed ident and the creation.
+- **Under another page** (`UsrPage.covered`; the trainer, 2026-12-31, #715) an ident without a match goes by the key and by
+  whether a user waypoint is stored, as the empty state counts them. With one stored, MSG leaves the ident, the choices and the
+  forms with what was entered, and the creation can be completed; NRST, D-> and ALT end the creation and show the last user waypoint
+  matched with its nearest state, on the page the choices replaced with a cursor that is on on the first ident cell, or on the
+  form's page with the cursor on its field. With none stored every key gives the choices the ident `0` and leaves a form with what was
+  entered (the latitude too, `docs/decisions.md`). Calls: a temporary waypoint, which does not count as stored, comes back all the same
+  on the choices by every key when the type showed it last, as leaving the type brings it back; with a user waypoint stored but none to
+  give back (the type has shown none yet, or the one shown was deleted on OTH 4) NRST, D-> and ALT let the type take its first one, as
+  after leaving it; and a click whose answer is still to come counts as typed where MSG leaves the ident.
 - **USR 0**: the ident and `USR at:`, and the prompts `User Pos L/L?`, `User Pos R/D?` and `Present Pos?`. ENT on the
   first shows USR 1 with the L/L template and the cursor on the latitude, on the second USR 2 with the R/D form and
   the cursor on `Ref`; both set the state's `creation`. ENT on `Present Pos?` creates the waypoint at the receiver's
@@ -2961,7 +2975,7 @@ on. **NRST, MSG, ALT and D->** end the entry before they act (`endEntry()`; the 
 old value, and the page shown becomes the page of the tree over the type's state (`UsrPage.becomeTypePage`), which gets the ident and the
 creation so far, with the cursor on the same field, an open entry closed. It is a USR page as any other then: a completed form creates the waypoint and shows it on USR 1 without
 an approval, CLR does nothing, and leaving the type brings back the waypoint the type showed before, as its last match, a
-nearest one with its rank. The choices of USR 0 then stand in for the page the type was left on (`MainPage.slotOf`): choices
+nearest one with its rank. What the key then leaves of the ident and the creation is the rule of `UsrPage.covered` above. The choices of USR 0 then stand in for the page the type was left on (`MainPage.slotOf`): choices
 that showed do not change that page (the trainer, 2026-12-29, #692, without a covering key). CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
 (never USR 0) and the outer knob closes the entry and shows the next type counted from USR (`slotClass()` `Usr1Page`).
 The forms count as views of their USR pages, the choices of USR 0 do not (`viewedPage()`; UI 2, #692; read for USR 1 and
@@ -3084,7 +3098,7 @@ of 2026-12-06. The lists themselves are in Core 11.
   continuous nearest call it; only a page of the tree may (it throws on an approval and on a page of its own state).
   Every other way to a waypoint goes through `changeFacility`, which clears the flag. An ident without a match keeps it
   (the trainer, 2026-12-31, #714): the state then stands at the rank of `lastMatch` (`nearestPosition`), the page keeps
-  its nearest layout, dashed, and leaving the page gives the last match back with its rank. `rank()` is the rank of the
+  its nearest layout, dashed, and leaving or covering the page gives the last match back with its rank. `rank()` is the rank of the
   waypoint shown while the flag is set, looked up at each call, and null for an ident without a match, on an approval or a page
   of its own state. When the list no longer holds the waypoint, the page's display tick clears the flag, as
   `NearestStateTick` does at the calculation tick whatever page shows, and the waypoint stays plain when it comes

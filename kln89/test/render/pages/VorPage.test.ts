@@ -1,11 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {ICAO, VorFacility} from '@microsoft/msfs-sdk';
-import {flashLooks, powerCycleToFrame, poweredUnit, showTestPage, pageId} from '../../harness/pages';
+import {COVERS, flashLooks, powerCycleToFrame, poweredUnit, showTestPage, pageId} from '../../harness/pages';
 import {Vor1Page} from '../../../src/pages/VorPage';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
-import {icaoV2} from '../../harness/GatedFacilityClient';
+import {GatedFacilityClient, icaoV2} from '../../harness/GatedFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 
 const D = '\u00B0';
 const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
@@ -178,26 +179,181 @@ describe('VOR 1', () => {
         await unit.ticks();
         expect(pageRows(unit)[0]).toBe(' BAE     116.40 ');
     });
+});
 
-    // The KLN 89 trainer, 2026-12-31: a page over the VOR page ends the ident without a match as a page change does
-    it.fails.each([
-        {over: 'the message page', keys: (u: HeadlessUnit) => [() => u.panel.msg(), () => u.panel.msg()]},
-        {over: 'the NRST menu', keys: (u: HeadlessUnit) => [() => u.panel.nrst(), () => u.panel.clr()]},
-        {over: 'the Direct To page', keys: (u: HeadlessUnit) => [() => u.panel.directTo(), () => u.panel.clr(), () => u.panel.clr()]},
-    ])('shows the last VOR again after $over over an ident without a match (#715)', async ({keys}) => {
-        const unit = await vorUnit();
+// The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.1 and 1.6), #715: a page over a waypoint page ends an ident without
+// a match, as leaving the page does; the page, the cursor and its cell stay
+describe('an ident without a match under another page (#715)', () => {
+    const NUMBERS = [1, 2] as const;
+    const KLO_ROW = {1: ' KLO     114.85 ', 2: ' KLO            '};
+    const TRA_ROW = {1: ' TRA     114.30 ', 2: ' TRA            '};
+
+    /** The unit's screen in the lit and the dark tick of the flash */
+    type Looks = Awaited<ReturnType<typeof flashLooks>>;
+
+    /**
+     * VOR 1 or 2 with KLO and KM typed over it, which no VOR has: the second cell clicked once
+     * @returns the unit, and what the screen showed with KLO and the cursor in the same place
+     */
+    async function kmUnit(number: 1 | 2, cursor: boolean): Promise<{ unit: HeadlessUnit, before: Looks }> {
+        const unit = await vorUnit('KLO', number);
+        const off = await flashLooks(unit);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        const on = await flashLooks(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        if (!cursor) {
+            unit.panel.crsr();
+            await unit.ticks();
+        }
+        expect(ident(unit)).toBe('KM ');
+        return {unit, before: cursor ? on : off};
+    }
+
+    it.each(COVERS.flatMap(c => NUMBERS.flatMap(number => [true, false].map(cursor => ({...c, number, cursor})))))(
+        '$name brings back KLO on VOR $number (cursor on: $cursor)', async ({cover, number, cursor}) => {
+            const {unit, before} = await kmUnit(number, cursor);
+            await cover(unit);
+            expect(pageRows(unit)[0]).toBe(KLO_ROW[number]);
+            expect(pageMask(unit)[0]).toBe(cursor ? '..U.............' : '.'.repeat(16));
+            expect(await flashLooks(unit)).toEqual(before);
+            expect(unit.errors).toEqual([]);
+        });
+
+    it.each(COVERS.flatMap(c => NUMBERS.map(number => ({...c, number}))))(
+        '$name brings back the last VOR matched while typing, not the one before the entry (VOR $number)', async ({cover, number}) => {
+            const unit = await vorUnit('KLO', number);
+            unit.panel.crsr();
+            unit.panel.inner(9); //K to T
+            await unit.ticks();
+            expect(pageRows(unit)[0]).toBe(TRA_ROW[number]);
+            const before = await flashLooks(unit);
+            unit.panel.inner(1); //U, no VOR
+            await unit.ticks();
+            expect(ident(unit)).toBe('U  ');
+            await cover(unit);
+            expect(pageRows(unit)[0]).toBe(TRA_ROW[number]);
+            expect(await flashLooks(unit)).toEqual(before);
+            expect(unit.storage()[LAST_VOR]).toBe(icaoV2(testFacility('TRA', 'V')));
+            expect(unit.errors).toEqual([]);
+        });
+
+    it('D-> offers the VOR brought back', async () => {
+        const {unit} = await kmUnit(1, false);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(unit.screen.text()[2].substring(11, 16)).toBe('KLO  ');
+    });
+
+    it('the inner knob on the message page changes the character of the ident brought back', async () => {
+        const {unit} = await kmUnit(1, true);
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.inner(-1); //L to K; from the M typed it would be L, and KLO
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KK      ---.-- ');
+        expect(pageMask(unit)[0]).toBe('..U.............');
+    });
+
+    it.each([true, false])('CRSR on the message page toggles the cursor over the ident brought back (it was on: %s)', async cursor => {
+        const {unit} = await kmUnit(1, cursor);
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        expect(pageMask(unit)[0]).toBe(cursor ? '.'.repeat(16) : '.U..............');
+    });
+
+    it('OBS covers nothing and leaves the ident', async () => {
+        const {unit} = await kmUnit(1, true);
+        unit.panel.obs();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KM      ---.-- ');
+        unit.panel.obs();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KM      ---.-- ');
+    });
+
+    it.each(COVERS)('$name leaves an ident typed before any VOR was shown: there is nothing to bring back', async ({cover}) => {
+        const {unit} = await poweredUnit({facilities: testDatabase().filter(f => f.icaoStruct.type !== 'V')});
+        await showPage(unit, 'VOR', 1);
         unit.panel.crsr();
         unit.panel.inner(1);
         await unit.ticks();
+        expect(ident(unit)).toBe('A  ');
+        await cover(unit);
+        expect(ident(unit)).toBe('A  ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** VOR 1 with KLO shown, over a facility client that holds its answers from then on */
+    async function gatedUnit(): Promise<{ unit: HeadlessUnit, gate: GatedFacilityClient }> {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        const unit = await vorUnit('KLO', 1, {facilities: undefined, facilityClient: gate.asClient()});
+        expect(ident(unit)).toBe('KLO');
+        return {unit, gate};
+    }
+
+    // The unit's look-ups take time, the trainer's do not (calls of the design, review focus 1)
+    it.each(COVERS.flatMap(c => [
+        {...c, name: `${c.name} over KLO`, typed: false},
+        {...c, name: `${c.name} over KM`, typed: true},
+    ]))('$name: the answer of a click still to come changes nothing on the page brought back', async ({cover, typed}) => {
+        const {unit, gate} = await gatedUnit();
         unit.panel.crsr();
-        await unit.ticks();
-        expect(pageRows(unit)[0]).toBe(' C       ---.-- ');
-        for (const key of keys(unit)) {
-            key();
-            await unit.ticks(2);
+        if (typed) {
+            unit.panel.outer(1);
+            unit.panel.inner(1);
+            await unit.ticks();
+            unit.panel.outer(-1);
+            await unit.ticks();
         }
-        expect(pageId(unit)).toBe('VOR 1 ');
-        expect(pageRows(unit)[0]).toBe(' BAE     116.40 ');
+        gate.close();
+        unit.panel.inner(9); //K to T, which TRA matches
+        await unit.ticks();
+        expect(ident(unit)).toBe('T  ');
+        await cover(unit);
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(COVERS)('$name: a step of the scan still to come changes nothing either', async ({cover}) => {
+        const {unit, gate} = await gatedUnit();
+        unit.panel.pullScan();
+        gate.close();
+        unit.panel.inner(1);
+        await unit.ticks();
+        await cover(unit);
+        unit.panel.pushScan();
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // A type whose load at the power-on has not answered: the page loads the waypoint itself (WaypointPage.restoreIfFresh)
+    it.each(COVERS)('$name: a page still without its first waypoint shows it all the same', async ({cover}) => {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        const {unit, props} = await poweredUnit({facilityClient: gate.asClient(), storage: {[LAST_VOR]: icaoV2(testFacility('KLO', 'V'))}});
+        await unit.ticks();
+        gate.close();
+        Object.assign(props.memory.vorPage, {facility: null, ident: '', lastMatch: null});
+        await showPage(unit, 'VOR', 1);
+        await unit.ticks();
+        expect(gate.descriptions()).toContain('get KLO');
+        expect(ident(unit)).toBe('   ');
+        await cover(unit);
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks(2);
+        await gate.drain(() => unit.ticks(0));
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' KLO     114.85 ');
+        expect(unit.errors).toEqual([]);
     });
 });
 

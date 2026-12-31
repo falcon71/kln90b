@@ -303,7 +303,9 @@ and [font.md](font.md) the display's.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
       in the volatile memory, per type, with the flag `nearest` of a waypoint reached through the type's nearest list
       (`showNearest`: the menu, the scan into the list, the continuous nearest). The rank is never stored: each display
-      tick looks it up in the list (`RankField`, cell 14 of row 0 on every page of the type). The flag outlives an ident without a match (#714). The USR pages
+      tick looks it up in the list (`RankField`, cell 14 of row 0 on every page of the type). The flag outlives an ident without a match (#714).
+      Leaving the page, or covering it with MSG, NRST, D-> or ALT, brings the last waypoint matched back (`giveBack`; #715); a USR page
+      goes by the key and by whether a user waypoint is stored (`UsrPage.covered`). The USR pages
       (`UsrPage.tsx`) swap USR 0, the creation choices, in for the page shown while the ident has no match, and back
       once it matches; USR 0 has no slot of its own. A creation in
       progress, by the L/L template of USR 1 or the R/D form of USR 2, is the type's state, so both forms belong to

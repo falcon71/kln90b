@@ -41,7 +41,10 @@ airspaces), the FSS page (the two nearest points of contact with a flight servic
 Center's frequencies at the present position); every page of the page tree is built, the last placeholder having gone
 with APT 7 in session 20. A waypoint is called up by its ident, with the fill-in of the first matching ident, or
 by scanning with the pulled inner knob, with the cursor on a later cell within the cells before it (those of the last
-match for an ident without one); an ident entered in an untyped
+match for an ident without one). A typed ident without a match gives way to the last waypoint matched, with its rank, when the page is left
+or another page is put over it (MSG, NRST, D->, ALT); on a USR page with a user waypoint stored MSG leaves the ident and
+a creation begun there, and with none stored the ident becomes `0` (or a temporary waypoint of an EFB route shown last comes back)
+and a form begun stays. An ident entered in an untyped
 field (SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and
 several waypoints of one ident are told apart on the Duplicate Waypoint page. A user waypoint is created on USR 0 by
 coordinates, by a radial and a distance from a

@@ -1,7 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
-import {ndb} from '@klncore/testing/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
+import {savedUserWaypoints} from '../../../harness/storage';
+import type {MainPage} from '../../../../src/pages/MainPage';
+import {DirectToPage} from '../../../../src/pages/left/DirectToPage';
+import {MessagePage} from '../../../../src/controls/MessagePage';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};
@@ -181,5 +185,134 @@ describe('waypoint page memory over a page change (characterization)', () => {
 
         const rows = Screen.read().rows('R');
         expect([rows[0], rows[2], rows[3]]).toEqual([' QQ        ', 'CREATE NEW ', 'WPT AT:    ']);
+    });
+});
+
+// The maintainer, 2026-12-31, after the third-party KLN 90B trainer of that day (docs/kln89-trainer-data/2026-12-31 of the
+// repository root, report-overlay-pages.md, Part 2; the guide is silent): a page over the right page changes nothing on it, unlike
+// on the KLN 89, whose page gives the last waypoint matched back there (#715). In that trainer ALT turns the cursors off, and
+// D-> moves the left page on; ours do neither (characterization)
+describe('waypoint page with an ident without a match under another page (characterization)', () => {
+    const POSITION = {lat: 47.0, lon: 10.5};
+
+    const mainPage = (unit: HeadlessUnit) => unit.props.pageManager.getCurrentPage() as MainPage;
+
+    /** The place of the first highlighted cell of the right side within one flash cycle; null with the cursor off */
+    async function cursorCell(unit: HeadlessUnit): Promise<string | null> {
+        for (let i = 0; i < 4; i++) {
+            const screen = Screen.read();
+            for (let row = 0; row < 6; row++) {
+                for (let col = 12; col < 23; col++) {
+                    if (['I', 'F'].includes(screen.cell(row, col).attr)) {
+                        return `${row}/${col}`;
+                    }
+                }
+            }
+            await vi.advanceTimersByTimeAsync(250);
+        }
+        return null;
+    }
+
+    const COVERS = [
+        {
+            cover: 'MSG MSG',
+            through: async (unit: HeadlessUnit) => {
+                await unit.panel.msg();
+                expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(MessagePage); // Precondition
+                for (let i = 0; i < 6 && mainPage(unit).getOverlayPage() !== null; i++) {
+                    await unit.panel.msg();
+                }
+                expect(mainPage(unit).getOverlayPage()).toBeNull();
+            },
+        },
+        {
+            cover: 'ALT ALT',
+            through: async (unit: HeadlessUnit) => {
+                const right = mainPage(unit).getRightPage();
+                await unit.panel.alt();
+                expect(mainPage(unit).getRightPage()).not.toBe(right); // Precondition: NAV 4 covers the right page
+                await unit.panel.alt();
+            },
+        },
+        {
+            cover: 'D-> CLR',
+            through: async (unit: HeadlessUnit) => {
+                await unit.panel.dct();
+                expect(mainPage(unit).getLeftPage()).toBeInstanceOf(DirectToPage); // Precondition
+                // A Direct To page with an ident is blanked by the first CLR (3-29)
+                for (let i = 0; i < 3 && mainPage(unit).getLeftPage() instanceof DirectToPage; i++) {
+                    await unit.panel.clr();
+                }
+                expect(mainPage(unit).getLeftPage()).not.toBeInstanceOf(DirectToPage);
+            },
+        },
+    ];
+
+    const PROMPT = ['CREATE NEW ', 'WPT AT:    '];
+    /** Rows 2 and 3 of a page for an ident without a match: the prompt of a creation, or the empty form of a VOR or an NDB */
+    const PAGES = [
+        {name: 'APT 1', shown: ' NAA       ', empty: PROMPT, facility: airport('NAA', 47.2, 10.5)},
+        {name: 'VOR  ', shown: ' NAA D     ', empty: ['          U', '___.__ __\u00B0_'], facility: vor('NAA', 47.2, 10.5)},
+        {name: 'NDB  ', shown: ' NAA       ', empty: ['           ', 'FREQ ____._'], facility: ndb('NAA', 47.2, 10.5)},
+        {name: 'INT  ', shown: ' NAA       ', empty: PROMPT, facility: intersection('NAA', 47.2, 10.5)},
+        {name: 'SUP  ', shown: ' NAA       ', empty: PROMPT, facility: null},
+    ];
+
+    /** The page on NAA with its first character clicked once: O, which no waypoint has */
+    async function typedO(page: typeof PAGES[number], cursor: boolean): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: page.facility === null ? [] : [page.facility], position: POSITION,
+            storage: page.facility === null ? savedUserWaypoints([{kind: 'sup', ident: 'NAA', lat: 47.2, lon: 10.5}]) : {},
+        });
+        await unit.panel.selectPage('R', page.name);
+        expect(identRow()).toBe(page.shown); // Precondition
+        await unit.panel.cursor('R');
+        await unit.panel.inner('R', 1);
+        if (!cursor) {
+            await unit.panel.cursor('R');
+        }
+        await vi.advanceTimersByTimeAsync(500);
+        expect(Screen.read().rows('R').slice(0, 4)).toEqual([' O         ', '           ', ...page.empty]); // Precondition
+        return unit;
+    }
+
+    it.each(COVERS.flatMap(c => PAGES.flatMap(page => [true, false].map(cursor => ({...c, page, cursor})))))(
+        '$cover leaves the ident and the page of $page.name (cursor on: $cursor)', async ({through, page, cursor}) => {
+            const unit = await typedO(page, cursor);
+            const rows = Screen.read().rows('R');
+            expect(await cursorCell(unit)).toBe(cursor ? '0/13' : null); // Precondition
+            await through(unit);
+            expect(Screen.read().rows('R')).toEqual(rows);
+            expect(await cursorCell(unit)).toBe(cursor ? '0/13' : null);
+            expect(Screen.read().status().right).toBe(cursor ? 'CRSR' : page.name.trim());
+            // The next click goes on from the character typed
+            if (!cursor) {
+                await unit.panel.cursor('R');
+            }
+            await unit.panel.inner('R', 1);
+            expect(identRow()).toBe(' P         ');
+            expect(unit.errors).toEqual([]);
+        });
+
+    it('MSG MSG leaves the form of USER POS? on the SUP page with its latitude, and the longitude then creates the waypoint', async () => {
+        const unit = await typedO(PAGES[4], true);
+        await unit.panel.cursorTo('R', 'USER POS?');
+        await unit.panel.ent();
+        await unit.panel.type('R', 'N471200');
+        await unit.panel.ent();
+        const rows = Screen.read().rows('R');
+        expect([rows[0], rows[4]]).toEqual([' O         ', "N 47\u00B012.00'"]); // Precondition
+        const cursor = await cursorCell(unit);
+        expect(cursor?.substring(0, 2)).toBe('5/'); // Precondition: on the longitude
+
+        await COVERS[0].through(unit);
+
+        expect(Screen.read().rows('R')).toEqual(rows);
+        expect(await cursorCell(unit)).toBe(cursor);
+        await unit.panel.type('R', 'W1003000');
+        await unit.panel.ent();
+        const created = Screen.read().rows('R');
+        expect([created[0], created[4], created[5]]).toEqual([' O         ', "N 47\u00B012.00'", "W100\u00B030.00'"]);
+        expect(unit.errors).toEqual([]);
     });
 });

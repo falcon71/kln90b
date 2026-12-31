@@ -399,7 +399,7 @@ describe('the NRST menu', () => {
         expect(pageId(unit)).toBe('*CRSR*'); //The cursor stays on (the KLN 89 trainer, 2026-12-31, #668)
     });
 
-    it('keeps the cursor of a waypoint page on, and an ident without a match as it is', async () => {
+    it('keeps the cursor of a waypoint page on its cell, and an ident without a match gives way to the last waypoint matched', async () => {
         const {unit} = await poweredUnit({facilities: testDatabase()});
         await showPage(unit, 'VOR', 1);
         await unit.ticks();
@@ -411,7 +411,7 @@ describe('the NRST menu', () => {
         await nrst(unit);
         unit.panel.clr();
         await unit.ticks();
-        expect(pageRows(unit)[0]).toBe(' C       ---.-- ');
+        expect(pageRows(unit)[0]).toBe(' BAE     116.40 '); //The KLN 89 trainer, 2026-12-31, #715
         expect(pageId(unit)).toBe('*CRSR*'); //The KLN 89 trainer, 2026-12-31, #668
     });
 
@@ -482,8 +482,10 @@ describe('the NRST menu over a pushed page', () => {
         expect(pageRows(unit)).toEqual(MENU_ROWS);
         unit.panel.clr();
         await unit.ticks();
-        expect(mainPage(unit).getPage().pageType).toBe('USR');
-        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
+        //The creation ended with the key, and the last user waypoint the type matched shows (the trainer, 2026-12-31, #715)
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageRows(unit).slice(0, 3)).toEqual([' ZQA            ', `   N 47${DEGREE}10.00'  `, `   E  8${DEGREE}20.00'  `]);
+        expect(await cursorCells(unit)).toEqual(['r0 1-1']);
         expect(unit.errors).toEqual([]);
     });
 });

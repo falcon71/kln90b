@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {Facility, VorFacility} from '@microsoft/msfs-sdk';
-import {flashLooks, mainPage, poweredUnit, START_UP_MS, pageId} from '../../harness/pages';
+import {COVERS, flashLooks, mainPage, poweredUnit, START_UP_MS, pageId} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
@@ -190,6 +190,28 @@ describe('INT 2', () => {
         expect(pageRows(unit)).toEqual([' BADAN          ', ...expectedRows(KLO, 'KLO', BADAN)]);
         expect(unit.errors).toEqual([]);
     });
+
+    // The KLN 89 trainer, 2026-12-31, #715: INT 2 with the cursor on and off, all four keys
+    it.each(COVERS.flatMap(c => [true, false].map(cursor => ({...c, cursor}))))(
+        '$name brings back BADAN with its reference for an ident without a match (cursor on: $cursor)', async ({cover, cursor}) => {
+            const unit = await intUnit('BADAN', 2);
+            const off = await flashLooks(unit);
+            expect(off.text.map(row => row.substring(7))).toEqual([' BADAN          ', ...expectedRows(KLO, 'KLO', BADAN)]);
+            unit.panel.crsr();
+            unit.panel.outer(3);
+            const on = await flashLooks(unit);
+            unit.panel.inner(1); //A to B
+            await unit.ticks();
+            if (!cursor) {
+                unit.panel.crsr();
+                await unit.ticks();
+            }
+            expect(pageRows(unit)).toEqual([' BADB           ', ...DASHED_INT2]);
+            await cover(unit);
+            await unit.ticks();
+            expect(await flashLooks(unit)).toEqual(cursor ? on : off);
+            expect(unit.errors).toEqual([]);
+        });
 
     it('has the reference of the first entry when the list loads it', async () => {
         const unit = await intUnit(null, 2);
