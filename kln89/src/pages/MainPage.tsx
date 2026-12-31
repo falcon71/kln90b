@@ -679,7 +679,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * returns to the page before it. So does every such page the Direct To page lies over, the menu too: one new menu
      * opens, its cursor on `APT?` (the trainer, 2026-12-31, report-overlay-pages.md, Follow-up 3, #718). Over any other
      * page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below stays on its field, an entry
-     * open in it closed (coverPage; #668). During the start-up pages NRST does nothing: onOverlayEvent does not take it
+     * open in it closed (coverPage; #668). NAV 4's declutter ends, as with D-> (the trainer, 2026-12-31, #729). During the
+     * start-up pages NRST does nothing: onOverlayEvent does not take it
      */
     private nearestPressed(page: FourLinePage): boolean {
         page = this.endEntry(page);
@@ -687,10 +688,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             this.popPage();
             return true;
         }
-        if (page.closesForNearestMenu()) {
-            this.dropPages(page);
-        } else {
-            this.coverPage(page, 'page');
+        page = page.closesForNearestMenu() ? this.dropPages(page) : this.coverPage(page, 'page');
+        if (page instanceof Nav4Page) {
+            page.endDeclutter();
         }
         this.pushPage(new NearestMenuPage(this.props, this));
         return true;

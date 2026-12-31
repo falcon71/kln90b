@@ -1516,7 +1516,7 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
     });
 
     //The KLN 89 trainer, 2026-12-31, as D-> does (above)
-    it.fails('NRST and CLR end the declutter (#729)', async () => {
+    it('NRST and CLR end the declutter (#729)', async () => {
         const {unit, props} = await nav4Unit();
         unit.panel.clr();
         unit.panel.nrst();
@@ -1524,6 +1524,19 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
         unit.panel.clr();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(props.memory.nav4.declutter).toBe(false);
+    });
+
+    it('NRST over ALT 1 over NAV 4 ends the declutter: the menu then lies over NAV 4 (#729, a call: the trainer was read over NAV 4 itself)', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.clr();
+        unit.panel.alt();
+        await unit.ticks();
+        expect(props.memory.nav4.declutter).toBe(true);
+        unit.panel.nrst();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage() === page).toBe(true);
         expect(props.memory.nav4.declutter).toBe(false);
     });
 

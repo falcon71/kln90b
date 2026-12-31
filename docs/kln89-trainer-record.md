@@ -3751,7 +3751,7 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
 **2026-12-31, the page after a Direct To made on NAV 4 (#728)** (hidden instances with the original data base, a Direct To to BAE active, read from the text buffer; every line SEEN, one run per case)
 - **NAV 4 comes back as it was** (high): after a typed `MSN` with its approval on VOR 1, with the cursor on the range (`Menu?` shown), with the menu open and its cursor on `SUA:off`, in OBS mode with the cursor on the
   course, and with the message page closed by D->. With the inner knob pulled the scan field shows the new active waypoint.
-- **The declutter ends with D-> on NAV 4** (high; the map read from pictures of the window): the VOR layer hidden with CLR is back after ENT (2 runs) and after D->, CLR, CLR (2 runs), and after NRST, CLR (1 run). After ALT three
+- **The declutter ends with D-> on NAV 4** (high; the map read from pictures of the window): the VOR layer hidden with CLR is back after ENT (2 runs) and after D->, CLR, CLR (2 runs), and after NRST, CLR (3 runs). After ALT three
   times (1 run) and MSG twice (1 run) it stays hidden.
 - **The knob pulled on the Direct To page closes NAV 4's menu beneath** (high): after ENT, and after CLR twice, NAV 4 shows the scan field on the active waypoint, no menu and no cursor. Ours keeps the menu (#721).
 - **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.

@@ -131,8 +131,8 @@ class MenuPrompt extends Button {
  *   Ent prompt with `Menu?` (a prompt, Button). In the menu CLR closes it back to `Menu?`.
  * - **The declutter:** CLR with the cursor off, on the range, on `Menu?` or in the menu toggles it (the map hides the VOR,
  *   airport and SUA layers); nothing on the screen shows it. It ends when the menu opens, when NAV 4 is left (a page of
- *   NAV 4 built anew), when D-> is pressed on NAV 4, also when the Direct To page is left with CLR (endDeclutter; the
- *   trainer, 2026-12-31, #728), and at a power-on. The ALT pages and the message page keep it (the trainer, that day).
+ *   NAV 4 built anew), when D-> or NRST is pressed on NAV 4, also when the page it opened is left with CLR (endDeclutter; the
+ *   trainer, 2026-12-31, #728, #729), and at a power-on. The ALT pages and the message page keep it (the trainer, that day).
  * - No keyboard mode: the row 3 field stands where `*CRSR*` and `*KYBD*` would show, so neither the click nor the H event
  *   starts it here, and one that is on ends when NAV 4 shows (MainPage.showsKeyboardMode, #636).
  *
@@ -627,7 +627,7 @@ export class Nav4Page extends FourLinePage {
         return this.cursorController.cursorActive && !this.props.memory.nav4.menuOpen;
     }
 
-    /** D-> was pressed on the page: the layers show again once it does (#728) */
+    /** D-> or NRST was pressed on the page: the layers show again once it does (#728, #729) */
     public endDeclutter(): void {
         this.props.memory.nav4.declutter = false;
         this.mapChanged();

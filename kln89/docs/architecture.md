@@ -2418,8 +2418,8 @@ cells):
   the menu's first item. The mode field is the stop before row 3, except while the menu is open (`modeStopNow()`).
   **CLR** with the cursor off, on the range,
   on `Menu?` or in the menu toggles the declutter (`memory.nav4.declutter`); in the menu it also closes it back to
-  `Menu?`. Opening the menu ends the declutter, and so do D-> on NAV 4 (`endDeclutter`, #728), a NAV 4 built anew (NAV 4
-  left) and a power-on.
+  `Menu?`. Opening the menu ends the declutter, and so do D-> and NRST on NAV 4 (`endDeclutter`, #728, #729), a NAV 4
+  built anew (NAV 4 left) and a power-on.
 - **The range:** `data/MapRanges.ts` (`NAV4_RANGES_NM`, the km labels of the same steps `NAV4_RANGE_LABELS_KM`, which
   `UnitFormat.rangeLabel` shows in km while the map keeps the NM scale, and `stepRange`, which wraps through AUTO, 0).
   With the cursor on the field it shows the value right-aligned in four cells, `AUTO` as such; off it, the value
