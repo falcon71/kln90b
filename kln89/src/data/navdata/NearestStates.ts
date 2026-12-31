@@ -1,4 +1,4 @@
-import {Facility} from "@microsoft/msfs-sdk";
+import {IcaoValue} from "@microsoft/msfs-sdk";
 import {CalcTickable} from "@klncore/TickController";
 import {NearestLists, NearestType} from "./NearestLists";
 import {VolatileMemory, WaypointPageState} from "../VolatileMemory";
@@ -8,16 +8,26 @@ import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
  * The 1-based rank of the waypoint in the type's nearest list, by its ICAO, or null when the list does not hold it
  * @param lists the nearest lists
  * @param type the waypoint's type
- * @param facility the waypoint
+ * @param icao the waypoint
  */
-export function nearestRank(lists: NearestLists, type: NearestType, facility: Facility): number | null {
+export function nearestRank(lists: NearestLists, type: NearestType, icao: IcaoValue): number | null {
     const list = lists.list(type);
     for (let i = 0; i < list.length; i++) {
-        if (sameWaypoint(list[i].facility.icaoStruct, facility.icaoStruct)) {
+        if (sameWaypoint(list[i].facility.icaoStruct, icao)) {
             return i + 1;
         }
     }
     return null;
+}
+
+/**
+ * Where a type stands in its nearest list: the 1-based rank of the waypoint shown, or of the last match while the ident
+ * has none (the KLN 89 trainer, 2026-12-31, #714). Null while the state is no nearest one, or the list does not hold the
+ * waypoint
+ */
+export function nearestPosition(lists: NearestLists, type: NearestType, state: WaypointPageState): number | null {
+    const icao = state.facility === null ? state.lastMatch : state.facility.icaoStruct;
+    return state.nearest && icao !== null ? nearestRank(lists, type, icao) : null;
 }
 
 /**
@@ -36,7 +46,7 @@ export class NearestStateTick implements CalcTickable {
 
     public tick(): void {
         for (const [type, state] of this.states) {
-            if (state.nearest && (state.facility === null || nearestRank(this.lists, type, state.facility) === null)) {
+            if (state.nearest && nearestPosition(this.lists, type, state) === null) {
                 state.nearest = false;
             }
         }

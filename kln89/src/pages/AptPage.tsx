@@ -127,6 +127,8 @@ function runwayMagvar(runway: AirportRunway): number {
  * The longest runway is the one of the greatest length. An airport without runways shows APT 4's `*No Runway Data`
  * there (the builder's call of section 8.4, no source: a heliport is no nearest airport, so it should not happen). The
  * cursor stops on the ident's cells, on the rank at rank 1 only, and on the bearing field (section 8.5; the trainer).
+ * An ident without a match typed over a nearest airport keeps the layout: the elevation, the name and the bearing line
+ * dashed as above, and `-----ft  --- ---` for the runway (the trainer, 2026-12-31, #714).
  */
 export class Apt1Page extends AptPage {
     readonly pageNumber = 1;
@@ -198,7 +200,7 @@ export class Apt1Page extends AptPage {
         const facility = this.facility;
         const c = this.children;
         c.get('elevation').text = formatElevation(this.props.unitFormat, facility);
-        c.get('runway').text = facility === null ? BLANK_ROW : this.longestRunway(facility);
+        c.get('runway').text = facility === null ? `-----${this.props.unitFormat.altitudeUnit().padEnd(2, ' ')}  --- ---` : this.longestRunway(facility);
         if (facility === null) {
             c.get('name').text = '-'.repeat(APT1_TEXT_CELLS);
             c.get('city').text = '-'.repeat(APT1_TEXT_CELLS);
@@ -296,7 +298,8 @@ type Apt2Children = {
  * ```
  *
  * The cursor stops on the ident's cells, on the rank at rank 1 only, and on the bearing field (section 8.5; the
- * trainer). The city is text the cursor skips, as on APT 1.
+ * trainer). The city is text the cursor skips, as on APT 1. With an ident without a match typed over a nearest airport the
+ * three texts are dashes (the trainer, 2026-12-31, #714).
  */
 export class Apt2Page extends AptPage {
     readonly pageNumber = 2;
@@ -361,9 +364,9 @@ export class Apt2Page extends AptPage {
         const facility = this.facility;
         const c = this.children;
         showPosition(c.get('latitude'), c.get('longitude'), facility);
-        c.get('city').text = facility === null ? ' '.repeat(APT1_TEXT_CELLS) : fit(formatCity(facility), APT1_TEXT_CELLS);
-        c.get('region').text = facility === null ? ' '.repeat(REGION_CELLS) : fit(regionOrCountryOf(facility), REGION_CELLS);
-        c.get('use').text = facility === null ? ' '.repeat(USE_CELLS) : fit(useOf(facility), USE_CELLS);
+        c.get('city').text = facility === null ? '-'.repeat(APT1_TEXT_CELLS) : fit(formatCity(facility), APT1_TEXT_CELLS);
+        c.get('region').text = facility === null ? '-'.repeat(REGION_CELLS) : fit(regionOrCountryOf(facility), REGION_CELLS);
+        c.get('use').text = facility === null ? '-'.repeat(USE_CELLS) : fit(useOf(facility), USE_CELLS);
     }
 }
 

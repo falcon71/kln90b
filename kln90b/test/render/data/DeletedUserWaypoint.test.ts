@@ -93,6 +93,17 @@ describe('a deleted user waypoint leaves the waypoint page states (KLN 89 traine
         expect(unit.props.memory.supPage.lastMatch).toBeNull();
     });
 
+    it('forgets a deleted waypoint as the last ident match also as an entry of the nearest list (#714)', async () => {
+        const unit = await boot({aptPageWpt: savedIcao('A', 'XX', 'UAPT')}, [UAPT, AAA]);
+        const facility = unpackFacility(unit.props.memory.aptPage.facility)!;
+        expect(facility.icaoStruct.ident).toBe('UAPT'); // Precondition
+        unit.props.memory.aptPage.lastMatch = {facility, bearingToTrue: 0, distance: 1, index: 0};
+
+        await deleteOnOth3(unit, 'UAPT');
+
+        expect(unit.props.memory.aptPage.lastMatch).toBeNull();
+    });
+
     it('clears the states also for a removal outside OTH 3 (#487)', async () => {
         const unit = await boot({supPageWpt: HOME_ICAO});
 

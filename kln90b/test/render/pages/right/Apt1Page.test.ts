@@ -5,6 +5,7 @@ import {Screen} from '../../../harness/render/screen';
 import {airport, intersection, ndb, userAirport, vor} from '@klncore/testing/navdata/builders';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {airspace} from '@klncore/testing/navdata/airspaces';
+import {unpackFacility} from '@klncore/data/navdata/NearestList';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 
 describe('APT 1 page', () => {
@@ -76,20 +77,74 @@ describe('APT 1 page on a nearest entry', () => {
         expect(Screen.read().rows('R')[5]).toBe('     11.4nm');
     });
 
-    // The KLN 89 trainer, 2026-12-31: the scan goes on in the nearest list from the rank of the last match. The guide does
-    // not describe the case. KAAA is 11.4 NM away and KCCC 12.6 NM, so KAAA is nr 2
-    it.fails('scans on in the nearest list from a typed ident without a match (#714)', async () => {
-        const unit = await bootAtNearest();
-        await unit.panel.cursor('R');
-        await unit.panel.outer('R', 2);
-        await setChar(unit, 'N'); // KBN: no airport
-        expect(Screen.read().rows('R')[0]).toBe(' KBN       ');
-        await unit.panel.cursor('R');
-        await unit.panel.scan();
-        await unit.panel.inner('R', 1);
-        await vi.advanceTimersByTimeAsync(400);
+    // The KLN 89 trainer, 2026-12-31: the scan goes on in the nearest list from the rank the last match has at the step.
+    // The guide does not describe the case. KAAA is 11.4 NM away and KCCC 12.6 NM, so KAAA is nr 2 and KCCC nr 3
+    describe('with an ident without a match typed over it (#714)', () => {
+        /** The third character of the airport shown changed to one no airport has, the cursor off, the scan knob pulled */
+        async function typeMiss(unit: HeadlessUnit, ch: string, ident: string): Promise<void> {
+            await unit.panel.cursor('R');
+            await unit.panel.outer('R', 2);
+            await setChar(unit, ch);
+            expect(Screen.read().rows('R')[0]).toBe(` ${ident}       `);
+            await unit.panel.cursor('R');
+            await unit.panel.scan();
+        }
 
-        expect(Screen.read().rows('R')[0]).toBe(' KAAA  nr 2');
+        async function step(unit: HeadlessUnit, clicks: number): Promise<string> {
+            await unit.panel.inner('R', clicks);
+            await vi.advanceTimersByTimeAsync(400);
+            return Screen.read().rows('R')[0];
+        }
+
+        it('scans clockwise to the next rank, and on to the first airport of the complete list', async () => {
+            const unit = await bootAtNearest();
+            await typeMiss(unit, 'N', 'KBN');
+            expect([await step(unit, 1), await step(unit, 1), await step(unit, 1)]).toEqual([' KAAA  nr 2', ' KCCC  nr 3', ' KAAA      ']);
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('scans counterclockwise to nr 1 itself from nr 1, and stays there', async () => {
+            const unit = await bootAtNearest();
+            await typeMiss(unit, 'N', 'KBN');
+            expect([await step(unit, -1), await step(unit, -1)]).toEqual([' KBBB  nr 1', ' KBBB  nr 1']);
+        });
+
+        it('scans counterclockwise to the rank before', async () => {
+            const unit = await bootAtNearest();
+            await unit.panel.scan();
+            expect([await step(unit, 1), await step(unit, 1)]).toEqual([' KAAA  nr 2', ' KCCC  nr 3']);
+            await unit.panel.scan();
+            await typeMiss(unit, 'N', 'KCN');
+            expect(await step(unit, -1)).toBe(' KAAA  nr 2');
+        });
+
+        it('goes by the rank the last match has at the step', async () => {
+            const unit = await bootAtNearest();
+            await typeMiss(unit, 'N', 'KBN');
+            // KCCC is nr 1 now, KBBB nr 2 and KAAA nr 3
+            unit.env.sim.set('PLANE LATITUDE', 'degrees', 47.39);
+            await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+            expect(await step(unit, 1)).toBe(' KAAA  nr 3');
+        });
+
+        it('scans the complete list once the last match left the nearest list', async () => {
+            const unit = await bootAtNearest();
+            await typeMiss(unit, 'N', 'KBN');
+            await dropEntry(unit);
+            expect(await step(unit, 1)).toBe(' KCCC      ');
+        });
+
+        it('scans the complete list once the ident matched again', async () => {
+            const unit = await bootAtNearest();
+            await unit.panel.cursor('R');
+            await unit.panel.outer('R', 2);
+            await setChar(unit, 'C'); // KBC: no airport
+            await setChar(unit, 'B'); // KBBB again, by its ident
+            expect(Screen.read().rows('R')[0]).toBe(' KBBB      ');
+            await unit.panel.cursor('R');
+            await unit.panel.scan();
+            expect(await step(unit, 1)).toBe(' KCCC      ');
+        });
     });
 
     describe('after the entry dropped off the list (characterization)', () => {
@@ -350,7 +405,7 @@ describe('APT 1 page scanning after a typed ident matched again (characterizatio
         const unit = await typeKc();
         await unit.panel.outer('R', 1);
         await setChar(unit, 'Z'); // KCZ: the miss keeps KCCC as the last match
-        expect(unit.props.memory.aptPage.lastMatch?.icaoStruct.ident).toBe('KCCC');
+        expect(unpackFacility(unit.props.memory.aptPage.lastMatch)?.icaoStruct.ident).toBe('KCCC');
 
         await unit.panel.outer('R', -1);
         await setChar(unit, 'B'); // KB matches KBBB

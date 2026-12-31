@@ -44,9 +44,9 @@ export class WaypointPageState<T extends Facility> {
     private _facility: T | NearestWpt<T> | null = null;
     /**
      * #202: the last waypoint the ident entry matched, while the typed ident matches none. A scan starts from it (3-21,
-     * KLN 89 trainer 2026-10-07)
+     * KLN 89 trainer 2026-10-07), in the nearest list when it is a nearest waypoint (KLN 89 trainer 2026-12-31, #714)
      */
-    public lastMatch: T | null = null;
+    public lastMatch: T | NearestWpt<T> | null = null;
 
     /** The ident of the page without a waypoint */
     public readonly emptyIdent: string;
@@ -66,7 +66,8 @@ export class WaypointPageState<T extends Facility> {
             this.facility = null;
             this.ident = this.emptyIdent;
         }
-        if (this.lastMatch !== null && sameWaypoint(this.lastMatch.icaoStruct, icao)) {
+        const lastMatch = unpackFacility(this.lastMatch);
+        if (lastMatch !== null && sameWaypoint(lastMatch.icaoStruct, icao)) {
             this.lastMatch = null;
         }
     }

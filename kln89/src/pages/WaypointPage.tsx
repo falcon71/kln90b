@@ -9,7 +9,7 @@ import {FourLinePage} from "./FourLinePage";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {WaypointSelector} from "../controls/selects/WaypointSelector";
 import {NearestType} from "../data/navdata/NearestLists";
-import {nearestRank} from "../data/navdata/NearestStates";
+import {nearestPosition} from "../data/navdata/NearestStates";
 import {RankField} from "../controls/RankField";
 import {ACTIVE_ARROW} from "../data/Format";
 import {isFresh, loadListEntry, restoreSavedWaypoint} from "../data/LastWaypoints";
@@ -155,7 +155,9 @@ class ScanHandler {
  * - **The nearest state** (KLN 89 3-27, 3-29; spec of session 7a, section 8.3; the KLN 89 trainer, 2026-12-06): a
  *   waypoint reached through the type's nearest list (showNearest) shows its rank on every page of the type (RankField)
  *   while the list holds it; the rank is looked up in each display tick, never stored. Every other way to a waypoint
- *   clears the state. A waypoint that leaves the list (the nine, or an empty list) turns the type plain, and it stays
+ *   clears the state. An ident without a match keeps it (the KLN 89 trainer, 2026-12-31, #714): the page keeps its nearest
+ *   layout, dashed and without a rank, the scan goes on from the rank of the last match, and leaving the page brings the
+ *   last match back with its rank. A waypoint that leaves the list (the nine, or an empty list) turns the type plain, and it stays
  *   plain when it comes back into the list (a call, no source; "won't be in the list at all" of 3-29).
  * - **Late answers.** A click, a scan step and the load of the first waypoint each drop an answer that a later input, or
  *   leaving the page, has made stale; a page destroyed at a power-off changes nothing any more.
@@ -217,24 +219,27 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * none (spec of session 7a, section 8.3)
      */
     public rank(): number | null {
-        if (this.approvalState !== null || this.ownState !== null) {
-            return null;
-        }
-        const state = this.typeState();
-        const facility = state.facility;
-        if (!state.nearest || facility === null) {
-            return null;
-        }
-        return nearestRank(this.props.nearestLists, this.nearestType(), facility);
+        return this.state().facility === null ? null : this.nearestPosition();
     }
 
     /**
-     * Whether the page shows the waypoint as a nearest one, with its rank: APT 1, APT 2, VOR 1 and NDB 1 then draw their
-     * nearest layout (spec of session 7a, section 8.4). Each redraw chooses its rows by it, and the display tick redraws
+     * Where the page stands in its type's nearest list, 1-based: the rank of the waypoint shown, or of the last match while
+     * the ident has none (#714), else null as for rank
+     */
+    private nearestPosition(): number | null {
+        if (this.approvalState !== null || this.ownState !== null) {
+            return null;
+        }
+        return nearestPosition(this.props.nearestLists, this.nearestType(), this.typeState());
+    }
+
+    /**
+     * Whether the page shows the waypoint as a nearest one, with its rank, or an ident without a match typed over one,
+     * without a rank (#714): APT 1, APT 2, VOR 1 and NDB 1 then draw their nearest layout (spec of session 7a, section 8.4). Each redraw chooses its rows by it, and the display tick redraws
      * when it changes: also when another page cleared the type's state on the same waypoint (makeCurrent of an approval)
      */
     public isNearestShown(): boolean {
-        return this.rank() !== null;
+        return this.nearestPosition() !== null;
     }
 
     /**
@@ -486,13 +491,13 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
 
     /**
      * Shows a waypoint, or a typed ident without a match. A waypoint becomes the type's last waypoint, saved over a power
-     * cycle; an ident without a match keeps the waypoint before it as the scan's start (#202)
+     * cycle; an ident without a match keeps the waypoint before it as the scan's start (#202), a nearest one as a nearest
+     * one (#714)
      * @param facility the waypoint, or null
      * @param ident the ident the cells show; a waypoint's own ident when it is given
      */
     protected changeFacility(facility: T | null, ident: string): void {
         const state = this.state();
-        state.nearest = false;
         if (facility === null) {
             if (state.facility !== null) {
                 state.lastMatch = state.facility.icaoStruct;
@@ -500,6 +505,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             state.facility = null;
             state.ident = ident;
         } else {
+            state.nearest = false;
             this.lastReal = facility;
             this.take(state, facility);
         }
@@ -589,7 +595,8 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * The scan with the cursor off through the type's nearest list, which lies in front of the scan list (KLN 89 3-27,
      * 3-28; the KLN 89 trainer, 2026-12-05; spec of session 7a, section 8.7). On a nearest waypoint of rank r the scan
      * goes counter-clockwise to rank r - 1 and stops at rank 1, clockwise to rank r + 1 and past the last rank to the scan
-     * list's first entry, plain. On the scan list's first entry, or an ident without a match that starts there (#202),
+     * list's first entry, plain. An ident without a match starts at the rank its last match has now, and at rank 1 the
+     * counter-clockwise step shows that one (the KLN 89 trainer, 2026-12-31, #714). On the scan list's first entry, or an ident without a match that starts there (#202),
      * counter-clockwise goes to the last rank. The end of the scan list does not wrap into the nearest list (3-28).
      *
      * Where the scan is comes from the waypoint shown, except while the step out of the list, or a step of the scan list
@@ -605,7 +612,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             return false;
         }
         const list = this.props.nearestLists.list(this.nearestType());
-        const rank = this.rank();
+        const rank = this.nearestPosition();
         if (rank !== null && this.scanHandler.isPending()) {
             //The step out of the list, or a step of the scan list after it, still loads
             if (direction < 0 && this.leaveCount !== null && this.scanHandler.isCurrent(this.leaveCount)) {
@@ -623,8 +630,8 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             return true;
         }
         if (direction < 0) {
-            if (rank > 1) {
-                this.showNearest(list[rank - 2].facility as T);
+            if (rank > 1 || state.facility === null) {
+                this.showNearest(list[Math.max(rank - 2, 0)].facility as T);
             }
             return true;
         }
@@ -633,19 +640,19 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             return true;
         }
         const first = this.scanlist().start();
-        const shown = this.facility;
-        if (first === null || shown === null) {
+        if (first === null) {
             return true;
         }
-        if (sameWaypoint(first, shown.icaoStruct)) {
+        const last = list[rank - 1].facility as T;
+        if (sameWaypoint(first, last.icaoStruct)) {
             //The last rank is the first entry: the same waypoint, plain
             this.scanHandler.cancel();
-            this.changeFacility(shown, shown.icaoStruct.ident);
+            this.changeFacility(last, last.icaoStruct.ident);
             return true;
         }
         const count = this.scanHandler.jump(first);
         this.leaveCount = count;
-        reportErrors(this.showStep(first, count, shown.icaoStruct), this.props.bus);
+        reportErrors(this.showStep(first, count, last.icaoStruct), this.props.bus);
         return true;
     }
 
@@ -731,7 +738,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         }
         this.followNearest();
         //A nearest waypoint that left its list turns the type plain for good (spec of session 7a, section 8.3)
-        if (state.nearest && this.rank() === null) {
+        if (state.nearest && this.nearestPosition() === null) {
             state.nearest = false;
             this.requiresRedraw = true;
         }
@@ -778,6 +785,8 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         this.restoreCount++;
         const state = this.state();
         if (state.facility === null && this.lastReal !== null && this.givesBackOnLeave()) {
+            //The nearest state is that of the last match, which the waypoint given back is unless the page never showed it
+            state.nearest = state.nearest && state.lastMatch !== null && sameWaypoint(state.lastMatch, this.lastReal.icaoStruct);
             state.facility = this.lastReal;
             state.ident = this.lastReal.icaoStruct.ident;
             state.lastMatch = null;

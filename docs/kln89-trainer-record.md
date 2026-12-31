@@ -3656,5 +3656,26 @@ The last match was a plain waypoint in all of these runs; for one reached throug
 - **After a nearest waypoint the scan goes on in the nearest list** (high; two independent rounds, N 44.9 W 89.6, the waypoint reached by the NRST menu, the second character then changed to no match).
   VOR `RHI` rank 3: `GRB` 4 and `OSH` 5 clockwise, `STE` 2 and `AUW` 1 counter-clockwise. `AUW` rank 1, also the first entry of the scan list: it stays at rank 1 counter-clockwise, `STE` 2 clockwise.
   `MTW` rank 9: `AUW` plain clockwise, then `BAE`. APT `KRRL` rank 3: `KSTE` 4 clockwise. Another page type and back instead of a step shows `RHI` with its rank 3. With the cursor on a later cell
-  the scan runs in the scan list. Our units do not do this yet (#714).
+  the scan runs in the scan list. See #714 below.
 - Outcome: #642, fixed in both units, the KLN 90B by the trainer because its guide does not describe the case. The KLN 89 shows USR 1 in every case (`kln89/docs/decisions.md`).
+
+**2026-12-31, the nearest state under an ident without a match (#714)** (hidden instances, N 44.9 W 89.6, a nearest waypoint reached by the NRST menu and the pulled knob, then an ident
+character changed until nothing matches; every line SEEN, nothing read in the program. The scan's steps are in the block above.)
+- **The nearest state outlives an ident without a match** (high). The page keeps its nearest layout, dashed, and the rank goes. This refines the block of 2026-12-06, where a click on the ident leaves
+  the nearest list: that holds once the ident matches.
+
+  ```
+  VOR 1 | RI      ---.-- |    APT 1 | K9      -----ft|    APT 2 | K9             |
+        |--------------  |          |--------------  |          |--------------  |
+        |                |          |-----ft  --- ---|          |---   --------  |
+        |>---°To ----nm  |          |>---°To ----nm  |          |>---°To ----nm  |
+  ```
+
+  With SET 8 on meters the runway row is `-----m   --- ---`.
+- **Leaving brings the waypoint back with its rank:** the other page of the type (VOR 2 of `RHI` 3) and another type and back (`GRB` 4, `RHI` 3; `KAUW` 1 on APT 2).
+- **The rank is the present one:** `RHI` rank 3 typed over, the aircraft moved to N 45.6 W 89.4, where it is rank 1: a clockwise step shows `AUW` 2.
+- **When the waypoint leaves the list the page turns to its plain dashed layout,** and the scan runs in the scan list (the aircraft moved to N 41.5 W 96: `STE` clockwise, back to `RHI`, both plain).
+- **Any match ends it,** the same waypoint too: `RI` turned back to `RH` shows `RHI` plain, and `STE` came after it.
+- **The cursor** keeps the stops of the nearest layout, the bearing field included. At rank 1 of APT 1 and APT 2 it also stops for one click where the rank was, mostly without a visible cursor; parked there
+  while another airport became the nearest, the page did not follow, where with `KAUW` 1 shown it went to `KRRL` 1.
+- Outcome: #714, fixed in both units, the KLN 90B for its scan, by the trainer, because its guide does not describe the case. Left out in the KLN 89: the invisible cursor stop (`kln89/docs/decisions.md`).

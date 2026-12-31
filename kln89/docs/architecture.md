@@ -3058,8 +3058,10 @@ of 2026-12-06. The lists themselves are in Core 11.
   (saved as the type's last waypoint, the scan synced), drops a click's search, a scan step and the load of the first
   waypoint that still run, and sets the state's `nearest` (Core 6). The menu, the scan into the list and the
   continuous nearest call it; only a page of the tree may (it throws on an approval and on a page of its own state).
-  Every other way to a waypoint goes through `changeFacility`, which clears the flag. `rank()` is the waypoint's rank
-  in the type's list while the flag is set, looked up at each call (`nearestRank`), and null on an approval or a page
+  Every other way to a waypoint goes through `changeFacility`, which clears the flag. An ident without a match keeps it
+  (the trainer, 2026-12-31, #714): the state then stands at the rank of `lastMatch` (`nearestPosition`), the page keeps
+  its nearest layout, dashed, and leaving the page gives the last match back with its rank. `rank()` is the rank of the
+  waypoint shown while the flag is set, looked up at each call, and null for an ident without a match, on an approval or a page
   of its own state. When the list no longer holds the waypoint, the page's display tick clears the flag, as
   `NearestStateTick` does at the calculation tick whatever page shows, and the waypoint stays plain when it comes
   back into the list (a call).
@@ -3070,7 +3072,7 @@ of 2026-12-06. The lists themselves are in Core 11.
   nothing there.
 - **The nearest layouts** (`pages/NearestLayout.tsx`; 3-45, 3-46, 3-49, 3-51): APT 1 shows the elevation, the name, the
   longest runway as APT 4 writes its row (`*No Runway Data` without runways, a call) and the bearing line; APT 2 the
-  city, the state or country with `HELIPORT`, `MILITARY` or `PRIVATE`, and the bearing line; VOR 1 and NDB 1 the name, a
+  city, the state or country with `HELIPORT`, `MILITARY` or `PRIVATE`, and the bearing line (an ident without a match dashes them all, #714); VOR 1 and NDB 1 the name, a
   blank row and the bearing line in place of the position. INT 1, USR 1 and every other page are the plain page with
   the rank. Each part of a layout stands in a span of its own, the other layout's hidden by `d-none`; the page draws
   the layout of `isNearestShown()`, and its display tick redraws when that changes, also when another page cleared the
@@ -3089,7 +3091,8 @@ of 2026-12-06. The lists themselves are in Core 11.
   cursor off, or on the first ident cell (the trainer's session 4 block of 2026-12-05: there the pulled scan runs over
   the whole list, as with the cursor off), on a page of the tree: on a nearest waypoint of rank r counter-clockwise goes to rank r - 1 and stops at
   rank 1, clockwise to rank r + 1, and past the last rank to the scan list's first entry, plain (the same waypoint, made
-  plain, when it is that entry). On the scan list's first entry, or on an ident without a match whose scan starts
+  plain, when it is that entry). An ident without a match typed over a nearest waypoint steps from the rank that one has
+  now, and at rank 1 counter-clockwise shows it (#714). On the scan list's first entry, or on an ident without a match whose scan starts
   there (#202), counter-clockwise goes to the last rank; with an empty list nothing happens, but an ident without a match gives way to
   the last match (#642). The end of the scan list
   does not wrap into the nearest list. One click is one step in the nearest list, without the speed-up (a call). A step

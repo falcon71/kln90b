@@ -52,7 +52,8 @@ export interface WaypointPageState {
     /**
      * Whether the waypoint was reached through the type's nearest list, so that its pages show its rank (KLN 89 3-27,
      * 3-29; spec of session 7a, section 8.3). Not saved: a power cycle brings the type back plain (the KLN 89 trainer,
-     * 2026-12-06)
+     * 2026-12-06). An ident without a match keeps it: the scan's start is then the nearest waypoint lastMatch (the KLN 89
+     * trainer, 2026-12-31, #714)
      */
     nearest: boolean;
 }

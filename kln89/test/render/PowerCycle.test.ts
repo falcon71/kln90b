@@ -149,7 +149,7 @@ describe('the first page after a power-on (3-7; the KLN 89 trainer, 2026-12-31, 
         await unit.ticks(2);
         await powerCycleToFrame(unit, 6 * MINUTE);
         await unit.ticks(CALC_TICK);
-        expect(nearestRank(props.nearestLists, 'APT', testFacility('ZZAA', 'A'))).not.toBeNull();
+        expect(nearestRank(props.nearestLists, 'APT', testFacility('ZZAA', 'A').icaoStruct)).not.toBeNull();
         const page = mainPage(unit).getPage() as Apt5Page;
         expect(firstPage(unit)).toBe('APT 5');
         expect(props.memory.aptPage.ident).toBe('ZZAA');

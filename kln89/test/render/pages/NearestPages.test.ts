@@ -411,6 +411,115 @@ describe('the nearest layouts', () => {
     });
 });
 
+// The KLN 89 trainer, 2026-12-31 (#714): the nearest state of a type outlives an ident without a match
+describe('an ident without a match typed over a nearest waypoint', () => {
+    const DASHED_BEARING = `>---${D}To ----nm  `;
+
+    /** The first ident cell clicked once clockwise, to a character without a match, and the cursor off */
+    async function typeMiss(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+
+    /** VVV 3 NM north of HOME, rank 1, and XXW 6 NM north, rank 2, on VOR 1, with an ident without a match typed over VVV */
+    async function missOverVvv(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const facilities = [vor('VVV', HOME.lat + NM(3), HOME.lon), vor('XXW', HOME.lat + NM(6), HOME.lon)];
+        const {unit, props} = await poweredUnit({facilities});
+        await unit.ticks(CALC_TICK);
+        await showNearest(unit, 'VOR');
+        await typeMiss(unit);
+        expect(identAndRank(unit)).toBe('W  ');
+        return {unit, props};
+    }
+
+    it('keeps the nearest layouts of APT 1 and APT 2, dashed and without a rank', async () => {
+        const {unit} = await poweredUnit({facilities: [NEAREST_AIRPORTS[0]]});
+        await unit.ticks(CALC_TICK);
+        await showNearest(unit, 'APT');
+        await typeMiss(unit);
+        expect(pageRows(unit)).toEqual([' B       -----ft', '--------------  ', '-----ft  --- ---', DASHED_BEARING]);
+        (mainPage(unit).getPage().props as PageProps).userSettings.getSetting('altitudeUnit').set('m');
+        await showNearest(unit, 'APT');
+        await typeMiss(unit);
+        expect(pageRows(unit)[2]).toBe('-----m   --- ---'); //the trainer, SET 8 on m
+        (mainPage(unit).getPage().props as PageProps).userSettings.getSetting('altitudeUnit').set('ft');
+
+        await showNearest(unit, 'APT');
+        await showPage(unit, 'APT', 2);
+        await unit.ticks();
+        await typeMiss(unit);
+        expect(pageRows(unit)).toEqual([' B              ', '--------------  ', '---   --------  ', DASHED_BEARING]);
+    });
+
+    it('keeps the nearest layouts of VOR 1 and NDB 1, dashed and without a rank', async () => {
+        const {unit} = await poweredUnit({facilities: [vor('VVV', HOME.lat + NM(3), HOME.lon), ndb('NNN', HOME.lat + NM(3), HOME.lon)]});
+        await unit.ticks(CALC_TICK);
+        for (const [type, row0] of [['VOR', ' W       ---.-- '], ['NDB', ' O       ----.- ']] as const) {
+            await showNearest(unit, type);
+            await typeMiss(unit);
+            expect(pageRows(unit)).toEqual([row0, '--------------  ', ' '.repeat(16), DASHED_BEARING]);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('gives the waypoint back with its rank when the page is left, to another type and to the other page', async () => {
+        const {unit} = await missOverVvv();
+        await showPage(unit, 'NDB', 1);
+        await showPage(unit, 'VOR', 1);
+        await unit.ticks();
+        expect(identAndRank(unit)).toBe('VVV 1');
+        await typeMiss(unit);
+        await showPage(unit, 'VOR', 2);
+        await unit.ticks();
+        expect(identAndRank(unit)).toBe('VVV 1');
+    });
+
+    it('ends the nearest state when the ident matches the same waypoint again', async () => {
+        const {unit, props} = await missOverVvv();
+        unit.panel.crsr();
+        unit.panel.inner(-1);
+        await unit.ticks(2);
+        expect(identAndRank(unit)).toBe('VVV  ');
+        expect(props.memory.vorPage.nearest).toBe(false);
+        expect(pageRows(unit)[2]).toMatch(/^ {3}N 47/);
+    });
+
+    // 3 NM north of XXW that one is the nearest, VVV rank 2: a counter-clockwise step goes to rank 1
+    it('steps from the rank the last match has at the step', async () => {
+        const {unit, props} = await missOverVvv();
+        moveAircraft(HOME.lat + NM(9), HOME.lon);
+        await unit.ticks(CALC_TICK);
+        props.nearestLists.requestSearch();
+        await unit.ticks(CALC_TICK + 1);
+        unit.panel.pullScan();
+        unit.panel.inner(-1);
+        await unit.ticks(2);
+        expect(identAndRank(unit)).toBe('XXW 1');
+    });
+
+    it('turns plain for good when the last match leaves the list, and scans the scan list from it', async () => {
+        const {unit, props} = await missOverVvv();
+        const search = async (lat: number): Promise<void> => {
+            moveAircraft(lat, HOME.lon);
+            await unit.ticks(CALC_TICK);
+            props.nearestLists.requestSearch();
+            await unit.ticks(CALC_TICK + 1);
+        };
+        await search(HOME.lat - NM(400));
+        expect(pageRows(unit).slice(2)).toEqual([`   - --${D}--.--'  `, `   ----${D}--.--'  `]);
+        await search(HOME.lat);
+        expect(props.nearestLists.list('VOR').length).toBe(2);
+        expect(props.memory.vorPage.nearest).toBe(false);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(identAndRank(unit)).toBe('XXW  ');
+    });
+});
+
 describe('the cursor on a nearest page', () => {
     it('stops on the rank of APT 1 at rank 1, then on the bearing field', async () => {
         const {unit} = await nearestAirportUnit(1);
@@ -863,10 +972,11 @@ describe('the scan into the nearest list', () => {
     });
 
     // The KLN 89 trainer, 2026-12-31: from RHI at rank 3, its ident changed to one without a match, a step went to rank 4
-    // or 2. The first cell is clicked once, to a character no VOR starts with
-    it.fails.each([
+    // or 2, and from AUW at rank 1 to AUW itself. The first cell is clicked once, to a character no VOR starts with
+    it.each([
         {rank: 3, direction: 1, arrives: 4},
         {rank: 2, direction: -1, arrives: 1},
+        {rank: 3, direction: -1, arrives: 2},
     ])('goes on in the nearest list from an ident without a match after rank $rank ($direction, #714)', async o => {
         const ranks = vorRanks(testDatabase(), HOME);
         const {unit} = await scanningVorUnit(testDatabase());
@@ -884,6 +994,43 @@ describe('the scan into the nearest list', () => {
         await slowClicks(unit, o.direction);
 
         expect(identAndRank(unit)).toBe(`${ranks[o.arrives - 1]} ${o.arrives}`);
+    });
+
+    // AAA is rank 1 and the scan list's first entry, MMM rank 2 (the trainer's AUW; #714)
+    it.each([
+        {rank: 1, direction: -1, arrives: ['AAA 1', 'AAA 1']},
+        {rank: 1, direction: 1, arrives: ['MMM 2', 'AAA  ']},
+        {rank: 2, direction: 1, arrives: ['AAA  ', 'MMM  ']},
+    ])('steps from an ident without a match after rank $rank at the ends of the nearest list ($direction, #714)', async o => {
+        const {unit} = await scanningVorUnit([vor('AAA', HOME.lat + NM(3), HOME.lon), vor('MMM', HOME.lat + NM(6), HOME.lon)]);
+        unit.panel.pushScan();
+        await showNearest(unit, 'VOR', o.rank);
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        for (const arrives of o.arrives) {
+            await slowClicks(unit, o.direction);
+            expect(identAndRank(unit)).toBe(arrives);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The last rank is the scan list's first entry (#714)
+    it('leaves a list whose last rank is the first entry from an ident without a match: the same waypoint, plain', async () => {
+        const {unit} = await scanningVorUnit([vor('AAA', HOME.lat + NM(3), HOME.lon)]);
+        unit.panel.pushScan();
+        await showNearest(unit, 'VOR');
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(identAndRank(unit)).toBe('B  ');
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        await slowClicks(unit, 1);
+        expect(identAndRank(unit)).toBe('AAA  ');
+        expect(pageRows(unit)[2]).toMatch(/^ {3}N 47/);
     });
 
     // AAA, the first entry, 300 NM north of HOME; NNN, the list's only VOR, 3 NM north

@@ -169,14 +169,15 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         if (this.scanHandler.isSearchRunning) {
             return true;
         }
-        if (isNearestWpt(this.facility) && this.facility.index > -1) {
-            if (this.facility.index === 0) {
+        const position = this.getScanPosition();
+        if (isNearestWpt(position) && position.index > -1) {
+            if (position.index === 0 && this.facility !== null) {
                 return true; //left end, nothing to do
             }
             const nearestListGenerator = this.getNearestList()!;
             const nearestlist = nearestListGenerator.getNearestList();
             if (nearestlist.length > 0) {
-                const newIndex = Math.min(nearestlist.length - 1, this.facility.index - 1);
+                const newIndex = Math.min(nearestlist.length - 1, Math.max(position.index - 1, 0)); //#714: nr 1 itself from a last match that is nr 1
                 this.changeFacility(nearestlist[newIndex] as any);
             }
         } else {
@@ -200,10 +201,11 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         if (this.scanHandler.isSearchRunning) {
             return true;
         }
-        if (isNearestWpt(this.facility) && this.facility.index > -1) {
+        const position = this.getScanPosition();
+        if (isNearestWpt(position) && position.index > -1) {
             const nearestListGenerator = this.getNearestList()!;
             const nearestlist = nearestListGenerator.getNearestList();
-            const newIndex = this.facility.index + 1;
+            const newIndex = position.index + 1;
             if (newIndex >= nearestlist.length) { //End of nearest list, move to the beginning of the scanlist
                 const startIcao = this.getScanlist().start();
                 if (startIcao === null) {
@@ -242,16 +244,21 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
     protected abstract getMemory(): WaypointPageState<T>;
 
     /**
-     * The waypoint a scan starts from: the one shown, else the last one the ident entry matched (#202, 3-21, KLN 89
+     * Where the scan stands: the waypoint shown, else the last match (#202). A last match that is a nearest waypoint is
+     * the list's own entry, whose index follows the list, so that the scan goes on in the nearest list (the KLN 89
+     * trainer, 2026-12-31, #714; 3-21 to 3-23 do not describe the case). Null for a typed ident without either
+     */
+    private getScanPosition(): T | NearestWpt<T> | null {
+        return this.facility ?? this.getMemory().lastMatch;
+    }
+
+    /**
+     * The waypoint a scan of the complete list starts from: the one shown, else the last one the ident entry matched (#202, 3-21, KLN 89
      * trainer 2026-10-07), else the typed ident
      */
     private getScanStart(): IcaoValue {
-        const fac = unpackFacility(this.facility);
-        if (fac) {
-            return fac.icaoStruct;
-        }
-        const lastMatch = this.getMemory().lastMatch;
-        return lastMatch ? lastMatch.icaoStruct : buildIcaoStructIdentOnly(this.ident.padEnd(5, " "));
+        const position = unpackFacility(this.getScanPosition());
+        return position === null ? buildIcaoStructIdentOnly(this.ident.padEnd(5, " ")) : position.icaoStruct;
     }
 
     /**
@@ -260,7 +267,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
      * Nothing happens at the end of the list with a waypoint shown
      */
     private showLastMatch(): void {
-        const lastMatch = this.getMemory().lastMatch;
+        const lastMatch = unpackFacility(this.getMemory().lastMatch);
         if (this.facility === null && lastMatch !== null) {
             this.changeFacility(lastMatch);
         }
@@ -303,7 +310,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         if (typeof fac === "string") {
             //#202: a typed ident that matches nothing replaces the last match. Nested pages call this again with the memory
             //already cleared, so the memory decides
-            const memoryFacility = unpackFacility(this.getMemory().facility);
+            const memoryFacility = this.getMemory().facility;
             if (memoryFacility !== null) {
                 this.getMemory().lastMatch = memoryFacility;
             }
