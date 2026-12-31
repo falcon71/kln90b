@@ -1557,7 +1557,7 @@ do nothing during the start-up pages.
 
 The message page (`pages/MessagePage.tsx`, design of session 8b, section 7.3) has rules of its own
 (`MainPage.onMessagePageEvent`): MSG shows its next page and pops it after the last; the knobs, pushed or pulled, pop it
-and go on to the page beneath, to a cursor kept there too (the trainer, 2026-12-28, over FPL 0); CRSR pops it and toggles
+and go on to the page beneath, as do the pull and the push alone (#721), to a cursor kept there too (the trainer, 2026-12-28, over FPL 0); CRSR pops it and toggles
 the cursor of the page beneath (#668), and the page is told
 that it shows again after that, so that a flight plan page goes by the cursor's state after the key (the trainer; #665); D->, NRST, OBS and ALT pop it and act on the page beneath (OBS so puts the cursor on the course
 there, the trainer; ALT, MSG, ALT gives ALT 2, the trainer); CLR and ENT do nothing. It lists the messages of
@@ -2483,7 +2483,8 @@ cells):
   the leg's new fix. A second CLR, CRSR, an inner click (which steps nothing), the knob pushed in and a new scan end it.
   A field whose waypoint FPL 0 no longer holds at its
   index falls back to the active waypoint at once. `shownAgain()` puts the field back on the active waypoint when the
-  Direct To page closes over NAV 4, and the tick takes up a pull or a push under a full-screen page.
+  Direct To page closes over NAV 4. A pull or a push that NAV 4 was not told of is made up for when it shows again, in the
+  display tick and before D-> takes the default (`followKnob`, #653, #721).
 - **OBS mode** (3-41; the trainer, 2026-12-08; design of session 13, section 7.3): `drawLines` draws only the OBS line
   (`drawObsLine`) and no leg of FPL 0; FPL 0's waypoints and the layers stay. The line is the engine's laid leg, the
   great circle from its synthetic from waypoint through the active waypoint, extended both ways by

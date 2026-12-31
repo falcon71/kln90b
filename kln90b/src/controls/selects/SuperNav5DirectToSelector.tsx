@@ -34,14 +34,7 @@ export class SuperNav5DirectToSelector implements UiElement {
 
     public tick(blink: boolean): void {
         if (this.hardware.isScanPulled) {
-            if (!this.isInitialized) {
-                this.legs = this.flightplan.getLegs();
-                this.idx = this.activeWpt.getActiveFplIdx();
-                if (this.idx === -1 && this.legs.length > 0) {
-                    this.idx = 0;
-                }
-                this.isInitialized = true;
-            }
+            this.start();
             //#394: the open menu takes the place of the scan window; the window keeps its waypoint
             if (this.isWindowShown()) {
                 this.ref.instance.classList.remove("d-none");
@@ -58,19 +51,42 @@ export class SuperNav5DirectToSelector implements UiElement {
             }
 
         } else {
-            this.isInitialized = false;
-            this.isMovingArc = false;
+            this.restart();
             this.ref.instance.classList.add("d-none");
         }
     }
 
+    /**
+     * Puts the window on the active waypoint once after every pull: in the display tick, or before a knob or D-> that comes
+     * before that tick acts on it (#721)
+     */
+    private start(): void {
+        if (this.isInitialized) {
+            return;
+        }
+        this.legs = this.flightplan.getLegs();
+        this.idx = this.activeWpt.getActiveFplIdx();
+        if (this.idx === -1 && this.legs.length > 0) {
+            this.idx = 0;
+        }
+        this.isInitialized = true;
+    }
+
+    /** The knob was pulled or pushed: the window starts on the active waypoint the next time it is needed */
+    public restart(): void {
+        this.isInitialized = false;
+        this.isMovingArc = false;
+    }
+
     public scanRight(): boolean {
+        this.start();
         this.isMovingArc = false;
         this.idx = Math.min(this.idx + 1, this.legs.length - 1);
         return true;
     }
 
     public scanLeft(): boolean {
+        this.start();
         this.isMovingArc = false;
         this.idx = Math.max(this.idx - 1, 0);
         return true;
@@ -82,7 +98,11 @@ export class SuperNav5DirectToSelector implements UiElement {
      */
     public getDirectToTarget(): FlightPlanWaypint | null {
         //#394: a window hidden by the menu offers no waypoint
-        if (this.isWindowShown() && this.legs.length > 0) {
+        if (!this.isWindowShown()) {
+            return null;
+        }
+        this.start();
+        if (this.legs.length > 0) {
             return {wpt: this.legs[this.idx].wpt, index: this.idx};
         } else {
             return null;

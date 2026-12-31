@@ -182,10 +182,14 @@ class OverlayStack {
 }
 
 
-/** The keys that close the MSG page and then act on the page beneath (#333) */
+/**
+ * The keys that close the MSG page and then act on the page beneath (#333), the pull and the push of the right inner knob and
+ * its turns while pulled included (the KLN 89 trainer, 2026-12-31, #721)
+ */
 const MSG_CLOSING_EVENTS = [
     EVT_L_OUTER_LEFT, EVT_L_OUTER_RIGHT, EVT_R_OUTER_LEFT, EVT_R_OUTER_RIGHT,
     EVT_L_INNER_LEFT, EVT_L_INNER_RIGHT, EVT_R_INNER_LEFT, EVT_R_INNER_RIGHT,
+    EVT_R_SCAN, EVT_R_SCAN_LEFT, EVT_R_SCAN_RIGHT,
     EVT_L_CURSOR, EVT_R_CURSOR,
 ];
 

@@ -1294,6 +1294,21 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         expect(unit.errors).toEqual([]);
     });
 
+    // A knob event that answers the power-off prompt over the message page is told to no page (#711)
+    it('follows a knob whose pull and push it was not told of in its display tick', async () => {
+        const {unit, props} = await scanUnit();
+        unit.panel.crsr();
+        await unit.ticks();
+        props.hardware.setScanPulled(true);
+        await unit.ticks();
+        expect(field(unit)).toBe('FA    ');
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        props.hardware.setScanPulled(false);
+        await unit.ticks();
+        expect(field(unit)).toBe('      ');
+        expect(unit.errors).toEqual([]);
+    });
+
     it('after the Direct To page closes the field is back on the active waypoint', async () => {
         const {unit} = await scanUnit();
         unit.panel.pullScan();
@@ -1476,9 +1491,9 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         expect(shown(unit)).toEqual(['LA', 3]);
     });
 
-    it('the knob pulled or pushed under the message page, and the pulled knob with the cursor on (calls of the design, 8.8)', async () => {
+    it('the knob pulled or pushed on the message page (#721), and the pulled knob with the cursor on (a call of the design, 8.8)', async () => {
         const {unit, props} = await scanUnit();
-        // Pulled while the message page covers the frame: NAV 4 is not told, and finds the knob pulled when it shows
+        // Pulled on the message page: it closes, and NAV 4 shows the field
         unit.panel.msg();
         await unit.ticks();
         expect(mainPage(unit).getOverlayPage()).not.toBe(null);

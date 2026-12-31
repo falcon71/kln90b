@@ -145,7 +145,7 @@ class MenuPrompt extends Button {
  *   Pushing the knob in removes it. Every pull starts on the active waypoint, and so does NAV 4 shown again after a
  *   pushed page closed (`shownAgain`: D->, CLR, CLR came back to the active waypoint with the knob still pulled), and a
  *   NAV 4 that finds the knob pulled in its display tick without having been told (under a full-screen page).
- * - The pull turns the cursor off and closes the menu (the trainer). With the cursor on, the pulled knob is the
+ * - The pull turns the cursor off and closes the menu (the trainer), also under a page that covers NAV 4 (#721). With the cursor on, the pulled knob is the
  *   pushed one (MainPage), so only a page with its cursor off scans.
  * - The pulled knob steps through FPL 0 in plan order and wraps, with the Direct To target off the plan between the
  *   last and the first waypoint (the trainer, clockwise; the guide's "no wrap" of 3-44 is overruled; counterclockwise
@@ -292,8 +292,13 @@ export class Nav4Page extends FourLinePage {
         this.startScan(false);
     }
 
-    /** Back on top after a pushed page: the field starts again on the active waypoint (the trainer, section 9) */
+    /**
+     * Back on top after a pushed page: the field starts again on the active waypoint (the trainer, section 9). A knob pulled
+     * on the page that covered NAV 4 turns the cursor off and closes the menu, as a pull on NAV 4 itself (the trainer,
+     * 2026-12-31, #721)
+     */
     public override shownAgain(): void {
+        this.followKnob();
         this.startScan(this.props.hardware.isScanPulled);
     }
 
@@ -394,13 +399,13 @@ export class Nav4Page extends FourLinePage {
     }
 
     override tick(blink: boolean): void {
+        this.followKnob();
         if (TickController.checkRef(this.promptRef, this.rangeRef)) {
             const open = this.props.memory.nav4.menuOpen;
             this.menu.show(open);
             this.promptRef.instance.classList.toggle('d-none', !this.isPromptShown());
             this.rangeRef.instance.classList.toggle('d-none', open);
         }
-        this.followKnob();
         if (TickController.checkRef(this.scanRef, this.scanRowRef)) {
             this.scanRowRef.instance.classList.toggle('d-none', !this.scanShown);
             const text = this.fieldText();
@@ -553,13 +558,16 @@ export class Nav4Page extends FourLinePage {
     }
 
     /**
-     * Shows or removes the scan field when the knob was pulled or pushed while the page was not told (under a full-screen
-     * page): in the display tick, and before D-> asks for the default, which a key on the message page does without a tick
-     * in between (#653)
+     * Does what the pull or the push does when the knob changed while the page was not told: under a pushed page
+     * (shownAgain), and at a knob event that answers the power-off prompt (MainPage.answerPrompt), which the display tick
+     * takes up, or D-> before that tick when it asks for the default (#653)
      */
     private followKnob(): void {
-        if (this.props.hardware.isScanPulled !== this.scanShown) {
-            this.startScan(this.props.hardware.isScanPulled);
+        const pulled = this.props.hardware.isScanPulled;
+        if (pulled && !this.scanShown) {
+            this.scanPulled();
+        } else if (!pulled && this.scanShown) {
+            this.scanPushed();
         }
     }
 

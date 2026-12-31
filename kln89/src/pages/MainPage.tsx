@@ -904,7 +904,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     /**
      * The keys on the message page (design of session 8b, section 7.3). MSG shows its next page, and after the last it
      * pops the page. The knobs, pushed or pulled, close it and act on the page beneath (the KLN 89 trainer, 2026-10-09,
-     * T3; for the pulled knob a call), on a cursor kept there too (the trainer, 2026-12-28, over FPL 0; #665); CRSR closes it
+     * T3; for the pulled knob a call), and so do the pull and the push alone (the trainer, 2026-12-31, #721), on a cursor kept there too (the trainer, 2026-12-28, over FPL 0; #665); CRSR closes it
      * and toggles the cursor of the page beneath, on where the page has one (T4) or off where it was on (the trainer,
      * 2026-12-31, #668); D->
      * closes it and presses D-> on the page beneath (T1); OBS closes it and presses OBS on the page beneath (the trainer,
@@ -924,6 +924,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_INNER_RIGHT:
             case EVT_SCAN_LEFT:
             case EVT_SCAN_RIGHT:
+            case EVT_SCAN:
                 this.popOverlayPage();
                 return this.onInteractionEvent(evt);
             case EVT_CURSOR:

@@ -17,6 +17,8 @@ import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {SuperNav5Field2, SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
+import {MainPage} from '../../../../src/pages/MainPage';
+import {EVT_DCT, EVT_R_SCAN, EVT_R_SCAN_RIGHT} from '../../../../src/HEvents';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);
 
@@ -1227,7 +1229,7 @@ describe('Super NAV 5 desired track up without an active waypoint (checked in th
 // Seen in the review of #728; the expected behavior is the KLN 89 trainer's on its NAV 4 (2026-12-31)
 describe('Super NAV 5 under another page', () => {
     // ABC, the second waypoint of FPL 0, is active; the scan window takes its waypoint only in a display tick
-    it.fails('offers the active waypoint on the DIRECT TO page after a pull of the right knob on the MSG page (#721)', async () => {
+    it('offers the active waypoint on the DIRECT TO page after a pull of the right knob on the MSG page (#721)', async () => {
         const {unit} = await superNav5OnRoute();
         await unit.panel.msg();
         await unit.panel.scan();
@@ -1237,6 +1239,58 @@ describe('Super NAV 5 under another page', () => {
         const rows = Screen.read().rows('L');
         expect(rows[0].trim()).toBe('DIRECT TO:');
         expect(rows[2].trim()).toBe('ABC');
+    });
+
+    /** Pulls or pushes the right inner knob, and turns it, with no display tick in between (the panel's keys let one pass) */
+    function knobAtOnce(unit: HeadlessUnit, pulled: boolean, turn = false): void {
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        unit.props.hardware.setScanPulled(pulled);
+        main.onInteractionEvent(EVT_R_SCAN);
+        if (turn) {
+            main.onInteractionEvent(EVT_R_SCAN_RIGHT);
+        }
+    }
+
+    // The window starts on the active waypoint, ABC, also when the knob turns before the next display tick
+    it('steps from the active waypoint when the knob is pulled and turned at once (3-38, #721)', async () => {
+        const {unit} = await superNav5OnRoute();
+        knobAtOnce(unit, true, true);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().directTo).toBe('KBBB  ');
+    });
+
+    it('offers the active waypoint on the DIRECT TO page when D-> follows the pull at once (3-27, #721)', async () => {
+        const {unit} = await superNav5OnRoute();
+        knobAtOnce(unit, true);
+        (unit.props.pageManager.getCurrentPage() as MainPage).onInteractionEvent(EVT_DCT);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(Screen.read().rows('L')[2].trim()).toBe('ABC');
+    });
+
+    it('starts on the active waypoint again after a push and a pull at once (3-38, #721)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('KBBB  '); // Precondition
+        knobAtOnce(unit, false);
+        knobAtOnce(unit, true);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().directTo).toBe('ABC   ');
+    });
+
+    it('closes the MSG page and the menu when the right knob is pulled on the MSG page (#394, #721)', async () => {
+        const {unit} = await superNav5OnRoute();
+        await unit.panel.cursor('R');
+        await unit.panel.msg();
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(SuperNav5.read().right).toBeNull();
+        expect(SuperNav5.read().directTo).toBe('ABC   ');
     });
 
     it.fails('keeps the left cursor on the map scale under the ALT page (#730)', async () => {

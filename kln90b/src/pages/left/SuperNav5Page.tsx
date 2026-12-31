@@ -129,6 +129,7 @@ export class SuperNav5Page extends SevenLinePage {
      * closes the menu, and the scan window shows. Pushing it in changes nothing (the maintainer's ruling, #394)
      */
     public scanPulledChanged(): void {
+        this.children.get("directTo").restart();
         if (this.props.hardware.isScanPulled && this.rCursorController.cursorActive) {
             this.rCursorController.setCursorActive(false);
         }

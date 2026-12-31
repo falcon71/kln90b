@@ -2219,7 +2219,8 @@ read as V2 whatever `userDataFormat` says.
 ### MainPage dispatch rules (`MainPage.onInteractionEvent`)
 
 - **Order of precedence for knobs:** overlay page → cursor-active page → tree navigation. The MSG page is the
-  exception: the knobs and CRSR close it first and act on the page beneath, and CLR on it is ignored (#333).
+  exception: the knobs, the pull and the push of the right inner knob (#721) and CRSR close it first and act on the page
+  beneath, and CLR on it is ignored (#333).
 - Outer knob with cursor off: on the base page → `treeController.movePage(±1)`. On a pushed page (DCT, confirm, ...) → *
   *pop it and re-dispatch the same event** (KLN 89 trainer behaviour). An overlay is never popped that way: with its
   cursor on, the knob goes to its cursor controller, and a knob that the focused field refuses does nothing (#336; the

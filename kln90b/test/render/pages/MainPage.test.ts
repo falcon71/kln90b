@@ -237,6 +237,33 @@ describe('the knobs and CRSR on the MSG page (#56, KLN 89 trainer 2026-10-09 T3 
         expect(names()).toEqual(['NAV 3', 'SUP']);
     });
 
+    // The KLN 89 trainer, 2026-12-31 (#721): the pull and the push alone close the page, and the pulled knob then scans
+    it.each(['pulled out', 'pushed in'])('leaves the MSG page when the right inner knob is %s (#721)', async position => {
+        const unit = await bootUnit();
+        if (position === 'pushed in') {
+            await unit.panel.scan();
+        }
+        await msgPage(unit);
+
+        await unit.panel.scan();
+
+        expect(unit.overlay()).toBeNull();
+        expect(names()).toEqual(['NAV 2', 'SUP']);
+    });
+
+    it('leaves the MSG page when the pulled right inner knob is turned and scans beneath (#721)', async () => {
+        const unit = await bootUnit();
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        await unit.panel.scan();
+        await msgPage(unit);
+        const scan = vi.spyOn(main.getRightPage(), 'scanRight');
+
+        await unit.panel.inner('R', 1);
+
+        expect(unit.overlay()).toBeNull();
+        expect(scan).toHaveBeenCalledTimes(1);
+    });
+
     // Counterclockwise: the outer knob gives the previous page group, FPL before NAV (3-12), and the inner knob the
     // previous page of the group (T3)
     it('leaves the MSG page on the left outer knob counterclockwise and turns NAV 2 to FPL 0 (#56, 3-12, T3, #333)', async () => {

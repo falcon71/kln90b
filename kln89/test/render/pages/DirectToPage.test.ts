@@ -1400,8 +1400,8 @@ describe('the Direct To around an approach (design of session 19a, section 9)', 
             expect(unit.errors).toEqual([]);
         });
 
-        //D-> on the message page closes it and acts at once, with no display tick of NAV 4 in between. The trainer offers the same
-        //defaults there, where the pull or the push has closed the message page already (#721)
+        //D-> follows the pull or the push with no display tick of NAV 4 in between; both close the message page (#721), as in the
+        //trainer
         it('the knob pushed in under the message page: UGh', async () => {
             const {unit} = await nav4PastMap();
             unit.panel.pullScan();
@@ -1422,6 +1422,14 @@ describe('the Direct To around an approach (design of session 19a, section 9)', 
             await dto(unit);
             expect(pageRows(unit)[2]).toBe(fieldRow('RW23m'));
             expect(unit.errors).toEqual([]);
+        });
+
+        //A knob event that no page is told, such as one that answers the power-off prompt over the message page (#711)
+        it('NAV 4 follows the position of the knob when D-> asks it, also when it was not told of the pull', async () => {
+            const {unit, props} = await nav4PastMap();
+            props.hardware.setScanPulled(true);
+            await dto(unit);
+            expect(pageRows(unit)[2]).toBe(fieldRow('RW23m'));
         });
 
         it('the knob pushed in again drops the scanned UGf, and the default is UGh', async () => {
@@ -1541,7 +1549,7 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
     });
 
     //The KLN 89 trainer, 2026-12-31: the scan field alone shows, on the active waypoint
-    it.fails('the inner knob pulled on the Direct To page closes the menu of NAV 4 beneath (#721)', async () => {
+    it('the inner knob pulled on the Direct To page closes the menu of NAV 4 beneath (#721)', async () => {
         const {unit, props, page} = await nav4Unit();
         unit.panel.crsr();
         unit.panel.outer(-1);
@@ -1552,10 +1560,51 @@ describe('the page after a Direct To flown from NAV 4 (#728)', () => {
         unit.panel.ent();
         await unit.ticks();
         expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([false, false]);
+        expect(unit.screen.mapText()[3].substring(17)).toBe('BADAN ');
+    });
+
+    //The trainer, 2026-12-31: the menu closed, no cursor and the scan field after each of them
+    it.each<[string, 'nrst' | 'alt' | 'directTo', ('clr' | 'alt')[]]>([
+        ['the NRST menu', 'nrst', ['clr']],
+        ['the ALT pages', 'alt', ['alt', 'alt']],
+        ['the Direct To page, left with CLR', 'directTo', ['clr', 'clr']],
+    ])('the inner knob pulled on %s closes the menu of NAV 4 beneath (#721)', async (_name, open, close) => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav4.menuOpen).toBe(true);
+        unit.panel[open]();
+        await unit.ticks();
+        unit.panel.pullScan();
+        await unit.ticks();
+        for (const key of close) {
+            unit.panel[key]();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage() === page).toBe(true);
+        expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([false, false]);
+        expect(unit.screen.mapText()[3].substring(17)).toBe('BADAN ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the inner knob pulled on the message page closes it and the menu of NAV 4 beneath (#721; the trainer)', async () => {
+        const {unit, props, page} = await nav4Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage() === null).toBe(true);
+        expect([page.isCursorActive(), props.memory.nav4.menuOpen]).toEqual([false, false]);
+        expect(unit.screen.mapText()[3].substring(17)).toBe('BADAN ');
     });
 
     //The KLN 89 trainer, 2026-12-31, two runs each way
-    it.fails.each(['pullScan', 'pushScan'] as const)('%s on the message page closes it (#721)', async key => {
+    it.each(['pullScan', 'pushScan'] as const)('%s on the message page closes it (#721)', async key => {
         const {unit} = await nav4Unit();
         if (key === 'pushScan') {
             unit.panel.pullScan();

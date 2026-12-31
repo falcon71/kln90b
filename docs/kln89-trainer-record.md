@@ -3753,7 +3753,10 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
   course, and with the message page closed by D->. With the inner knob pulled the scan field shows the new active waypoint.
 - **The declutter ends with D-> on NAV 4** (high; the map read from pictures of the window): the VOR layer hidden with CLR is back after ENT (2 runs) and after D->, CLR, CLR (2 runs), and after NRST, CLR (3 runs). After ALT three
   times (1 run) and MSG twice (1 run) it stays hidden.
-- **The knob pulled on the Direct To page closes NAV 4's menu beneath** (high): after ENT, and after CLR twice, NAV 4 shows the scan field on the active waypoint, no menu and no cursor. Ours keeps the menu (#721).
+- **The knob pulled on a page over NAV 4 closes NAV 4's menu and turns its cursor off** (high; one run a case, the Direct To page two): on the Direct To page left with ENT or with CLR twice, the NRST menu left with CLR, ALT 1 left
+  with ALT twice, and the message page, which the pull closes at once. NAV 4 then shows the scan field on the active waypoint, and the next click scans (#721).
+- **The scan field keeps another waypoint scanned** under the message page, also when D-> was pressed before MSG (one run each), and goes back to the active one after NRST and CLR and after ALT three times (one run each). Ours does the same.
+- **CRSR does nothing on NAV 4 while the knob is pulled** (high, 2 runs): no cursor, and the next click scans. With the knob pushed in CRSR turns the cursor on again. Ours turns the cursor on beside the scan field.
 - **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.
 - **The third-party AVsoftech KLN 90B trainer** (the maintainer's own checks): after a Direct To made on Super NAV 5 it stays on Super NAV 5, and a menu that was open
   is open again. Pulling the inner knob closes the menu there, as on the KLN 89 (#394).
