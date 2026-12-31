@@ -108,6 +108,13 @@ export function lvarNames(prefix: string) {
          * 0.3 NM in another mode (the trainer, 2026-12-29). False otherwise, during the self test and while the unit is off
          */
         FCS_LOC_ENG: `L:${prefix}FcsLocEng`,
+
+        /**
+         * Bool: whether the unit is on and runs on the aircraft's emergency battery (Input.EmergencyBattery, #711). Fictional: the
+         * aircraft puts the unit's load on its battery with it, because L:KLN90B_Power is the knob, which stays on when the unit
+         * has shut itself down to save the battery. False without a battery and while the unit is off
+         */
+        EMERGENCY_BATTERY_IN_USE: `L:${prefix}EmergencyBatteryInUse`,
     } as const;
 }
 

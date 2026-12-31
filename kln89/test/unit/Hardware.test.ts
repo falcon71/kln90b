@@ -27,6 +27,7 @@ describe('the LVars', () => {
             ALT_ALERT: 'L:KLN90B_AltAlert',
             HEADING_INPUT: 'L:KLN90B_HeadingInput',
             FCS_LOC_ENG: 'L:KLN90B_FcsLocEng',
+            EMERGENCY_BATTERY_IN_USE: 'L:KLN90B_EmergencyBatteryInUse',
         });
     });
 

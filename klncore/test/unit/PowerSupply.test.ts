@@ -28,7 +28,7 @@ function lvarWrites(): (number | string)[] {
     return coreSimEnv().sim.writes.filter(w => w.name === LVAR.toUpperCase()).map(w => w.value);
 }
 
-function rig(): Rig {
+function rig(create: (options: PowerSupplyOptions) => PowerSupply = options => new PowerSupply(options)): Rig {
     const bus = new EventBus();
     const settings: UserSettingManager<CoreUserSettingsTypes> = new DefaultUserSettingManager<CoreUserSettingsTypes>(
         bus, [{name: 'powercycles', defaultValue: 0}]);
@@ -58,7 +58,7 @@ function rig(): Rig {
             r.callbackData.push(e);
         },
     };
-    r.supply = new PowerSupply(options);
+    r.supply = create(options);
     return r;
 }
 
@@ -332,5 +332,50 @@ describe('PowerSupply aircraft power and ride-through', () => {
 
         expect(r.supply.isPoweredOn()).toBe(true);
         expect(r.order).toEqual(['onPowerOff cycles=1', 'powerEvent false', 'onPowerOn cycles=2', 'powerEvent true']);
+    });
+});
+
+/** A unit's supply with a reason of its own to be off (PowerSupply.shouldBePowered) */
+class HeldSupply extends PowerSupply {
+    public held = false;
+
+    public refresh(): void {
+        this.refreshPowerState();
+    }
+
+    protected override shouldBePowered(): boolean {
+        return !this.held && super.shouldBePowered();
+    }
+}
+
+describe('PowerSupply and its subclasses', () => {
+    // Source: a call of the design of 2026-12-31 (#711): the one point a unit's own power rules hook into
+    it('a subclass can hold the unit off although knob and power are on, and let it on again', () => {
+        const r = rig(options => new HeldSupply(options));
+        const supply = r.supply as HeldSupply;
+        supply.setPowerSwitch(true);
+        expect(r.events.map(e => e.isPowered)).toEqual([true]);
+
+        supply.held = true;
+        supply.refresh();
+        expect(supply.isPoweredOn()).toBe(false);
+        expect(r.events.map(e => e.isPowered)).toEqual([true, false]);
+
+        supply.held = false;
+        supply.refresh();
+        expect(supply.isPoweredOn()).toBe(true);
+        expect(r.events.map(e => e.isPowered)).toEqual([true, false, true]);
+        expect(r.cycles()).toBe(2);
+    });
+
+    // Source: a call of the design of 2026-12-31 (#711)
+    it('asks the subclass at the knob and at a change of the aircraft power too', () => {
+        const r = rig(options => new HeldSupply(options));
+        const supply = r.supply as HeldSupply;
+        supply.held = true;
+        supply.setPowerSwitch(true);
+        supply.setElectricityAvailable(false);
+        supply.setElectricityAvailable(true);
+        expect(r.events).toEqual([]);
     });
 });

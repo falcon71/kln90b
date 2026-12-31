@@ -173,8 +173,17 @@ export class PowerSupply {
         this.refreshPowerState();
     }
 
-    private refreshPowerState(): void {
-        const isPowered = this.powerSwitchOn && this.electricityAvailable;
+    /**
+     * Whether the unit runs, asked at every change of the knob and of the aircraft power. A unit with a reason of its own
+     * to be off overrides it, and calls refreshPowerState when that reason comes or goes
+     */
+    protected shouldBePowered(): boolean {
+        return this.powerSwitchOn && this.electricityAvailable;
+    }
+
+    /** Switches the unit on or off when shouldBePowered has changed, with everything a power-on or a power-off does */
+    protected refreshPowerState(): void {
+        const isPowered = this.shouldBePowered();
         if (this.isPowered === isPowered) {
             return;
         }

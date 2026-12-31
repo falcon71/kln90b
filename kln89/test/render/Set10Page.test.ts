@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {flashLooks, mainPage, poweredUnit} from '../harness/pages';
 import {HeadlessUnit} from '../harness/boot';
 import {CALC_TICK} from '../harness/nearest';
-import {Set10Page} from '../../src/pages/Set10Page';
+import {formatVolts, Set10Page} from '../../src/pages/Set10Page';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 
 const KEY = 'KLN89.TEST.profile_1.';
@@ -78,10 +78,17 @@ describe('SET 10', () => {
         expect(await cursorCells(unit)).toEqual(['r2 3-5']);
     });
 
-    // Source: a call of the design (session 16, section 7, the maintainer 2026-12-09): 0 V is invalid
-    it('0 V shows dashes', async () => {
+    // Source: the KLN 89 trainer, 2026-12-31, and the maintainer's decision of that day (design of 2026-12-31, section 4.4)
+    it('0 V shows 0.0V', async () => {
         const unit = await set10Unit(0);
-        expect(page(unit)[1]).toBe('Bus Volt   --.-V');
+        expect(page(unit)[1]).toBe('Bus Volt    0.0V');
+    });
+
+    // Source: a call: a SimVar in another unit must not break the row
+    it('28000 V keeps the row in its cells', async () => {
+        const unit = await set10Unit(28000);
+        expect(page(unit)[1]).toBe('Bus Volt   ----V');
+        expect(unit.errors).toEqual([]);
     });
 
     // Source: a call of the design (session 16, section 7): one decimal, right-aligned
@@ -105,5 +112,109 @@ describe('SET 10', () => {
         expect(texts()).not.toContain('Low Bus Voltage/Check Charging System');
         await unit.ticks(CALC_TICK * 20);
         expect(texts()).toContain('Low Bus Voltage/Check Charging System');
+    });
+});
+
+// Source: the KLN 89 trainer, 2026-12-31, for the voltages up to 100. The absurd ones follow the rule read in its program (a text
+// that is more than two characters too long is dashes), and never leave the four cells (a call)
+describe('formatVolts', () => {
+    it.each([
+        [0, ' 0.0'], [0.04, ' 0.0'], [-0.04, ' 0.0'], [0.5, ' 0.5'], [9.94, ' 9.9'], [9.96, '10.0'], [28, '28.0'], [33, '33.0'],
+        [100, ' 100'], [-1, '-1.0'], [-10, ' -10'], [28000, '----'],
+        [999.7, '1000'], [9999.7, '----'], [-999.7, '----'], [1e21, '----'],
+    ])('%d V is "%s"', (volts, text) => {
+        expect(formatVolts(volts)).toBe(text);
+    });
+});
+
+// Source: the KLN 89 trainer, 2026-12-31; the wiring of the battery is MNT 1's (IM 2-63)
+describe('SET 10 with an emergency battery', () => {
+    const batteryXml = (keys: string = '') => '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input>'
+        + '<ElectricitySimVar>L:TEST_CIRCUIT</ElectricitySimVar>'
+        + `<EmergencyBattery><ElectricitySimVar>L:TEST_BATTERY</ElectricitySimVar>${keys}</EmergencyBattery></Input></Instrument></PlaneHTMLConfig>`;
+    const BLANK = ' '.repeat(16);
+
+    async function batterySet10(keys?: string): Promise<HeadlessUnit> {
+        const {unit} = await poweredUnit({panelXml: batteryXml(keys), beforeInit: () => coreSimEnv().sim.set('L:TEST_CIRCUIT', 'bool', 1)});
+        coreSimEnv().sim.set(VOLTAGE, 'volts', 28.5);
+        unit.panel.outer(3);
+        unit.panel.inner(9);
+        await unit.ticks(CALC_TICK * 2);
+        return unit;
+    }
+
+    const statusRow = (unit: HeadlessUnit) => unit.screen.text()[3].substring(0, 6);
+
+    it('shows EMERGENCY BAT and Use At on the second screen, SET+10 on both', async () => {
+        const unit = await batterySet10();
+        expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt OFF  ', BLANK]);
+        expect(statusRow(unit)).toBe('SET+10');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)).toEqual([' EMERGENCY BAT  ', BLANK, ' Use At 10.2 V  ', BLANK]);
+        expect(statusRow(unit)).toBe('SET+10');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the configured voltage right-aligned', async () => {
+        const unit = await batterySet10('<UseBelowVoltage>9.5</UseBelowVoltage>');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[2]).toBe(' Use At  9.5 V  ');
+    });
+
+    it('the inner knob walks both screens to SET 11, and back from there to the second one', async () => {
+        const unit = await batterySet10();
+        unit.panel.inner(1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(statusRow(unit)).toBe('SET 11');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[0]).toBe(' EMERGENCY BAT  ');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[0]).toBe(' BUS MONITOR    ');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(statusRow(unit)).toBe('SET 9 ');
+    });
+
+    it('the outer knob comes back to the first screen', async () => {
+        const unit = await batterySet10();
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect(page(unit)[0]).toBe(' BUS MONITOR    ');
+    });
+
+    it('CRSR on the second screen puts the cursor on Leg, and the knobs then do nothing', async () => {
+        const unit = await batterySet10();
+        unit.panel.inner(1);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        expect(page(unit)[0]).toBe(' EMERGENCY BAT  ');
+        expect(unit.props().userSettings.getSetting('busAlertEnabled').get()).toBe(false);
+    });
+
+    it('the alert is still a stop on the first screen after the second one showed', async () => {
+        const unit = await batterySet10();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-1);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r2 18-22']);
+    });
+
+    it('has one screen without a battery', async () => {
+        const unit = await set10Unit();
+        expect(statusRow(unit)).toBe('SET 10');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(statusRow(unit)).toBe('SET 11');
     });
 });

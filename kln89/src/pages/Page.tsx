@@ -12,6 +12,7 @@ import {ReferenceAirportSearch} from "../data/navdata/ReferenceAirport";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {FuelComputer} from "@klncore/inputs/FuelComputer";
 import {BusMonitor} from "../data/BusMonitor";
+import {EmergencyBattery} from "../data/EmergencyBattery";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -53,6 +54,8 @@ export interface PageProps extends ComponentProps {
     fuelComputer: FuelComputer;
     /** The bus voltage monitor: the last reading for SET 10 and the low voltage message */
     busMonitor: BusMonitor;
+    /** The aircraft's emergency battery: its message and the count of the power-off prompt (#711) */
+    emergencyBattery: EmergencyBattery;
     indicator: IndicatorInputs;
     database: Database;
     facilityLoader: KLNFacilityLoader;

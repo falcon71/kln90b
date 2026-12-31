@@ -111,7 +111,8 @@ before you change what the unit does in an area it names,** and add a decision h
 - **What a sim has no counterpart for is the maintainer's** (2026-12-09, design of session 16, section 3): SET 3
   follows the guide's pages of a data base update with the guide's own key and ends at `Data Loader Not Ready`, since
   nothing can be loaded, and nothing is erased; SET 10's voltage is a SimVar the aircraft names
-  (`Input.BusVoltageSimVar`), its 0 V counting as no reading; the photocell of SET 11 is `AMBIENT LIGHT SENSOR` with the
+  (`Input.BusVoltageSimVar`), whose 0 V is a reading and shows `0.0V` (the trainer and the maintainer, 2026-12-31, #711, in
+  place of the ruling of 2026-12-09 that it is none); the photocell of SET 11 is `AMBIENT LIGHT SENSOR` with the
   curve the maintainer tuned in the sim; OTH 6 has the long format of Rev 4's figure 3-196, its host number the
   package's version and its data base number a fictional worldwide class with the navdata's AIRAC cycle
   (`Oth6Page.tsx`). A start with the engine running enters the aircraft's fuel as the pilot's fuel on board, because it
@@ -138,8 +139,7 @@ before you change what the unit does in an area it names,** and add a decision h
   `APR ARM`, `MSG` and `WPT Annunciator Fail`, the `Check ... Annunciator` messages, `NAV Super Flag Failure`),
   `Check Real Time Clock`, `GEN RS-232 Data In Error` and `No GEN RS-232 In Data` (the sim's data always arrives whole),
   `No GPS Receiver Data`, `RCVR HW Error` and `RAIM Position Error` (the receiver and a faulty satellite),
-  `Internal Battery Low` and `User Data Lost` (the battery), the program's `Using Emergency Battery`, and
-  `Altitude Fail` of a failed encoder. Nothing in the unit can raise them until something can fail.
+  `Internal Battery Low` and `User Data Lost` (the internal battery), and `Altitude Fail` of a failed encoder. Nothing in the unit can raise them until something can fail.
 - **The two messages of a moved waypoint are not possible:** `Position of _____ has Changed` and `Positions of Other
   WPTs Have Changed` (B-4) need the position a stored plan or the last active waypoint had, and the unit stores a
   waypoint by its ICAO only, the KLN 90B's format, and loads it from the data base, so a waypoint the data base moved
@@ -147,14 +147,22 @@ before you change what the unit does in an area it names,** and add a decision h
 - **The failure system of the KLN 90B comes after the first release.** Engine code in the core keeps its failure
   hooks; until then the KLN 89 passes in a source in which nothing fails.
 - **The `panel.xml` keys of the failure system came ahead of it** (the maintainer, 2026-12-30; #710), so that an aircraft can
-  be ready for it: the four remote lamps and the emergency battery. **An output whose failure the unit does not notice needs
+  be ready for it: the four remote lamps. **An output whose failure the unit does not notice needs
   no key and may fail at any time:** the RMI bearing, the RS-232 output, the altitude alert output and FCS LOC ENG have no
   message in appendix B or in the unit's program, so a failure nobody can see is no nuisance, and the same is true for the
   real unit. The KLN 90B's `Output.RmiInstalled` was dropped for the same reason.
-- **The emergency battery is the aircraft's** (the maintainer, 2026-12-30; #710): the aircraft names the SimVar of its power, so
-  that a battery of the sim can stand behind it, and an empty name is no battery. The unit's own data are only yes or no and
-  the voltage below which it is used (MNT 1, IM 2-63), and its program has no more. What the unit does on the battery is open
-  until the failure system.
+- **The emergency battery is the aircraft's, and no part of the failure system** (the maintainer, 2026-12-30 and 2026-12-31; #710,
+  #711): the aircraft names the SimVar that says whether it can supply, and an empty name is no battery. It is used in normal operation,
+  whenever the unit's circuit has no power or too little voltage, so it did not wait for the failure system. The design is
+  `docs/superpowers/specs/2026-12-31-711-emergency-battery-design.md`.
+    - **Built with inferred triggers** (the maintainer, 2026-12-31), an exception to the rule that a text of the program without a
+      known trigger is not built: the program has the message and the prompt without a caller, but it has none for the documented
+      `Low Bus Voltage` either, the maintenance page's setting works in it, and the KLN 94's maintenance manual (4-24) documents
+      the shutdown of the successor. Neither pilot's guide mentions any of it.
+    - **`L:KLN90B_EmergencyBatteryInUse` is fictional:** after the shutdown the knob is still on, so the aircraft could not know that its
+      battery has no load any more.
+    - **Not copied:** in the trainer an open waypoint entry on FPL 0, FPL 1 and the Direct To page stands blank after the prompt until the
+      next click. It looks like a missed redraw, and nothing shows that the real unit has it.
 - **The CDI scale follows the trainer's rules, the same in both units** (the maintainer, 2026-12-29; the core's `CdiScale`;
   `docs/superpowers/specs/2026-12-29-643-fast-xtk-and-cdi-scale-design.md`, section 5): the guide does not say how the scale
   goes back to 1.0 or 5.0. Left out is the trainer's quirk that a ramp turned around jumps, because the new ramp keeps

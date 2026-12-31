@@ -193,10 +193,15 @@ them (4-42, 4-45): the TAS and Mach with, while a heading arrives, the head- or 
 TAT and the pressure and density altitude. **The heading input comes only with the air data computer,** inside its
 RS-232 data (IM 2-68): it gives NAV 4 its heading up, CAL 7 its heading and the air data page its wind. SET 3 runs the
 guide's pages of a data base update to `Data Loader Not Ready`, which a sim cannot go past; SET 10 shows the bus voltage
-of a SimVar the aircraft names and, while its alert is on, raises `Low Bus Voltage` below the configured voltage for
-longer than the configured delay; SET 11 sets the display's minimum brightness, which follows the sim's
+of a SimVar the aircraft names, 0 V while the unit's circuit is off, and, while its alert is on, raises `Low Bus Voltage` below
+the configured voltage for longer than the configured delay; SET 11 sets the display's minimum brightness, which follows the sim's
 `AMBIENT LIGHT SENSOR` as the real display follows its photocell (3-9); OTH 6 shows the numbers of the software, the
 unit's version and the navdata's AIRAC cycle among them.
+**In an aircraft with an emergency battery** (an aftermarket part and uncommon, IM 2-63; #711) the unit goes on without an
+interruption when its circuit is lost or the bus falls below the configured voltage, and lists `Using Emergency Battery`. With the bus at
+3.0 V or less it asks `Turning Power Off` / `in 30 Seconds` / `Press Any Button to` / `Remain On`, so also after every shutdown of the avionics;
+without an answer it switches itself off to save the battery, and starts again when the bus is back or the knob is turned off and
+on. SET 10 shows the configured voltage on a second screen.
 The unit drives the outputs to the aircraft that the real one has, each through the port of its interface: the
 deviation, the flag and the TO/FROM output with the real unit's band, the RMI bearing, the WPT and MSG annunciators,
 the approach annunciators ARM and ACTV, FCS LOC ENG, the altitude alert annunciator and the volume of its tones, and the

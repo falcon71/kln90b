@@ -44,6 +44,8 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     private alertPatternActive = false;
     /** Whether the self test lights the lamp; the other part of the output (setAltitudeAlertSelfTest) */
     private alertSelfTestLamp = false;
+    /** The value last written to L:KLN90B_EmergencyBatteryInUse, null before the boot's */
+    private emergencyBatteryInUse: boolean | null = null;
 
     constructor(bus: EventBus, private readonly interconnect: Interconnect, private readonly hardware: Hardware, private readonly lvars: LVarNames) {
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => this.onPowerChange(evt));
@@ -52,6 +54,16 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //section 7.4)
         this.claimGps();
         this.setRs232Transmitting(false);
+        this.setEmergencyBatteryInUse(false);
+    }
+
+    /** Tells the aircraft whether the unit runs on its emergency battery; written at the boot and at a change */
+    public setEmergencyBatteryInUse(inUse: boolean): void {
+        if (inUse !== this.emergencyBatteryInUse) {
+            this.emergencyBatteryInUse = inUse;
+            //Real unit: fictional, the unit has no such output. It stands for the current the aircraft's battery then delivers
+            this.interconnect.sim.write(this.lvars.EMERGENCY_BATTERY_IN_USE, SimVarValueType.Bool, inUse);
+        }
     }
 
     /**
@@ -426,6 +438,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.alertSelfTestLamp = false;
         this.writeAltitudeAlert();
         this.setRs232Transmitting(false);
+        this.setEmergencyBatteryInUse(false);
         this.claimGps();
         if (!evt.isPowered) {
             this.xtkFilter.reset();

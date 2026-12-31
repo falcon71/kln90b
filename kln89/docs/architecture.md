@@ -64,7 +64,7 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    out (`resolveFullFuel`, Core 18), the receiver (Core 12) and the sensors of the navigation engine (Core 13), among
    them `KLN89BNavOutputs`, which claims the GPS SimVars and writes their null state at its construction (Core 14), and
    right after the outputs the core's tone generator `AudioGenerator` (Core 16), which every power event silences.
-4. Creates the `PowerSupply` of the core (below), **before the awaited work**, as `KLN90BCore.asyncInit` builds it
+4. Creates the `BatteryPowerSupply` over the core's `PowerSupply` (below), **before the awaited work**, as `KLN90BCore.asyncInit` builds it
    before its restore (spec of session 8b, section 7.6): a power-on from here on shows the Power-On page, which covers
    the wait.
 5. Creates the `TickController` of the core with the page manager and the `BrightnessManager` (Core 18) as its display
@@ -109,7 +109,7 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    (Core 12). The core's MSA grid starts to load here, in the
    background, tracked by the pending calls as `msa.json`; nothing waits for it. Every session adds to it.
 10. Adds the calculations to the `TickController`: `InputsTick`, the `RaimPredictionSeries`, `forcedFixSide`,
-    `BusMonitor`, `CalTimers`, `Trip`, `AltAlert`, the
+    `BusMonitor`, `EmergencyBattery`, `CalTimers`, `Trip`, `AltAlert`, the
     five nearest lists, the SUA list,
     `NearestStateTick`, `ModeController`, `NavCalculator`, `Vnav`, `VnavAlert`, `AltitudeMinimums`, NAV 3's
     `FlightTimer`, the `CourseMessage`, the `ModeMessages`, the core's data base, RAIM and approach messages and last
@@ -161,10 +161,25 @@ power with its ride-through, the power cycle count, the memory loss and the powe
     - Both publish their exceptions as `error` themselves (UI 6).
 
 The power event then starts or stops the ticks. The aircraft's power reaches the power supply through
-`SimVarSync` (Core 15), from the end of the boot on: with `Input.ElectricitySimVar` its poll calls
-`setElectricityAvailable`, whose first reading applies at once without a ride-through (the core's rule: a unit that
+`SimVarSync` (Core 15), from the end of the boot on: with `Input.ElectricitySimVar` its poll calls `setSources` (below) and
+through it `setElectricityAvailable`, whose first reading applies at once without a ride-through (the core's rule: a unit that
 loads without power must not ride through a loss that did not happen) and whose later losses ride through. Without the
 key, and before the boot is done, nothing calls it, and the unit follows only its knob.
+
+**The aircraft's emergency battery** (#711; `docs/superpowers/specs/2026-12-31-711-emergency-battery-design.md`). The unit's power supply
+is `BatteryPowerSupply` (`src/BatteryPowerSupply.ts`), a subclass of the core's, which opens one point for it: `shouldBePowered()`, asked at
+every change, and `refreshPowerState()`. It keeps the two sources, the circuit and the battery, and gives the core *either*, so that the
+change from one to the other is no interruption and only the loss of both rides through. It can also be **shut down**: the unit is off with
+its knob on, until the bus is back (`busReturned`) or the knob is turned off and on. The parts and their order:
+
+1. **The poll** (Core 15, every 100 ms) reads both sources into `setSources`.
+2. **The calculation** (every second): `BusMonitor` measures the voltage, and `EmergencyBattery` (`data/EmergencyBattery.ts`, Core 18) decides
+   whether the unit runs on the battery and counts the power-off prompt. At 0 it only *asks* for the shutdown.
+3. **The poll** carries the shutdown out, and while the unit is shut down it reads the voltage itself, because no calculation runs then.
+
+**A power-off never happens inside a calculation:** `TickController.tickCalc` runs its whole list without looking at the power, so the
+navigation would write its outputs over the null state of a unit that has just gone off. `EmergencyBattery.test.ts` (render) holds that the
+outputs are those of a power-off by the knob.
 
 **The start with the engine running** (spec of session 2, section 4), as the KLN 90B's `KLN90BCore` does: when
 `ENG COMBUSTION:1` is true at the init, after the `TickController` exists, `KLN89BCore` calls the power supply's
@@ -205,7 +220,7 @@ heading, then ticks the receiver (Core 12), then the air data (Core 8) and the f
 receiver's measurement reads the altitude of the tick before, by design. `onTicksStopped` is passed on to the receiver.
 After it the core's `RaimPredictionSeries` computes at most one sample of a running series, at the receiver's new state
 (Core 12), then `forcedFixSide` takes the side of the data base's effective date of a start with the engine running once
-its forced fix has come (UI 13), then `BusMonitor` reads the bus voltage (Core 18), then `CalTimers` ticks, at this
+its forced fix has come (UI 13), then `BusMonitor` reads the bus voltage and `EmergencyBattery` looks at it (Core 18), then `CalTimers` ticks, at this
 second's clock, and then `Trip`, at the receiver's new position (Core 17), then the core's `AltAlert`, at the new
 indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of its own at the receiver's new
 position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which clears the nearest state of a type
@@ -396,7 +411,7 @@ value, which then gets its default.
   | `Input.BusVoltageSimVar` | SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The bus voltage in volts for SET 10 (P892-19; IM 1-1, 2-7), trimmed; a trailing `:<index>` is the SimVar's index (Core 18). An empty element is rejected (#630) |
   | `Input.BusVoltageAlert`, `Input.BusVoltageAlertDelay` | 0 to 33 V; 0 to 99 s | 10, 15 | The bus monitor's alert voltage and delay (MNT 4, IM 2-64; `getNumber`) |
   | `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` | boolean | false | The remote lamps the aircraft has (IM 1-3, 2-5), for the failure system (#710). The KLN 90B's keys, without its strap rules |
-  | `Input.EmergencyBattery.ElectricitySimVar`, `Input.EmergencyBattery.UseBelowVoltage` | SimVar name; 0 to 33 V | empty, 10.2 | The aircraft's emergency battery (MNT 1, IM 2-63), for the failure system (#710): the bool SimVar of its power, trimmed, empty for none, and the bus voltage below which it is used. The default is the program's (`Kln89.exe`) |
+  | `Input.EmergencyBattery.ElectricitySimVar`, `Input.EmergencyBattery.UseBelowVoltage` | SimVar name; 0 to 33 V | empty, 10.2 | The aircraft's emergency battery (MNT 1, IM 2-63; #711), an aftermarket part: the bool SimVar that says whether it can supply, trimmed, empty for none, and the bus voltage below which it is used. The default is the program's (`Kln89.exe`) |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
   are constants for good, without a key: `output.obsTarget` 0 and `input.externalSwitches.legObsSwitchInstalled`
@@ -419,8 +434,10 @@ value, which then gets its default.
   starts the core's live flag `input.headingInput` from it; `SimVarSync` sets that flag to `headingConfigured` and the
   override (Core 15). So `IndicatorInputs.isHeadingAvailable()` alone answers for NAV 4, CAL 7 and the wind, and no
   page asks for the air data computer.
-- **The keys of the failure system** (#710; [decisions.md](decisions.md)) are parsed and checked, and nothing reads
-  them yet. `UseBelowVoltage` without the battery's `ElectricitySimVar` is a problem line.
+- **The keys of the failure system,** the remote lamps (#710; [decisions.md](decisions.md)), are parsed and checked, and
+  nothing reads them yet.
+- **The emergency battery** (#711): `UseBelowVoltage` without the battery's `ElectricitySimVar` is a problem line, and so is a
+  battery without `Input.ElectricitySimVar`, which then counts as none: the unit's circuit is always on without that key.
 - **A key counts only right below its parent** (the core's reader, so in both units; #710): `Input.ElectricitySimVar`
   would otherwise find the emergency battery's `ElectricitySimVar`, when the battery comes first or the main key is missing.
 - **A fuel computer that sends neither the fuel on board nor the fuel used** (`FOBTransmitted` and
@@ -1052,8 +1069,9 @@ none. Each poll, in order:
 
 - **The power:** with `Input.ElectricitySimVar`, a name ending in `:<index>` gets the index of
   `L:KLN90B_ElectricitySimVarIndex` (a value that is not a whole number of 0 or more is ignored, and the last valid
-  index stays, #629), and the SimVar is read as a bool through the `power` port into
-  `PowerSupply.setElectricityAvailable` (Core 1).
+  index stays, #629), and the SimVar is read as a bool through the `power` port, with the battery's SimVar where one is
+  configured, into `BatteryPowerSupply.setSources`. Then the shutdown the emergency battery asked for, or the return of the bus
+  for a unit that is shut down (Core 1).
 - **The hot swap:** `L:KLN90B_Disabled`, the only read of that LVar after the boot's own, into `setDisabled`. A change sets
   `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
   calls `InputsTick.onTicksStopped`, which stops the receiver's tracking) and ends keyboard mode
@@ -1229,14 +1247,20 @@ Session 16 (`docs/superpowers/specs/2026-12-09-session-16-set-oth-design.md`).
       `forceReadyToUse()` has returned, because that power-on's power event reads the stored fuel on board first
       (design, section 12; the maintainer, 2026-12-09).
 - **The bus monitor** (`data/BusMonitor.ts`, `props.busMonitor`; 3-67, 3-68; design, section 7), a calculation
-  tickable right after `InputsTick`. Each tick it reads the SimVar of `Input.BusVoltageSimVar` in volts through the
-  `power` port (P892-19) and keeps the reading, null for 0 V or less, above 99.9 V or no number (the maintainer: the
-  unit would be off at 0 V, so that is a SimVar the aircraft does not drive). Its message `Low Bus Voltage` /
+  tickable right after `InputsTick`. Each tick it measures the voltage (`measure()`): 0 V while the unit's circuit is off, because the
+  measuring pin P892-18 hangs on the unit's own breaker (IM 2-57), else the SimVar of `Input.BusVoltageSimVar` in volts through the
+  `power` port. Every number is a reading, 0 V included (the trainer and the maintainer, 2026-12-31, #711). Its message `Low Bus Voltage` /
   `Check Charging System` (B-3) is a `FlagMessage` of `ModeMessages.ts` in the handler's `persistentMessages`: the
-  flag holds while `busAlertEnabled` (SET 10) holds and a valid reading has stayed below `Input.BusVoltageAlert` for
-  longer than `Input.BusVoltageAlertDelay`, timed by the core's `SustainedCondition` on the receiver's time, so that an
-  invalid reading restarts the delay. A power-off clears the flag and the delay (`onPowerOff` of the message). The
+  flag holds while `busAlertEnabled` (SET 10) holds and the reading has stayed below `Input.BusVoltageAlert` for
+  longer than `Input.BusVoltageAlertDelay`, timed by the core's `SustainedCondition` on the receiver's time. A power-off clears the flag and the delay (`onPowerOff` of the message). The
   power loss itself stays `Input.ElectricitySimVar`'s (Core 15).
+- **The emergency battery** (`data/EmergencyBattery.ts`, `props.emergencyBattery`; #711, its design, sections 3 and 4), a calculation
+  tickable right after the bus monitor. The unit is *on the battery* while the battery supplies and the circuit is off or the voltage is
+  below `UseBelowVoltage`; its `FlagMessage` `Using Emergency` / `Battery` is then listed and `L:KLN90B_EmergencyBatteryInUse` true
+  (`NavOutputs.setEmergencyBatteryInUse`, which writes only a change). At 3.0 V or less it counts `promptSeconds` from 30 to 0, one a
+  calculation, from the first page that can show it, and `takeShutdownRequest()` then hands the poll the shutdown (Core 1). `answer()` ends the
+  count until the bus was back. A power-off forgets all of it (`onPowerOff` of the message). What starts the message and the prompt is
+  inferred: the trainer's program has no caller for them.
 - **The brightness** (`services/BrightnessManager.ts`; 3-9; design, section 8), the KLN 89's own class (the KLN 90B's
   has a knob and a CRT's warm-up), a display tickable of the `TickController` beside the page manager. Each display
   tick it reads `AMBIENT LIGHT SENSOR` (fictional: the photocell in the bezel, so no port), smooths its log10 with a
@@ -1413,6 +1437,13 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
       (`tellUncoveredPage`): so a pulled knob that closes the Direct To page tells NAV 4 before the knob acts on it.
       The page is told `uncovered()` then too, and also when the last full-screen page over it closes, where
       `shownAgain()` is not called.
+    - **the power-off prompt** (`PowerOffPromptPage`, #711) above everything, in a slot of its own and not on the overlay stack: it
+      comes and goes by itself, and the pages beneath keep their stacks, their entries and their cursors and are not told that
+      they were covered. The display tick builds and removes it by `emergencyBattery.promptSeconds` (`followPrompt`). While the
+      unit prompts, every event of `CONTROL_EVENTS` is the answer and goes no further, but for OBS over the frame or the message
+      page and the pull and push of the inner knob over the frame (`answerPrompt`); the GPS APR switch goes to the mode controller
+      as ever. `isCovered()` is true under a full-screen page or the prompt: keyboard mode, the hidden OBS mode, `VnavAlert` and
+      `Press ALT To Set Baro` ask it;
     - an **overlay stack** (`OverlayStack`) of `FullScreenPage`s, with `pushOverlayPage`, `popOverlayPage` and
       `getOverlayPage`. While a full-screen page shows, the status column, the divider, the page area and the page bar
       are hidden, not covered. A pushed or popped overlay shows from the next tick.
@@ -2529,9 +2560,10 @@ to 14). One class per slot, each with the mode field's stop; the class comments 
   prompt reached, and on the first screen turns the cursor off. Nothing is erased and navigation goes on: the load never
   starts. The page starts on its first screen each time it is shown.
 - **`Set10Page`** (3-67, 3-68, figures 3-198 and 3-199): ` BUS MONITOR`, `Bus Volt` with `props.busMonitor.voltage` to
-  a tenth (`--.-V` without a reading), `Alert Volt` with a `KnobSelect` of `OFF` and the configured voltage over
+  a tenth in the trainer's format (`formatVolts`), `Alert Volt` with a `KnobSelect` of `OFF` and the configured voltage over
   `busAlertEnabled`, toggled at once, and `Alert Delay` with the configured seconds only while the alert is on. The
-  voltage and the delay are the configuration's (MNT 4), not editable here.
+  voltage and the delay are the configuration's (MNT 4), not editable here. With an emergency battery it has a second screen,
+  ` EMERGENCY BAT` / ` Use At 10.2 V`, without a field of its own (the trainer, 2026-12-31, #711).
 - **`Set11Page`** (3-9, figures 3-25 and 3-26): `MIN DISPLAY` / `BRIGHTNESS ADJ` and the step of `minBrightness` in a
   `StepField`, 0 to 9 without wrapping, at once, ` Default` beside the factory step 4. The `BrightnessManager` reads
   the setting (Core 18).
@@ -3254,7 +3286,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`AltitudeMinimums.test.ts`) and the barometer's steps in every unit (`data/UnitFormat.test.ts`); the calculator's
   formats (`data/CalFormat.test.ts`), the trip with its restore over a gated loader and a synthetic MSA grid
   (`data/Trip.test.ts`) and the alarm and the elapsed time over a fake clock (`data/CalTimers.test.ts`); the bus
-  monitor's delay, recovery and invalid readings (`data/BusMonitor.test.ts`), the fuel arithmetic
+  monitor's delay, recovery and 0 V (`data/BusMonitor.test.ts`), the fuel arithmetic
   (`data/FuelPlanning.test.ts`), OTH 6's numbers (`pages/Oth6Page.test.ts`), the brightness curve and its smoothing
   (`services/BrightnessManager.test.ts`), the parser's keys of session 16 with their problems and `isBaroTransmitted`
   (`settings/KLN89BPlaneSettings.test.ts`), the uses of an approach fix (`data/ApproachWaypointUses.test.ts`, over
@@ -3628,7 +3660,7 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
 - Session 16 (its design and the ledger of its build): the formats of the fuel and air data values, which the trainer
   showed only as dashes, from the guide's figures in the widths of the trainer's dashes; the fuel pages' groundspeed
   threshold, the engine's 2 kt of an ETE; the curve of the brightness, the maintainer's tuning in the sim, not the
-  guide's; a bus voltage of 0 V as no reading; the engine-running fuel on board from the aircraft's fuel; the end of
+  guide's; the engine-running fuel on board from the aircraft's fuel; the end of
   SET 3 at `Data Loader Not Ready`, whose place on the screen is a call. The calls of session 16 are listed in the roadmap.
 - Session 18 (its design and the ledger of its build): APT 8's order, the approaches to a runway first and then the
   circling ones, each part alphabetical (ruling R6); the circling DME names `VOR/D-` and `NDB/D-`; the room

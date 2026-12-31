@@ -1,5 +1,4 @@
 import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
-import {PowerSupply} from "@klncore/PowerSupply";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {CalcTickable, TickController} from "@klncore/TickController";
 import {BrightnessManager} from "./services/BrightnessManager";
@@ -95,6 +94,8 @@ import {ScratchpadMessage, showScratchpad} from "./controls/StatusColumn";
 import {CourseMessage} from "./data/CourseMessage";
 import {ModeMessages} from "./data/ModeMessages";
 import {BusMonitor} from "./data/BusMonitor";
+import {EmergencyBattery} from "./data/EmergencyBattery";
+import {BatteryPowerSupply} from "./BatteryPowerSupply";
 import {FlightTimer} from "./data/FlightTimer";
 import {FastNavigation} from "@klncore/services/FastNavigation";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
@@ -206,7 +207,7 @@ export class KLN89BCore {
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
-    private powerSupply: PowerSupply | undefined;
+    private powerSupply: BatteryPowerSupply | undefined;
     private tickController: TickController | undefined;
     /** The tone generator of the altitude alert, built at the init; the sim reports the end of each tone to it */
     private audioGenerator: AudioGenerator | undefined;
@@ -500,7 +501,7 @@ export class KLN89BCore {
         //B-5: whether the side of the effective date of a start with the engine running waits for its forced fix, which
         //replaces the stored clock's date (forcedFixSide below)
         let forcedFixSidePending = false;
-        this.powerSupply = new PowerSupply({
+        this.powerSupply = new BatteryPowerSupply({
             bus: this.bus,
             userSettings: userSettingManager,
             events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
@@ -715,8 +716,14 @@ export class KLN89BCore {
         const raimSeries = new RaimPredictionSeries(gps.raimPrediction);
         const calTimers = new CalTimers(memory.cal, clock, this.messageHandler, () => timezones.current().offsetMinutes());
         //3-67: the bus voltage monitor; its message is lasting and computed in its tick, before the handler reads it
-        const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp());
+        const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp(),
+            () => this.powerSupply!.circuitOn);
         this.messageHandler.persistentMessages.push(busMonitor.message);
+        //The aircraft's emergency battery (#711). The prompt waits for the first page that can show it: the Power-On page is
+        //no main page
+        const emergencyBattery = new EmergencyBattery(planeSettings.input.emergencyBattery.useBelowVoltage, this.powerSupply,
+            () => busMonitor.voltage, () => this.pageManager.getMainPage() !== null, inUse => navOutputs.setEmergencyBatteryInUse(inUse));
+        this.messageHandler.persistentMessages.push(emergencyBattery.message);
         //The data base of the navdata's cycle, read against the clock (2-3)
         const database = new Database(() => clock.now());
         //The messages of appendix B over the data base and the receiver (design of session 17, section 9), the core's with
@@ -735,7 +742,7 @@ export class KLN89BCore {
         //data computer sends the barometer (5-10), the rule that makes ALT 1's barometer read-only
         const altPageShown = () => {
             const mainPage = this.pageManager.getMainPage();
-            if (mainPage === null || mainPage.getOverlayPage() !== null) {
+            if (mainPage === null || mainPage.isCovered()) {
                 return false;
             }
             const page = mainPage.getPage();
@@ -787,6 +794,7 @@ export class KLN89BCore {
             altitudeMinimums: altitudeMinimums,
             trip: trip,
             busMonitor: busMonitor,
+            emergencyBattery: emergencyBattery,
             calTimers: calTimers,
         };
 
@@ -817,6 +825,8 @@ export class KLN89BCore {
             raimSeries,
             forcedFixSide,
             busMonitor,
+            //Over this second's bus voltage
+            emergencyBattery,
             //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)
             calTimers,
             //CAL 1 and CAL 2 follow P.Pos at the receiver's new position, while one of them shows (design of session 15, section 8.2)
@@ -908,7 +918,8 @@ export class KLN89BCore {
         //The poll starts when the boot is done, as the KLN 90B builds its SimVarSync after the awaits of its boot (spec of
         //session 9, section 7.1): the Power-On page's own timer and the boot's continuation do not stop with the ticks.
         //Until here the unit follows its knob and the engine-running start; the first poll reads the power one SYNC_TICK (100 ms) after it
-        this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager, plannerSync);
+        this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager, plannerSync,
+            busMonitor, emergencyBattery);
         this.buildEfbRoute(readyProps, flightplans, interconnect);
         console.log(`KLN 89B ${VERSION} ready`);
 

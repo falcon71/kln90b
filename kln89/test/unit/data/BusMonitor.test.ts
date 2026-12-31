@@ -11,6 +11,8 @@ interface Rig {
     /** The voltage the aircraft drives, as the SimVar reads it */
     volts: { value: number };
     enabled: { value: boolean };
+    /** Whether the unit's circuit has power */
+    circuit: { on: boolean };
     /** One calculation tick, one second of the receiver's time after the last */
     tick(): void;
     /** Ticks of one second each */
@@ -20,16 +22,17 @@ interface Rig {
 function rig(alert: number = 10, delay: number = 15): Rig {
     const volts = {value: 28};
     const enabled = {value: true};
+    const circuit = {on: true};
     const clock = {ms: 1_000_000};
     const settings = {input: {busVoltageSimVar: 'ELECTRICAL MAIN BUS VOLTAGE', busVoltageAlert: alert, busVoltageAlertDelay: delay}};
     const interconnect = {power: {read: () => volts.value}};
-    const monitor = new BusMonitor(settings as any, interconnect as any, {get: () => enabled.value} as any, () => clock.ms);
+    const monitor = new BusMonitor(settings as any, interconnect as any, {get: () => enabled.value} as any, () => clock.ms, () => circuit.on);
     const tick = () => {
         clock.ms += 1000;
         monitor.tick();
     };
     return {
-        monitor, volts, enabled, tick, run: seconds => {
+        monitor, volts, enabled, circuit, tick, run: seconds => {
             for (let i = 0; i < seconds; i++) {
                 tick();
             }
@@ -85,24 +88,46 @@ describe('BusMonitor', () => {
         expect(r.monitor.message.isConditionValid()).toBe(false);
     });
 
-    // Source: the maintainer's ruling of 2026-12-09 (design of session 16, section 7): 0 V is no reading
-    it('0 V is invalid: voltage null and never a message', () => {
+    // Source: the KLN 89 trainer, 2026-12-31, whose program knows no missing voltage; the maintainer's decision of that day,
+    // in place of the one of 2026-12-09 that 0 V is no reading (design of 2026-12-31, section 3)
+    it('0 V is a reading: voltage 0, and the message after the delay', () => {
         const r = rig();
         r.volts.value = 0;
-        r.run(600);
-        expect(r.monitor.voltage).toBeNull();
+        r.tick();
+        r.run(15);
+        expect(r.monitor.voltage).toBe(0);
         expect(r.monitor.message.isConditionValid()).toBe(false);
+        r.tick();
+        expect(r.monitor.message.isConditionValid()).toBe(true);
     });
 
-    // Source: a call of the design (session 16, section 7): the page has four digits
-    it('a reading above 99.9 V is null', () => {
+    // Source: IM 2-57: the pin that measures the bus voltage hangs on the unit's own breaker
+    it('measures 0 V while the circuit is off, whatever the SimVar reads', () => {
         const r = rig();
-        r.volts.value = 99.9;
+        r.circuit.on = false;
+        expect(r.monitor.measure()).toBe(0);
         r.tick();
-        expect(r.monitor.voltage).toBe(99.9);
-        r.volts.value = 100;
+        r.run(16);
+        expect(r.monitor.voltage).toBe(0);
+        expect(r.monitor.message.isConditionValid()).toBe(true);
+        r.circuit.on = true;
+        expect(r.monitor.measure()).toBe(28);
+    });
+
+    // Source: the KLN 89 trainer, 2026-12-31: every number is shown
+    it.each([100, -1])('%d V is a reading', volts => {
+        const r = rig();
+        r.volts.value = volts;
         r.tick();
-        expect(r.monitor.voltage).toBeNull();
+        expect(r.monitor.voltage).toBe(volts);
+    });
+
+    // Source: a call of the design of 2026-12-31, section 3
+    it.each([NaN, undefined])('%s, no number, counts as 0 V', value => {
+        const r = rig();
+        r.volts.value = value as number;
+        r.tick();
+        expect(r.monitor.voltage).toBe(0);
     });
 
     it('reads the voltage of the last tick', () => {
@@ -112,17 +137,18 @@ describe('BusMonitor', () => {
         expect(r.monitor.voltage).toBe(28.5);
     });
 
-    // Source: a call of the design (session 16, section 7)
-    it('an invalid reading restarts the delay', () => {
+    // Source: the KLN 89 trainer, 2026-12-31: 0 V is a reading, and a low one
+    it('0 V between two low readings does not restart the delay', () => {
         const r = rig();
         r.volts.value = 9;
-        r.run(10);
+        r.tick();
+        r.run(9);
         r.volts.value = 0;
-        r.run(1);
+        r.tick();
         r.volts.value = 9;
-        r.run(10);
+        r.run(5);
         expect(r.monitor.message.isConditionValid()).toBe(false);
-        r.run(7);
+        r.tick();
         expect(r.monitor.message.isConditionValid()).toBe(true);
     });
 

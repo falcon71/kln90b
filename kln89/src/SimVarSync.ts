@@ -1,5 +1,7 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
-import {PowerSupply} from "@klncore/PowerSupply";
+import {BatteryPowerSupply} from "./BatteryPowerSupply";
+import {BusMonitor} from "./data/BusMonitor";
+import {BUS_LOST_VOLTS, EmergencyBattery} from "./data/EmergencyBattery";
 import {TickController} from "@klncore/TickController";
 import {ELECTRICITY_INDEX, KLN89BPlaneSettings} from "./settings/KLN89BPlaneSettings";
 import {Interconnect} from "./Interconnect";
@@ -18,14 +20,16 @@ export const SYNC_TICK = 100;
  */
 export class SimVarSync {
 
-    constructor(private readonly powerSupply: PowerSupply,
+    constructor(private readonly powerSupply: BatteryPowerSupply,
                 private readonly settings: KLN89BPlaneSettings,
                 private readonly interconnect: Interconnect,
                 private readonly tickController: TickController,
                 private readonly hardware: Hardware,
                 private readonly outputs: KLN89BNavOutputs,
                 private readonly pageManager: PageManager,
-                private readonly plannerSync: WTFlightplanSync) {
+                private readonly plannerSync: WTFlightplanSync,
+                private readonly busMonitor: BusMonitor,
+                private readonly emergencyBattery: EmergencyBattery) {
         window.setInterval(this.tick.bind(this), SYNC_TICK);
     }
 
@@ -43,7 +47,12 @@ export class SimVarSync {
 
             //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). A loss is
             //carried for the ride-through of the power supply
-            this.powerSupply.setElectricityAvailable(!!this.interconnect.power.read(this.settings.input.electricitySimVar, SimVarValueType.Bool));
+            const circuitOn = !!this.interconnect.power.read(this.settings.input.electricitySimVar, SimVarValueType.Bool);
+            //Real unit: the same pin. The aircraft's wiring puts its emergency battery on it when the bus is lost (IM 2-63)
+            const batterySimVar = this.settings.input.emergencyBattery.electricitySimVar;
+            const batterySupplies = batterySimVar !== "" && !!this.interconnect.power.read(batterySimVar, SimVarValueType.Bool);
+            this.powerSupply.setSources(circuitOn, batterySupplies);
+            this.followEmergencyBattery();
         }
 
         //The only read of L:KLN90B_Disabled after the boot's own (#609): everything else reads hardware.isDisabled (the KLN 90B's #138)
@@ -60,6 +69,20 @@ export class SimVarSync {
         //input (IM 2-68), so it follows the LVar only where panel.xml configured it with the air data computer
         this.settings.input.headingInput = this.settings.input.headingConfigured
             && !!SimVar.GetSimVarValue(this.settings.lvars.HEADING_INPUT, SimVarValueType.Bool);
+    }
+
+    /**
+     * Shuts the unit down when its power-off prompt has run out, and starts it again when the bus is back (#711; the design of
+     * 2026-12-31, section 4.1). Here and not in the calculation that counts: that one runs its whole list, whose outputs would
+     * overwrite the null state of a unit that has just gone off. The calculations stand still while the unit is off, so the
+     * voltage is read here then
+     */
+    private followEmergencyBattery(): void {
+        if (this.emergencyBattery.takeShutdownRequest()) {
+            this.powerSupply.shutDown();
+        } else if (this.powerSupply.isShutDown && this.busMonitor.measure() > BUS_LOST_VOLTS) {
+            this.powerSupply.busReturned();
+        }
     }
 
     /**
@@ -102,6 +125,9 @@ export class SimVarSync {
         this.pageManager.resetKeyboard();
 
         if (disabled) {
+            //A unit that is out of the aircraft draws nothing from its battery; the first calculation after the resume says again
+            //whether it does
+            this.outputs.setEmergencyBatteryInUse(false);
             //Real unit: fictional, the sim's claim that this gauge writes the GPS SimVars. Released, so that the unit
             //that replaces this one can write them. Through gps(), so nothing without Output.WriteGPSSimVars
             this.interconnect.gps(this.interconnect.sim).write('GPS OVERRIDDEN', SimVarValueType.Bool, false);

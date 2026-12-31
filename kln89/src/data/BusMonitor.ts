@@ -6,9 +6,6 @@ import {Interconnect} from '../Interconnect';
 import {KLN89BPlaneSettings} from '../settings/KLN89BPlaneSettings';
 import {FlagMessage} from './ModeMessages';
 
-/** The highest voltage the page can show (`99.9V`); a reading above it is no reading (a call, design of session 16, section 7) */
-const MAX_SHOWN_VOLTS = 99.9;
-
 /** The lasting message of the monitor: a flag message that also forgets the monitor's delay at a power-off */
 class LowBusVoltageMessage extends FlagMessage {
 
@@ -27,14 +24,17 @@ class LowBusVoltageMessage extends FlagMessage {
  * `Check Charging System` while the alert is on and the voltage has been below the alert voltage for longer than the
  * delay. The delay counts the receiver's time, so a paused sim stops it (`SustainedCondition`).
  *
- * Calls of the design, not of the guide: a reading of 0 V or less, or above 99.9 V, is invalid (the maintainer,
- * 2026-12-09: the unit would be off at 0 V), shows dashes and restarts the delay; the message goes at the tick after the
- * voltage is at or above the alert voltage, or the alert is turned off (the guide says when it comes, not when it goes).
+ * Every number is a reading, 0 V included: the trainer shows `0.0V` and its program knows no missing voltage (2026-12-31,
+ * #711; the maintainer's decision of that day, in place of the one of 2026-12-09 that 0 V is none). The unit measures 0 V
+ * while its own circuit is off, because the measuring pin hangs on the same breaker (IM 2-57).
+ *
+ * A call of the design, not of the guide: the message goes at the tick after the voltage is at or above the alert voltage,
+ * or the alert is turned off (the guide says when it comes, not when it goes).
  */
 export class BusMonitor implements CalcTickable {
 
     public readonly message: Message & { flag: boolean };
-    private reading: number | null = null;
+    private reading = 0;
     private readonly timer: SustainedCondition;
 
     /**
@@ -42,27 +42,36 @@ export class BusMonitor implements CalcTickable {
      * @param interconnect the unit's ports
      * @param enabled whether the alert is on (SET 10)
      * @param now the receiver's time in ms
+     * @param circuitOn whether the unit's circuit has power (BatteryPowerSupply)
      */
     constructor(private readonly settings: KLN89BPlaneSettings, private readonly interconnect: Interconnect,
-                private readonly enabled: UserSetting<boolean>, private readonly now: () => number) {
+                private readonly enabled: UserSetting<boolean>, private readonly now: () => number,
+                private readonly circuitOn: () => boolean) {
         this.message = new LowBusVoltageMessage(this);
         this.timer = new SustainedCondition(settings.input.busVoltageAlertDelay * 1000);
     }
 
-    /** The last reading in volts, null when it was 0 or less or above 99.9 V */
-    public get voltage(): number | null {
+    /** The voltage of the last tick in volts, 0 before the first */
+    public get voltage(): number {
         return this.reading;
     }
 
-    public tick(): void {
-        //Real unit: the bus voltage is the aircraft power on P892-19, 11 to 33 V DC (IM 1-1, 2-7); the alert voltage and its
-        //delay are the values of the configuration module's MNT 4 page (IM 2-64). Read in volts; the SimVar's name may carry
-        //an index (`:<index>`)
+    /** The bus voltage now, in volts. The poll asks it while the unit is shut down and no tick runs (SimVarSync) */
+    public measure(): number {
+        if (!this.circuitOn()) {
+            return 0;
+        }
+        //Real unit: the aircraft power monitor, P892-18, 0 to 33 V to a tenth, on the same breaker as the unit's power on
+        //P892-19 (IM 1-2, 2-7, 2-57). Read in volts; the SimVar's name may carry an index (`:<index>`)
         const volts = Number(this.interconnect.power.read(this.settings.input.busVoltageSimVar, SimVarValueType.Volts));
-        const valid = Number.isFinite(volts) && volts > 0 && volts <= MAX_SHOWN_VOLTS;
-        this.reading = valid ? volts : null;
+        return Number.isFinite(volts) ? volts : 0;
+    }
 
-        const low = this.enabled.get() && valid && volts < this.settings.input.busVoltageAlert;
+    public tick(): void {
+        this.reading = this.measure();
+
+        //Real unit: the alert voltage and its delay are the values of the configuration module's MNT 4 page (IM 2-64)
+        const low = this.enabled.get() && this.reading < this.settings.input.busVoltageAlert;
         this.message.flag = this.timer.update(low, this.now());
     }
 

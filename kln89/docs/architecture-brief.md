@@ -6,7 +6,7 @@ display. It was the sections "Architecture in brief" and "The display and its fo
 and [font.md](font.md) the display's.
 
 - **Boot:** `KLN89B.tsx` (a thin `BaseInstrument`) creates `KLN89BCore`, whose `init()` parses the aircraft
-  configuration, builds the page manager, the inputs, the receiver, the core's `PowerSupply` and `TickController`
+  configuration, builds the page manager, the inputs, the receiver, the `BatteryPowerSupply` over the core's `PowerSupply` and the core's `TickController`
   (with the display tick only, so that the Power-On page flashes while the boot waits), then the navdata access,
   restores the user waypoints, **awaits the last active waypoint and the flight plans together** (the core's
   `restoreLastActiveWaypoint` and `FlightplanStore.read()`, as the KLN 90B's boot does; `KLN89BCore.restoreStoredData`),
@@ -86,8 +86,8 @@ and [font.md](font.md) the display's.
   event as the KLN 90B's `Sensors` does (an entered fuel on board stored at a power-off and read back at a power-on),
   and at a start with the engine running, after `forceReadyToUse()` has returned, enters the aircraft's fuel as the
   pilot's when the computer does not send the fuel on board (`enterFob`). `busMonitor` (`data/BusMonitor.ts`) is SET
-  10's monitor: it reads the SimVar of `Input.BusVoltageSimVar` through the `power` port once per calculation, keeps
-  the reading, none for 0 V or less or above 99.9 V, and keeps the delay on the receiver's time by the core's
+  10's monitor: it reads the SimVar of `Input.BusVoltageSimVar` through the `power` port once per calculation, 0 V while the
+  unit's circuit is off (IM 2-57), with 0 V a reading like any other (#711), and keeps the delay on the receiver's time by the core's
   `SustainedCondition`; its `Low Bus Voltage` / `Check Charging System` (3-67, B-3) is a lasting `FlagMessage` in the
   handler's `persistentMessages`, listed while `busAlertEnabled` holds and the voltage has stayed below
   `Input.BusVoltageAlert` for longer than `Input.BusVoltageAlertDelay`, and gone when it recovers, the alert is switched
@@ -132,6 +132,12 @@ and [font.md](font.md) the display's.
   `MainPage.showFplAfterImport`, which shows FPL 0 unless the start-up pages or another full-screen page but the
   message page show. The import subscribes without an initial call, so a route synced before the boot was done is not
   loaded.
+- **The aircraft's emergency battery** (#711): `BatteryPowerSupply` runs the unit on its circuit or the battery, and can be shut down with
+  the knob on, until the bus is back or the knob is turned off and on. `EmergencyBattery` (`data/EmergencyBattery.ts`), a calculation
+  tickable right after `BusMonitor`, lists `Using Emergency Battery`, counts the 30 s power-off prompt at 3.0 V or less and at 0 asks for the
+  shutdown, which **the 100 ms poll carries out, never the calculation**, whose later outputs would overwrite the null state.
+  `MainPage` shows the prompt (`PowerOffPromptPage`) above everything in a slot of its own; every button answers it and goes no
+  further, but for OBS and the pull of the inner knob.
 - **Power and start-up:** the power supply calls back before its power event: at a power-on the memory is reset first
   and then the page manager starts the `PowerOnPage`, which runs the dark screen, the animation, the logo and the
   Power-On page by its own timer (`pages/StartupTiming.ts` has the times) and then starts `MainPage` with the Self
@@ -182,7 +188,7 @@ and [font.md](font.md) the display's.
   order (`InputsTick.ts`: `Airdata`, then the core's `FuelComputer`; the KLN 90B ticks the fuel computer first); after
   it the core's `RaimPredictionSeries`, which computes at most one sample of a running series, then `forcedFixSide`,
   which takes the side of the data base's effective date of a start with the engine running once
-  its forced fix has come, then `BusMonitor`, then
+  its forced fix has come, then `BusMonitor`, `EmergencyBattery`, then
   `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
   the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
   lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
@@ -662,7 +668,7 @@ and [font.md](font.md) the display's.
       stop; the class comments have the cells. `Set3Page` (2-5 to 2-8) steps through three screens on one page:
       `Update pub DB?` with the guide's key, ENT to `Approve?`, ENT to `Data Loader` / `Not Ready`, CLR one screen back;
       nothing is erased and navigation goes on. `Set10Page` (3-67, 3-68) shows `props.busMonitor`'s last reading
-      (`--.-V` without one) and toggles `busAlertEnabled` between `OFF` and the configured voltage with a `KnobSelect`;
+      in the trainer's format, with the emergency battery's voltage on a second screen where the aircraft has one, and toggles `busAlertEnabled` between `OFF` and the configured voltage with a `KnobSelect`;
       the delay's row shows only while the alert is on. `Set11Page` (3-9) steps `minBrightness` 0 to 9 without
       wrapping, `4 Default` at the factory step. `Oth6Page` (figure 3-196 of Rev 4) has no field: the host's number from
       `VERSION` (`hostVersion`), the receiver's a constant, the data base's `23-088` and the core's
@@ -739,12 +745,12 @@ and [font.md](font.md) the display's.
   the boot), the air data computer's `Input.Airdata.IsInterfaced` and `BaroSource`, `Input.HeadingInput` (`true` for
   `PLANE HEADING DEGREES GYRO`, or a SimVar's name, as the KLN 90B's #405), and the bus monitor's
   `Input.BusVoltageSimVar` (`ELECTRICAL MAIN BUS VOLTAGE`), `Input.BusVoltageAlert` (0 to 33 V, 10) and
-  `Input.BusVoltageAlertDelay` (0 to 99 s, 15; MNT 4, IM 2-64). For the failure system, and used by nothing yet (#710):
-  `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` (false) and
-  `Input.EmergencyBattery.ElectricitySimVar` (empty) and `UseBelowVoltage` (10.2). A key counts only right below its
+  `Input.BusVoltageAlertDelay` (0 to 99 s, 15; MNT 4, IM 2-64), and the emergency battery's
+  `Input.EmergencyBattery.ElectricitySimVar` (empty) and `UseBelowVoltage` (10.2; MNT 1, IM 2-63; #711). For the failure system, and
+  used by nothing yet (#710): `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` (false). A key counts only right below its
   parent. **Rules of the KLN 89's own** (the KLN 90B ignores
   such keys without a word, #360): a key of the fuel computer without `Input.FuelComputer.IsInterfaced`, and
-  `BaroSource` without `Input.Airdata.IsInterfaced`, and `UseBelowVoltage` without the battery's SimVar, is reported as a
+  `BaroSource` without `Input.Airdata.IsInterfaced`, and `UseBelowVoltage` without the battery's SimVar, and a battery without `Input.ElectricitySimVar`, is reported as a
   problem; and **the heading needs the air data
   computer**, because the KLN 89 has no ARINC 429 and takes its heading only inside the air data formats C and D of its
   RS-232 input (IM 2-68, A-1 to A-7), so `Input.HeadingInput` without it is a problem and the heading stays off. The

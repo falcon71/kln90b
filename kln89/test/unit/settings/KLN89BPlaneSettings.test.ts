@@ -353,8 +353,8 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
     });
 });
 
-// #710: the keys the failure simulation will need. Nothing uses them yet
-describe('the keys for the failure simulation (#710)', () => {
+// #710: the lamps' keys, which the failure simulation will need and nothing uses yet; #711: the emergency battery's
+describe('the keys of the remote lamps (#710) and of the emergency battery (#711)', () => {
     beforeEach(() => coreSimEnv().sim.reset());
 
     const parse = (keys: string) => {
@@ -385,7 +385,7 @@ describe('the keys for the failure simulation (#710)', () => {
         expect(problems).toEqual([]);
     });
 
-    const battery = (keys: string) => parse(`<Input><EmergencyBattery>${keys}</EmergencyBattery></Input>`);
+    const battery = (keys: string) => parse(`<Input><ElectricitySimVar>CIRCUIT ON:1</ElectricitySimVar><EmergencyBattery>${keys}</EmergencyBattery></Input>`);
 
     it('reads the SimVar of the emergency battery trimmed, with the voltage of the unit\'s program as the default', () => {
         const {settings, problems} = battery('<ElectricitySimVar>  CIRCUIT ON:12 \n</ElectricitySimVar>');
@@ -415,6 +415,15 @@ describe('the keys for the failure simulation (#710)', () => {
     it.each(['', '<ElectricitySimVar> </ElectricitySimVar>'])('UseBelowVoltage without the battery is a problem (%j)', keys => {
         expect(battery(`${keys}<UseBelowVoltage>12</UseBelowVoltage>`).problems).toEqual([
             'Input.EmergencyBattery.UseBelowVoltage: a key of the emergency battery without Input.EmergencyBattery.ElectricitySimVar. The aircraft has no emergency battery.',
+        ]);
+    });
+
+    // Source: a call of the design of 2026-12-31 (#711, section 6): without the main key the unit's circuit is always on
+    it.each(['', '<UseBelowVoltage>12</UseBelowVoltage>'])('a battery without Input.ElectricitySimVar is a problem and no battery (%j)', keys => {
+        const {settings, problems} = parse(`<Input><EmergencyBattery><ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>${keys}</EmergencyBattery></Input>`);
+        expect(settings.input.emergencyBattery.electricitySimVar).toBe('');
+        expect(problems).toEqual([
+            'Input.EmergencyBattery.ElectricitySimVar: an emergency battery without Input.ElectricitySimVar. The unit follows only its power knob then, so the battery is never used.',
         ]);
     });
 

@@ -129,7 +129,7 @@ const PROPS = {
     memory: memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state),
     userSettings: SETTINGS,
     //SET 9 reads whether altitude alerting is installed and SET 10 the alert voltage when it is built
-    planeSettings: {output: {altitudeAlertEnabled: true}, input: {busVoltageAlert: 10, busVoltageAlertDelay: 15}},
+    planeSettings: {output: {altitudeAlertEnabled: true}, input: {busVoltageAlert: 10, emergencyBattery: {electricitySimVar: '', useBelowVoltage: 10.2}, busVoltageAlertDelay: 15}},
     timezones: new Timezones(SETTINGS),
     unitFormat: new UnitFormat(SETTINGS),
     clock: {now: () => TimeStamp.create(0), set: () => undefined},

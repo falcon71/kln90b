@@ -2195,7 +2195,7 @@ shows)
 | `Search-the-Sky` / `Acquisition Started` | not built | the trainer did not raise it (2026-12-10: a far stored position, a loss of the user data); it simulates no satellites. The KLN 90's guide of ORS 01 defines it (B-2), the KLN 90B's and the KLN 89's guides dropped it, so it is likely a text the newer software never raises (ruling R8, above) |
 | `Outside Auto Magvar` / `Coverage Area` | not built | the trainer lists `Magnetic Var Invalid` outside the coverage and never this one (2026-12-10), which the unit already does (ruling R8, above) |
 | `Turn Anticipation is` / `disabled for XXXXX` | not built | no trigger in the guide or the trainer, and the program carries old texts: a program string that neither raises is not built (the maintainer, 2026-12-11, session 20) |
-| `Using Emergency Battery` | failure system | the power hardware |
+| `Using Emergency Battery` | built (#711) | `data/EmergencyBattery.ts`, with an inferred trigger ([decisions.md](decisions.md)) |
 | `No RAIM Function` / `In This Unit` | not built | OTH 3's text of the KLN 89 without the B, which this unit is not (design of session 19b, section 8.6) |
 | `InvVnv` / `Wpt` (scratchpad) | not built | found by the audit; no page of the guide raises it, and ALT 2 takes its waypoint from FPL 0 by the knob, so no entry is invalid |
 | `Invald` / `Freq` (scratchpad) | not built | found by the audit; no page of the KLN 89 takes a frequency entry |
@@ -2970,14 +2970,12 @@ What a session could not finish, under the session that will take it.
   the failure system, and came with sessions 10 and 11 (design, section 6.2).
 - `Altitude Fail` raised by a failed encoder: it is listed now only for a unit approved for IFR without an altitude
   input, a constant of the configuration (design of session 14, section 13).
-- The `panel.xml` keys of the lamps and of the emergency battery are parsed since #710, and nothing uses them. With an
-  emergency battery the program shows a second page of SET 10 (`EMERGENCY BAT`, `Use At`), which is not built.
+- The `panel.xml` keys of the lamps are parsed since #710, and nothing uses them.
 - The messages of appendix B that only a failure raises (the audit of session 17, block 17; CLAUDE.md, "The target"):
   the lamp drivers and outputs (`APR Annunciator Fail`, the guide's `APR ACTV Annunciator Fail`,
   `APR ARM Annunciator Fail`, `MSG Annunciator Fail`, `WPT Annunciator Fail`, the `Check ... Annunciator` messages,
   `NAV Super Flag Failure`), `Check Real Time Clock`, `GEN RS-232 Data In Error`, `No GEN RS-232 In Data`,
-  `No GPS Receiver Data`, `RCVR HW Error`, `RAIM Position Error`, `Internal Battery Low` and the program's
-  `Using Emergency Battery`, beside `User Data Lost` and the failed encoder's `Altitude Fail` above.
+  `No GPS Receiver Data`, `RCVR HW Error`, `RAIM Position Error` and `Internal Battery Low`, beside `User Data Lost` and the failed encoder's `Altitude Fail` above.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
@@ -3271,7 +3269,8 @@ built until a source says otherwise: SET 3 following the guide's pages with the 
 own key and a flashing `In progress...` that never ends, its `Update pub DB?` flashing as a prompt where the trainer
 marks nothing, `Data Loader` / `Not Ready` centered in rows 1 and 2, nothing erased and no check that the aircraft is
 on the ground, and the page back on its first screen whenever it is shown; SET 10's reading of 0 V or less or above
-99.9 V dashed and taken as no reading, so that it neither starts nor keeps the alert's delay, `Low Bus Voltage` gone at
+99.9 V dashed and taken as no reading, so that it neither starts nor keeps the alert's delay (replaced on 2026-12-31: every
+number is a reading, #711), `Low Bus Voltage` gone at
 the tick after the voltage recovers or the alert is switched off, and the cells of a voltage other than the trainer's
 28.0; the brightness curve, the maintainer's tuning, not the guide's, full brightness without the sensor, and the ease
 from the smoothed value after a power-off; OTH 6's host number from the package's version, its receiver number the

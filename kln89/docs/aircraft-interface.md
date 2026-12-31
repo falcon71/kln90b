@@ -69,6 +69,7 @@ default prefix.
 | `L:KLN90B_AltAlert` | bool | The altitude alert output (P891-19 ALT ALERT), for a lamp or a Sonalert: true from the first tone of the alert to the end of the last, and while the Self Test page shows. False while the unit is off, and always without `Output.AltitudeAlertEnabled` |
 | `L:KLN90B_AlertVolume` | number | The volume of SET 9, 0 to 99, for the level of the tones (P892-15 and P892-16 ALT ALERT AUDIO) |
 | `L:KLN90B_FcsLocEng` | bool | The FCS LOC ENG output (P892-17, IM 2-7) for a flight control system: true while 0.3 NM is the chosen CDI scale. Approach active chooses it from its first moment, the scale still on its way there, and the pilot can choose it in any mode. False with 1.0 or 5.0 NM chosen, so also from the start of the way back out, during the self test and while the unit is off. The KLN 90B has no such LVar |
+| `L:KLN90B_EmergencyBatteryInUse` | bool | Fictional: true while the unit is on and runs on the aircraft's emergency battery, for the load on that battery ("The emergency battery", below). False while the unit is taken out with `L:KLN90B_Disabled`, and always without a battery |
 
 **The altitude alert's tones** are the sound `kln_short_beep`, which the aircraft must declare in the `AvionicSounds`
 section of its `sound.xml` (the KLN 90B's sound; its `kln_long_beep`, for the KLN 90B's height above airport alert, is
@@ -171,7 +172,8 @@ reads 0 too, so an override to 0 must be written after the start, or repeatedly.
 | `Nav OBS:1` or `Nav OBS:2` | The selected course, by `Input.ObsSource`, while the GPS is displayed. In OBS mode it is the OBS course, which the pilot then cannot set on the unit (4-37) |
 | `PRESSURE ALTITUDE` | The encoding altimeter in steps of 100 ft, with `Input.AltimeterInterfaced` and no air data computer; with `Input.Airdata.IsInterfaced` the air data computer's pressure altitude, unrounded |
 | `ENG COMBUSTION:1` | Once at the start: a flight that starts with the engine running powers the unit on at once |
-| The SimVar `Input.BusVoltageSimVar` names, `ELECTRICAL MAIN BUS VOLTAGE` by default | The bus voltage in volts (P892-19, IM 1-1, 2-7), once a second while the unit is on, for SET 10 and `Low Bus Voltage` (3-67). A reading of 0 V or less, or above 99.9 V, counts as none: SET 10 shows dashes and the alert's delay does not run, so a SimVar the aircraft does not drive raises no alert. It is independent of `Input.ElectricitySimVar`, which alone switches the unit's power |
+| The SimVar `Input.BusVoltageSimVar` names, `ELECTRICAL MAIN BUS VOLTAGE` by default | The bus voltage in volts (P892-19, IM 1-1, 2-7), once a second while the unit is on, for SET 10 and `Low Bus Voltage` (3-67). Every number is a reading, 0 V included, so with a SimVar the aircraft does not drive SET 10 shows `0.0V`, and `Low Bus Voltage` comes once the pilot turns the alert on. While `Input.ElectricitySimVar` is false the unit measures 0 V, because the real unit's measuring pin hangs on its own breaker (IM 2-57) |
+| With an emergency battery: the SimVar `Input.EmergencyBattery.ElectricitySimVar` names | Whether the battery can supply the unit, as a bool ("The emergency battery", below) |
 | `AMBIENT LIGHT SENSOR` | Fictional: the photocell in the bezel (3-9), four times a second, for the display's brightness. The display follows it from SET 11's minimum at night (a value of 1 or less) to full brightness by day (2000 or more), smoothed over about 2 s. An aircraft whose sim does not provide it (MSFS 2020) reads a large value and shows full brightness |
 | With `Input.Airdata.IsInterfaced`: `AIRSPEED TRUE`, `AIRSPEED MACH`, `AMBIENT TEMPERATURE`, `TOTAL AIR TEMPERATURE` | The air data computer's TAS, Mach, SAT and TAT (RS-232 format C or D, IM A-1 to A-7), for the air data pages |
 | With `Input.Airdata.BaroSource` 1 or 2: `KOHLSMAN SETTING HG:1` or `:2` | The barometer setting the air data computer sends (RS-232 format D); ALT 1 and the Self Test page then show it read-only |
@@ -368,11 +370,35 @@ page at the start.
 | `Input.BusVoltageAlert` | a number 0 to 33 | 10 | The alert voltage of the bus monitor (MNT 4, IM 2-64) |
 | `Input.BusVoltageAlertDelay` | a number 0 to 99 | 15 | The alert delay in seconds (MNT 4, IM 2-64) |
 | `Output.ExternalAnnunciators.MsgInstalled`, `WptInstalled`, `ArmInstalled`, `ActvInstalled` | `true`, `false` | `false` | **For the failure simulation, below.** Whether the aircraft has the remote lamp (P891-16, -15, -17, -18; IM 1-3, 2-5): `L:KLN90B_MsgLight`, `L:KLN90B_WptLight` and `GPS APPROACH MODE` 1 and 2. The outputs are written either way. ARM and ACTV are accepted with every `Approval` |
-| `Input.EmergencyBattery.ElectricitySimVar` | a SimVar name | empty | **For the failure simulation, below.** The bool SimVar that says whether an emergency battery supplies power (MNT 1, IM 2-63). Empty: no emergency battery |
-| `Input.EmergencyBattery.UseBelowVoltage` | a number 0 to 33 | 10.2 | **For the failure simulation, below.** The bus voltage (`Input.BusVoltageSimVar`) below which the emergency battery is used (MNT 1, IM 2-63); the default is the one of the unit's program. Without the battery's `ElectricitySimVar` it is reported as a problem |
+| `Input.EmergencyBattery.ElectricitySimVar` | a SimVar name | empty | The bool SimVar that says whether an emergency battery can supply the unit (MNT 1, IM 2-63). **An aftermarket part and uncommon:** empty, for no emergency battery, is right for nearly every aircraft. Without `Input.ElectricitySimVar` it is reported as a problem and ignored. See "The emergency battery", below |
+| `Input.EmergencyBattery.UseBelowVoltage` | a number 0 to 33 | 10.2 | The bus voltage (`Input.BusVoltageSimVar`) below which the emergency battery is used (MNT 1, IM 2-63); the default is the one of the unit's program. Without the battery's `ElectricitySimVar` it is reported as a problem |
 
 Only `true` and `false` count as booleans. An element counts only at its own place: `Input.ElectricitySimVar` and
 `Input.EmergencyBattery.ElectricitySimVar` are two keys (#710).
+
+### The emergency battery
+
+**An uncommon installation.** The emergency battery is an aftermarket part of the aircraft that the unit's manufacturer did not sell (IM
+2-63). Leave `Input.EmergencyBattery` empty unless the aircraft really has one (#711).
+
+What the unit does with one:
+
+- It runs while `Input.ElectricitySimVar` **or** the battery's SimVar is true, and changes from one to the other without an interruption.
+- It is *on the battery* while the battery's SimVar is true and the circuit is off or the bus voltage is below `UseBelowVoltage`. It then lists
+  `Using Emergency Battery`.
+- **With the circuit off, or the bus at 3.0 V or less, it asks to be kept on** (`Turning Power Off` / `in 30 Seconds` / `Press Any Button to` /
+  `Remain On`), so also after every normal shutdown of the avionics. Without an answer it switches itself off. `L:KLN90B_Power` stays true then,
+  because it is the knob. The unit starts again when the bus is back, or when the pilot turns the knob off and on.
+
+What the aircraft has to do:
+
+- **Name a SimVar that says whether the battery *can* supply,** not whether it does: with a battery of the sim, a second battery and a circuit
+  that it feeds, and that circuit's `CIRCUIT ON`; with an electrical simulation of the aircraft's own, its `L:` variable. It must be true before
+  the bus is lost, or the unit goes off after its ride-through of 1.5 s.
+- **Drive the voltage SimVar** (`Input.BusVoltageSimVar`). With one that always reads 0 V the unit takes the bus for lost, asks at every power-on
+  and goes off when nobody answers.
+- **Load the battery only while `L:KLN90B_EmergencyBatteryInUse` is true.** The sim drains a battery by the load of the circuits on it, and after the
+  unit has switched itself off nothing else tells the aircraft so. Use it for the load only, never for the SimVar above.
 
 ### The keys for the failure simulation
 
@@ -381,11 +407,6 @@ need (#710). **The unit reads and checks these keys, and nothing uses them yet.*
 
 - **The lamps:** only a lamp the aircraft has can fail, because the unit posts messages for a failed lamp output, which
   would be a nuisance without the lamp.
-- **The emergency battery** is a part of the aircraft, not of the unit. To use a battery of the sim, give the aircraft a
-  second battery and a circuit that it feeds, and name that circuit's `CIRCUIT ON`; an aircraft with an electrical
-  simulation of its own names its `L:` variable. The sim drains a battery by the load of the circuits on it, so the
-  circuit should draw from the battery only while the bus is down. **Until the failure simulation is there, the unit
-  goes off with `Input.ElectricitySimVar`,** whatever the battery does.
 - **No key is needed for the other outputs.** The unit has no message for a failed RMI bearing, RS-232 output, altitude
   alert output or FCS LOC ENG, so these may fail in every aircraft: where nothing is connected, nobody sees it, as with
   the real unit.

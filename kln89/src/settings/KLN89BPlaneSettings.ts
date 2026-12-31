@@ -71,9 +71,9 @@ export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, Fu
         busVoltageAlertDelay: number;
         /** The bool SimVar of the aircraft's power; empty for none, which leaves the unit on its knob alone */
         electricitySimVar: string;
-        /** The aircraft's emergency battery (#710). Nothing uses it before the failure system */
+        /** The aircraft's emergency battery (#711): an aftermarket part, which few aircraft have (IM 2-63) */
         emergencyBattery: {
-            /** The bool SimVar that says whether the battery supplies power; empty for no battery */
+            /** The bool SimVar that says whether the battery can supply power; empty for no battery */
             electricitySimVar: string;
             /** The bus voltage below which the battery is used, 0 to 33 V */
             useBelowVoltage: number;
@@ -141,8 +141,12 @@ export class KLN89BPlaneSettingsParser {
                 }
             }
         }
-        const emergencyBatterySimVar = reader.getString("Input.EmergencyBattery.ElectricitySimVar", "").trim();
-        if (emergencyBatterySimVar === "" && reader.getText("Input.EmergencyBattery.UseBelowVoltage") !== undefined) {
+        const electricitySimVar = reader.getString("Input.ElectricitySimVar", "").trim();
+        let emergencyBatterySimVar = reader.getString("Input.EmergencyBattery.ElectricitySimVar", "").trim();
+        if (emergencyBatterySimVar !== "" && electricitySimVar === "") {
+            reader.problems.push("Input.EmergencyBattery.ElectricitySimVar: an emergency battery without Input.ElectricitySimVar. The unit follows only its power knob then, so the battery is never used.");
+            emergencyBatterySimVar = "";
+        } else if (emergencyBatterySimVar === "" && reader.getText("Input.EmergencyBattery.UseBelowVoltage") !== undefined) {
             reader.problems.push("Input.EmergencyBattery.UseBelowVoltage: a key of the emergency battery without Input.EmergencyBattery.ElectricitySimVar. The aircraft has no emergency battery.");
         }
         const settings: KLN89BPlaneSettings = {
@@ -198,10 +202,11 @@ export class KLN89BPlaneSettingsParser {
                 busVoltageAlertDelay: this.getNumber("Input.BusVoltageAlertDelay", 0, MAX_BUS_ALERT_DELAY, 15, true),
                 //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). The poll of
                 //SimVarSync reads it. A pretty-printed element ends in whitespace, which would hide the index
-                electricitySimVar: reader.getString("Input.ElectricitySimVar", "").trim(),
+                electricitySimVar,
                 emergencyBattery: {
                     //Real unit: MNT 1, third page, emergency battery yes or no (IM 2-63). A battery of the aircraft that
-                    //supplies the unit when the bus is lost. Fictional: the SimVar that stands for its power
+                    //supplies the unit when the bus is lost, not available from the unit's manufacturer. Fictional: the
+                    //SimVar that stands for its power
                     electricitySimVar: emergencyBatterySimVar,
                     //Real unit: MNT 1, third page, "Use Bat", the bus voltage below which the battery is used (IM 2-63)
                     useBelowVoltage: this.getNumber("Input.EmergencyBattery.UseBelowVoltage", 0, MAX_EMERGENCY_BATTERY_VOLTAGE, DEFAULT_EMERGENCY_BATTERY_VOLTAGE),

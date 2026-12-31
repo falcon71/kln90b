@@ -43,9 +43,9 @@ export class VnavAlert implements CalcTickable {
         }
     }
 
-    /** ALT 2 is the page in the page area and no full-screen page, the message page included, covers it */
+    /** ALT 2 is the page in the page area and nothing covers it: no full-screen page, the message page included, no prompt */
     private isAlt2Shown(): boolean {
         const mainPage = this.pageManager.getMainPage();
-        return mainPage !== null && mainPage.getOverlayPage() === null && mainPage.getPage() instanceof Alt2Page;
+        return mainPage !== null && !mainPage.isCovered() && mainPage.getPage() instanceof Alt2Page;
     }
 }

@@ -3,6 +3,7 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {NO_CHILDREN, Page, PageProps} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {FullScreenPage} from "./FullScreenPage";
+import {PowerOffPromptPage} from "./PowerOffPromptPage";
 import {StatusColumn} from "../controls/StatusColumn";
 import {PageTreeController} from "./PageTreeController";
 import {buildPageTree} from "./PageTrees";
@@ -178,10 +179,16 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     private readonly pageBarRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly dividerRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly overlayRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
+    private readonly promptRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
     private readonly pageStack: PageStack;
     private readonly overlayStack = new OverlayStack();
     private rerenderPage = false;
     private rerenderOverlayPage = false;
+    /**
+     * The power-off prompt while the display shows it (#711). Not on the overlay stack: it comes and goes by itself, and the
+     * pages beneath must stay as they are, those that change their stack meanwhile included
+     */
+    private promptPage: PowerOffPromptPage | null = null;
     /**
      * The page a pop left on top, of a pushed page or of the last full-screen page, until the next event or display tick,
      * whichever comes first, tells it that it shows again (tellUncoveredPage)
@@ -235,6 +242,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 <div ref={this.overlayRef} class={overlay === null ? 'd-none' : ''} data-row="0" data-column="0">
                     {overlay === null ? null : overlay.render()}
                 </div>
+                <div ref={this.promptRef} class="d-none" data-row="0" data-column="0"></div>
                 <pre ref={this.pageBarRef} class={this.isPageBarShown() ? 'page-bar' : 'page-bar d-none'}
                      style={`left: ${this.pageBarLeft()}`}>{PAGE_BAR}</pre>
             </div>
@@ -421,6 +429,16 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         return this.overlayStack.getCurrentPage();
     }
 
+    /** Whether the unit asks to be kept on (EmergencyBattery); the display follows in its next tick */
+    private isPrompting(): boolean {
+        return this.props.emergencyBattery.promptSeconds !== null;
+    }
+
+    /** Whether something covers the whole frame: a full-screen page or the power-off prompt */
+    public isCovered(): boolean {
+        return this.getOverlayPage() !== null || this.isPrompting();
+    }
+
     /**
      * Whether the page shows `*CRSR*` and `*KYBD*` in row 3 of the status column: not a full-screen page, which has no
      * status column, and not a page that lends row 3 a field (NAV 4, FourLinePage.statusRowField). Keyboard mode takes
@@ -428,7 +446,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * the click on `*CRSR*` can (the maintainer, 2026-12-29, #636)
      */
     public showsKeyboardMode(): boolean {
-        return this.getOverlayPage() === null && this.getPage().statusRowField() === null;
+        return !this.isCovered() && this.getPage().statusRowField() === null;
     }
 
     /**
@@ -482,6 +500,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             return this.approachArmPressed();
         }
         const overlay = this.getOverlayPage();
+        if (this.isPrompting() && !this.answerPrompt(overlay, evt)) {
+            return true;
+        }
         if (overlay !== null) {
             return this.onOverlayEvent(overlay, evt);
         }
@@ -819,7 +840,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * until the frame shows again
      */
     private followHiddenObsMode(): void {
-        if (this.getOverlayPage() !== null) {
+        if (this.isCovered()) {
             return;
         }
         const hidden = this.isHiddenObsMode();
@@ -1018,9 +1039,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             this.pageBarRef.instance.style.left = this.pageBarLeft();
             this.rerenderPage = false;
         }
-        //The frame is hidden under a full-screen page, in the tick that shows the page
-        const frameShown = overlay === null;
-        this.overlayRef.instance.classList.toggle('d-none', frameShown);
+        this.followPrompt();
+        //The frame is hidden under a full-screen page, in the tick that shows the page, and both under the prompt
+        const prompt = this.promptPage;
+        const frameShown = overlay === null && prompt === null;
+        this.promptRef.instance.classList.toggle('d-none', prompt === null);
+        this.overlayRef.instance.classList.toggle('d-none', overlay === null || prompt !== null);
         this.dividerRef.instance.classList.toggle('d-none', !frameShown);
         this.pageRef.instance.classList.toggle('d-none', !frameShown);
         this.mapLayerRef.instance.classList.toggle('d-none', !frameShown);
@@ -1030,9 +1054,38 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         //The status column ticks under a full-screen page too, so that a scratchpad message runs out
         this.statusColumn.tick(blink);
         this.statusColumn.children.walk(el => el.tick(blink));
-        const page = overlay ?? this.getPage();
+        const page = prompt ?? overlay ?? this.getPage();
         page.tick(blink);
         page.children.walk(el => el.tick(blink));
+    }
+
+    /** Builds the power-off prompt when the unit begins to ask, and removes it when it no longer does */
+    private followPrompt(): void {
+        if (this.isPrompting() === (this.promptPage !== null)) {
+            return;
+        }
+        this.promptPage?.destroy();
+        this.promptPage = null;
+        this.promptRef.instance.innerHTML = "";
+        if (this.isPrompting()) {
+            this.promptPage = new PowerOffPromptPage(this.props);
+            FSComponent.render(this.promptPage.render(), this.promptRef.instance);
+        }
+    }
+
+    /**
+     * An event while the unit asks to be kept on: every button and knob is the answer, and no page gets it (the KLN 89
+     * trainer, 2026-12-31). Two go on after it. OBS switches its mode as without the prompt (the trainer), but not on a
+     * start-up page, where it does nothing. And the pull and push of the inner knob, because the knob really is out or in
+     * then, which NAV 4 shows (a call)
+     * @returns whether the event goes on to the page beneath
+     */
+    private answerPrompt(overlay: FullScreenPage | null, evt: string): boolean {
+        if (CONTROL_EVENTS.indexOf(evt) === -1) {
+            return false;
+        }
+        this.props.emergencyBattery.answer();
+        return evt === EVT_OBS && (overlay === null || overlay instanceof MessagePage) || evt === EVT_SCAN && overlay === null;
     }
 
     /**
@@ -1041,7 +1094,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      */
     private isPageBarShown(): boolean {
         const overlay = this.getOverlayPage();
-        return this.getPage().hasPageBar() && (overlay === null || overlay.keepsPageBar());
+        return this.getPage().hasPageBar() && this.promptPage === null && (overlay === null || overlay.keepsPageBar());
     }
 
     /** The left edge of the page bar over the page type; 0 for a page without a type, which has no bar */
@@ -1051,6 +1104,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     public override destroy(): void {
+        this.promptPage?.destroy();
         this.overlayStack.destroyAll();
         this.pageStack.destroyAll();
         this.statusColumn.destroy();

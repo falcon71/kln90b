@@ -20,7 +20,7 @@ const panel = (keys: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name>
 /** What a powered unit writes within 5 s of its boot, as the fake sim holds the names: in upper case.
  * Without HEADINGINPUT, whose start value here is 0, which is not written (#706) */
 const WRITTEN = [
-    'ALERTVOLUME', 'ALTALERT', 'FCSLOCENG', 'GPS_WP_BEARING', 'HSI_TF_FLAGS', 'MSGLIGHT', 'OBSSOURCE', 'POWER',
+    'ALERTVOLUME', 'ALTALERT', 'EMERGENCYBATTERYINUSE', 'FCSLOCENG', 'GPS_WP_BEARING', 'HSI_TF_FLAGS', 'MSGLIGHT', 'OBSSOURCE', 'POWER',
     'RIGHTSCAN', 'RS232OUTPUTTRANSMITTED', 'WPTLIGHT', 'WRITEGPSSIMVARS',
 ];
 

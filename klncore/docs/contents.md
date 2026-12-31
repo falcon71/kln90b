@@ -65,7 +65,8 @@ support, to see what already exists,** and add a line when something moves in.
 - `PowerSupply.ts`: the power knob, the aircraft power with the ride-through of the battery module, the power cycle
   count and the memory loss. It knows no unit: the unit passes in its bus, its settings, its three power H events,
   the LVar of the knob, the failure hook of the battery and two callbacks, `onPowerOn` and `onPowerOff`, which run
-  before the power event and get its data, so that a unit can reset its memory and choose its page first.
+  before the power event and get its data, so that a unit can reset its memory and choose its page first. A unit with a
+  reason of its own to be off subclasses it: `shouldBePowered()` is asked at every change, and `refreshPowerState()` applies one.
 - `PowerEvent.ts` (the power event, its data and the memory loss event, and the 5-minute rule of a power-off:
   `RESET_TIME` and `isLongInterruption`, which both units' volatile memories ask whether a Direct To survives) and
   `ErrorEvent.ts` (the error event and `reportErrors` for the promise of an async input handler). Each unit shows the
