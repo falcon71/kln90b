@@ -3612,5 +3612,7 @@ program, SEEN = seen in a run. The trainer is fixed to take-home mode and never 
   step per calculation; at 00 the program calls a power output that is empty in the port (READ). A bus voltage above 3.0 V ends it (3.0 kept it, 3.1 ended it), and so does every button and knob. The
   input is swallowed, except OBS, which acts as well. It shows over every page, the message page and the start-up pages, not over the logo and the Power-On page, where it waits.
 - **The page beneath comes back as it was** (SEEN). One flaw: an open waypoint entry on FPL 0, FPL 1 and the Direct To page is kept but stands blank until the next knob click.
+- **SET 10 at 0 V** (SEEN, the voltage forced, the drawing code unmodified; high): `Bus Volt    0.0V`, no dashes, the same with the alert on or off. One decimal, rounded (9.96 as `10.0V`); 100 V is
+  `100V`, -1 V `-1.0V`, -10 V `-10V`, -0.04 V `0.0V`. The program has no branch for a missing or invalid voltage (READ). The delay row is `Alert Delay  15S`, two blanks, the `S` in the last cell.
 - **Not known from the program:** what starts the message and the prompt, and any delay.
 - Outcome: the design `kln89/docs/superpowers/specs/2026-12-31-711-emergency-battery-design.md`, with inferred triggers (the maintainer).

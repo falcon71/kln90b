@@ -31,7 +31,6 @@ through an electrical failure of the aircraft, and switches itself off after a n
 
 - A changed behavior of the released KLN 90B. Its tests and the core's `PowerSupply` tests pass unchanged.
 - A prompt or message in an aircraft without the battery, also not during the ride-through.
-- A unit that is off for good because an aircraft's voltage SimVar reads 0.
 
 ## 2. Evidence
 
@@ -52,14 +51,15 @@ through an electrical failure of the aircraft, and switches itself off after a n
 ## 3. Terms
 
 - **Circuit on:** `Input.ElectricitySimVar` reads true.
-- **Measured voltage:** 0.0 V while the circuit is off [IM 2-57]. Otherwise the reading of `Input.BusVoltageSimVar`; a reading of 0 or less or
-  above 99.9 V stays *no reading* (the maintainer, 2026-12-09), because an aircraft may not drive the SimVar (the Duke's avionics bus reads 0).
+- **Measured voltage:** 0.0 V while the circuit is off [IM 2-57], otherwise what `Input.BusVoltageSimVar` reads. **0 V is a reading like any other**
+  [T-run, M: 2026-12-31]. This ends the ruling of 2026-12-09 that 0 V or less, or more than 99.9 V, is no reading. Only a value that is no number is
+  none; it counts as 0 V.
 - **Battery installed:** `Input.EmergencyBattery.ElectricitySimVar` has a name. **Battery supplies:** it is installed and reads true.
 - **On the battery:** the battery supplies, and the circuit is off or the measured voltage is below `UseBelowVoltage` [IM 2-63].
 - **Bus lost:** the measured voltage is 3.0 V or less [T-run: 3.0 V kept the prompt, 3.1 V canceled it].
-- **No reading while the circuit is on** changes neither of the two: the last valid reading since the circuit came on decides, and without one
-  the bus is neither low nor lost (a call). So a bus that decays over 2 V to 0 V stays lost, and an aircraft whose SimVar always reads 0 is
-  never taken for one without power. SET 10 and the bus monitor treat no reading as before.
+- **An aircraft with an emergency battery must name a voltage SimVar that it drives.** With one that always reads 0 (as the Duke's avionics bus does)
+  the unit takes the bus for lost, prompts after every power-on and goes off unless somebody answers. `panel.xml` and the aircraft
+  interface say so.
 
 ## 4. Behavior
 
@@ -118,10 +118,12 @@ monitor's on MNT 4]. Its text wraps on the message page as `*Using Emergency` / 
 
 ### 4.4 SET 10
 
-- **First screen:** `Bus Volt` shows the measured voltage, so `0.0V` with the circuit off. This replaces the ruling of 2026-12-09 for this case
-  only: its reason was that the unit would be off at 0 V, which the battery ends. No reading still shows `--.-V`.
-- **`Low Bus Voltage`** follows the measured voltage as before, so it comes after its delay when the circuit is off and the alert is on [I:
-  the pin measures 0 V, and the guide's rule has no exception, 3-67]. Both messages can be listed together.
+- **First screen:** `Bus Volt` shows the measured voltage as the trainer does [T-run], in every aircraft: `0.0V` at 0 V, so also with the circuit off,
+  and never dashes. The number stands right-aligned in cells 11 to 14 with one decimal, rounded; one that is too long loses the decimal (`100V`,
+  `-10V`), and a value that rounds to zero from below shows `0.0V`.
+- **`Low Bus Voltage`** follows the measured voltage, 0 V included [I: the guide's rule has no exception, 3-67]. So it comes after its delay when the
+  circuit is off and the alert is on, and also in an aircraft whose voltage SimVar always reads 0, once the pilot turns the alert on; it is off by
+  default. Both messages can be listed together.
 - **Second screen**, only with a battery installed [T-run]:
 
 ```
@@ -159,7 +161,7 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
   **At zero it only asks for the shutdown,** which happens after the calculation has finished, at most one poll of 100 ms later. `tickCalc` runs its
   whole list without looking at the power, so a power-off inside it would let the navigation write its outputs, and in OBS mode the sim's OBS
   mode (#632), over the null state of the unit that has just gone off. Pure logic over functions passed in, so that a unit test can drive it without a boot.
-- **`data/BusMonitor.ts`:** the measured voltage of section 3 in place of the raw reading.
+- **`data/BusMonitor.ts`:** the measured voltage of section 3 in place of the raw reading; its reading is never null any more.
 - **`SimVarSync.ts`:** the poll of 100 ms also reads the battery's SimVar, and only while the unit is shut down the bus voltage, because the
   calculations that read it otherwise do not run then. It carries out the shutdown the battery asked for.
 - **`LVars.ts`, `data/NavOutputs.ts`:** the LVar of section 9.
@@ -167,23 +169,27 @@ Where the power logic lives (the maintainer picked the first, 2026-12-31):
   slot of its own, so that the pages beneath keep their stacks and state, also when one of them changes its stack while the prompt shows. What
   asks whether a full-screen page covers the page area (the keyboard mode, `VnavAlert`, `Press ALT To Set Baro`) counts the prompt as one. It
   ends keyboard mode.
-- **`pages/Set10Page.tsx`:** the second screen.
+- **`pages/Set10Page.tsx`:** the number format of the first screen and the second screen.
 - **`settings/KLN89BPlaneSettings.ts`:** the comments; a battery without `Input.ElectricitySimVar` is a reported problem and counts as not
   installed [I: without that key the unit's circuit is always on, so the battery could never be used].
-- **Docs in the same commit:** `cfg/panel.xml`, `docs/aircraft-interface.md` (the keys leave "for the failure simulation"; how an aircraft
-  wires the battery), `docs/features.md`, `docs/decisions.md`, `docs/architecture.md` and its brief, `docs/roadmap.md` ("Left for later", the
-  message table), and a dated block in `docs/kln89-trainer-record.md` with the checks of 2026-12-31.
+- **`cfg/panel.xml`** tells the aircraft developer that this is uncommon [M]: *an emergency battery that supplies the unit when the bus is lost. An
+  aftermarket part of the aircraft, not available from the unit's manufacturer (IM 2-63), and an uncommon installation: leave it empty unless the
+  aircraft really has one. Needs an `Input.ElectricitySimVar` and a `BusVoltageSimVar` that the aircraft drives.* `docs/aircraft-interface.md` says the same.
+- **Docs in the same commit:** `docs/aircraft-interface.md` (the keys leave "for the failure simulation"; how an aircraft
+  wires the battery), `docs/features.md`, `docs/decisions.md` (0 V is a reading, in place of the ruling of 2026-12-09), `docs/architecture.md` and its brief, `docs/roadmap.md` ("Left for later", the
+  message table). The checks of 2026-12-31 are in `docs/kln89-trainer-record.md` already.
 
 ## 7. Tests
 
-- **Unit:** `EmergencyBattery` (each condition of section 3 at its edge: 3.0 and 3.1 V, just below and at `UseBelowVoltage`, no reading, a flat
-  battery, a bus that decays to no reading, no reading from the start; the count; answered and lost again), `BatteryPowerSupply` (change of source without a power event, both gone, shut
+- **Unit:** `EmergencyBattery` (each condition of section 3 at its edge: 3.0 and 3.1 V, just below and at `UseBelowVoltage`, a flat
+  battery, 0 V with the circuit on; the count; answered and lost again), `BatteryPowerSupply` (change of source without a power event, both gone, shut
   down, both ways back, the power knob during the count), `BusMonitor` with the circuit off, the parser.
 - **Render:** a unit in a flight that loses its circuit stays on and keeps its page, plan and fix; the prompt's screen; each input that answers
   it, OBS with its action; the return of the page beneath with an open entry; the power-off at zero with the knob LVar still true and the outputs
   left in their null state, also from OBS mode; the start when the bus is back and by the knob; the
   prompt over a start-up page; both SET 10 screens and the knob through them; the message on the message page.
-- **An aircraft without the battery:** the present tests of `Power.test.ts` and `Set10Page.test.ts` pass unchanged, and a lost circuit shows
+- **An aircraft without the battery:** the present tests of `Power.test.ts` and `Set10Page.test.ts` pass unchanged but for those that hold 0 V as no
+  reading (one here, one in `BusMonitor.test.ts`), which now hold the trainer's display and the message. A lost circuit shows
   neither the message nor the prompt in the 1.5 s before the unit goes off.
 - **KLN 90B and core:** all tests pass unchanged; the core gets a test of the new point with a subclass of its own.
 
