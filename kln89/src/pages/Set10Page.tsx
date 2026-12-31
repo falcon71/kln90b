@@ -26,7 +26,7 @@ function formatVolts(volts: number | null, width: number): string {
  * row 0  | BUS MONITOR    |
  * row 1  |Bus Volt   28.5V|   the last reading, right-aligned to the V in cell 15
  * row 2  |Alert Volt OFF  |   OFF or the alert voltage in 11-15, underlined
- * row 3  |Alert Delay 15S |   only while the alert is on
+ * row 3  |Alert Delay  15S|   only while the alert is on
  * ```
  *
  * The alert is a KnobSelect of `OFF` and the configured voltage: the inner knob toggles at once, both ways; ENT and CLR
@@ -68,7 +68,7 @@ export class Set10Page extends FourLinePage {
         c.get('voltage').text = formatVolts(this.props.busMonitor.voltage, 7);
         const delay = this.props.planeSettings.input.busVoltageAlertDelay;
         c.get('delay').text = this.props.userSettings.getSetting('busAlertEnabled').get()
-            ? `Alert Delay ${String(delay).padStart(2, ' ')}S `
+            ? `Alert Delay  ${String(delay).padStart(2, ' ')}S`
             : ' '.repeat(16);
     }
 }

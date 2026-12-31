@@ -50,12 +50,13 @@ describe('SET 10', () => {
     });
 
     // Source: the trainer (2026-12-09): the inner knob toggles OFF and 10.0V at once, Alert Delay 15S appears; a call: both ways, kept
+    // The cells of the delay row: the KLN 89 trainer, 2026-12-31 (#712)
     it('toggles OFF and 10.0V at once both ways, shows the delay row only when on, and keeps the setting', async () => {
         const unit = await set10Unit();
         unit.panel.crsr();
         unit.panel.inner(1);
         await unit.ticks();
-        expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt 10.0V', 'Alert Delay 15S ']);
+        expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt 10.0V', 'Alert Delay  15S']);
         expect(unit.props().userSettings.getSetting('busAlertEnabled').get()).toBe(true);
         unit.panel.inner(-1);
         await unit.ticks();
@@ -94,7 +95,7 @@ describe('SET 10', () => {
         const xml = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><BusVoltageAlert>24.0</BusVoltageAlert>'
             + '<BusVoltageAlertDelay>5</BusVoltageAlertDelay></Input></Instrument></PlaneHTMLConfig>';
         const unit = await set10Unit(28.5, {[KEY + 'busAlertEnabled']: true}, xml);
-        expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt 24.0V', 'Alert Delay  5S ']);
+        expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt 24.0V', 'Alert Delay   5S']);
     });
 
     // Source: 3-67 (the message after the delay below the alert voltage), B-3; the 16 s and the setting are the design's
