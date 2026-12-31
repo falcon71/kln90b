@@ -11,6 +11,10 @@ import {Screen} from '../../../harness/render/screen';
 import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 import {EVT_ENT} from '../../../../src/HEvents';
+import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
+import {collectStatusMessages} from '../../../harness/statusLine';
+import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
+import {StatusLineMessageEvents} from '../../../../src/controls/StatusLine';
 
 const {kaaa, abc, kbbb} = standardRoute();
 
@@ -46,6 +50,82 @@ async function directToKbbbFromFpl0(unit: HeadlessUnit, activate: boolean, befor
     await unit.panel.ent();
     await vi.advanceTimersByTimeAsync(afterMs);
 }
+
+// The AVsoftech KLN 90B trainer, 2026-12-31 (first the maintainer, then an agent check, docs/kln89-trainer-record.md): the course to
+// set shows on Super NAV 5 too, steady and inverse, 11 columns wide at the right of the row of the map scale, for 5 s from
+// the ENT. No other status line message does
+describe('the course to set after a Direct To on Super NAV 5 (5-37, #732)', () => {
+    /** Super NAV 5 in OBS mode on course 050, read from the indicator, ABC active; D-> and ENT without a wait after it */
+    async function flownFromSuperNav5() {
+        const unit = await planInObs(pointBefore(kaaa, abc, 5), {obs: 80});
+        await unit.panel.readMessages();
+        await showSuperNav5(unit);
+        const messages = collectStatusMessages(unit);
+        await unit.panel.dct();
+        unit.send(EVT_ENT);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(messages).toHaveLength(1); // Preconditions
+        expect(messages[0]).toMatch(/^d› CRS \d{3}°$/);
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page);
+        return {unit, message: messages[0]};
+    }
+
+    it('shows it for 5 s, inverse and steady, beside the msg prompt and the map scale', async () => {
+        const {unit, message} = await flownFromSuperNav5();
+        const seen = new Set<string>();
+        for (let i = 0; i < 16; i++) { // to 4.5 s
+            const course = SuperNav5.message();
+            seen.add(course === null ? 'hidden' : `${course.text}|${course.classes.sort().join(' ')}`);
+            expect(SuperNav5.read().msg).toBe('msg');
+            expect(SuperNav5.read().range.trim()).not.toBe('');
+            await vi.advanceTimersByTimeAsync(250);
+        }
+        expect([...seen]).toEqual([`${message}|inverted super-nav5-message`]);
+
+        await vi.advanceTimersByTimeAsync(1000); // 5.5 s
+        expect(SuperNav5.message()).toBeNull();
+        expect(unit.props.messageHandler.getMessages().flatMap(m => m.message)).not.toContain(message);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes on for the rest of its 5 s on the status line of NAV 1, and not longer', async () => {
+        const {unit, message} = await flownFromSuperNav5();
+        await vi.advanceTimersByTimeAsync(1500);
+        await unit.panel.inner('L', 1); // NAV 1 on the left, the status line shows
+        await vi.advanceTimersByTimeAsync(250);
+        const shown = document.querySelector('.statusline .inverted:not(.d-none)');
+        expect(shown?.textContent).toBe(message);
+        expect(SuperNav5.message()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(shown!.classList.contains('d-none')).toBe(true);
+    });
+
+    it('does not show another message there: NO APPROACH waits for a page with a status line', async () => {
+        const {unit} = await flownFromSuperNav5();
+        await vi.advanceTimersByTimeAsync(6000);
+        unit.props.bus.getPublisher<StatusLineMessageEvents>().pub('statusLineMessage', 'NO APPROACH');
+        for (let i = 0; i < 4; i++) {
+            await vi.advanceTimersByTimeAsync(250);
+            expect(SuperNav5.message()).toBeNull();
+        }
+    });
+
+    it('lies over the scan window, which shows again after it', async () => {
+        const {unit} = await flownFromSuperNav5();
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.message()).not.toBeNull();
+        expect(SuperNav5.read().directTo).toBe('ABC   ');
+        const window = document.querySelector('.super-nav5-directto-window')!;
+        const course = document.querySelector('.super-nav5-message')!;
+        // Both are positioned, so the later one in the document covers the other
+        expect(window.compareDocumentPosition(course) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(SuperNav5.message()).toBeNull();
+        expect(SuperNav5.read().directTo).toBe('ABC   ');
+    });
+});
 
 describe('ACTIVATE in OBS mode (5-37)', () => {
     // 5-37 (5.9.7) steps 2 and 3: ACTIVATE makes the waypoint active and leaves the selected course alone. ObsSource 0,

@@ -1956,7 +1956,10 @@ read as V2 whatever `userDataFormat` says.
     - Each one is also a `ScratchpadMessage` in the `MessageHandler`, so the MSG page lists it and the MSG light flashes
       for it (AVsoftech 90B trainer, 2026-10-24, #237). It never counts as read. `StatusLine` counts its 5 seconds from
       the first display tick in which the status line is visible, the clock runs on while Super NAV 5 hides it, and the
-      message ends and is removed (`removeMessage`) only while the status line is visible. A newer message replaces the
+      message ends and is removed (`removeMessage`) only while the status line is visible. Two messages show on
+      Super NAV 5 too (`SUPER_NAV5_MESSAGES`, #732): the course to set after a Direct To in OBS mode (`d› CRS`; the AVsoftech
+      90B trainer, 2026-12-31) and `NO INTRCEPT` (6-17; the maintainer, 2026-12-31). `StatusLine` draws them there in a box
+      of its own over the map (`.super-nav5-message`), and their clock runs and ends there. A newer message replaces the
       older one. `StatusLine.destroy` removes the entry.
 - The WPT alert light is on while `navPage.waypointAlert` is. It flashes with the display blink during the alert before
   an anticipated turn and before a waypoint without a turn, and is steady from the start of the turn (the turn stack

@@ -41,6 +41,13 @@ export type StatusLineMessage =
 
 const STATUS_MESSAGE_TIME = 5000;
 
+/**
+ * The starts of the messages that show on Super NAV 5 too: the course to set after a Direct To in OBS mode (5-37; the AVsoftech
+ * KLN 90B trainer, 2026-12-31), and the answer to a MOVE ? of its scan window (6-17 describes both pages; the maintainer,
+ * 2026-12-31). That trainer does not show NO APPROACH and INVALID ADD there (#732)
+ */
+const SUPER_NAV5_MESSAGES = ["d› CRS ", "NO INTRCEPT"];
+
 export interface StatusLineMessageEvents {
     statusLineMessage: StatusLineMessage;
 }
@@ -66,6 +73,7 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
     private readonly rightPageRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly msgEntRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly statusLineMessageRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly superNav5MessageRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
 
     //The message on the status line. It is also an entry of the MessageHandler, so the MSG page lists it
     private scratchpad: ScratchpadMessage | null = null;
@@ -80,7 +88,7 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
     }
 
     render(): VNode {
-        return (<pre ref={this.containerRef}>
+        return (<><pre ref={this.containerRef}>
             <span class="statusline">
             <span ref={this.leftPageRef}>{this.props.screen.leftPageName()}</span>
             |<span ref={this.statusLineMessageRef} class="d-none inverted"></span><span ref={this.statusRef}><span
@@ -88,7 +96,7 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
             <span ref={this.rightPageRef}>{this.props.screen.rightPageName()}</span>
              <br/>
             </span>
-        </pre>);
+        </pre><pre ref={this.superNav5MessageRef} class="super-nav5-message inverted d-none"></pre></>);
     }
 
     tick(blink: boolean): void {
@@ -104,6 +112,7 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
         }
 
         this.tickScratchpad();
+        this.tickSuperNav5Message();
 
         if (this.scratchpad === null) {
             this.statusLineMessageRef.instance.classList.add("d-none");
@@ -235,23 +244,45 @@ export class StatusLine extends DisplayComponent<StatusLineProps> implements UiE
      * 3-10: a message stays on the status line for about 5 seconds, counted from the first time the status line shows it
      * (AVsoftech 90B trainer, 2026-10-24). The clock runs on while Super NAV 5 hides the status line again, but the
      * message ends only while the status line is visible, so it waits there, and clears at once when the status line
-     * returns. A message posted on a visible page stays on screen as long as it always did.
+     * returns. A message posted on a visible page stays on screen as long as it always did. A message that
+     * shows on Super NAV 5 too starts and ends its clock there as well (#732)
      */
     private tickScratchpad(): void {
         const scratchpad = this.scratchpad;
         if (scratchpad === null) {
             return;
         }
+        const isShown = this.isVisible || this.isShownOnSuperNav5();
         if (scratchpad.elapsedMs === null) {
-            if (this.isVisible) {
+            if (isShown) {
                 scratchpad.elapsedMs = 0;
             }
         } else {
             scratchpad.elapsedMs += TICK_TIME_DISPLAY;
         }
-        if (this.isVisible && scratchpad.elapsedMs !== null && scratchpad.elapsedMs >= STATUS_MESSAGE_TIME) {
+        if (isShown && scratchpad.elapsedMs !== null && scratchpad.elapsedMs >= STATUS_MESSAGE_TIME) {
             this.endScratchpad(); //before the light and the prompt below, so that both follow on this tick
         }
+    }
+
+    /**
+     * A message that shows on Super NAV 5, which has no status line, over its map: inverse and steady at the right of the
+     * row of the map scale, over the scan window (the AVsoftech KLN 90B trainer for the course, 2026-12-31, #732; the same
+     * place for NO INTRCEPT is an assumption)
+     */
+    private tickSuperNav5Message(): void {
+        const isShown = this.isShownOnSuperNav5();
+        const element = this.superNav5MessageRef.instance;
+        element.textContent = isShown ? this.scratchpad!.message[0] : "";
+        element.classList.toggle("d-none", !isShown);
+    }
+
+    private isShownOnSuperNav5(): boolean {
+        if (this.scratchpad === null || this.props.screen.hasStatusline()) {
+            return false;
+        }
+        const message = this.scratchpad.message[0];
+        return SUPER_NAV5_MESSAGES.some(start => message.startsWith(start));
     }
 
     private endScratchpad(): void {

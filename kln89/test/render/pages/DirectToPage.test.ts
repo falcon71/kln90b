@@ -1075,6 +1075,21 @@ describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-0
             expect(unit.errors).toEqual([]);
         });
 
+        //The KLN 90B's Super NAV 5 hid it (#732); the status column of NAV 4 shows the scratchpad like any other
+        it('shows D>CRS over the course on NAV 4 too, to which the Direct To returns (#728, #732)', async () => {
+            const {unit, props} = await indicatorUnit();
+            unit.panel.crsr(); //Off the ident of VOR 1, so that the knobs turn the pages
+            await showPage(unit, 'NAV', 4);
+            await dto(unit);
+            unit.panel.ent();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+            //The default is the active OBSWP, which obsOn puts at a bearing of 9 degrees
+            expect(activeIdent(props)).toBe('OBSWP');
+            expect(scratchpad(unit)).toEqual([` ${DIRECT_TO_SYMBOL}CRS`, `   9${DEG} `]);
+            expect(unit.errors).toEqual([]);
+        });
+
         it('ACTIVATE leaves the course and shows no scratchpad', async () => {
             const {unit, props} = await indicatorUnit();
             await dto(unit);

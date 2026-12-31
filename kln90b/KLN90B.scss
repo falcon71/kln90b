@@ -233,6 +233,15 @@ pre {
   width: 6 * $charWidth * $zoom-factor;
 }
 
+/* A status line message on Super NAV 5 (StatusLine, #732): 11 columns over the map and the scan window */
+.super-nav5-message {
+  position: fixed;
+  top: $yMarginPx + 6 * $charHeight * $zoom-factor;
+  left: $xMarginPx + (($xChars * $charWidth) - (11 * $charWidth)) * $zoom-factor;
+  height: $charHeight * $zoom-factor;
+  width: 11 * $charWidth * $zoom-factor;
+}
+
 .apt-8-iaf-list {
   position: fixed;
   top: $yMarginPx + 1 * $charHeight * $zoom-factor;

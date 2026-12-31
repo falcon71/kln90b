@@ -3763,4 +3763,12 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
 - **A page over NAV 4 leads to NAV 1** (high): D-> on ALT 1 and on the NRST menu, both opened from NAV 4, and on the nearest airport's page.
 - **The third-party AVsoftech KLN 90B trainer** (the maintainer's own checks): after a Direct To made on Super NAV 5 it stays on Super NAV 5, and a menu that was open
   is open again. Pulling the inner knob closes the menu there, as on the KLN 89 (#394).
+- **More of the AVsoftech KLN 90B trainer on Super NAV 5** (an agent check of about 35 minutes in the virtual machine, with the maintainer's permission; every reading with its runs in
+  [the report](kln89-trainer-data/2026-12-31/report-avsoftech-super-nav5.md), the pictures in the maintainer's library, `2026-12-31/avsoftech-super-nav5/`):
+  - After a Direct To in OBS mode the course to set shows over the map (about 10 runs; first seen by the maintainer): inverse and steady, 11 columns wide at the right edge, in the row of the map scale, over the scan window, for 5 s
+    from the ENT, also across a change to NAV 1 and back. `NO APPROACH` (3 runs) and `INVALID ADD` (2 runs) are not shown there. Outcome: #732, fixed for the course and `NO INTRCEPT` (below); the other messages wait for the status line as before.
+  - `NO INTRCEPT` could not be read: that trainer models no DME arcs. KOTH VOR-B via `D164J` gets no computed intercept and is drawn as a straight line, and CLR on its entry never asks `MOVE ?`, neither on FPL 0 nor in the scan window (5 tries).
+    Ours shows it on Super NAV 5 in the place of the course, by the Pilot's Guide (KLN 90B 6-17, which describes both pages) and the maintainer's decision of this day.
+  - The left cursor, the menu and the declutter stay under MSG, ALT and a flown Direct To. The KLN 89 trainer ends the declutter with D->, and the KLN 90B follows it.
+  - The pull and the push of the right inner knob leave the message page open (8 pulls, 3 pushes), against the KLN 89 trainer, which the KLN 90B follows (#721). A knob pulled there had no effect afterwards, which looks like a defect.
 - Outcome: #728, fixed in both units, and #730, by which the KLN 90B's Super NAV 5 also keeps its cursors under the ALT page and the Direct To page, and its declutter under the ALT page. On the KLN 90B only Super NAV 5 stays; every other pair of pages follows 3-28 of its guide.

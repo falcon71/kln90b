@@ -761,6 +761,40 @@ describe('Super NAV 5 menu and the pulled right knob (#394, #731)', () => {
         expect(SuperNav5.read().directTo).toBeNull();
     });
 
+    // 6-17: the arc's intercept can be moved from FPL 0 and from Super NAV 5, and NO INTRCEPT shows in the scratchpad when the
+    // track misses the arc. At rest it comes at the CLR (the KLN 89 trainer, #603), in motion at the ENT. The place on Super NAV 5
+    // is the one of the course to set after a Direct To, the only message read there (#732)
+    it.each(['at rest, at the CLR', 'in motion, at the ENT'])('shows NO INTRCEPT over the scan window for 5 s: %s (6-17, #732)', async name => {
+        const unit = await superNav5OnArc();
+        const start = arcWorld().at(200, 15);
+        await moveAircraft(unit, start, {groundspeedKt: 0});
+        if (name.startsWith('in motion')) {
+            await moveAircraft(unit, pointFrom(start, 190, 0.05), {groundspeedKt: 120}); // Away from the arc
+        }
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(250);
+        const entry = SuperNav5.read().directTo;
+        expect(entry).toMatch(/^D/); // Precondition: the arc's entry
+        await unit.panel.clr();
+        if (name.startsWith('in motion')) {
+            await vi.advanceTimersByTimeAsync(250);
+            expect(SuperNav5.read().directTo).toBe('MOVE ?'); // Precondition
+            expect(SuperNav5.message()).toBeNull();
+            await unit.panel.ent();
+        }
+
+        await vi.advanceTimersByTimeAsync(250);
+        for (let i = 0; i < 16; i++) { // to about 4.5 s
+            expect(SuperNav5.message()).toEqual({text: 'NO INTRCEPT', classes: ['super-nav5-message', 'inverted']});
+            await vi.advanceTimersByTimeAsync(250);
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(SuperNav5.message()).toBeNull();
+        expect(SuperNav5.read().directTo).toBe(entry);
+        expect(unit.errors).toEqual([]);
+    });
+
     // 6-17: CLR on the arc entry asks MOVE ?
     it('leaves a pending MOVE ? on CRSR (#731)', async () => {
         const unit = await superNav5OnArc({storage: {superNav5Vor: 3}});

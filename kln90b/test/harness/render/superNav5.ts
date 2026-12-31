@@ -53,6 +53,15 @@ export const SuperNav5 = {
     },
 
     /**
+     * The status line message that StatusLine draws over the map at the bottom right (#732), with its class names; null while
+     * there is none
+     */
+    message(container: Element | null = document.getElementById('pageContainer')): { text: string, classes: string[] } | null {
+        const el = container?.querySelector('.super-nav5-message') ?? null;
+        return el === null || el.closest('.d-none') !== null ? null : {text: el.textContent!, classes: [...el.classList]};
+    },
+
+    /**
      * The focused field(s) of the Super NAV 5 left column: the text of its inverted runs, with no-break spaces turned
      * back into blanks. SuperNav5.read() has no mask, so this is how a test finds out which field the cursor is on.
      * The msg prompt is left out: it is the first span of the message and range overlay and is inverted while a message
