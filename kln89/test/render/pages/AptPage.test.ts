@@ -118,6 +118,16 @@ describe('APT 1', () => {
         expect(pageRows(heliport.unit)[0]).toBe(' KHEL     1020ft');
     });
 
+    // The KLN 89 trainer, 2026-12-31: `|02C       259m |` and `|Q       -----m |`, the m in cell 21, where the digits stand as
+    // in feet. The two tests that hold cell 22 (above and below) change with the fix
+    it.fails('keeps the digits of the elevation in their cells in meters, cell 22 blank (#716)', async () => {
+        const {unit, props} = await aptUnit('KLIT', 1);
+        props.userSettings.getSetting('altitudeUnit').set('m');
+        await showPage(unit, 'APT', 2);
+        await showPage(unit, 'APT', 1);
+        expect(pageRows(unit)[0]).toBe(' KLIT       79m ');
+    });
+
     it('right aligns the dashes of the elevation in meters to cell 22', async () => {
         const {unit, props} = await aptUnit('KLIT');
         props.userSettings.getSetting('altitudeUnit').set('m');

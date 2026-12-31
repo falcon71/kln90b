@@ -178,6 +178,27 @@ describe('VOR 1', () => {
         await unit.ticks();
         expect(pageRows(unit)[0]).toBe(' BAE     116.40 ');
     });
+
+    // The KLN 89 trainer, 2026-12-31: a page over the VOR page ends the ident without a match as a page change does
+    it.fails.each([
+        {over: 'the message page', keys: (u: HeadlessUnit) => [() => u.panel.msg(), () => u.panel.msg()]},
+        {over: 'the NRST menu', keys: (u: HeadlessUnit) => [() => u.panel.nrst(), () => u.panel.clr()]},
+        {over: 'the Direct To page', keys: (u: HeadlessUnit) => [() => u.panel.directTo(), () => u.panel.clr(), () => u.panel.clr()]},
+    ])('shows the last VOR again after $over over an ident without a match (#715)', async ({keys}) => {
+        const unit = await vorUnit();
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' C       ---.-- ');
+        for (const key of keys(unit)) {
+            key();
+            await unit.ticks(2);
+        }
+        expect(pageId(unit)).toBe('VOR 1 ');
+        expect(pageRows(unit)[0]).toBe(' BAE     116.40 ');
+    });
 });
 
 describe('VOR 2', () => {

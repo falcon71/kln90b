@@ -3679,3 +3679,8 @@ character changed until nothing matches; every line SEEN, nothing read in the pr
 - **The cursor** keeps the stops of the nearest layout, the bearing field included. At rank 1 of APT 1 and APT 2 it also stops for one click where the rank was, mostly without a visible cursor; parked there
   while another airport became the nearest, the page did not follow, where with `KAUW` 1 shown it went to `KRRL` 1.
 - Outcome: #714, fixed in both units, the KLN 90B for its scan, by the trainer, because its guide does not describe the case. Left out in the KLN 89: the invisible cursor stop (`kln89/docs/decisions.md`).
+
+**2026-12-31, two readings beside #714** (hidden instances, the screens read from the text buffer; every line SEEN)
+- **A page over a waypoint page ends an ident without a match:** `C` typed over `BAE` on VOR 1, the cursor off, then MSG and MSG, NRST and CLR, or D-> and CLR twice: VOR 1 shows `BAE` again. Over
+  `RHI` 3 of the nearest list MSG and MSG show it with its rank. OBS opens no page there and leaves the ident. Ours keeps the ident: #715.
+- **APT 1's elevation in meters:** `259m` of `02C` and the dashes `-----m` stand in cells 18 to 21 and 16 to 21, cell 22 blank, so the digits keep their cells of feet. Ours ends in cell 22: #716.
