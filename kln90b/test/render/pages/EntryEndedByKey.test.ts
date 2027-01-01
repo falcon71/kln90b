@@ -3,7 +3,7 @@ import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {activeIdent, fplIdents} from '../../harness/readers';
+import {activeIdent, fplIdents, userWaypoints} from '../../harness/readers';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_RIGHT, EVT_MSG} from '../../../src/HEvents';
 import {MainPage} from '../../../src/pages/MainPage';
@@ -98,7 +98,7 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
     });
 
-    it.fails('D-> ends the entry also while its ident is still looked up (#697)', async () => {
+    it('D-> ends the entry also while its ident is still looked up (#697, #750)', async () => {
         const unit = await boot();
         await unit.panel.selectPage('R', 'NAV 1');
         await unit.panel.selectPage('L', 'TRI 3');
@@ -540,16 +540,6 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         expect(rows('L')[0]).toBe(before);
     });
 
-    it.fails('D-> closes a half-typed waypoint also when CRSR and the outer knob leave its page (#750)', async () => {
-        const unit = await onLeft('TRI 3');
-        await unit.panel.enterIdent('L', 'KB');
-        await unit.panel.dct();
-        await unit.panel.cursor('L');
-        await unit.panel.outer('L', 1);
-        expect(mainPageOf(unit).getLeftPage().name).toBe('TRI 3');
-        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
-    });
-
     it('MSG leaves a half-typed entry on the right page open', async () => {
         const unit = await boot();
         await unit.panel.selectPage('L', 'NAV 2');
@@ -747,6 +737,138 @@ describe('MSG and ALT drop the Direct To page (#751)', () => {
         }
         expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
         expect([rows('L'), rows('R')]).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// As MSG and ALT (#747), at the key itself, so that it does not matter how the Direct To page is left. The KLN 89 trainer, 2026-12-28 and
+// 2026-12-31, read with CLR as the way back; the other ways by the same rule
+describe('D-> closes a half-typed entry of the left page at the key (#750)', () => {
+    const WAYS: [string, (unit: HeadlessUnit) => Promise<void>][] = [
+        ['CLR, CLR', async unit => {
+            await unit.panel.clr();
+            await unit.panel.clr();
+        }],
+        // The knob leaves the page and moves the cursor of the one beneath
+        ['CRSR and the outer knob', async unit => {
+            await unit.panel.cursor('L');
+            await unit.panel.outer('L', 1);
+        }],
+        ['CRSR and MSG', async unit => {
+            await unit.panel.cursor('L');
+            await readMessages(unit);
+        }],
+    ];
+
+    async function fplUnit(): Promise<HeadlessUnit> {
+        const abc = vor('ABC', 47.0, 10.6);
+        const unit = await bootUnit({
+            facilities: [KAAA, KBBB, abc, airport('KCCC', 47.5, 10.9)], position: {lat: 47.1, lon: 10.5}, storage: savedFlightplan(0, [KAAA, KBBB, abc]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KBBB');
+        return unit;
+    }
+
+    it.each(WAYS)('a waypoint typed in front of KBBB on FPL 0, left with %s', async (_, leave) => {
+        const unit = await fplUnit();
+        const plan = () => rows('L').map(r => r.slice(2)); // without the arrow, which a later tick draws
+        const before = plan();
+        await unit.panel.enterIdent('L', 'KC');
+        expect(plan()).not.toEqual(before); // Precondition
+        await unit.panel.dct();
+        await leave(unit);
+        expect(Screen.read().status().left).toBe('CRSR');
+        expect(mainPageOf(unit).getLeftPage()).not.toBeInstanceOf(DirectToPage);
+        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
+        expect(plan()).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB', 'ABC']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The cursor is on the row behind the entry once that is closed (the KLN 89 trainer, 2026-12-28)
+    it('the page offers the waypoint the entry stood in front of', async () => {
+        const unit = await fplUnit();
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()?.icaoStruct.ident).not.toBe('KBBB'); // Precondition
+        await unit.panel.enterIdent('L', 'KC');
+        await unit.panel.dct();
+        expect(rows('L')[2].trim()).toBe('KBBB');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB', 'ABC']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([['D->', EVT_DCT], ['MSG', EVT_MSG], ['ALT', EVT_ALT], ['CRSR', EVT_L_CURSOR]])('%s while an ident with two waypoints is still looked up: no list of duplicates comes up', async (_, key) => {
+        const unit = await boot();
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'DUP');
+        unit.send(EVT_ENT);
+        unit.send(key);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(mainPageOf(unit).getLeftPage()).not.toBeInstanceOf(DuplicateWaypointPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The left inner knob leaves the Direct To page once its cursor is off; the right outer knob turns the page of the question away
+    it.each([
+        ['CRSR and the inner knob', async (unit: HeadlessUnit) => {
+            await unit.panel.cursor('L');
+            await unit.panel.inner('L', 1);
+        }],
+        ['the waypoint page turned away, CRSR and the inner knob', async (unit: HeadlessUnit) => {
+            await unit.panel.outer('R', 1);
+            await unit.panel.cursor('L');
+            await unit.panel.inner('L', 1);
+        }],
+        ['MSG', readMessages],
+        ['ALT, ALT', async (unit: HeadlessUnit) => {
+            await unit.panel.alt();
+            await unit.panel.alt();
+        }],
+    ] as [string, (unit: HeadlessUnit) => Promise<void>][])('the question of a deletion on OTH 3 is gone when D-> is left with %s, and ENT deletes nothing', async (_, leave) => {
+        const unit = await bootUnit({
+            facilities: [KAAA], position: {lat: 46.8, lon: 10.5}, storage: savedUserWaypoints([{kind: 'sup', ident: 'USUP', lat: 47.4, lon: 10.5}]),
+        });
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'OTH 3');
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        expect(rows('L').join()).toContain('DEL USUP'); // Precondition
+        await unit.panel.dct();
+        await leave(unit);
+        expect(mainPageOf(unit).getLeftPage()).not.toBeInstanceOf(DirectToPage);
+        expect(rows('L').join()).not.toContain('DEL');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(userWaypoints(unit).map(wpt => wpt.icaoStruct.ident)).toEqual(['USUP']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 3-28: the waypoint page shown on the right is offered, here the page of the question, as before
+    it('over the question of a deletion on OTH 3 the page offers that waypoint, and the question is gone afterwards', async () => {
+        const unit = await bootUnit({
+            facilities: [KAAA], position: {lat: 46.8, lon: 10.5}, storage: savedUserWaypoints([{kind: 'sup', ident: 'USUP', lat: 47.4, lon: 10.5}]),
+        });
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'OTH 3');
+        await unit.panel.cursor('L');
+        const list = rows('L');
+        await unit.panel.clr();
+        await unit.panel.dct();
+        expect(rows('L')[2].trim()).toBe('USUP');
+        await unit.panel.clr();
+        await unit.panel.clr();
+        expect(rows('L')).toEqual(list);
+        expect(right()).toBe('NAV 1');
         expect(unit.errors).toEqual([]);
     });
 });

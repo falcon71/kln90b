@@ -41,10 +41,10 @@ export class DirectToPage extends SixLineHalfPage {
     //the first or any other occurence
     private readonly flightPlanIndex: number | null = null;
 
-    constructor(props: PageProps) {
+    /** @param directToAutoFill the waypoint to offer, or null for a blank field; left out, the one of the pages shown (offer) */
+    constructor(props: PageProps, directToAutoFill: Facility | FlightPlanWaypint | null = DirectToPage.offer(props)) {
         super(props);
 
-        const directToAutoFill = this.getDirectToSuggestion();
         let facility: Facility | null;
         if (isFlightPlanWaypint(directToAutoFill)) {
             facility = directToAutoFill.wpt;
@@ -94,9 +94,9 @@ export class DirectToPage extends SixLineHalfPage {
     /**
      * CLR blanks a default or an entry (3-29). On the blank field it closes the page, and with the cursor off this page
      * does nothing (checked in the KLN 89 trainer, 2026-12-16, #607). The page beneath shows with its cursor on the same
-     * field or off (the trainer, 2026-12-07). An entry or a question left open there is dropped, as ENT does, which turns
-     * that cursor off: the next ENT must not act on it (#483). Only MOVE ? of FPL 0 (#746) and a
-     * procedure header's DELETE ...? (#747) stay open
+     * field or off (the trainer, 2026-12-07). D-> itself has closed what was open there (MainPage.closeLeftEntry, #750), but for
+     * an ident whose waypoint was being created, which goes now, as ENT drops it by turning that cursor off: the next ENT must not
+     * act on it (#483). MOVE ? of FPL 0 (#746) and a procedure header's DELETE ...? (#747) stay open
      */
     public override clear(): boolean {
         if (this.cursorController.cursorActive && this.children.get("wpt").isBlank()) {
@@ -191,8 +191,9 @@ export class DirectToPage extends SixLineHalfPage {
         }
     }
 
-    private getDirectToSuggestion(): Facility | FlightPlanWaypint | null {
-        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+    /** The waypoint a Direct To page opened now offers (3-28), with its place in FPL 0 where it is one of the plan */
+    public static offer(props: PageProps): Facility | FlightPlanWaypint | null {
+        const mainPage = props.pageManager.getCurrentPage() as MainPage;
         //1 flightplan 0 with cursor
         const leftPage = mainPage.getLeftPage();
         if (leftPage instanceof Fpl0Page) {
@@ -233,11 +234,11 @@ export class DirectToPage extends SixLineHalfPage {
         //that recentering keeps the active copy of a waypoint that FPL 0 holds twice (checked in the KLN 89 trainer,
         //2026-11-27), and the missed approach is the leg after the MAP, not an earlier copy (by the same rule, not
         //trainer-checked)
-        const activeWaypoint = this.props.memory.navPage.activeWaypoint;
+        const activeWaypoint = props.memory.navPage.activeWaypoint;
         const active = activeWaypoint.getActiveLeg();
         if (active !== null) {
             const activeIdx = activeWaypoint.getActiveFplIdx();
-            if (active.fixType === KLNFixType.MAP && this.props.memory.navPage.toFrom === FROM) {
+            if (active.fixType === KLNFixType.MAP && props.memory.navPage.toFrom === FROM) {
                 //Special rule for MAP. Activates the missed approach
                 const following = activeWaypoint.getFollowingLeg();
                 return following === null ? null : {wpt: following.wpt, index: activeIdx + 1};

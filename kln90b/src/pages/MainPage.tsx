@@ -783,8 +783,12 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     if (overlay instanceof SuperNav5Page) {
                         overlay.endDeclutter();
                     }
+                    //The question of OTH 3 shows its waypoint on the right, which the new page offers (3-28), so the offer is taken
+                    //before the question goes. A typed entry goes first: then the waypoint under the cursor is offered
+                    const shownOffer = this.isWaypointConfirmationShown() ? DirectToPage.offer(this.props) : undefined;
+                    this.closeLeftEntry();
                     this.getLeftPage().covered();
-                    this.pushLeftPage(new DirectToPage(this.props), null);
+                    this.pushLeftPage(new DirectToPage(this.props, shownOffer), null);
                 }
                 return true;
             case EVT_ALT:
@@ -877,9 +881,9 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     }
 
     /**
-     * MSG and ALT close what is open in the field under the cursor of the left page, which keeps its cursor, as the Direct To
-     * page does when CLR closes it: a half-typed waypoint or value gets its old value back, and the DEL question of a waypoint goes. The
-     * guide is silent; the KLN 89 trainer, 2026-12-28 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #747).
+     * MSG, ALT and D-> close what is open in the field under the cursor of the left page, which keeps its cursor: a half-typed
+     * waypoint or value gets its old value back, and the DEL question of a waypoint goes. The guide is silent; the KLN 89
+     * trainer, 2026-12-28 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #747, #750).
      * The question of a deletion on OTH 3 goes with its waypoint page on the right (#752). A reference waypoint that
      * waits for its approval is no open entry, and stays. So does an ident whose waypoint is being created on the right: dropping
      * it would close the creation page

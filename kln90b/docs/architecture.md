@@ -2290,14 +2290,16 @@ read as V2 whatever `userDataFormat` says.
   waypoint editor whose creation page is open (`WaypointEditor.clear`, which closes an open entry on the right first,
   #307) asks `hasOpenEntry()` only of the creation page or a page pushed above it, so APT 7 and APT 8 never reach it.
   `DirectToPage.clear` blanks a default or an entry, and on the blank field, with the cursor on, it closes the page
-  (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor, but an entry or a question left open there
-  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483). Only FPL 0's `MOVE ?`
+  (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor. What was open there is closed by D-> itself
+  (#750), and an ident whose waypoint was being created is dropped now (`CursorController.dropOpenEntry`), so that the next ENT
+  does not act on it (#483). Only FPL 0's `MOVE ?`
   (#746) and a procedure header's `DELETE ...?` (#747) stay open (`Field.keepsQuestionUnderPage`; the KLN 89 trainer).
-- `EVT_MSG` and `EVT_ALT` close the same on the left page, by `MainPage.closeLeftEntry()`: a half-typed entry gets its old value
-  back and `DEL` goes, on OTH 3 with its waypoint page on the right (#752), the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and 2026-12-31; the maintainer,
-  2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so does one whose waypoint is
-  being created on the right. An entry closed while
-  its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page is left as it is.
+- `EVT_MSG`, `EVT_ALT` and `EVT_DCT` (#750) close the same on the left page at the key, by `MainPage.closeLeftEntry()`. D->
+  takes the offer of the OTH 3 question's waypoint (`DirectToPage.offer`) before it closes that question: a half-typed entry gets its old value back and `DEL` goes,
+  on OTH 3 with its waypoint page on the right (#752), the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and
+  2026-12-31; the maintainer, 2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so
+  does one whose waypoint is being created on the right; after D-> that one goes when CLR leaves the Direct To page. An entry
+  closed while its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page is left as it is.
 - `EVT_MSG` and `EVT_ALT` first drop a Direct To page (`MainPage.dropDirectToPage()`; the KLN 89 trainer, 2026-12-06 and
   2026-12-31; the maintainer, 2027-01-01; #751), so that the page beneath shows after them; ALT on a Direct To page over the
   ALT page drops both and opens the ALT page anew. With the page's cursor off only MSG drops it in the trainer, which is taken
