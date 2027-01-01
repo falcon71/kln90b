@@ -52,7 +52,7 @@ export interface ArcData {
 
     /**
      * The published distance from the VOR, which the name of a computed entry rounds (KLN 90B 6-6). Not to be taken back from
-     * `circle`: that of a right-hand arc is reversed, and its radius comes back a hair short, 7.5 NM as 7.4999 (#666)
+     * `circle`: that of a right-hand arc is reversed, and its radius comes back a hair short, 7.5 NM as 7.4999 (#743)
      */
     radius: NauticalMiles,
 

@@ -29,7 +29,7 @@ export function arcRoute(before: Facility[] = []) {
         beginRadial: 270, beginPoint: p, entryFacility: P, endRadial: 0, endFacility: Q, endPoint: q,
         entryPoint: p, movable: true, turnDirection: LegTurnDirection.Right, vor: station,
         // A right arc (270 to 000 clockwise): SidStar reverses the circle of every arc that is not a left arc
-        circle: GeoCircle.createFromPoint(station, NM(10)).reverse(),
+        circle: GeoCircle.createFromPoint(station, NM(10)).reverse(), radius: 10,
     } as unknown as ArcData;
     return {station, legs: [...before.map(user), {...user(P), arcData, parentFacility: ARC_AIRPORT}, user(Q), user(R)] as KLNFlightplanLeg[]};
 }

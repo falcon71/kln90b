@@ -372,7 +372,7 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
         if (turnDirection === LegTurnDirection.Right) {
             circle.reverse(); // as getPublishedArc does for right-hand arcs
         }
-        return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry, entryTerminal, movable: true}, parentFacility: airport('KPRC', 0, 0)} as unknown as KLNFlightplanLeg;
+        return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, radius: 10, entryFacility: oldEntry, entryTerminal, movable: true}, parentFacility: airport('KPRC', 0, 0)} as unknown as KLNFlightplanLeg;
     }
 
     function sensorsAt(lat: number, lon: number, track: number | null): NavGps {
@@ -493,7 +493,7 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
                 circle.reverse();
             }
             const [beginRadial, endRadial] = turn === LegTurnDirection.Left ? [180, 0] : [0, 180];
-            const arc = {arcData: {beginRadial, endRadial, turnDirection: turn, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry}, parentFacility: airport('KPRC', 0, 0)} as unknown as KLNFlightplanLeg;
+            const arc = {arcData: {beginRadial, endRadial, turnDirection: turn, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, radius: 40, entryFacility: oldEntry}, parentFacility: airport('KPRC', 0, 0)} as unknown as KLNFlightplanLeg;
             const data = SidStar.recalculateArcEntryData(arc, sensorsAt(0, -toDeg(45), 90))!;
             return data.entryFacility as unknown as { icaoStruct: { ident: string }, nearestVorTrueRadial: number, nearestVorDistance: number };
         };
@@ -799,6 +799,33 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             expect(entry.icaoStruct.ident).toBe('D225J');
             expect(entry.nearestVorTrueRadial).toBeCloseTo(225, 0);
             expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 4);
+        });
+
+        // 6-6, 6-17: the letter is the published distance, rounded, as at the load. Taken back from the reversed circle of a
+        // right-hand arc it is a hair below 7.5 NM and would be a G; the left-hand arc is the control
+        it.each([
+            ['left arc 270 to 180', LEFT, 270, 180],
+            ['right arc 180 to 270', RIGHT, 180, 270],
+        ])('keeps the letter of the entry when MOVE ? recalculates a %s of 7.5 NM (#743)', async (_name, turn, from, to) => {
+            const arcbg = fixAt('ARCBG', from, 7.5);
+            const arcen = fixAt('ARCEN', to, 7.5);
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{
+                    name: 'ARCBG',
+                    legs: [Leg.IF(arcbg, FixTypeFlags.IAF), Leg.AF(arcen, abc, {radiusNm: 7.5, fromRadial: from, toRadial: to, turn}), Leg.TF(fafaa, FixTypeFlags.FAF)],
+                }],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const where = at(225, 20);
+            const legs = await convert([abc, arcbg, arcen, fafaa, mapaa, kprc], where, kprc, app);
+            expect(identsOf(legs)[0]).toBe('D225H');
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45} as any;
+
+            const entry = SidStar.recalculateArcEntryData(legs[0], sensors)!.entryFacility as unknown as { icaoStruct: { ident: string }, nearestVorDistance: number };
+
+            expect(entry.icaoStruct.ident).toBe('D225H');
+            expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(7.5, 9);
         });
 
         // 6-6 gives the name format; that its radial is magnetic comes from the real-world navdata (the comment on #363).

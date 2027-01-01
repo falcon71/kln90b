@@ -113,13 +113,9 @@ export class SidStar {
             .sort((a, b) => a.distance(gps.coords) - b.distance(gps.coords)) //Max two, we want the closest one in front of the plane
         ;
 
-        //getPublishedArc reverses the circle of every arc that is not a left-hand one, which turns its radius into pi minus the radius
-        const arcRadius = arcData.turnDirection == LegTurnDirection.Left ? arcData.circle.radius : Math.PI - arcData.circle.radius;
-
         for (const entryPoint of entryPoints) {
             const vorPoint = new GeoPoint(arcData.vor.lat, arcData.vor.lon);
             const radial = vorPoint.bearingTo(entryPoint);
-            const dist = UnitType.GA_RADIAN.convertTo(arcRadius, UnitType.NMILE);
 
             let start;
             let end;
@@ -137,7 +133,7 @@ export class SidStar {
                 //KLN 90B 6-17, the KLN 89 trainer, 2026-11-28: the new intercept is a terminal waypoint like the first one, of the same
                 //airport, and in no database (#542). The airport is the procedure's: the published start fix can be an en-route
                 //one, which has none (#603)
-                const entryFacility = SidStar.buildArcEntryFacility(arcData.vor, leg.parentFacility!.icaoStruct.ident, entryPoint, radial, dist);
+                const entryFacility = SidStar.buildArcEntryFacility(arcData.vor, leg.parentFacility!.icaoStruct.ident, entryPoint, radial, arcData.radius);
 
                 return {
                     beginRadial: arcData.beginRadial,
