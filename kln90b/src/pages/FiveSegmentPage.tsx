@@ -44,6 +44,22 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
         }
     }
 
+    /**
+     * Draws the page into the container in place of what is there, for the first time or anew (#724, #754). render() builds
+     * the elements as it writes them, not as the page last changed them, so the page and every page among its children are
+     * redrawn in the next tick. Whoever shows a page that may have been shown before does it by this, never by render()
+     */
+    public renderInto(container: HTMLElement): void {
+        container.innerHTML = "";
+        FSComponent.render(this.render(), container);
+        this.requiresRedraw = true;
+        this.children.walk(el => {
+            if (el instanceof SixLineHalfPage) {
+                el.requiresRedraw = true;
+            }
+        });
+    }
+
     isEnterAccepted(): boolean {
         return this.getCursorController().isEnterAccepted();
     }
@@ -236,13 +252,11 @@ export class FiveSegmentPage extends DisplayComponent<FivePageProps> implements 
 
     tick(blink: boolean): void {
         if (this.rerenderLeftPage) {
-            this.leftRef.instance.innerHTML = "";
-            FSComponent.render(this.props.lPage.render(), this.leftRef.instance);
+            this.props.lPage.renderInto(this.leftRef.instance);
             this.rerenderLeftPage = false;
         }
         if (this.rerenderRightPage) {
-            this.rightRef.instance.innerHTML = "";
-            FSComponent.render(this.props.rPage.render(), this.rightRef.instance);
+            this.props.rPage.renderInto(this.rightRef.instance);
             this.rerenderRightPage = false;
         }
     }

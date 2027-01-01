@@ -288,8 +288,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
 
     protected override redraw(): void {
         this.children.set("page", this.currentApt7Page);
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.currentApt7Page.render(), this.ref.instance);
+        this.currentApt7Page.renderInto(this.ref.instance);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {
@@ -636,7 +635,6 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
 
     }
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<pre>
              {this.children.get("activeArrow").render()}{this.children.get("activeIdx").render()}{this.children.get("apt").render()}&nbsp&nbsp{this.children.get("waypointType").render()}{this.children.get("nearestSelector").render()}<br/>
             <div ref={this.mainRef}>

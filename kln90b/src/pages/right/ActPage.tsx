@@ -84,7 +84,6 @@ export class ActPagePage extends WaypointPage<Facility> {
     }
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<div>
             <div ref={this.noActiveRef}>
                 <br/>
@@ -222,7 +221,6 @@ export class ActPagePage extends WaypointPage<Facility> {
         } else {
             this.noActiveRef.instance.classList.add("d-none");
             this.innerRef.instance.classList.remove("d-none");
-            this.innerRef.instance.innerHTML = "";
 
             if (this.requiresRebuild) {
                 const page = this.buildPage(unpackFacility(this.facility), this.activeIdx);
@@ -231,7 +229,7 @@ export class ActPagePage extends WaypointPage<Facility> {
                 this.requiresRebuild = false;
             }
 
-            FSComponent.render(this.pageTreeController.currentPage.render(), this.innerRef.instance);
+            this.pageTreeController.currentPage.renderInto(this.innerRef.instance);
         }
     }
 

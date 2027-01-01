@@ -174,8 +174,7 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
     }
 
     protected override redraw(): void {
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.pageTreeController.currentPage.render(), this.ref.instance);
+        this.pageTreeController.currentPage.renderInto(this.ref.instance);
     }
 
     private pageChanged(page: SixLineHalfPage) {

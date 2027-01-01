@@ -98,8 +98,7 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
     }
 
     protected override redraw(): void {
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.getCurrentPage().render(), this.ref.instance);
+        this.getCurrentPage().renderInto(this.ref.instance);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {

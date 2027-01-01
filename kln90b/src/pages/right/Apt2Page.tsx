@@ -74,7 +74,6 @@ export class Apt2Page extends WaypointPage<AirportFacility> {
     }
 
     public render(): VNode {
-        this.requiresRedraw = true;
         //todo we're supposed to show the timezone
         return (<pre>
             {this.children.get("activeArrow").render()}{this.children.get("activeIdx").render()}{this.children.get("apt").render()}&nbsp&nbsp{this.children.get("waypointType").render()}{this.children.get("nearestSelector").render()}<br/>
@@ -168,7 +167,6 @@ export class Apt2DBPage extends WaypointPage<AirportFacility> {
 
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<div ref={this.mainRef}>
             {this.children.get("city1").render()}<br/>
             {this.children.get("city2").render()}<br/>
@@ -369,7 +367,6 @@ export class Apt2UserPage extends WaypointPage<AirportFacility> {
 
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<div ref={this.mainRef}>
             <br/>
             <br/>

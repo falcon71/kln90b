@@ -680,11 +680,7 @@ describe('known bugs beside an ident without a match', () => {
         return before;
     }
 
-    it.each(['APT 4', 'APT 5', 'APT 6'])('comes back on %s with its ident after ALT and ALT', async name => {
-        await coveredByAlt(name);
-    });
-
-    it.fails.each(['APT 4', 'APT 5', 'APT 6'])('shows %s with the choices of a creation as before after ALT and ALT (#724)', async name => {
+    it.each(['APT 1', 'APT 2', 'APT 4', 'APT 5', 'APT 6'])('shows %s with the choices of a creation as before after ALT and ALT (#724)', async name => {
         const before = await coveredByAlt(name);
         expect(allRightRows()).toEqual(before);
     });

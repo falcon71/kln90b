@@ -95,7 +95,6 @@ export class VorPage extends WaypointPage<VorFacility> {
     }
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<pre>
             {this.children.get("activeArrow").render()}{this.children.get("activeIdx").render()}{this.children.get("vor").render()} {this.children.get("dme").render()} {this.children.get("waypointType").render()}{this.children.get("nearestSelector").render()}<br/>
             {this.children.get("name").render()}<br/>

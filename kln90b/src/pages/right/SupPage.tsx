@@ -180,7 +180,6 @@ export class SupPage extends WaypointPage<UserFacility> {
 
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return (<pre>
             {this.children.get("activeArrow").render()}{this.children.get("activeIdx").render()}{this.children.get("sup").render()} {this.children.get("waypointType").render()}<br/>
             <div ref={this.mainRef}>

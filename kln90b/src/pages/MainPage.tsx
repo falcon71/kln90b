@@ -1006,8 +1006,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
             this.rerenderLeftPage = false;
         }
         if (this.rerenderRightPage) {
-            this.rightRef.instance.innerHTML = "";
-            FSComponent.render(rightPage.render(), this.rightRef.instance);
+            rightPage.renderInto(this.rightRef.instance);
             this.rerenderRightPage = false;
         }
 

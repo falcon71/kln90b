@@ -139,8 +139,7 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
 
     protected override redraw(): void {
         this.children.set("page", this.currentApt8Page);
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.currentApt8Page.render(), this.ref.instance);
+        this.currentApt8Page.renderInto(this.ref.instance);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {
@@ -381,7 +380,6 @@ class Apt8IAPPage extends WaypointPage<AirportFacility> {
 
 
     public render(): VNode {
-        this.requiresRedraw = true;
         // 4-10: with an active waypoint the first row is the ACT header, as on ACT 7. The APT 8 page shows its title.
         return (<pre>
             {this.children.get("activeArrow").render()}{this.children.get("activeIdx").render()}{this.children.get("apt").render()}{this.activeIdx === -1 ? " IAP" : "  "}{this.children.get("waypointType").render()}<br/>

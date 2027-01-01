@@ -180,7 +180,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
     - NAV 2 with the aircraft exactly on its VOR shows the ident and `°fr` without a radial and logs an invalid heading.
     - `VolatileMemory` starts the SUP ident as a `0` and four blanks, while `setFirstSupplementary` writes a `0` and
       three; harmless.
-    - APT pages: `Apt4Page.render` does not set `requiresRedraw`; `Apt1Page` builds a dead `type` child; APT 4 shows its
+    - APT pages: `Apt1Page` builds a dead `type` child; APT 4 shows its
       constructor text for one display tick at power-on; APT 2 truncates half-hour time zones; the `aptPage` memory
       writes of `PageManager.startMainPage` are redundant.
     - APT 7 decides on raw transition counts while it lists the recognized ones; an IAF number of ten or more has no

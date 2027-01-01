@@ -36,7 +36,6 @@ export class Apt3MapPage extends WaypointPage<AirportFacility> {
 
 
     public render(): VNode {
-        this.requiresRedraw = true;
         return this.children.get("canvas").render();
     }
 

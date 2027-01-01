@@ -59,8 +59,7 @@ export class Dt3Page extends SixLineHalfPage {
     }
 
     protected override redraw(): void {
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.displayPage.render(), this.ref.instance);
+        this.displayPage.renderInto(this.ref.instance);
     }
 
     private setPage(newPage: Dt3FplPage | Dt3OtherPage) {
