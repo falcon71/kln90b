@@ -32,6 +32,12 @@ export interface Field extends CursorHandler, UiElement {
      */
     readonly keepsCursorWhenReadonly?: boolean;
 
+    /**
+     * True while the field asks a question that stays open when the page shows again after another one. Left out, an open entry
+     * or question is dropped then (dropOpenEntry)
+     */
+    readonly keepsQuestionUnderPage?: boolean;
+
     isEnterAccepted(): boolean;
 
     isClearAccepted(): boolean;
@@ -323,11 +329,12 @@ export class CursorController implements CursorHandler {
 
     /**
      * Drops the open entry of the field under the cursor: an edit gets its old value back, a question is withdrawn. The
-     * cursor stays where it is, also when the list replaced the field (#483, #607)
+     * cursor stays where it is, also when the list replaced the field (#483, #607). A question the field keeps under another
+     * page stays (#746)
      */
     public dropOpenEntry(): void {
         const field = this.getCurrentFocusedField();
-        if (field?.isEntered) {
+        if (field?.isEntered && !field.keepsQuestionUnderPage) {
             field.setFocused(false);
             this.refocus();
         }

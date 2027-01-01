@@ -175,7 +175,8 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  * - **Another page over the plan page** (MSG, NRST, D->, ALT; the trainer, 2026-12-28; #665): with the cursor off, the page
  *   that shows again has the view of a page newly shown, on a numbered plan too; with the cursor on, the rows, the cursor and
  *   the kept view stay (FplPage.uncovered). An open entry and `Del XXXXX ?` are closed, the cursor on their row, while
- *   `DELETE APPR?`, `DELETE SID?` and `DELETE STAR?` stay (the trainer, 2026-12-28; read for a STAR's).
+ *   `DELETE APPR?`, `DELETE SID?` and `DELETE STAR?` stay (the trainer, 2026-12-28; read for a STAR's), and so does `MOVE? `
+ *   (the trainer, 2027-01-01; #746).
  * - **`Delete FPL?`** (the trainer, 2026-12-28; #648): under the page's question the rows start at the plan's first item,
  *   also with a leg active or a Direct To to waypoint 1, and a scrolled view is given up: once the question is gone, the
  *   view is the one of a page newly shown.
@@ -1240,12 +1241,12 @@ export class FlightplanList implements MultiStopField {
      * D-> during an open entry or the delete question (MainPage.directToPressed): the entry row drops and the question
      * goes, and the cursor stays on its stop, so that the Direct To page offers the waypoint of that row (3-33, rule 1)
      * and the list shows it under the cursor again once the page closes. NRST and MSG close them the same way
-     * (MainPage.coverPage; the trainer, 2026-12-28, for all three keys). A procedure's `DELETE ...?` is no entry and stays. After an entry that is the waypoint the entry
+     * (MainPage.coverPage; the trainer, 2026-12-28, for all three keys). A procedure's `DELETE ...?` is no entry and stays, and
+     * `MOVE? ` stays open and live (the trainer, 2027-01-01, for the three keys and ALT; #746). After an entry that is the waypoint the entry
      * stood in front of, or the blank end position after an append, as when an entry ends without a waypoint (#310)
      */
     public closeEntry(): void {
         this.closeDeleteQuestion();
-        this.moveLeg = null;
         this.editor.setFocused(false);
         this.entry = null;
         this.editor.setFocused(this.isFocused);

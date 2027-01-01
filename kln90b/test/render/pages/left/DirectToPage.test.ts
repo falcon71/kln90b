@@ -1102,6 +1102,26 @@ describe('CLR on the DIRECT TO page (checked in the KLN 89 trainer, 2026-12-16, 
         expect(unit.errors).toEqual([]);
     });
 
+    // The KLN 89 trainer, 2026-12-28, for D->; MOVE ? stays (#746, FlightplanList.test.ts)
+    it('drops the DEL question of FPL 0 and keeps the cursor there', async () => {
+        const unit = await onFirstLeg('FPL 0', 'NAV 1');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KBBB');
+        const before = unit.panel.focused('L');
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DEL KBBB  ?'); // Precondition
+
+        await unit.panel.dct();
+        await unit.panel.clr();
+        await unit.panel.clr();
+
+        expect(unit.panel.focused('L')).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('brings Super NAV 1 back', async () => {
         const unit = await onFirstLeg('NAV 1', 'NAV 1');
         expect(unit.overlay()).toBeInstanceOf(SuperNav1Page); // Precondition

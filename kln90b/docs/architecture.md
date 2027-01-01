@@ -2291,7 +2291,8 @@ read as V2 whatever `userDataFormat` says.
   #307) asks `hasOpenEntry()` only of the creation page or a page pushed above it, so APT 7 and APT 8 never reach it.
   `DirectToPage.clear` blanks a default or an entry, and on the blank field, with the cursor on, it closes the page
   (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor, but an entry or a question left open there
-  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483).
+  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483). Only FPL 0's `MOVE ?` stays
+  open (`Field.keepsQuestionUnderPage`; the KLN 89 trainer, 2027-01-01, #746).
 - `EVT_MSG`, `EVT_ALT` and `EVT_DCT` first end an entry whose approval or Duplicate Waypoint page shows
   (`MainPage.endShownEntry()`; the KLN 89 trainer, 2026-12-29, #694): the field gets its old value back and keeps its
   cursor, the waypoint page becomes the right base page and its waypoint the type's own, and the Duplicate Waypoint page goes.

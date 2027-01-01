@@ -3887,3 +3887,9 @@ brought about as on 2026-12-28, by leading the two routines that answer for it t
 - By-catch: into OBS mode with the course set on the unit, the cursor goes to the course while `Delete FPL?` still stands in the first row, and the next outer click takes both away. Taken for a defect of the trainer; ours drops the question at once.
   After OBS over a half-typed waypoint the row read `5:STE` in one run and still the typed `5:C29` in the other, with the cursor on the course in both.
 - Outcome: #669 confirmed, and the numbered plans no longer a call. #744 (`Delete FPL?`) and #745 (the delete question of the row, into OBS mode) filed. The KLN 90B has no such key, and its mode switch does not touch a flight plan page.
+
+**2027-01-01, `MOVE?` on FPL 0 under another page (#746)** (hidden instances, read from the text buffer; `ARCSID.DAT` with the STAR ARCNA1 of KAUW, which begins with an arc, at 120 kt in Leg mode, CLR on the arc's first waypoint)
+- **The question stays under MSG, NRST and D->, with the cursor on it, and is live** (high, 8 of 8 runs: MSG MSG, NRST NRST, NRST CLR and D-> CLR CLR, each once with ENT and once with CLR afterwards). ENT moved the entry onto the track (`D120G` to `D147G` or
+  `D148G`; the control without a page gave `D149G`), and CLR withdrew it. The Direct To page offered the entry, `D120G`. `Del XXXXX ?` goes under the same keys (2026-12-28).
+- **Under ALT ALT ALT (ALT 1, ALT 2 and back) it stays too, and is live** (high, 2 runs: ENT gave `D148G`, CLR withdrew it). Left with the outer knob from ALT 1, whose click also moves the cursor of FPL 0, the question is gone (2 runs).
+- Outcome: #746, fixed in both units. The KLN 90B's guide (6-17) does not describe the case; there only D-> had closed the question.

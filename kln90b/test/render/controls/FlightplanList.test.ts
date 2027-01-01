@@ -1593,6 +1593,37 @@ describe('FlightplanList, CLR on the fixes of a DME arc (#603)', () => {
         expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'KPRC']);
     });
 
+    // 6-17 does not describe another page over the question. The KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md), leaves it
+    // open under MSG, D-> and ALT
+    describe.each([
+        {name: 'MSG MSG', keys: ['msg', 'msg']},
+        {name: 'ALT ALT', keys: ['alt', 'alt']},
+        {name: 'D-> CLR CLR', keys: ['dct', 'clr', 'clr']},
+        {name: 'D-> MSG MSG CLR CLR', keys: ['dct', 'msg', 'msg', 'clr', 'clr']},
+    ] as const)('MOVE ? stays open under $name, the cursor on it (#746)', ({keys}) => {
+        it.each(['ent', 'clr'] as const)('and is live: %s', async last => {
+            const {unit} = await onRow('D225J', {speed: 120, plan: ENTERED});
+            await unit.panel.clr();
+            const rows = left();
+            expect(unit.panel.focused('L').text).toBe('MOVE      ?'); // Precondition
+            let covered = false;
+            for (const key of keys) {
+                await unit.panel[key]();
+                await vi.advanceTimersByTimeAsync(500);
+                covered ||= !showsQuestion();
+            }
+            expect(covered).toBe(true); // Precondition: another page was there
+            expect(left()).toEqual(rows);
+            expect(unit.panel.focused('L').text).toBe('MOVE      ?');
+
+            await unit.panel[last]();
+            await vi.advanceTimersByTimeAsync(500);
+            expect(showsQuestion()).toBe(false);
+            expect(fplIdents(unit)).toEqual(last === 'ent' ? ['D205J', 'ARCEN', 'FAFAA', 'KPRC'] : ENTERED);
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
     it('answers NO INTRCEPT at once at 30 kt, without a question', async () => {
         const {unit} = await onRow('D225J', {speed: 30, plan: ENTERED});
         await unit.panel.selectPage('R', 'NAV 2');

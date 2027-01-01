@@ -1639,6 +1639,43 @@ describe('a DME arc of a STAR or a SID (#509, #511, #603; KLN 89 5-24, 5-25; the
         expect(plan(props)).toEqual(ENTERED);
     });
 
+    //The trainer, 2027-01-01, 8 runs for MSG, NRST and D->, and 2 for ALT
+    describe.each(COVERS)('`MOVE? ` stays open under $name, the cursor on it (#746)', ({cover}) => {
+        it.each(['ent', 'clr'] as const)('and is live: %s', async key => {
+            const {unit, props} = await arcUnit({speed: 120});
+            await clrOn(unit, '3');
+            const rows = pageRows(unit);
+            expect(rows.filter(row => row.startsWith('  3 MOVE?')).length).toBe(1);
+            await cover(unit);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+            expect(pageRows(unit)).toEqual(rows);
+            await press(unit, key);
+            expect(asksAnything(unit)).toBe(false);
+            expect(cursorAt(unit)).toBe('3');
+            expect(plan(props)).toEqual(key === 'ent' ? [':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE'] : ENTERED);
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    it('the Direct To page over `MOVE? ` offers the entry (#746)', async () => {
+        const {unit} = await arcUnit({speed: 120});
+        await clrOn(unit, '3');
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageId(unit)).not.toBe('FPL 0 ');
+        expect(unit.screen.text().join('|')).toContain('D118T');
+    });
+
+    //The trainer, 2027-01-01, 1 run
+    it('OBS with the course set on the unit takes the cursor to the course and withdraws `MOVE? ` (#746)', async () => {
+        const {unit, props} = await arcUnit({speed: 120});
+        await clrOn(unit, '3');
+        await pressObs(unit, props, 'OBS');
+        expect(cursorAt(unit)).toBe('mode');
+        expect(asksAnything(unit)).toBe(false);
+        expect(plan(props)).toEqual(ENTERED);
+    });
+
     it('ENT on `MOVE? ` answers No / Intcpt when the aircraft has slowed down to 20 kt, and keeps the entry', async () => {
         const {unit, props, world} = await arcUnit({speed: 120});
         await clrOn(unit, '3');

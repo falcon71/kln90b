@@ -2333,7 +2333,8 @@ cells):
   `FlightplanRow`'s field `move` hides the ident and the suffix and keeps the bracket, the number and the column, the
   whole field flashing as a prompt with its underline, and the Ent prompt shows; otherwise `No` / `Intcpt`
   (`NO_INTERCEPT`, exported for NAV 4) comes at once. The list holds the question as the leg (`moveLeg`), so that it
-  ends when FPL 0 no longer holds that leg (the display tick, `closeEntry`, the focus lost). ENT calls the core's
+  ends when FPL 0 no longer holds that leg (the display tick, the focus lost). Under MSG, NRST, D-> and ALT it stays open and
+  live (`closeEntry` leaves it; the trainer, 2027-01-01; #746). ENT calls the core's
   `moveArcEntry` (Core 13): `moved` shows the new entry (`D348Ui`) with the cursor on the row, `noIntercept` gives
   `No` / `Intcpt` with the entry kept; a second CLR ends the question with the cursor kept, an inner click ends it
   silently, an outer click ends it and moves on. Every other approach row keeps `Invald` / ` Del `. With the cursor off
@@ -2388,7 +2389,7 @@ cells):
   (`editCount`). The cursor then goes to the row after the new waypoint; the view does not jump (#319). CLR on a
   waypoint row asks `Del XXXXX ?` (cells 7 to 17, the prompt look, the value kept); ENT deletes, the cursor on the
   waypoint that moved up (#242); the outer knob drops it and moves on (#317), the inner knob drops it and opens an
-  entry in front (#317 b). `closeEntry()` drops an entry or the question for D-> and keeps the row.
+  entry in front (#317 b). `closeEntry()` drops an entry or the question for D-> and keeps the row; `MOVE?` stays.
 - **A full plan** (20 waypoints, no blank end, #241): the first inner-knob click (or key) on FPL 0 asks the core's
   `legsToMakeRoom` (#664) for the waypoint that goes: the first one outside every
   procedure, so that a SID, STAR or approach in front of it stays whole and an airport goes without its SID (the

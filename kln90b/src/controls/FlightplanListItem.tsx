@@ -119,6 +119,14 @@ export class FlightplanListItem implements Field, ListItem {
         </span>);
     }
 
+    /**
+     * MOVE ? stays open and live under the Direct To page, as it does under MSG and ALT, while DEL goes (the KLN 89 trainer,
+     * 2027-01-01 and 2026-12-28; 6-17 does not describe it; #746)
+     */
+    public get keepsQuestionUnderPage(): boolean {
+        return this.isMoving;
+    }
+
     public setFocused(focused: boolean) {
         this.isEntered = false;
         this.isDeleting = false;
