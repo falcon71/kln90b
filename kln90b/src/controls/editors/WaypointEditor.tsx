@@ -107,6 +107,9 @@ export class WaypointEditor extends Editor<Facility | null> {
             if (!this.isStillShownOn(mainPage)) {
                 return EnterResult.Handled_Keep_Focus; //#452 the unit was turned off during the search: the entry is lost
             }
+            if (!this.isEntered) {
+                return EnterResult.Handled_Keep_Focus; //#747 the entry was closed during the search, by MSG, ALT or the cursor
+            }
             if (value === null) {
                 //#343: only the trailing blanks go, a blank inside the ident stays
                 const ident = editedValue.map((v, i) => this.editorFields[i].charset[v]).join("").replace(/ +$/, "");

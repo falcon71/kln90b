@@ -760,6 +760,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     return this.getOverlayPage()!.msg();
                 } else {
                     this.endShownEntry();
+                    this.closeLeftEntry();
                     this.pushOverlayPage(new MessagePage(this.props));
                     return true;
                 }
@@ -799,6 +800,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 if (leftPage instanceof AltPage) {
                     this.popLeftPage();
                 } else {
+                    this.closeLeftEntry();
                     const altPage = new AltPage(this.props);
                     this.pushLeftPage(altPage, null);
                     const page = new Nav4RightPage(this.props);
@@ -865,6 +867,24 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
         this.setRightPage(page);
         page.setCurrentPage(subPage);
         return true;
+    }
+
+    /**
+     * MSG and ALT close what is open in the field under the cursor of the left page, which keeps its cursor, as the Direct To
+     * page does when CLR closes it: a half-typed waypoint or value gets its old value back, and the DEL question of a waypoint goes. The
+     * guide is silent; the KLN 89 trainer, 2026-12-28 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #747).
+     * What waits for an approval that endShownEntry leaves stays, the question of a deletion on the OTH pages with it, and so does
+     * an ident whose waypoint is being created on the right: dropping it would close the creation page. The Direct To page keeps
+     * what is open on it, as it stays itself under the two keys, where the KLN 89 drops it: without the approval of its offer, or of
+     * the blank field that cancels the Direct To (3-29), its ENT would do nothing
+     */
+    private closeLeftEntry(): void {
+        const leftPage = this.getLeftPage();
+        const cursorController = leftPage.getCursorController();
+        if (leftPage instanceof DirectToPage || this.isWaypointConfirmationShown() || cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
+            return;
+        }
+        cursorController.dropOpenEntry();
     }
 
     /** Whether the left page waits for an approval that endShownEntry leaves */

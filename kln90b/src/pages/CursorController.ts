@@ -38,6 +38,9 @@ export interface Field extends CursorHandler, UiElement {
      */
     readonly keepsQuestionUnderPage?: boolean;
 
+    /** Whether the page that creates the waypoint of the typed ident is open on the right (#262). Left out, never */
+    isWaitingForCreation?(): boolean;
+
     isEnterAccepted(): boolean;
 
     isClearAccepted(): boolean;

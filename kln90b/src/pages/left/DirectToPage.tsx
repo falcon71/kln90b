@@ -90,7 +90,8 @@ export class DirectToPage extends SixLineHalfPage {
      * CLR blanks a default or an entry (3-29). On the blank field it closes the page, and with the cursor off this page
      * does nothing (checked in the KLN 89 trainer, 2026-12-16, #607). The page beneath shows with its cursor on the same
      * field or off (the trainer, 2026-12-07). An entry or a question left open there is dropped, as ENT does, which turns
-     * that cursor off: the next ENT must not act on it (#483). Only MOVE ? of FPL 0 stays open (#746)
+     * that cursor off: the next ENT must not act on it (#483). Only MOVE ? of FPL 0 (#746) and a
+     * procedure header's DELETE ...? (#747) stay open
      */
     public override clear(): boolean {
         if (this.cursorController.cursorActive && this.children.get("wpt").isBlank()) {

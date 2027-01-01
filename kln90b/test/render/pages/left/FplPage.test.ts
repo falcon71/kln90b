@@ -765,6 +765,68 @@ describe('FPL 1 to FPL 25 pages', () => {
     });
 });
 
+// 4-5 does not describe another page over the page. The KLN 89 trainer, 2026-12-28 and 2026-12-31, closes the question of a waypoint
+// and a half-typed one, the cursor on the row, which this unit follows (the maintainer, 2027-01-01). D-> is in DirectToPage.test.ts
+describe('MSG and ALT over an FPL page (#747)', () => {
+    const IDENTS = ['KAAA', 'ABC', 'KBBB', 'DEFAA', 'EFGAA', 'KCCC', 'GHIAA'];
+    const CASES = [0, 3].flatMap(plan => (['msg', 'alt'] as const).map(key => ({plan, key})));
+
+    /** The plan shown, the left cursor on KBBB; the right page shows no waypoint that ENT could take (3-15) */
+    async function onKbbb(plan: number) {
+        const unit = await bootRoute({...savedFlightplan(0, route7()), ...savedFlightplan(3, route7())});
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', `FPL ${plan}`);
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KBBB');
+        return unit;
+    }
+
+    /** The key's page over the plan, and the key again until the plan shows */
+    async function cover(unit: HeadlessUnit, key: 'msg' | 'alt') {
+        await unit.panel[key]();
+        expect(Screen.read().status().left).not.toMatch(/FPL/);
+        const covered = left();
+        await unit.panel[key]();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(left()).not.toEqual(covered); // Precondition: another page was there
+    }
+
+    it.each(CASES)('$key closes DEL of FPL $plan, the cursor on the row, and ENT then deletes nothing', async ({plan, key}) => {
+        const unit = await onKbbb(plan);
+        const before = unit.panel.focused('L');
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DEL KBBB  ?'); // Precondition
+
+        await cover(unit, key);
+
+        expect(unit.panel.focused('L')).toEqual(before);
+        expect(left().join()).not.toContain('DEL');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, plan)).toEqual(IDENTS);
+        // The row is as it was: CLR asks again, and ENT deletes
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DEL KBBB  ?');
+        await unit.panel.ent();
+        expect(fplIdents(unit, plan)).toEqual(IDENTS.filter(ident => ident !== 'KBBB'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(CASES)('$key drops a half-typed waypoint of FPL $plan, the cursor on the row it was in front of', async ({plan, key}) => {
+        const unit = await onKbbb(plan);
+        const rows = () => left().map(r => r.slice(2)); // without the arrow, which a later tick draws
+        const before = {rows: rows(), cursor: unit.panel.focused('L')};
+        await unit.panel.enterIdent('L', 'AB');
+        expect(rows()).not.toEqual(before.rows); // Precondition
+        await cover(unit, key);
+        expect({rows: rows(), cursor: unit.panel.focused('L')}).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, plan)).toEqual(IDENTS);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 /** 31 fixes FA00 to FA30 on a line north of 47N 8E; FPL 5 holds the first 30 */
 const FIXES31 = () => Array.from({length: 31}, (_, i) => intersection(`FA${String(i).padStart(2, '0')}`, 47 + i * 0.05, 8));
 

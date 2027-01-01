@@ -205,6 +205,8 @@ class ChangeProcedureListItem implements ListItem {
     public isEntered = false;
     public isFocused = false;
     public isReadonly = false;
+    /** DELETE APR? and its like stay open and live (the KLN 89 trainer, 2026-12-28 and 2026-12-31; 6-7 is silent; #747) */
+    public readonly keepsQuestionUnderPage = true;
     protected readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     protected readonly innerRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 

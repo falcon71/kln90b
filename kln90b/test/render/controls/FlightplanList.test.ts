@@ -1128,6 +1128,25 @@ describe('FlightplanList, the approach header (checked in the KLN 89 trainer, 20
             await unit.panel.ent(); // CHANGE APR? opens APT 8 and deletes nothing
             expect(fplIdents(unit, 0)).toEqual(loaded);
         });
+
+    // 6-7 is silent. The KLN 89 trainer, 2026-12-28 and 2026-12-31: a header's question stays under each key and is live
+    it.each([
+        {name: 'MSG MSG', keys: ['msg', 'msg']}, {name: 'ALT ALT', keys: ['alt', 'alt']}, {name: 'D-> CLR CLR', keys: ['dct', 'clr', 'clr']},
+    ] as const)('DELETE APR? stays open under $name, and CLR then gives CHANGE APR? (#747)', async ({keys}) => {
+        const unit = await onHeader();
+        const loaded = fplIdents(unit, 0);
+        await unit.panel.clr();
+        const asked = unit.panel.focused('L');
+        expect(asked.text.trim()).toBe('DELETE APR?'); // Precondition
+        for (const key of keys) {
+            await unit.panel[key]();
+            await vi.advanceTimersByTimeAsync(500);
+        }
+        expect(unit.panel.focused('L')).toEqual(asked);
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text.trim()).toBe('CHANGE APR?');
+        expect(fplIdents(unit, 0)).toEqual(loaded);
+    });
 });
 
 describe('FlightplanList, the DEL question', () => {
@@ -1828,6 +1847,38 @@ describe('FlightplanList, the SID and STAR headers (characterization)', () => {
         expect(Screen.read().rows('R')[0]).toContain('KPRC');
         expect(Screen.read().rows('R')[1].trimEnd()).toBe('SELECT STAR');
         expect(unit.errors).toEqual([]);
+    });
+
+    // As an approach's above: the KLN 89 trainer, 2026-12-28, for a STAR, a SID by the same rule. Æ is the font's STAR glyph
+    describe.each([{type: 'SID', page: 1, ents: 4}, {type: 'Æ', page: 2, ents: 2}])('DELETE $type? under another page (#747)', ({type, page, ents}) => {
+        it.each([
+            {name: 'MSG MSG', keys: ['msg', 'msg']}, {name: 'ALT ALT', keys: ['alt', 'alt']}, {name: 'D-> CLR CLR', keys: ['dct', 'clr', 'clr']},
+        ] as const)('stays open under $name, and CLR then gives CHANGE', async ({keys}) => {
+            const unit = await bootWithKprc();
+            await showOnAptPages(unit, 'KPRC');
+            await unit.panel.selectPage('R', 'APT 6');
+            await unit.panel.inner('R', page);
+            await unit.panel.cursor('R');
+            for (let i = 0; i < ents; i++) {
+                await unit.panel.ent(); // the steps to LOAD IN FPL
+            }
+            await vi.advanceTimersByTimeAsync(1000);
+            const loaded = fplIdents(unit, 0);
+            await unit.panel.selectPage('L', 'FPL 0');
+            await unit.panel.cursor('L');
+            await unit.panel.cursorTo('L', `CHANGE ${type}?`);
+            await unit.panel.clr();
+            expect(unit.panel.focused('L').text.trim()).toBe(`DELETE ${type}?`); // Precondition
+            for (const key of keys) {
+                await unit.panel[key]();
+                await vi.advanceTimersByTimeAsync(500);
+            }
+            expect(unit.panel.focused('L').text.trim()).toBe(`DELETE ${type}?`);
+            await unit.panel.clr();
+            expect(unit.panel.focused('L').text.trim()).toBe(`CHANGE ${type}?`);
+            expect(fplIdents(unit, 0)).toEqual(loaded);
+            expect(unit.errors).toEqual([]);
+        });
     });
 });
 

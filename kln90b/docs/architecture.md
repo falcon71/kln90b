@@ -2291,8 +2291,14 @@ read as V2 whatever `userDataFormat` says.
   #307) asks `hasOpenEntry()` only of the creation page or a page pushed above it, so APT 7 and APT 8 never reach it.
   `DirectToPage.clear` blanks a default or an entry, and on the blank field, with the cursor on, it closes the page
   (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor, but an entry or a question left open there
-  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483). Only FPL 0's `MOVE ?` stays
-  open (`Field.keepsQuestionUnderPage`; the KLN 89 trainer, 2027-01-01, #746).
+  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483). Only FPL 0's `MOVE ?`
+  (#746) and a procedure header's `DELETE ...?` (#747) stay open (`Field.keepsQuestionUnderPage`; the KLN 89 trainer).
+- `EVT_MSG` and `EVT_ALT` close the same on the left page, by `MainPage.closeLeftEntry()`: a half-typed entry gets its old value
+  back and `DEL` goes, the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and 2026-12-31; the maintainer,
+  2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so does one whose waypoint is
+  being created on the right, and everything on the Direct To page, which itself stays under the two keys. An entry closed while
+  its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page and `DELETE FPL?` are left as
+  they are.
 - `EVT_MSG`, `EVT_ALT` and `EVT_DCT` first end an entry whose approval or Duplicate Waypoint page shows
   (`MainPage.endShownEntry()`; the KLN 89 trainer, 2026-12-29, #694): the field gets its old value back and keeps its
   cursor, the waypoint page becomes the right base page and its waypoint the type's own, and the Duplicate Waypoint page goes.

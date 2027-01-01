@@ -3893,3 +3893,5 @@ brought about as on 2026-12-28, by leading the two routines that answer for it t
   `D148G`; the control without a page gave `D149G`), and CLR withdrew it. The Direct To page offered the entry, `D120G`. `Del XXXXX ?` goes under the same keys (2026-12-28).
 - **Under ALT ALT ALT (ALT 1, ALT 2 and back) it stays too, and is live** (high, 2 runs: ENT gave `D148G`, CLR withdrew it). Left with the outer knob from ALT 1, whose click also moves the cursor of FPL 0, the question is gone (2 runs).
 - Outcome: #746, fixed in both units. The KLN 90B's guide (6-17) does not describe the case; there only D-> had closed the question.
+- For the KLN 90B the maintainer then took the readings of 2026-12-28 and 2026-12-31, an open entry and `Del XXXXX ?` closed by all four keys, over the third-party AVsoftech trainer, which keeps both under MSG (2026-12-31): this trainer is based
+  on the real unit. #747, fixed for MSG and ALT. It replaces the ruling of 2026-12-31 that a half-typed entry stays open there.

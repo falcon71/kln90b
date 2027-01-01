@@ -127,6 +127,10 @@ export class FlightplanListItem implements Field, ListItem {
         return this.isMoving;
     }
 
+    public isWaitingForCreation(): boolean {
+        return this.waypointEditor.isWaitingForCreation();
+    }
+
     public setFocused(focused: boolean) {
         this.isEntered = false;
         this.isDeleting = false;
