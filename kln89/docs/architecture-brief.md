@@ -298,7 +298,8 @@ and [font.md](font.md) the display's.
       over the message page, which it closes first; during the start-up pages it does nothing. Into OBS mode it calls
       `cursorToCourse`: an open entry closed, the cursor on and on the course, unless the course is read or the page
       keeps its cursor (`obsMovesCursor()` false: the NRST menu and the pages without the stop). Back to Leg it tells
-      the page (`obsToLeg`: a cursor on the course goes off; the FPL pages turn it off from anywhere).
+      the page (`obsToLeg`: a cursor on the course goes off; the FPL pages turn it off from anywhere, but with the course
+      read from the indicator they leave it on its field and close only a delete question of its row, #669).
       `followHiddenObsMode` in the display tick moves the cursor to the course when the hidden OBS mode gets an active
       waypoint.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
@@ -510,7 +511,8 @@ and [font.md](font.md) the display's.
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
       (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode
       only the active row has a value, in every choice, and cell 7 has the Direct To arrow beside it and no FROM mark
-      (`fpl0CellKind`; the trainer, 2026-12-08); OBS back to Leg turns the cursor off on every FPL page. **An approach
+      (`fpl0CellKind`; the trainer, 2026-12-08); OBS back to Leg turns the cursor off on every FPL page while the course is set
+      on the unit (#669). **An approach
       in FPL 0** (5-7 to 5-9; design of session 18, section 8): the window's items are the waypoints with the header in
       front of the approach's first waypoint and the fence `*NO WPT SEQ` after its missed approach point (`HEADER_APP`,
       `FENCE` of `FlightplanView.ts`, whose functions take the items), and a plan that starts with the header has an

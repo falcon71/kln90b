@@ -455,10 +455,16 @@ export abstract class FplPage extends FourLinePage {
     }
 
     /**
-     * OBS back to Leg turns the cursor off from anywhere on the page, as CRSR does (the KLN 89 trainer, 2026-12-08,
-     * section 2: FPL 0 from row 1 and from the column label, 4 of 4; a call for the numbered plans)
+     * OBS back to Leg (the KLN 89 trainer, 2026-12-08, section 2, for FPL 0, and 2027-01-01 for the numbered plans too).
+     * With the course set on the unit it turns the cursor off from anywhere on the page, as CRSR does. With the course read
+     * from the indicator the cursor stays on its field, and only a delete question of its row goes (#669); on the course
+     * itself, where it stayed when the course became readable (#661), it goes off then too
      */
     public override obsToLeg(): void {
+        if (this.props.modeController.isObsReadFromIndicator() && !this.cursorController.hasCursorOnLeadingField()) {
+            this.children.get('list').closeDeleteQuestion();
+            return;
+        }
         if (this.isCursorActive()) {
             this.cursorPressed();
         }
@@ -533,13 +539,15 @@ export class Fpl0Page extends FplPage {
 
     /**
      * OBS back to Leg that turns the cursor off sets the view on the active leg anew in any case, also when nothing it
-     * rests on differs (the trainer, 2026-12-28; #651; its reason is not known). A numbered plan was not read and keeps its view
+     * rests on differs (the trainer, 2026-12-28; #651; its reason is not known). A numbered plan keeps its view (the trainer,
+     * 2027-01-01)
      */
     public override obsToLeg(): void {
-        if (this.isCursorActive()) {
+        const wasOn = this.isCursorActive();
+        super.obsToLeg();
+        if (wasOn && !this.isCursorActive()) {
             this.children.get('list').dropKeptView();
         }
-        super.obsToLeg();
     }
 
     /** The index of the waypoint under the cursor (shownWaypoint), so that the Direct To flies that copy (#493) */

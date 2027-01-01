@@ -126,6 +126,39 @@ async function starUnit(world: World = sidStarWorld(), kmke: AirportFacility = w
 /** A procedure's header under the cursor reads as its text without cell 7 (`CHANGE STAR?`) */
 const {cursorAt, walk, walkTo} = flightplanCursor((row, mask) => /^\.[UB]{15}$/.test(mask) ? row.substring(1).trim() : null);
 
+/** The unit can read the course, 300, from the indicator */
+async function readCourse(unit: HeadlessUnit, props: PageProps): Promise<void> {
+    coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+    coreSimEnv().sim.set('NAV OBS:1', 'degrees', 300);
+    await unit.ticks(2 * CALCULATION);
+    expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+}
+
+/** The OBS key, and the mode it is expected to lead to */
+async function pressObs(unit: HeadlessUnit, props: PageProps, mode: 'OBS' | 'Leg'): Promise<void> {
+    unit.panel.obs();
+    await unit.ticks(CALCULATION);
+    expect(props.modeController.isObsModeActive()).toBe(mode === 'OBS');
+}
+
+//The trainer, 2027-01-01, 2 runs for each header. The cursor stays, so the header reads its prompt
+describe('the OBS key with the course read from the indicator takes back a header\'s DELETE', () => {
+    it.each(['SID', 'APPR'])('back to Leg: DELETE %s? is CHANGE again, and ENT deletes nothing (#669)', async type => {
+        const {unit, props} = await threeUnit();
+        props.modeController.switchToEnrObsMode();
+        await readCourse(unit, props);
+        const before = plan(props);
+        await press(unit, 'crsr');
+        await walkTo(unit, `CHANGE ${type}?`);
+        await press(unit, 'clr');
+        expect(cursorAt(unit)).toBe(`DELETE ${type}?`);
+        await pressObs(unit, props, 'Leg');
+        expect(cursorAt(unit)).toBe(`CHANGE ${type}?`);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(before);
+    });
+});
+
 function messages(props: PageProps): string[] {
     return props.messageHandler.getMessages().map(m => m.message.join('/'));
 }
@@ -1559,6 +1592,22 @@ describe('a DME arc of a STAR or a SID (#509, #511, #603; KLN 89 5-24, 5-25; the
         expect(plan(props)).toEqual([':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE']);
         expect(cursorAt(unit)).toBe('3');
         expect(unit.errors).toEqual([]);
+    });
+
+    //The trainer, 2027-01-01, 4 runs: the question was still live
+    it('OBS back to Leg with the course read from the indicator leaves `MOVE? ` open, and ENT then moves the entry (#669)', async () => {
+        const {unit, props} = await arcUnit({speed: 120});
+        props.modeController.switchToEnrObsMode();
+        await readCourse(unit, props);
+        await clrOn(unit, '3');
+        const asked = () => pageRows(unit).filter(row => row.startsWith('  3 MOVE?')).length;
+        expect(asked()).toBe(1);
+        await pressObs(unit, props, 'Leg');
+        expect(asked()).toBe(1);
+        await press(unit, 'ent');
+        expect(asked()).toBe(0);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE']);
+        expect(cursorAt(unit)).toBe('3');
     });
 
     it('ENT on `MOVE? ` answers No / Intcpt when the aircraft has slowed down to 20 kt, and keeps the entry', async () => {

@@ -6,7 +6,7 @@ import {Screen} from '../../../harness/render/screen';
 import {muteConsoleError} from '../../../harness/console';
 import {activeIdent, fplIdents, userWaypoints} from '../../../harness/readers';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
+import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '@klncore/testing/navdata/procedures';
@@ -1525,5 +1525,46 @@ describe('appending a waypoint to the end of FPL 0', () => {
 
         expect(activeIdent(unit)).toBe('XAPAA');
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(3);
+    });
+});
+
+// The KLN 89's OBS key turns the cursor of a flight plan page off in some cases and closes a delete question there (#669). This
+// unit has no such key. Its mode changes on MOD 1 and MOD 2, which take the FPL page's place, or by the external switch (5-32,
+// 5-33), which the FPL page does not see
+describe('the external LEG/OBS switch leaves the cursor of the FPL 0 page alone (#669)', () => {
+    it.each([
+        {course: 'set on the unit', config: {...LEG_OBS_SWITCH, ...NO_OBS}, read: false},
+        {course: 'read from the indicator', config: LEG_OBS_SWITCH, read: true},
+    ])('the course $course', async ({config, read}) => {
+        const unit = await bootUnit({
+            facilities: route7(), position: {lat: 47.2, lon: 8.3}, storage: savedFlightplan(0, route7()), panelXml: panelXml(config),
+        });
+        await settle(unit);
+        unit.env.sim.set('GPS DRIVES NAV1', 'bool', read);
+        unit.env.sim.set('Nav OBS:1', 'degrees', 50);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 2);
+        const before = unit.panel.focused('L');
+        expect(before.text).toBe('KBBB '); // Precondition
+
+        for (const obs of [true, false]) {
+            unit.env.sim.set('GPS OBS ACTIVE', 'bool', obs);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(unit.props.modeController.isObsModeActive()).toBe(obs); // Precondition
+            expect(unit.props.modeController.isObsReadFromIndicator()).toBe(read); // Precondition
+            expect(Screen.read().status().left).toBe('CRSR');
+            expect(unit.panel.focused('L')).toEqual(before);
+        }
+
+        await unit.panel.clr();
+        const asked = left()[2];
+        expect(asked).toBe('DEL KBBB  ?'); // Precondition
+        for (const obs of [true, false]) {
+            unit.env.sim.set('GPS OBS ACTIVE', 'bool', obs);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(unit.props.modeController.isObsModeActive()).toBe(obs); // Precondition
+            expect(left()[2]).toBe(asked);
+        }
     });
 });

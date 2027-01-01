@@ -1228,7 +1228,7 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
             return {props, before, after: [cursorAt(unit), numbers(unit)]};
         }
 
-        //What the pin below rests on
+        //What the next test rests on
         it('the OBS key with the cursor on a waypoint switches back to Leg mode', async () => {
             const {props, before} = await obsToLegOnRow();
             expect(before).toEqual(['7', ['5', '6', '7', '8']]);
@@ -1237,7 +1237,7 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         });
 
         //"The cursor under covering pages", 4: only with a course that is not readable does the cursor go off
-        it.fails('the OBS key back to Leg mode leaves the cursor on its waypoint and the rows as they are (#669)', async () => {
+        it('the OBS key back to Leg mode leaves the cursor on its waypoint and the rows as they are (#669)', async () => {
             const {after} = await obsToLegOnRow();
             expect(after).toEqual(['7', ['5', '6', '7', '8']]);
         });
@@ -3838,7 +3838,7 @@ describe('the view of FPL 0 and the OBS key (#651)', () => {
         expect(cursorAt(unit)).toBeNull();
     });
 
-    //Not read in the trainer
+    //The trainer, 2027-01-01, from a row; from the course it was read on a page not scrolled
     it.each([{at: 'the course', stop: 'mode'}, {at: 'a row', stop: '7'}])('a scrolled numbered plan stays when OBS back to Leg turns the cursor off from $at', async ({stop}) => {
         const {unit, props} = await planUnit(0, TWENTY.slice(0, 7));
         setFlightplan(props, 1, TWENTY.slice(0, 7).map(wpt));

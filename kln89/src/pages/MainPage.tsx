@@ -805,7 +805,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      *   goes on, from off or from a page field, onto the course (ORS 02, 4-37). The Direct To page, the NRST menu and the
      *   pages without the mode stop keep their cursor; with the course read from the indicator nothing happens to it.
      * - **Back to Leg** the page is told (FourLinePage.obsToLeg) when the mode field showed the course: a cursor on the
-     *   course goes off, one on a page field stays, except on the FPL pages, where it goes off. Leaving the hidden mode
+     *   course goes off, one on a page field stays, except on the FPL pages, where it goes off while the course is set on
+     *   the unit (#669). Leaving the hidden mode
      *   shows nothing and changes no cursor (the trainer: the second press is silent; a call for the cursor).
      *
      * During the start-up pages OBS does nothing: onOverlayEvent does not take it. Over the message page,

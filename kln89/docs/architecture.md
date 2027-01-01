@@ -1681,7 +1681,8 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   it (`obsMovesCursor()`, false on the NRST menu and on the pages without the stop; `modeStopNow()`), an open entry is
   closed with its old value (`closeOpenEntry`, D->'s rule), the cursor turned on and put on the course. Back to Leg
   `setExternalObsMode(false)`, and, when the field showed the course, `page.obsToLeg()`: a cursor on the course goes
-  off, one on a page field stays, except on the FPL pages, where it goes off. Without an active waypoint the hidden OBS
+  off, one on a page field stays, except on the FPL pages, where it goes off while the course is set on the unit (#669).
+  Without an active waypoint the hidden OBS
   mode keeps `Leg` and the scratchpad shows `No Act` / `Wpt` (Core 13); `followHiddenObsMode`, at the start of
   `MainPage`'s display tick, moves the cursor to the course once that mode gets an active waypoint, whatever made it
   active. The prompt is chosen in this order:
@@ -2232,7 +2233,10 @@ cells):
   header or the blank row, wherever the page is scrolled, and nothing scrolls; with the empty row or `*NO WPT SEQ` there it
   comes to the label beside it (`focusFirstShownStop`; the trainer, 2026-12-28; #667; the label beside the fence is a
   call). From a numbered plan's header it comes to row 1, scrolled into view (`focusFirstStop`);
-  in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off (`FplPage.obsToLeg`, the trainer).
+  in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off while the course is set on the unit
+  (`FplPage.obsToLeg`, the trainer). With the course read from the indicator the cursor and the rows stay, a half-typed
+  waypoint and `MOVE? ` stay open, and a delete question of the row goes (the list's `closeDeleteQuestion`); only a cursor on
+  the course goes off (the trainer, 2026-12-28 and 2027-01-01; #669).
   **CLR with the cursor off** asks `Delete FPL?`
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the

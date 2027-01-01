@@ -77,7 +77,7 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /**
      * OBS switched back to Leg mode from an OBS mode whose course the mode field showed (MainPage.obsPressed; design of
      * session 13, section 7.1; the KLN 89 trainer, 2026-12-08, section 2): a cursor on the course goes off, as by CRSR;
-     * a cursor on a page field stays. The FPL pages turn it off from anywhere
+     * a cursor on a page field stays. The FPL pages turn it off from anywhere while the course is set on the unit (#669)
      */
     public obsToLeg(): void {
         if (this.cursorController.hasCursorOnLeadingField()) {

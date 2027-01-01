@@ -3869,3 +3869,21 @@ airport's VOR-A by `D104G`, the same arc to 159; the aircraft at rest 12 NM from
 - CLR on the list and ENT again opens it with the entry of that moment (2 runs). CLR on the question went back to the list as it was for the STAR (one run), but for the approach to the radial of `ADD TO FPL 0?` (one run: 112, then 130, CLR on 150 showed
   `D130G`). Not looked into and not followed: nothing is loaded from it. The question for room was not staged with an arc; the program makes the room in the same function.
 - Outcome: #666, fixed in both units. This settles the single reading of 2026-12-15 (`D181G` on APT 7, `D182G` in FPL 0).
+
+**2027-01-01, the OBS key over a flight plan page (#669, #744, #745)** (hidden instances, the original data base, the aircraft at rest; text, cursor and cursor field read from the text buffer and the unit's memory after every key; FPL 0
+`1:BAE 2:OSH 3:C29 4:FAH 5:STE 6:AUW 7:GRB` with the leg 2-3 active, FPL 1 a copy of it, and the STAR TRUDO1 of KMKE behind it. 2 identical runs a case unless it says otherwise. A course read from the indicator was
+brought about as on 2026-12-28, by leading the two routines that answer for it to a flag and a course in memory; that the real unit answers them that way is an inference)
+- **Back to Leg with the course read, the cursor stays on a numbered plan too** (high): on `Use?`, `Use? Inverted?`, waypoint 1 and the blank end of the scrolled page, and the rows stay. FPL 0 was read on 2026-12-28.
+- **Back to Leg with the course set on the unit, it goes off on a numbered plan** (high), from the same four places; the scrolled rows stay.
+- **A cursor on the course goes off in any case** (high): put there by OBS, then the course became readable, then OBS: over FPL 0, FPL 1 and CAL 1. Over a scrolled page (1 run each) FPL 0 was then set anew and FPL 1 kept its rows.
+- **Where the key leaves the cursor in place, a delete question of its row goes and a half-typed waypoint stays open** (high): `Del STE   ?` reads `5:STE` again and `DELETE STAR?` reads `CHANGE STAR?`, the cursor on the row; the half-typed entry still takes the knob.
+  With the course read, into OBS mode and back, on FPL 0 and FPL 1, and on a waypoint of the STAR; with nothing active (`No Act` / `Wpt`) on FPL 1, both ways, also with the course not read.
+  `DELETE SID?` and `DELETE APPR?` (the SID SIDAR1 of KAUW, the NDB 01L of KMKE) read `CHANGE ...?` again too, both ways.
+- **`MOVE?` stays open and live** (high; the STAR ARCNA1 of KAUW in `ARCSID.DAT`, at 120 kt, the course read): into OBS mode 5 of 5 runs, back to Leg 4 of 4. ENT then answered `No` / `Intcpt` and CLR withdrew it. With the course set on the unit OBS puts the
+  cursor on the course, and the question is gone (1 run).
+- **Under the NRST menu or the Direct To page OBS leaves `DELETE STAR?` beneath as it is** (1 run with the course read, 1 with it set).
+- **`Delete FPL?` stays at OBS back to Leg, with the course read or set on the unit** (high), on FPL 0 and FPL 1, with the cursor on it. ENT then empties the plan (FPL 0; one run with the course read). CLR or a knob drops it, and FPL 0, scrolled before the
+  question, is on its active leg. It stays into OBS mode too where the cursor is not put on the course.
+- By-catch: into OBS mode with the course set on the unit, the cursor goes to the course while `Delete FPL?` still stands in the first row, and the next outer click takes both away. Taken for a defect of the trainer; ours drops the question at once.
+  After OBS over a half-typed waypoint the row read `5:STE` in one run and still the typed `5:C29` in the other, with the cursor on the course in both.
+- Outcome: #669 confirmed, and the numbered plans no longer a call. #744 (`Delete FPL?`) and #745 (the delete question of the row, into OBS mode) filed. The KLN 90B has no such key, and its mode switch does not touch a flight plan page.

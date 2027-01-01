@@ -601,7 +601,7 @@ describe('OBS back to Leg (section 3a)', () => {
         expect(row3(unit)).toBe('FPL 0 ');
     });
 
-    it('on a numbered plan the cursor goes off (a call: as on FPL 0)', async () => {
+    it('on a numbered plan the cursor goes off, as on FPL 0 (the trainer, 2027-01-01)', async () => {
         const {unit, props} = await activeUnit();
         setFlightplan(props, 1, ['ZCD12', 'ZNAMD'].map(ident => testFacility(ident)));
         await showPage(unit, 'FPL', 1);
@@ -788,8 +788,8 @@ describe('the course read from the indicator (4-37; the maintainer, 2026-12-08)'
         expect(mode(unit)).toBe('130');
     });
 
-    //The report of 2026-12-28, "Covering pages, and the course field", B. OBS back to Leg from there was not read: the rule of
-    //a cursor on the course (2026-12-08)
+    //The report of 2026-12-28, "Covering pages, and the course field", B. OBS back to Leg from there: the trainer,
+    //2027-01-01, over FPL 0, FPL 1 and CAL 1
     it('with the cursor on the course, the indicator switched to the GPS leaves the cursor there; OBS back to Leg turns it off (#661)', async () => {
         const {unit, props} = await activeUnit();
         await obs(unit, props);

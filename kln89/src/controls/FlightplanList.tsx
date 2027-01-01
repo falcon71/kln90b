@@ -1244,12 +1244,21 @@ export class FlightplanList implements MultiStopField {
      * stood in front of, or the blank end position after an append, as when an entry ends without a waypoint (#310)
      */
     public closeEntry(): void {
-        this.question = false;
+        this.closeDeleteQuestion();
         this.moveLeg = null;
-        this.headerQuestion = false;
         this.editor.setFocused(false);
         this.entry = null;
         this.editor.setFocused(this.isFocused);
+    }
+
+    /**
+     * Closes the delete question of the row under the cursor, which stays there: `Del XXXXX ?`, and `DELETE ...?` of a
+     * procedure's header, which reads `CHANGE ...?` again. A half-typed waypoint and `MOVE? ` stay open. For the OBS key where
+     * the cursor stays on its field (the trainer, 2027-01-01; #669)
+     */
+    public closeDeleteQuestion(): void {
+        this.question = false;
+        this.headerQuestion = false;
     }
 
     /**
@@ -1259,9 +1268,8 @@ export class FlightplanList implements MultiStopField {
      */
     setFocused(focused: boolean): void {
         if (!focused) {
-            this.question = false;
+            this.closeDeleteQuestion();
             this.moveLeg = null;
-            this.headerQuestion = false;
             this.editor.setFocused(false);
             this.entry = null;
         } else if (!this.isFocused) {
