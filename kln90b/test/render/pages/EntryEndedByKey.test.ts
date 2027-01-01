@@ -5,7 +5,7 @@ import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {activeIdent, fplIdents, userWaypoints} from '../../harness/readers';
 import {showSuperNav5} from '../../harness/render/superNav5';
-import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_RIGHT, EVT_MSG} from '../../../src/HEvents';
+import {EVT_ALT, EVT_CLR, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_RIGHT, EVT_MSG} from '../../../src/HEvents';
 import {MainPage} from '../../../src/pages/MainPage';
 import {DuplicateWaypointPage} from '../../../src/pages/left/DuplicateWaypointPage';
 import {AltPage} from '../../../src/pages/left/AltPage';
@@ -530,14 +530,87 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it.fails('the fill-in that arrives after CRSR has closed the entry leaves the field as it is (#749)', async () => {
+    // The entry is closed before the search for the rest of the ident has answered
+    it.each([{name: 'CRSR', keys: [EVT_L_CURSOR]}, {name: 'MSG', keys: [EVT_MSG]}, {name: 'ALT', keys: [EVT_ALT]}])('the fill-in that arrives after $name has closed the entry leaves the field as it is (#749)', async ({name, keys}) => {
         const unit = await onLeft('TRI 3');
         const before = rows('L')[0];
         unit.send(EVT_L_INNER_RIGHT);
-        unit.send(EVT_L_CURSOR);
-        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
+        keys.forEach(key => unit.send(key));
         await vi.advanceTimersByTimeAsync(1000);
+        if (name === 'MSG') {
+            await readMessages(unit);
+        } else if (name === 'ALT') {
+            await unit.panel.alt();
+        }
+        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
         expect(rows('L')[0]).toBe(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the fill-in of an entry that was closed does not reach the next one (#749)', async () => {
+        const unit = await onLeft('TRI 3');
+        const loader = unit.props.facilityLoader;
+        const search = loader.searchByIdentWithIcaoStructs.bind(loader);
+        let answer: () => void = () => undefined;
+        const late = new Promise<void>(resolve => answer = resolve);
+        vi.spyOn(loader, 'searchByIdentWithIcaoStructs').mockImplementationOnce(async (type, ident, max) => {
+            const found = await search(type, ident, max);
+            await late;
+            return found;
+        });
+        await unit.panel.inner('L', 1); // the search that answers late
+        const typed = rows('L')[0].trimEnd();
+        await unit.panel.cursor('L');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KB');
+        await vi.advanceTimersByTimeAsync(1000);
+        const second = rows('L')[0];
+        expect(second).toContain('KBBB'); // Precondition: filled in by its own search
+        expect(second).not.toBe(typed);
+        answer();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('L')[0]).toBe(second);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the fill-in that arrives after CLR leaves the field blank (#749)', async () => {
+        const unit = await onLeft('TRI 3');
+        unit.send(EVT_L_INNER_RIGHT);
+        unit.send(EVT_CLR);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('L')[0].substring(0, 5)).toBe('     ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the fill-in of the fourth character does not reach the fifth (#749)', async () => {
+        const unit = await bootUnit({facilities: [intersection('AAAAC', 47.3, 10.5)], position: {lat: 46.8, lon: 10.5}});
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        const loader = unit.props.facilityLoader;
+        const search = loader.searchByIdentWithIcaoStructs.bind(loader);
+        await unit.panel.type('L', 'AAA');
+        let answer: () => void = () => undefined;
+        const late = new Promise<void>(resolve => answer = resolve);
+        vi.spyOn(loader, 'searchByIdentWithIcaoStructs').mockImplementationOnce(async (type, ident, max) => {
+            const found = await search(type, ident, max);
+            await late;
+            return found;
+        });
+        await unit.panel.type('L', 'AB');
+        expect(rows('L')[0].substring(0, 5)).toBe('AAAAB'); // Precondition
+        answer();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('L')[0].substring(0, 5)).toBe('AAAAB');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the fill-in still completes an open entry', async () => {
+        const unit = await onLeft('TRI 3');
+        await unit.panel.inner('L', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(true);
+        expect(rows('L')[0].substring(0, 5)).toBe('ABC  ');
     });
 
     it('MSG leaves a half-typed entry on the right page open', async () => {

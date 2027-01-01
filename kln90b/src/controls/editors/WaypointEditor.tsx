@@ -57,6 +57,8 @@ export class WaypointEditor extends Editor<Facility | null> {
     private isAwaitingConfirmation: boolean = false;
     /** Whether the approval waited for is that of the field's own value (confirmCurrentValue), not of an entry */
     private approvesOwnValue = false;
+    /** Counts the searches that fill in the rest of the ident, so that only the answer of the last one counts (#749) */
+    private searchCount = 0;
     private valueToConfirm: Facility | null = null;
     /**
      * #262: the SUP page that creates the typed ident, from the ENT that brought it up until the waypoint is stored or
@@ -352,6 +354,7 @@ export class WaypointEditor extends Editor<Facility | null> {
      * @protected
      */
     protected override async onCharChanged(): Promise<void> {
+        const search = ++this.searchCount;
         if (this.cursorIndex == 4) {
             return Promise.resolve();
         }
@@ -373,6 +376,9 @@ export class WaypointEditor extends Editor<Facility | null> {
             ident = first.ident;
         }
         ident = ident.padEnd(5, " ");
+        if (!this.isEntered || search !== this.searchCount) {
+            return; //#749: the entry was closed during the search, or another character has started the next one
+        }
 
         for (let i = this.cursorIndex; i < this.editorFields.length; i++) {
             this.editorFields[i].setDisplayValue(ident.substring(i, i + 1));
@@ -443,6 +449,7 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     private async confirmValue(editedValue: Rawvalue | null, value: Facility | null, isOwnValue: boolean = false): Promise<void> {
+        this.searchCount++; //#749: what is approved fills the cells from now on, also the blank of CLR
         this.approvesOwnValue = isOwnValue;
         this.isEntered = true; //We still want to steal the cursor
         this.isAwaitingConfirmation = true;
