@@ -3843,3 +3843,15 @@ needs three to go; `ARCSID.DAT` with 15 waypoints of the STAR ARCTW1, KAUW and 1
   (run 3), which could not be repeated: its plan rebuilt, with BAE in row 2, posted nothing, nor with a second BAE among the STAR's rows (one run each). Where that message came from is not known.
 - Outcome: #739, fixed for the KLN 89. The KLN 90B follows the rule of both blocks too (#740), by the maintainer's decision of this day, which replaces the ruling of 2026-10-23 on #148: its guide describes no deletion, and the AVsoftech trainer, too,
   deleted an airport without its SID. It keeps its own question, one per waypoint, and the airport of the procedure being loaded.
+
+**2027-01-01, TO/FROM in the cases left open on 2026-12-30 (#705)** (hidden instances, a built data base with STARs of our own, and the original one for the approach; the state, the output bit and the triangle on NAV 1 read
+twice a second, one run a case; every line FLOWN or SEEN at rest)
+- **TO from the approach to a waypoint until after its sequencing, also without an anticipated turn** (high): a turn of 120 degrees passed 1.5 and 2.5 NM outside, where it starts at the abeam line (the bearing stayed about
+  90 degrees off the course of the turn for 55 and 70 s, up to 92.6); turn anticipation off, on course and 1.5 NM outside; a turn of 178 degrees, which is flown over (TO also in the calculation with the distance at -0.06 NM).
+- **FROM in the first calculation past the missed approach point** (high), with its holding point behind it in the plan, and the same in OBS mode there. A Direct To outside a plan that has waypoints: the same.
+- **The last waypoint after an anticipated turn of 120 degrees onto its leg:** TO through the turn and up to the waypoint, FROM in the first calculation past it (high).
+- **OBS mode counts although the plan goes on behind the waypoint** (high): 3 NM from it at rest, the course turned by single degrees: TO from 84.3 to 89.3 degrees off the bearing, FROM from 90.3 to 97.3.
+- **The output has no band** (high): it is one bit, and it changed together with the triangle, at 90 degrees. The 85 degrees of the installation manual (1-4) were not seen in any case.
+- **A DME arc as the last leg:** TO up to the end radial and FROM there, on the arc and 2 NM inside and outside it (high, steered along the circle at 200 kt). Inside it the next calculation showed TO again, up to 12 degrees past the end
+  radial, because the unit then goes on along a straight line of its own (medium, one run; not followed).
+- Two arc runs were discarded: the position was written into memory in every sample, or the aircraft stood still, and the unit's phase did not follow.
