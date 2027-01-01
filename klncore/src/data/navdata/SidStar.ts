@@ -35,7 +35,7 @@ import {padInt} from "../NumberFormat";
 import {NavGps} from "./NavSensors";
 import {NavState} from "../NavState";
 import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
-import {ArcData} from "../flightplan/ArcData";
+import {ArcData, ArcPublishedStart} from "../flightplan/ArcData";
 import {sameWaypoint, waypointKey} from "./WaypointIdentity";
 
 /** #409 KLN 90B 6-22, figure 6-35: an entry of the APT 7 runway list */
@@ -113,7 +113,7 @@ export class SidStar {
             .sort((a, b) => a.distance(gps.coords) - b.distance(gps.coords)) //Max two, we want the closest one in front of the plane
         ;
 
-        //getArcEntryData reverses the circle of every arc that is not a left-hand one, which turns its radius into pi minus the radius
+        //getPublishedArc reverses the circle of every arc that is not a left-hand one, which turns its radius into pi minus the radius
         const arcRadius = arcData.turnDirection == LegTurnDirection.Left ? arcData.circle.radius : Math.PI - arcData.circle.radius;
 
         for (const entryPoint of entryPoints) {
@@ -142,6 +142,7 @@ export class SidStar {
                 return {
                     beginRadial: arcData.beginRadial,
                     beginPoint: arcData.beginPoint,
+                    publishedStart: arcData.publishedStart,
                     entryFacility: entryFacility,
                     entryPoint: entryPoint,
                     movable: arcData.movable,
@@ -151,6 +152,7 @@ export class SidStar {
                     turnDirection: arcData.turnDirection,
                     vor: arcData.vor,
                     circle: arcData.circle,
+                    radius: arcData.radius,
                     entryTerminal: arcData.entryTerminal, //KLN 90B 6-17: the new intercept keeps the letter of the first one
                 }
             }
@@ -716,26 +718,21 @@ export class SidStar {
                 //#603, the KLN 89 trainer, 2026-12-15 (docs/kln89-trainer-record.md); KLN 90B 6-16, 6-17, KLN 89 5-22 to 5-24:
                 //MOVE ? belongs to the start of an arc that begins an approach or a STAR
                 const movable = legType !== KLNLegType.SID && klnLegs.length === (startLeg === undefined ? 0 : 1);
-                const arcData = this.getArcEntryData(enrichedLeg, vor, facility.icaoStruct.ident, startLeg?.wpt, movable);
+                const arcData = this.getPublishedArc(enrichedLeg, vor, facility.icaoStruct.ident, startLeg, movable);
                 //#382 KLN 90B 6-16, 6-17: the start has the mark of the start fix, which stays or is replaced, or the IAF dropped on
                 //the arc
                 const fixType = startLeg?.fixType ?? (iafArcLegs.has(enrichedLeg.leg) ? KLNFixType.IAF : undefined);
                 if (startLeg !== undefined) {
                     klnLegs.pop();
                 }
-                if (startLeg !== undefined && arcData.entryFacility === startLeg.wpt) {
-                    klnLegs.push({...startLeg, arcData: arcData, fixType: fixType});
-                } else {
-                    klnLegs.push({
-                        wpt: arcData.entryFacility,
-                        type: legType,
-                        parentFacility: facility,
-                        procedure: procedureInformation,
-                        arcData: arcData,
-                        fixType: fixType,
-                        flyOver: false, //#606: the arc leg's flag is that of its end fix, below
-                    });
-                }
+                klnLegs.push(this.enterArc({
+                    ...arcData.publishedStart, //#606: with the start fix's own flag; that of the arc leg is its end fix's, below
+                    type: legType,
+                    parentFacility: facility,
+                    procedure: procedureInformation,
+                    arcData: arcData,
+                    fixType: fixType,
+                }));
             }
 
 
@@ -795,17 +792,17 @@ export class SidStar {
 
     /**
      * KLN 90B 6-16, KLN 89 5-22 to 5-24
-     * The arc with its entry. A movable arc is entered on the radial of the present position, at a waypoint the unit computes,
-     * while that radial lies inside the arc's. Otherwise the arc is entered at its beginning (#603, the KLN 89 trainer,
-     * 2026-12-15, docs/kln89-trainer-record.md): at its published start fix, or at a computed waypoint there when it has none.
+     * The arc as published, entered at its beginning: at its published start fix, or at a computed waypoint there when it has
+     * none. enterArc enters it from the present position.
      * @param convertedLeg
      * @param vor the VOR of the arc
      * @param airportIdent the airport of the procedure: a computed entry is a terminal waypoint of it (KLN 90B 6-6, #542)
-     * @param startFix the published start fix, on the arc's circle (isOnArcCircle); undefined when the arc has none
+     * @param startLeg the leg of the published start fix, on the arc's circle (isOnArcCircle); undefined when the arc has none
      * @param movable the arc begins an approach or a STAR
-     * @return the arc; its entryFacility is `startFix` itself when that stays
      */
-    private getArcEntryData(convertedLeg: { facility: Facility; leg: FlightPlanLeg }, vor: VorFacility, airportIdent: string, startFix: Facility | undefined, movable: boolean): ArcData {
+    private getPublishedArc(convertedLeg: { facility: Facility; leg: FlightPlanLeg }, vor: VorFacility, airportIdent: string, startLeg: KLNFlightplanLeg | undefined, movable: boolean): ArcData {
+        const startFix = startLeg?.wpt;
+        const radius = UnitType.METER.convertTo(convertedLeg.leg.rho, UnitType.NMILE);
         const vorPoint = new GeoPoint(vor.lat, vor.lon);
 
         //#365: the published radials are magnetic by the ARINC 424 convention unless trueDegrees is set. They are converted
@@ -841,30 +838,18 @@ export class SidStar {
         circle.closest(convertedLeg.facility, endPoint);
         const endRadial = vorPoint.bearingTo(endPoint);
 
-        let entryPoint = beginPoint;
-        let entryFacility = startFix;
-        let radial = beginRadial;
-        if (movable) {
-            //Entry based on current position
-            const presentPoint = circle.closest(this.gps.coords, new GeoPoint(0, 0));
-            const presentRadial = vorPoint.bearingTo(presentPoint);
-            const [start, end] = convertedLeg.leg.turnDirection === LegTurnDirection.Left ? [endRadial, beginRadial] : [beginRadial, endRadial];
-            //On the radial of the beginning the entry is the beginning, and a start fix there stays: rounding would decide otherwise
-            if (NavMath.bearingIsBetween(presentRadial, start, end) && !presentPoint.equals(beginPoint)) {
-                entryPoint = presentPoint;
-                radial = presentRadial;
-                entryFacility = undefined;
-            }
-        }
-        if (entryFacility === undefined) {
-            entryFacility = SidStar.buildArcEntryFacility(vor, airportIdent, entryPoint, radial, UnitType.METER.convertTo(convertedLeg.leg.rho, UnitType.NMILE));
-        }
+        const publishedStart: ArcPublishedStart = {
+            wpt: startFix ?? SidStar.buildArcEntryFacility(vor, airportIdent, beginPoint, beginRadial, radius),
+            flyOver: startLeg?.flyOver ?? false,
+            askObs: startLeg?.askObs,
+        };
 
         return {
             beginRadial: beginRadial,
             beginPoint: beginPoint,
-            entryFacility: entryFacility,
-            entryPoint: entryPoint,
+            publishedStart: publishedStart,
+            entryFacility: publishedStart.wpt,
+            entryPoint: beginPoint,
             movable: movable,
             endRadial: endRadial,
             endFacility: convertedLeg.facility,
@@ -873,9 +858,44 @@ export class SidStar {
 
             vor: vor,
             circle: circle,
+            radius: radius,
             //KLN 90B 4-10, the KLN 89 trainer (#542): T for a coded terminal fix, whether it stays or is replaced, and without one
             entryTerminal: startFix === undefined || isCodedTerminalIntersection(startFix.icaoStruct),
         }
+    }
+
+    /**
+     * #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the unit computes the entry of the arc that begins an
+     * approach or a STAR twice, for the list of its waypoints and again when the procedure goes into FPL 0. A unit calls this
+     * with the legs of its list right before the load, after every question; the list keeps what it showed
+     * @param legs the converted legs of a procedure, which stay as they are
+     * @return the legs with the entry from the present position; with the published start when its radial is outside the arc
+     */
+    public enterArcFromPresentPosition(legs: readonly KLNFlightplanLeg[]): KLNFlightplanLeg[] {
+        return legs.map(leg => this.enterArc(leg));
+    }
+
+    /**
+     * KLN 90B 6-16, KLN 89 5-22 to 5-24: a movable arc is entered on the radial of the present position, at a waypoint the unit
+     * computes, while that radial lies inside the arc's. Otherwise it is entered at its published start (#603, the KLN 89
+     * trainer, 2026-12-15, docs/kln89-trainer-record.md)
+     * @param leg any leg; one that starts no movable arc is returned itself
+     */
+    private enterArc(leg: KLNFlightplanLeg): KLNFlightplanLeg {
+        const arc = leg.arcData;
+        if (arc === undefined || !arc.movable) {
+            return leg;
+        }
+        const presentPoint = arc.circle.closest(this.gps.coords, new GeoPoint(0, 0));
+        const presentRadial = new GeoPoint(arc.vor.lat, arc.vor.lon).bearingTo(presentPoint);
+        const [start, end] = arc.turnDirection === LegTurnDirection.Left ? [arc.endRadial, arc.beginRadial] : [arc.beginRadial, arc.endRadial];
+        //On the radial of the beginning the entry is the beginning, and a start fix there stays: rounding would decide otherwise
+        if (!NavMath.bearingIsBetween(presentRadial, start, end) || presentPoint.equals(arc.beginPoint)) {
+            return {...leg, ...arc.publishedStart, arcData: {...arc, entryFacility: arc.publishedStart.wpt, entryPoint: arc.beginPoint}};
+        }
+        //The airport is the procedure's: the published start fix can be an en-route one, which has none (#603)
+        const entryFacility = SidStar.buildArcEntryFacility(arc.vor, leg.parentFacility!.icaoStruct.ident, presentPoint, presentRadial, arc.radius);
+        return {...leg, wpt: entryFacility, flyOver: false, askObs: undefined, arcData: {...arc, entryFacility: entryFacility, entryPoint: presentPoint}};
     }
 
 }

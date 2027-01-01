@@ -123,7 +123,8 @@ describe('DME arc flown', () => {
     // aircraft crosses it forward (the KLN 89 trainer, 2026-12-15)
     it('flies an arc with 125 degrees ahead to its end fix (#591)', async () => {
         const {flight, abc, arcen} = await loadedOnArc(LegTurnDirection.Right, 145, {radiusNm: 5, startRadial: 140, groundspeedKt: 180});
-        expect(fplIdents(flight.unit)).toEqual(['D145E', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+        // The aircraft crosses 0.57 degrees a second and is on the 146 radial at LOAD IN FPL (#666)
+        expect(fplIdents(flight.unit)).toEqual(['D146E', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
         expect(flight.nav.activeIdent).toBe('ARCEN');
 
         const loadedAt = flight.t;

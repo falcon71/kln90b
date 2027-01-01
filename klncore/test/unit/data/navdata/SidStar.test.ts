@@ -370,7 +370,7 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     function arcLeg(turnDirection: LegTurnDirection, beginRadial: number, endRadial: number, entryTerminal = true): KLNFlightplanLeg {
         const circle = new GeoCircle(GeoPoint.sphericalToCartesian({lat: 0, lon: 0}, new Float64Array(3)), 10 / R);
         if (turnDirection === LegTurnDirection.Right) {
-            circle.reverse(); // as getArcEntryData does for right-hand arcs
+            circle.reverse(); // as getPublishedArc does for right-hand arcs
         }
         return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry, entryTerminal, movable: true}, parentFacility: airport('KPRC', 0, 0)} as unknown as KLNFlightplanLeg;
     }
@@ -482,7 +482,7 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     });
 
     // The arc radius decides the name beyond the letter range as well, and the left-hand arc is the reference: the same
-    // entry of a 40 NM arc gets the same name and distance for every other turn direction. getArcEntryData reverses the
+    // entry of a 40 NM arc gets the same name and distance for every other turn direction. getPublishedArc reverses the
     // circle of every arc that is not a left-hand one, so the arcs of the other directions are built reversed. The
     // aircraft is 45 NM west of the VOR on the equator and flies east; its track meets the circle at the 270 radial first,
     // outside the arc (the south half, radials 0 to 180), and then at the 90 radial, which is the entry.
@@ -823,6 +823,128 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
             expect((data.entryFacility as unknown as { icaoStruct: { ident: string } }).icaoStruct.ident).toBe('D215J');
+        });
+    });
+
+    // #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the list of the waypoints keeps the entry of the
+    // moment it appeared, and the load computes it again from the position of its own moment
+    describe('the entry computed again at the load (#666)', () => {
+        /** Converts the first approach at `from`; enterAgain moves the aircraft and enters the converted legs again there */
+        async function convertedAt(facs: Facility[], app: ApproachProcedure, from: { lat: number; lon: number }) {
+            const coords = new GeoPoint(from.lat, from.lon);
+            const converter = new SidStar(new MemoryFacilityClient(facs) as any, {coords} as any, TEST_NAMES);
+            const legs = await converter.getKLNApproachLegList(kprc, app, app.transitions[0]);
+            return {
+                legs,
+                enterAgain: (to: { lat: number; lon: number }) => {
+                    coords.set(to.lat, to.lon);
+                    return converter.enterArcFromPresentPosition(legs);
+                },
+            };
+        }
+
+        /** arcApproach's left arc from 270 to 180 whose start fix is a hold, so that it has an OBS reminder and is flown over */
+        function holdAtStart() {
+            const {facs} = arcApproach(LEFT, 270, 180);
+            const arcbg = facs.find(f => f.icaoStruct.ident === 'ARCBG')!;
+            const arcen = facs.find(f => f.icaoStruct.ident === 'ARCEN')!;
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{
+                    name: 'ARCBG',
+                    legs: [Leg.HM(arcbg, 90, RIGHT, FixTypeFlags.IAF), Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LEFT}), Leg.TF(fafaa, FixTypeFlags.FAF)],
+                }],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            return {app, facs, arcbg};
+        }
+
+        it.each([
+            ['left arc 270 to 180', LEFT, 270, 180],
+            ['right arc 180 to 270', RIGHT, 180, 270],
+        ])('takes the radial of the new position on a %s, and the legs of the list stay', async (_name, turn, from, to) => {
+            const {app, facs} = arcApproach(turn, from, to);
+            const {legs, enterAgain} = await convertedAt(facs, app, at(250, 20));
+            expect(identsOf(legs)).toEqual(['D250J', 'ARCEN', 'FAFAA', 'MAPAA']);
+
+            const entered = enterAgain(at(210, 20));
+
+            expect(identsOf(entered)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'MAPAA']);
+            const arc = entered[0].arcData!;
+            expect(arc.entryFacility).toBe(entered[0].wpt);
+            expect(courseDeg(abc, arc.entryPoint)).toBeCloseTo(210, 1);
+            expect(courseDeg(abc, entered[0].wpt)).toBeCloseTo(210, 1);
+            expect(entered[0].fixType).toBe(KLNFixType.IAF);
+            expect(arc.movable).toBe(true);
+            expect(identsOf(legs)).toEqual(['D250J', 'ARCEN', 'FAFAA', 'MAPAA']);
+            expect(courseDeg(abc, legs[0].arcData!.entryPoint)).toBeCloseTo(250, 1);
+        });
+
+        it('puts the published start fix back when the radial has left the arc, with its OBS reminder', async () => {
+            const {app, facs, arcbg} = holdAtStart();
+            const {legs, enterAgain} = await convertedAt(facs, app, at(225, 20));
+            expect([legs[0].wpt.icaoStruct.ident, legs[0].askObs ?? false, legs[0].flyOver]).toEqual(['D225J', false, false]);
+
+            const [start] = enterAgain(at(45, 20));
+
+            expect(start.wpt).toBe(arcbg);
+            expect([start.askObs, start.flyOver, start.fixType]).toEqual([true, true, KLNFixType.IAF]);
+            expect(start.arcData!.entryFacility).toBe(arcbg);
+            expect(courseDeg(abc, start.arcData!.entryPoint)).toBeCloseTo(270, 1);
+        });
+
+        it('replaces the published start fix when the radial has come into the arc, without its OBS reminder', async () => {
+            const {app, facs} = holdAtStart();
+            const {legs, enterAgain} = await convertedAt(facs, app, at(45, 20));
+            expect([legs[0].wpt.icaoStruct.ident, legs[0].askObs, legs[0].flyOver]).toEqual(['ARCBG', true, true]);
+
+            const [start] = enterAgain(at(225, 20));
+
+            expect([start.wpt.icaoStruct.ident, start.askObs ?? false, start.flyOver, start.fixType]).toEqual(['D225J', false, false, KLNFixType.IAF]);
+        });
+
+        it('goes back to the computed waypoint at the published beginning of an arc without a start fix', async () => {
+            const {facs} = arcApproach(LEFT, 270, 180);
+            const arcen = facs.find(f => f.icaoStruct.ident === 'ARCEN')!;
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{name: 'ARCEN', legs: [Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LEFT}), Leg.TF(fafaa, FixTypeFlags.FAF)]}],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const {legs, enterAgain} = await convertedAt(facs, app, at(225, 20));
+            expect(identsOf(legs)[0]).toBe('D225J');
+
+            expect(identsOf(enterAgain(at(45, 20)))).toEqual(['D270J', 'ARCEN', 'FAFAA', 'MAPAA']);
+        });
+
+        // 6-6: the letter is the published distance, rounded. The circle of a right-hand arc is reversed, and its radius taken
+        // back from it is a hair below 7.5 NM
+        it.each([['left', LEFT, 270, 180], ['right', RIGHT, 180, 270]])('keeps the letter of a %s arc of 7.5 NM', async (_name, turn, from, to) => {
+            const arcbg = fixAt('ARCBG', from, 7.5);
+            const arcen = fixAt('ARCEN', to, 7.5);
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{name: 'ARCBG', legs: [Leg.IF(arcbg, FixTypeFlags.IAF), Leg.AF(arcen, abc, {radiusNm: 7.5, fromRadial: from, toRadial: to, turn}), Leg.TF(fafaa, FixTypeFlags.FAF)]}],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const {legs, enterAgain} = await convertedAt([abc, arcbg, arcen, fafaa, mapaa, kprc], app, at(250, 20));
+            expect(identsOf(legs)[0]).toBe('D250H');
+
+            expect(identsOf(enterAgain(at(210, 20)))[0]).toBe('D210H');
+        });
+
+        it('leaves an arc with a waypoint in front of it at its published start fix', async () => {
+            const {facs} = arcApproach(LEFT, 270, 180);
+            const [arcbg, arcen] = ['ARCBG', 'ARCEN'].map(ident => facs.find(f => f.icaoStruct.ident === ident)!);
+            const lead = fixAt('WPTAA', 270, 25);
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{name: 'WPTAA', legs: [Leg.IF(lead, FixTypeFlags.IAF), Leg.TF(arcbg), Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LEFT}), Leg.TF(fafaa, FixTypeFlags.FAF)]}],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const {enterAgain} = await convertedAt([...facs, lead], app, at(250, 20));
+
+            expect(identsOf(enterAgain(at(210, 20)))).toEqual(['WPTAA', 'ARCBG', 'ARCEN', 'FAFAA', 'MAPAA']);
         });
     });
 

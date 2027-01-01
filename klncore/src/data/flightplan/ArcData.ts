@@ -1,5 +1,14 @@
 import {Facility, GeoCircle, LatLonInterface, LegTurnDirection, VorFacility} from "@microsoft/msfs-sdk";
-import {Degrees} from "../Units";
+import {Degrees, NauticalMiles} from "../Units";
+
+/** What the leg of an arc's start holds while the arc is entered at its published beginning */
+export interface ArcPublishedStart {
+    /** The published start fix, or the computed waypoint at the beginning of an arc without one */
+    readonly wpt: Facility,
+    /** The start fix's own, as the OBS reminder (a hold); a computed entry has neither (#603) */
+    readonly flyOver: boolean,
+    readonly askObs: boolean | undefined,
+}
 
 /** A DME arc of a procedure, held by the leg of its start: the published start fix or the computed entry (SidStar builds it) */
 export interface ArcData {
@@ -14,6 +23,8 @@ export interface ArcData {
      * arc has no start fix
      */
     beginPoint: LatLonInterface,
+    /** The start the load puts back when the aircraft's radial has left the arc since the list of the waypoints showed (#666) */
+    publishedStart: ArcPublishedStart,
     /** The waypoint where the aircraft enters the arc, the leg's own: the published start fix or a computed one */
     entryFacility: Facility,
     /**
@@ -38,6 +49,12 @@ export interface ArcData {
     vor: VorFacility, //The VOR
 
     circle: GeoCircle,
+
+    /**
+     * The published distance from the VOR, which the name of a computed entry rounds (KLN 90B 6-6). Not to be taken back from
+     * `circle`: that of a right-hand arc is reversed, and its radius comes back a hair short, 7.5 NM as 7.4999 (#666)
+     */
+    radius: NauticalMiles,
 
     /**
      * The ACT page shows T for the entry when true, I when false. KLN 90B 4-10, 6-16, 6-17, the KLN 89 trainer,

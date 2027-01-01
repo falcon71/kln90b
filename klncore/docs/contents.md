@@ -99,7 +99,8 @@ support, to see what already exists,** and add a line when something moves in.
   90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its start holds (`SidStar.ts`
   builds it, below): among others whether MOVE ? may move the entry (`movable`, #603) and the entry on the arc's circle
-  (`entryPoint`), since a published start fix can lie slightly off it. `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
+  (`entryPoint`), since a published start fix can lie slightly off it, and the published start that a load puts back
+  (`publishedStart`, #666). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
   passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
   or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the waypoint for the first page after
   the next power-on in the setting `activeWaypoint`: the active one, the airport of the approach for an approach
@@ -231,7 +232,8 @@ support, to see what already exists,** and add a line when something moves in.
   (RF legs, RNP AR): it keeps the IAF, FAF, MAP and MAHP, derives the MAHP, merges and converts the DME arcs with their
   start (#603: the published start fix, the entry on the present radial where the arc begins an approach or a STAR, or
   a computed start at the published beginning when the waypoint in front is not on the arc's circle), the entry
-  recomputed from the receiver it takes as `NavGps`, and finds duplicates between a plan and a procedure
+  computed from the receiver it takes as `NavGps`, for the list of the waypoints and again for the load
+  (`enterArcFromPresentPosition`, #666), and finds duplicates between a plan and a procedure
   (`hasDuplicates`). It holds no unit text: the unit passes its `ProcedureNames`, the header names of an approach and
   of a SID or STAR, which fill the legs' `displayName` (the KLN 90B's `ProcedureTexts.ts`, the KLN 89's
   `ApproachTexts.ts`); each unit draws its suffixes itself. `kln90b/docs/architecture.md` ("SID/STAR/approaches")

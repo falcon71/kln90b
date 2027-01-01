@@ -1443,6 +1443,10 @@ in `data/navdata/ProcedureTexts.ts`):
   it starts at a generated entry on the present radial, outside them, or on the start fix's own radial, at the published
   start fix, with its name, and MOVE ? may move either. Every other arc, in a SID or behind another waypoint, starts at
   its published start fix, or at the generated start when it has none on its circle, and is not movable.
+  **The entry is computed twice** (#666; the KLN 89 trainer, 2027-01-01): by the conversion for the list of the waypoints,
+  which keeps what it showed, and again from the position of the load, after every question
+  (`enterArcFromPresentPosition`, called by `loadNow` of APT 7 and APT 8). If the radial has left the arc since, the
+  published start (`ArcData.publishedStart`) is put back, and the other way round.
   The property is set at the load, and no later edit of FPL 0 changes it. **The arc's radials** (`beginRadial`,
   `endRadial`) are those of its two fixes, not the published ones, which differ from them by rounding and by the VOR's
   variation: an entry between a published radial and its fix would be off the arc, and the maps would draw nearly the

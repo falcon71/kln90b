@@ -962,7 +962,10 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   a DME arc"): an arc that begins an approach or a STAR is movable and starts at the intercept on the present radial,
   or, loaded outside the arc's radials, at its published start fix; every other arc starts at its published start fix,
   or, with none in front of it or one more than 0.3 NM off the arc's circle, at a computed waypoint at its published
-  beginning, and is not movable. The arc's radials are those of its fixes.
+  beginning, and is not movable. The arc's radials are those of its fixes. The preview keeps the entry it was opened with, and
+  the load computes it again from its own position (#666; the trainer, 2027-01-01): the plan of a load, made at the ENT of
+  `ADD TO FPL 0?` and again at the ENT of each question, takes the legs from the core's `enterArcFromPresentPosition`, so
+  that the adjacent duplicate and the redundant waypoints are judged on the entry that is loaded.
   `MOVE?` on FPL 0 and on NAV 4 (UI 9) calls the core's `moveArcEntry(fpl, idx, activeWpt, gps)`
   (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from the KLN 90B in
   session 19b without its status line text), which recomputes the intercept on the present track

@@ -3858,3 +3858,14 @@ twice a second, one run a case; every line FLOWN or SEEN at rest)
   next leg at the first look 6 s later, TO throughout. Ours sequences nothing below 2 kt.
 - Two arc runs were discarded: the position was written into memory in every sample, or the aircraft stood still, and the unit's phase did not follow.
 - Outcome: #705, fixed in both units. The KLN 89's output lost its band of 85 degrees (the maintainer, 2027-01-01).
+
+**2027-01-01, when the entry of a DME arc is computed (#666)** (hidden instances, read from the text buffer; `ARCSID.DAT` of 2026-12-15 with the STAR `ARCNA1` of KAUW, an arc of 7 NM from the radial 104 clockwise to 271, and the
+airport's VOR-A by `D104G`, the same arc to 159; the aircraft at rest 12 NM from AUW and placed on another radial between the steps, one run each, and one flown; the rule READ in the program too)
+- **The list of the waypoints keeps the entry of the moment it appeared** (high, 11 runs): still `D150G` with the aircraft on the radial 190, also after the cursor went over the list.
+- **The load computes the entry again, at its last ENT** (high): STAR, list on 150, `ADD TO FPL 0?` on 190, `APPROVE?` of the airport question on 220: `D220G` in FPL 0. Approach without a question, 115 then 145: `D145G`. With the replace
+  question, the list, `ADD TO FPL 0?` and `APPROVE?` each on a radial of its own: the one of `APPROVE?` for the approach (112, 130, 150) and for the STAR (130, 160, 190). Flown at 200 kt 5 NM from AUW: list `D120G`, loaded on 165 as `D165G`.
+- **Into and out of the arc's radials in between** (high, one run each for the STAR and the approach): the list with the published start `D104G` and the load inside gave `D200G` and `D130G`; the list with `D150G` and `D115G` and the load outside gave `D104G`.
+- **The program** (READ): the functions that load an approach (0x41568B) and a STAR (0x415EC0) call the computation themselves (0x416A4A, 0x416B4F), before they look for the duplicate right in front of the procedure. The list calls the same two.
+- CLR on the list and ENT again opens it with the entry of that moment (2 runs). CLR on the question went back to the list as it was for the STAR (one run), but for the approach to the radial of `ADD TO FPL 0?` (one run: 112, then 130, CLR on 150 showed
+  `D130G`). Not looked into and not followed: nothing is loaded from it. The question for room was not staged with an arc; the program makes the room in the same function.
+- Outcome: #666, fixed in both units. This settles the single reading of 2026-12-15 (`D181G` on APT 7, `D182G` in FPL 0).

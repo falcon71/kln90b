@@ -1,9 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, Facility, FixTypeFlags, LegTurnDirection, Procedure} from '@microsoft/msfs-sdk';
-import {BootOptions, bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
-import {approachWorld, sidStarWorld} from '../../../harness/fixtures';
+import {approachWorld, arcStarWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
@@ -1976,5 +1976,45 @@ describe('APT 7 STAR load under a Direct To to its airport outside FPL 0 (6-23, 
         expect(fplIdents(unit)).toEqual(['ENRAA', 'SIDAC', 'TRNAA', 'SIDAB', 'KPRC']); // precondition
         expect(activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KPRC');
         expect(activeWaypoint.getActiveFplIdx()).toBe(4);
+    });
+});
+
+// #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the list of the waypoints keeps the entry of the moment it
+// appeared; the load, at the last ENT, computes it again from the position of its own moment
+describe('APT 7 the entry of a DME arc that begins a STAR at the load (6-16, #666)', () => {
+    /** On the 250 radial, 20 NM from ABC; the list of the waypoints of ARCS1 shows, with FPL 0 empty or holding KPRC */
+    async function listShown(withAirport: boolean) {
+        const w = arcStarWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(250, 20), storage: savedFlightplan(0, withAirport ? [w.kprc] : []),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 1);
+        if (!withAirport && !rows('R')[0].includes('KPRC')) throw new Error(Screen.read().dump());
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // ARCS1: its only transition is taken without a question
+        expect(rows('R')[1]).toContain(' 1 D250J'); // Precondition
+        return {unit, w, flyTo: (radial: number) => moveAircraft(unit, w.at(radial, 20), {groundspeedKt: 120})};
+    }
+
+    it('is on the radial of LOAD IN FPL, while the list keeps the one it was opened on', async () => {
+        const {unit, flyTo} = await listShown(true);
+        await flyTo(210);
+        expect(rows('R')[1]).toContain(' 1 D250J');
+        await unit.panel.ent(); // LOAD IN FPL
+
+        expect(fplIdents(unit)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    it('is on the radial of APPROVE? when the unit asks to add the airport', async () => {
+        const {unit, flyTo} = await listShown(false);
+        await flyTo(230);
+        await unit.panel.ent(); // LOAD IN FPL
+        expect(fplIdents(unit)).toEqual([]); // Precondition: the question
+        await flyTo(210);
+        await unit.panel.ent(); // APPROVE?
+
+        expect(fplIdents(unit)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'KPRC']);
     });
 });

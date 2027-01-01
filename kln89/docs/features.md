@@ -105,7 +105,8 @@ core's `moveArcEntry` (5-22 to 5-27), or gives `No` / `Intcpt` when the track me
 or below; NAV 4's scan field asks the same. Such an arc starts at the intercept of the present radial, or, when the
 approach is loaded outside the arc's radials, at its published start fix; an arc behind another waypoint starts at its
 published start fix, or at a computed waypoint when that other waypoint is off the arc's circle, and its start cannot be
-moved (#603; the trainer, 2026-12-15). The status column, NAV 1 and the ACT pages
+moved (#603; the trainer, 2026-12-15). The intercept is the one of the ENT that loads the procedure, a STAR too; the preview
+keeps the one it was opened with (#666; the trainer, 2027-01-01). The status column, NAV 1 and the ACT pages
 show the active waypoint's suffix while its leg is in FPL 0, and a Direct To kept off the plan after its approach went
 shows the bare ident. **The approach is flown** (5-2 to 5-4, 5-10 to 5-21, 5-27 to 5-29) by the core's approach modes:
 an approach in FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes of the

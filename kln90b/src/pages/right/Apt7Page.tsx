@@ -515,8 +515,11 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
     /**
      * Loads the procedure as one batch after deleting the legs `going`. The room was decided before (#222)
      * for this `facility`, so the load takes the same airport and does not read the page's again
+     * @param listed the legs as the list showed them: the entry of a DME arc that begins a STAR is computed again from the
+     * position of the load (6-16; #666, the KLN 89 trainer, 2027-01-01)
      */
-    private loadNow(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
+    private loadNow(type: KLNLegType, facility: AirportFacility, listed: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
+        const legs = this.props.sidstar.enterArcFromPresentPosition(listed);
         const fpl0 = this.props.memory.fplPage.flightplans[0];
         fpl0.startBatchInsert();
         fpl0.removeProcedure(type); //I don't think you can have two approaches at the same time

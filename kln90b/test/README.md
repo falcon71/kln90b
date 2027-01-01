@@ -348,7 +348,7 @@ pages accept. `SidStar` is in the core since the KLN 89's session 18, and the ha
 - A DME arc is converted to its start and its end fix. An arc that begins an approach or a STAR starts, with the
   aircraft inside the arc's radials at the load, at an entry waypoint `Dnnnx` (a terminal intersection of the
   procedure's airport, held by the leg only, in no repository), the point of the arc closest to the GPS position; so the
-  position the unit boots at decides the entry. Outside the radials, in a SID and behind another waypoint the published
+  position at the last ENT of the load decides the entry (#666), the one the unit boots at unless the aircraft moves. Outside the radials, in a SID and behind another waypoint the published
   start fix stays with its name (#603). A waypoint more than 0.3 NM off the arc's circle is no start fix: it stays, and
   the arc starts at a generated waypoint at its published beginning. The arc's radials are true bearings: keep `magvar`
   at 0 or account for it. Boot on the arc, so that the arc leg is the closest and becomes active.

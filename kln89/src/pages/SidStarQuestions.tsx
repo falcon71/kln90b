@@ -41,9 +41,14 @@ export function addSidStar(props: PageProps, mainPage: MainPage, selection: SidS
     askAirport(props, mainPage, selection, legs);
 }
 
-/** The load planned on FPL 0 as it is now */
-function plan(props: PageProps, selection: SidStarSelection, legs: KLNFlightplanLeg[]): SidStarLoadPlan | null {
-    return planSidStarLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, selection.airport, selection.type, legs);
+/**
+ * The load planned on FPL 0 as it is now, with the legs to load: the entry of a DME arc that begins a STAR is computed again from
+ * the position of the moment (5-22; #666, the trainer, 2027-01-01), which the preview does not show
+ */
+function plan(props: PageProps, selection: SidStarSelection, legs: KLNFlightplanLeg[]): SidStarLoadPlan & { legs: KLNFlightplanLeg[] } | null {
+    const entered = props.sidstar.enterArcFromPresentPosition(legs);
+    const planned = planSidStarLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, selection.airport, selection.type, entered);
+    return planned === null ? null : {...planned, legs: entered};
 }
 
 /** The airport question when the load adds the airport, else on to the room; `Fpl Is Full` when room cannot be made */
@@ -65,7 +70,7 @@ function loadWithRoom(props: PageProps, mainPage: MainPage, selection: SidStarSe
     loadOrAskRoom(props, mainPage,
         () => plan(props, selection, legs),
         planned => {
-            loadSidStar(props, selection.type, selection.airport, legs, planned);
+            loadSidStar(props, selection.type, selection.airport, planned.legs, planned);
             mainPage.showFirstPage('FPL');
         },
         (count, onContinue, onCancel) => new SidStarMakeRoomPage(props, count, onContinue, onCancel));

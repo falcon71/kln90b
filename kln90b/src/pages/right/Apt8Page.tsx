@@ -275,8 +275,11 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
     /**
      * Loads the approach as one batch after deleting the legs `going`. The room was decided before (#222)
      * for this `facility`, so the load takes the same airport and does not read the page's again
+     * @param listed the legs as the list showed them: the entry of a DME arc is computed again from the position of the load
+     * (6-16; #666, the KLN 89 trainer, 2027-01-01)
      */
-    private loadNow(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, legs: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
+    private loadNow(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, listed: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
+        const legs = this.props.sidstar.enterArcFromPresentPosition(listed);
         const fpl0 = this.props.memory.fplPage.flightplans[0];
         fpl0.startBatchInsert();
         //The batch is finished whatever happens inside it: an edit that throws would otherwise leave FPL 0 publishing

@@ -9,7 +9,9 @@ import {testDatabase} from '../harness/navdata';
 import {pageMask, pageRows, testFacility} from '../harness/waypointPages';
 import {setFlightplan, idents} from '../harness/flightplan';
 import {clearMessages, directTo} from '../harness/navigation';
-import {fromTo} from '../harness/geo';
+import {fromTo, positionOf} from '../harness/geo';
+import {moveAircraft} from '../harness/nearest';
+import {pointFrom} from '@klncore/testing/navdata/geometry';
 import {loadApproachByPanel, setApproach} from '../harness/approaches';
 import {loadSidStarByPanel, showApt7, sidStarLegs, sidStarWorld} from '../harness/sidStars';
 import {PageProps} from '../../src/pages/Page';
@@ -510,6 +512,72 @@ describe('a procedure without legs (ruling R2 of session 20)', () => {
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBe(page);
         expect(idents(props, 0)).toEqual(['BAE']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the list of the waypoints keeps the entry of the moment it
+// appeared; the load, at the last ENT, computes it again from the position of its own moment
+describe('the entry of a DME arc that begins a STAR at the load (5-22, #666)', () => {
+    /** RYDER4 by RBELL begins with the arc around BAE from the 90 to the 150 radial; 30 NM from BAE on its true bearing 100, the radial 98 */
+    it('is on the radial of the last APPROVE?, while the preview keeps the one it was opened on', async () => {
+        const world0 = sidStarWorld();
+        const {unit, props, world} = await worldUnit();
+        const flyTo = async (bearing: number) => {
+            const to = pointFrom(positionOf(world0.bae), bearing, 30);
+            moveAircraft(to.lat, to.lon);
+            await unit.ticks(2 * CALCULATION);
+        };
+        await flyTo(100);
+        await showApt7(unit, world.kmke, 1);
+        await press(unit, 'crsr');
+        await press(unit, 'ent'); // RYDER4
+        await press(unit, 'ent'); // RBELL
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarPreviewPage);
+        expect(pageRows(unit)[1]).toBe(' Waypts 1 D098T ');
+        await flyTo(120);
+        expect(pageRows(unit)[1]).toBe(' Waypts 1 D098T ');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarAirportPage);
+        await flyTo(140);
+        await press(unit, 'ent');
+        expect(idents(props, 0).slice(0, 2)).toEqual(['D138T', 'D150K']);
+        expect(unit.errors).toEqual([]);
+
+        //Loaded again over itself: the replace question
+        await showApt7(unit, world.kmke, 1);
+        await press(unit, 'crsr');
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarReplacePage);
+        await flyTo(110);
+        await press(unit, 'ent');
+        expect(idents(props, 0).slice(0, 2)).toEqual(['D108T', 'D150K']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The unit looks for the duplicate in front of the procedure after it has computed the entry (the trainer's program, 0x415EC0)
+    it('the en route waypoint in front that is the start fix the radial has gone back to is deleted', async () => {
+        const {unit, props, world} = await worldUnit(w => [w.rbellFix]);
+        const flyTo = async (bearing: number) => {
+            const to = pointFrom(positionOf(world.bae), bearing, 30);
+            moveAircraft(to.lat, to.lon);
+            await unit.ticks(2 * CALCULATION);
+        };
+        await flyTo(100);
+        await showApt7(unit, world.kmke, 1);
+        await press(unit, 'crsr');
+        await press(unit, 'ent'); // RYDER4
+        await press(unit, 'ent'); // RBELL
+        expect(pageRows(unit)[1]).toBe(' Waypts 1 D098T ');
+        await flyTo(200);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarAirportPage);
+        await press(unit, 'ent');
+        expect(idents(props, 0).filter(ident => ident === 'RBELL')).toHaveLength(1);
+        expect(props.memory.flightplans[0].getLegs()[0].type).toBe(KLNLegType.STAR);
+        expect(texts(props)).toEqual(['RBELL Deleted/From FPL 0']);
         expect(unit.errors).toEqual([]);
     });
 });

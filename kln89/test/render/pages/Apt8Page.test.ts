@@ -10,6 +10,9 @@ import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypoint
 import {setFlightplan, idents} from '../../harness/flightplan';
 import {clearMessages, directTo, temporary} from '../../harness/navigation';
 import {approachWorld, loadApproachByPanel, setApproach, showApt8} from '../../harness/approaches';
+import {moveAircraft} from '../../harness/nearest';
+import {positionOf} from '../../harness/geo';
+import {pointFrom} from '@klncore/testing/navdata/geometry';
 import {BootOptions} from '../../harness/boot';
 import {GatedFacilityClient} from '../../harness/GatedFacilityClient';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
@@ -765,6 +768,93 @@ describe('a conversion that answers late', () => {
         gate.open();
         await unit.ticks(2);
         expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachPreviewPage);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the list of the waypoints keeps the entry of the moment it
+// appeared; the load, at the last ENT, computes it again from the position of its own moment
+describe('the entry of a DME arc at the load (5-22, #666)', () => {
+    /** 40 NM from AUW on the 60 radial, which the left arc D104U to CF12 of KAUW's VOR/D 12 spans; its preview shows */
+    async function previewShown(enRoute: (w: World) => Facility[] = () => [], prepare?: (props: PageProps, w: World) => Promise<unknown> | void) {
+        const auw = positionOf(approachWorld().auw);
+        const {unit, props, world} = await worldUnit(enRoute, {position: pointFrom(auw, 60, 40)});
+        await prepare?.(props, world);
+        await unit.ticks(CALCULATION);
+        await showApt8(unit, world.kauw);
+        await press(unit, 'crsr');
+        await press(unit, 'ent'); // VOR/D 12
+        await press(unit, 'ent'); // D104U
+        expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachPreviewPage);
+        expect(pageRows(unit)[1]).toBe(' 1 D060Ui       ');
+        const flyTo = async (radial: number) => {
+            const to = pointFrom(auw, radial, 40);
+            moveAircraft(to.lat, to.lon);
+            await unit.ticks(2 * CALCULATION);
+        };
+        return {unit, props, world, flyTo};
+    }
+
+    const REST = ['CF12', 'HENNIf', 'MA12m', 'AUWh'];
+
+    it('is on the radial of ADD TO FPL 0?, while the preview keeps the one it was opened on', async () => {
+        const {unit, props, flyTo} = await previewShown();
+        await flyTo(20);
+        expect(pageRows(unit)[1]).toBe(' 1 D060Ui       ');
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['D020Ui', ...REST]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('is the published start fix when the radial has left the arc', async () => {
+        const {unit, props, flyTo} = await previewShown();
+        await flyTo(180);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['D104Ui', ...REST]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('is on the radial of APPROVE? when an approach is replaced', async () => {
+        const {unit, props, flyTo} = await previewShown(() => [], (p, w) => setApproach(p, w.kugn, 'NDB 23', 'UG'));
+        await flyTo(40);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachReplacePage);
+        await flyTo(20);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['D020Ui', ...REST]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('is on the radial of CONTINUE? when the load needs room', async () => {
+        const {unit, props, flyTo} = await previewShown(() => [], (p, w) => {
+            overflowPlan(p, w, 32);
+            directTo(p, HOME, w.kmke);
+        });
+        await flyTo(40);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(ApproachMakeRoomPage);
+        await flyTo(20);
+        await press(unit, 'ent');
+        expect(shapes(props)).toHaveLength(35);
+        expect(shapes(props).filter(s => s.startsWith('D0'))).toEqual(['D020Ui']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    //The unit looks for the duplicate in front of the approach after it has computed the entry (the trainer's program, 0x41568B)
+    it('the en route waypoint in front that was the entry of the preview only stays', async () => {
+        const {unit, props, flyTo} = await previewShown(w => [w.bae, w.d104u]);
+        await flyTo(20);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['BAE', 'D104U', 'D020Ui', ...REST]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the en route waypoint in front that is the start fix the radial has gone back to is deleted', async () => {
+        const {unit, props, flyTo} = await previewShown(w => [w.bae, w.d104u]);
+        await flyTo(180);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['BAE', 'D104Ui', ...REST]);
+        expect(props.messageHandler.getMessages().map(m => m.message.join('/'))).toEqual(['D104U Deleted/From FPL 0']);
         expect(unit.errors).toEqual([]);
     });
 });

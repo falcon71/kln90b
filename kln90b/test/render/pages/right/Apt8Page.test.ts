@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {approachWorld} from '../../../harness/fixtures';
+import {approachWorld, arcWorld} from '../../../harness/fixtures';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '@klncore/testing/navdata/procedures';
@@ -1407,5 +1407,72 @@ describe('APT 8 loading an approach for an airport that FPL 0 holds twice (#480)
             ['KPRC', KLNLegType.USER], ['ENRAA', KLNLegType.USER], ...RNAV_18, ['KPRC', KLNLegType.USER],
             ['KUUU', KLNLegType.USER],
         ]);
+    });
+});
+
+// #666, the KLN 89 trainer, 2027-01-01 (docs/kln89-trainer-record.md): the list of the waypoints keeps the entry of the moment it
+// appeared; the load, at the last ENT, computes it again from the position of its own moment
+describe('APT 8 the entry of a DME arc at the load (6-16, #666)', () => {
+    /** On the 250 radial, 20 NM from ABC, with FPL 0 holding KPRC behind `fillers` waypoints; the approach's list shows */
+    async function listShown(o: { fillers?: number, loadedBefore?: boolean } = {}) {
+        const w = arcWorld();
+        const fillers = Array.from({length: o.fillers ?? 0}, (_, i) => intersection(`FL${String(i).padStart(2, '0')}`, 46.5, 7.0 + 0.02 * i));
+        const unit = await bootUnit({
+            facilities: [...w.facilities, ...fillers], position: w.at(250, 20), panelXml: panelXml(APR_ARM_SWITCH),
+            storage: savedFlightplan(0, [...fillers, w.kprc]),
+        });
+        await settle(unit);
+        if (o.loadedBefore) await unit.panel.loadProcedure('APT 8');
+        await unit.panel.selectPage('R', 'APT 8');
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // RNAV 27: its only transition is taken without a question
+        expect(rows('R')[1]).toContain(' 1 D250J'); // Precondition
+        return {unit, w, flyTo: (radial: number) => moveAircraft(unit, w.at(radial, 20), {groundspeedKt: 120})};
+    }
+
+    it('is on the radial of LOAD IN FPL, while the list keeps the one it was opened on', async () => {
+        const {unit, flyTo} = await listShown();
+        await flyTo(210);
+        expect(rows('R')[1]).toContain(' 1 D250J');
+        await unit.panel.ent(); // LOAD IN FPL
+
+        expect(fplIdents(unit)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+    });
+
+    it('is the published start fix when the radial has left the arc', async () => {
+        const {unit, flyTo} = await listShown();
+        await flyTo(45);
+        await unit.panel.ent(); // LOAD IN FPL
+
+        expect(fplIdents(unit)).toEqual(['ARCBG', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+    });
+
+    it('is on the radial of APPROVE? when the unit asks to replace an approach', async () => {
+        const {unit, flyTo} = await listShown({loadedBefore: true});
+        await flyTo(230);
+        await unit.panel.ent(); // LOAD IN FPL
+        expect(asksApprove(unit)).toBe(true); // Precondition
+        expect(fplIdents(unit)[0]).toBe('D250J');
+        await flyTo(210);
+        await unit.panel.ent(); // APPROVE?
+
+        expect(fplIdents(unit)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+    });
+
+    it('is on the radial of the last question for room', async () => {
+        const {unit, flyTo} = await listShown({fillers: 29});
+        for (const filler of Array.from({length: 12}, (_, i) => i)) {
+            // Procedure legs count toward the 45 only, so legs of a STAR fill FPL 0 behind the first waypoints
+            unit.props.memory.fplPage.flightplans[0].insertLeg(29, {...unit.props.memory.fplPage.flightplans[0].getLegs()[filler], type: KLNLegType.STAR});
+        }
+        await flyTo(230);
+        await unit.panel.ent(); // LOAD IN FPL
+        expect(Screen.read().half('L').split('\n')[1].trimEnd()).toBe('WPT   1'); // Precondition
+        await flyTo(210);
+        await unit.panel.ent();
+
+        const idents = fplIdents(unit);
+        expect(idents).toHaveLength(45);
+        expect(idents.slice(-5)).toEqual(['D210J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
     });
 });

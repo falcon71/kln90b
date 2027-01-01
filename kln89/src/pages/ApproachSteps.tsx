@@ -58,7 +58,8 @@ async function showPreview(props: PageProps, mainPage: MainPage, selection: Appr
 }
 
 /**
- * Loads the approach into FPL 0 (design of session 18, sections 6.5 and 7): planned on the plan of the moment
+ * Loads the approach into FPL 0 (design of session 18, sections 6.5 and 7): planned on the plan of the moment, with the entry of
+ * a DME arc computed again from the position of the moment (5-22; #666, the trainer, 2027-01-01), which the preview does not show
  * (planApproachLoad); a load that cannot make room shows `Fpl Is` / ` Full ` and changes nothing, the page shown staying
  * (the trainer, run 2). A load that needs room asks first (ApproachMakeRoomPage), and its ENT plans again (loadOrAskRoom,
  * shared with the SID's and STAR's load). A load shows FPL 0 with the cursor off, every pushed page closed, scrolled to
@@ -66,9 +67,13 @@ async function showPreview(props: PageProps, mainPage: MainPage, selection: Appr
  */
 function loadSelectedApproach(props: PageProps, mainPage: MainPage, airport: AirportFacility, legs: KLNFlightplanLeg[]): void {
     loadOrAskRoom(props, mainPage,
-        (): ApproachLoadPlan | null => planApproachLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, airport, legs),
+        (): ApproachLoadPlan & { legs: KLNFlightplanLeg[] } | null => {
+            const entered = props.sidstar.enterArcFromPresentPosition(legs);
+            const planned = planApproachLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, airport, entered);
+            return planned === null ? null : {...planned, legs: entered};
+        },
         planned => {
-            loadApproach(props, legs, planned);
+            loadApproach(props, planned.legs, planned);
             mainPage.showFirstPage('FPL');
         },
         (count, onContinue, onCancel) => new ApproachMakeRoomPage(props, count, onContinue, onCancel));
