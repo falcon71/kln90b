@@ -2294,7 +2294,7 @@ read as V2 whatever `userDataFormat` says.
   is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483). Only FPL 0's `MOVE ?`
   (#746) and a procedure header's `DELETE ...?` (#747) stay open (`Field.keepsQuestionUnderPage`; the KLN 89 trainer).
 - `EVT_MSG` and `EVT_ALT` close the same on the left page, by `MainPage.closeLeftEntry()`: a half-typed entry gets its old value
-  back and `DEL` goes, the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and 2026-12-31; the maintainer,
+  back and `DEL` goes, on OTH 3 with its waypoint page on the right (#752), the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and 2026-12-31; the maintainer,
   2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so does one whose waypoint is
   being created on the right. An entry closed while
   its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page is left as it is.
@@ -2312,8 +2312,8 @@ read as V2 whatever `userDataFormat` says.
   D-> then drops a Direct To page that was beneath and opens a new one. For the waypoint of NAV 4 beside the ALT page both
   pages close with the approval (one of the three beneath them then shows again in place of the waypoint page), and for
   the REF of a new user waypoint its creation.
-  Three approvals stay: the one of the waypoint the Direct To page offers by itself, the one of a reference waypoint (5-21),
-  and the question of a deletion (5-20). `EVT_DCT` on the Direct To page ends nothing, it is that page's own key.
+  Two approvals stay: the one of the waypoint the Direct To page offers by itself, which goes with its page under MSG and ALT
+  (#751), and the one of a reference waypoint (5-21). The question of a deletion (5-20) is no such entry. `EVT_DCT` on the Direct To page ends nothing, it is that page's own key.
 - `EVT_MSG` → push `MessagePage`, or call `MessagePage.msg()` to page through. It pops itself after the last page.
 - `EVT_DCT` → close the MSG page first if it is shown (#335), then push `DirectToPage` left, or `directToPressed()` if
   it is already shown (toggles ACTIVATE in OBS).

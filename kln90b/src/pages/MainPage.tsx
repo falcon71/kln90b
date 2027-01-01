@@ -858,7 +858,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
             this.popRightPage();
             this.popLeftPage(); //The field is on NAV 4 beside it, and the two pages close together
             if (this.getRightPage() instanceof WaypointConfirmPage) {
-                //ALT leaves only the approvals that stay and the question of a deletion. The one beneath shows again and has
+                //ALT leaves only the approvals that stay. The one beneath shows again and has
                 //its ENT on the left, so the waypoint page of the entry has no place, and its waypoint is dropped with it
                 return true;
             }
@@ -880,15 +880,15 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
      * MSG and ALT close what is open in the field under the cursor of the left page, which keeps its cursor, as the Direct To
      * page does when CLR closes it: a half-typed waypoint or value gets its old value back, and the DEL question of a waypoint goes. The
      * guide is silent; the KLN 89 trainer, 2026-12-28 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #747).
-     * What waits for an approval that endShownEntry leaves stays, the question of a deletion on the OTH pages with it, and so does
-     * an ident whose waypoint is being created on the right: dropping it would close the creation page
+     * The question of a deletion on OTH 3 goes with its waypoint page on the right (#752). A reference waypoint that
+     * waits for its approval is no open entry, and stays. So does an ident whose waypoint is being created on the right: dropping
+     * it would close the creation page
      */
     private closeLeftEntry(): void {
         const cursorController = this.getLeftPage().getCursorController();
-        if (this.isWaypointConfirmationShown() || cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
-            return;
+        if (!cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
+            cursorController.dropOpenEntry();
         }
-        cursorController.dropOpenEntry();
     }
 
     /**

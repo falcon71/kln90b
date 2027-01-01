@@ -3896,4 +3896,4 @@ brought about as on 2026-12-28, by leading the two routines that answer for it t
 - For the KLN 90B the maintainer then took the readings of 2026-12-28 and 2026-12-31, an open entry and `Del XXXXX ?` closed by all four keys, over the third-party AVsoftech trainer, which keeps both under MSG (2026-12-31): this trainer is based
   on the real unit. #747, fixed for MSG and ALT. It replaces the ruling of 2026-12-31 that a half-typed entry stays open there.
   `DELETE FPL?` follows the same way, gone with the cursor off under MSG, ALT and D-> (#748). So does the Direct To page, which MSG and ALT
-  now drop there too (the maintainer, 2027-01-01, in place of the design of 2026-12-31; #751).
+  now drop there too (the maintainer, 2027-01-01, in place of the design of 2026-12-31; #751), and the `DEL` question of OTH 3 (in place of that part of #694; #752).

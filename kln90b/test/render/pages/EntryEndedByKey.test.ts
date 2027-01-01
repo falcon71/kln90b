@@ -136,22 +136,36 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    // 5-20: no entry waits there, the page only shows what would be deleted
-    it('MSG leaves the question of a deletion on OTH 3, whose ENT still deletes', async () => {
+    // 5-20 is silent. The KLN 89 trainer, 2026-12-31 (report-overlay-pages.md, 1.5), which this unit follows (the maintainer, 2027-01-01, in
+    // place of that part of #694)
+    it.each(['msg', 'alt'] as const)('%s closes the question of a deletion on OTH 3, the cursor on its row, and its page on the right goes (#752)', async key => {
         const unit = await bootUnit({
             facilities: [KAAA], position: {lat: 46.8, lon: 10.5},
-            storage: savedUserWaypoints([{kind: 'sup', ident: 'USUP', lat: 47.4, lon: 10.5}]),
+            storage: savedUserWaypoints([{kind: 'sup', ident: 'UAAA', lat: 47.3, lon: 10.4}, {kind: 'sup', ident: 'USUP', lat: 47.4, lon: 10.5}]),
         });
         await unit.panel.selectPage('R', 'NAV 1');
         await unit.panel.selectPage('L', 'OTH 3');
         await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1); // the second waypoint, USUP
+        const before = [rows('L'), unit.panel.focused('L'), right()];
         await unit.panel.clr();
+        expect(rows('L').join()).toContain('DEL USUP'); // Precondition
         expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true); // Precondition
-        await readMessages(unit);
-        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true);
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else {
+            await unit.panel.alt();
+            await unit.panel.alt();
+        }
+        expect([rows('L'), unit.panel.focused('L'), right()]).toEqual(before);
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
+        await unit.panel.ent();
+        expect(rows('L')).toEqual(before[0]);
+        // The row is as it was: CLR asks again, and ENT deletes
+        await unit.panel.clr();
         await unit.panel.ent();
         expect(rows('L').join()).not.toContain('USUP');
-        expect(right()).toBe('NAV 1');
+        expect(rows('L').join()).toContain('UAAA');
         expect(unit.errors).toEqual([]);
     });
 
@@ -416,31 +430,8 @@ describe('an entry on NAV 4 beside the ALT page (#694)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    // The question of a deletion and a reference waypoint stay under MSG and ALT, so they stay beneath the ALT page too: the
-    // page on the right shows what the pending ENT on the left acts on
-    it.each(['msg', 'alt'] as const)('%s leaves the question of a deletion beneath the ALT page, with its page on the right', async key => {
-        const unit = await bootUnit({
-            facilities: [KAAA, KBBB], position: {lat: 46.8, lon: 10.5},
-            storage: savedUserWaypoints([{kind: 'sup', ident: 'USUP', lat: 47.4, lon: 10.5}]),
-        });
-        await unit.panel.selectPage('R', 'NAV 1');
-        await unit.panel.selectPage('L', 'OTH 3');
-        await unit.panel.cursor('L');
-        await unit.panel.clr();
-        const question = rows('L');
-        expect(question.join()).toContain('DEL USUP'); // Precondition
-        await nav4Ident(unit, 'KBBB');
-        await endByKey(unit, key);
-        expect(rows('L')).toEqual(question);
-        expect(right()).toBe('SUP');
-        expect(rows('R')[0]).toContain('USUP');
-        // The waypoint dropped with the entry on NAV 4 did not become the type's own
-        expect(unit.props.memory.aptPage.facility).not.toBe(KBBB);
-        await unit.panel.ent();
-        expect(rows('L').join()).not.toContain('USUP');
-        expect(unit.errors).toEqual([]);
-    });
-
+    // A reference waypoint stays under MSG and ALT, so it stays beneath the ALT page too: the page on the right shows what the
+    // pending ENT on the left acts on
     it.each(['msg', 'alt'] as const)('%s leaves a reference waypoint beneath the ALT page, and ENT inserts it', async key => {
         const unit = await bootUnit({
             facilities: [KAAA, KBBB, vor('ABC', 47.25, 10.7)], position: {lat: 46.8, lon: 10.5}, storage: savedFlightplan(2, [KAAA, KBBB]),
