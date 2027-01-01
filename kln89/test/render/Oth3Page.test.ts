@@ -3,7 +3,7 @@ import {GPSPredictionContext} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {stubSatellites} from '@klncore/testing/gps/predictionStub';
 import {HeadlessUnit} from '../harness/boot';
-import {flashLooks, mainPage, poweredUnit, pageId, scratchpad} from '../harness/pages';
+import {COVERS, flashLooks, mainPage, poweredUnit, pageId, scratchpad} from '../harness/pages';
 import {testDatabase} from '../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
@@ -232,6 +232,22 @@ describe('OTH 3, the results (5-28, figures 5-29 and 5-30; design 8.4)', () => {
         unit.panel.inner(1);
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(Oth4Page);
+    });
+
+    it.each(COVERS)('$name brings back the second screen as it was (#754)', async ({cover}) => {
+        const {unit, props} = await kauwUnit();
+        controlSky(props, minute => minute < 14 * 60 + 20);
+        await showOth3(unit);
+        await enterEta(unit, 14, 15);
+        unit.panel.crsr();
+        await unit.ticks(8 * CALC_TICK);
+        unit.panel.inner(1);
+        await unit.ticks();
+        const secondScreen = [NOT_AVAILABLE, times('14:20', '14:30'), BLANK, BLANK];
+        expect(pageRows(unit)).toEqual(secondScreen); // Precondition
+        await cover(unit);
+        expect(pageRows(unit)).toEqual(secondScreen);
+        expect(unit.errors).toEqual([]);
     });
 
     it('seven intervals: the first on screen 1, then two a screen, the last alone, and back by the inner knob', async () => {

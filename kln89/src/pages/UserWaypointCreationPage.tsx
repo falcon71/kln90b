@@ -1,5 +1,4 @@
 import {FSComponent, NodeReference, UserFacility, VNode} from "@microsoft/msfs-sdk";
-import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
@@ -51,8 +50,6 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
     /** The state of the pages shown, never the type's */
     private readonly own: UsrPageState;
     private view: UsrPage;
-    /** Whether the next display tick draws a page that a swap chose */
-    private rerender = false;
     /** The frame's mode field, which MainPage handed over and every page shown gets; null before */
     private modeField: ModeField | null = null;
     private readonly containerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
@@ -112,16 +109,17 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
     }
 
     render(): VNode {
-        return (<div ref={this.containerRef}>{this.view.render()}</div>);
+        return (<div ref={this.containerRef}></div>);
     }
 
     override tick(blink: boolean): void {
-        if (this.rerender && TickController.checkRef(this.containerRef)) {
-            this.containerRef.instance.innerHTML = '';
-            FSComponent.render(this.view.render(), this.containerRef.instance);
-            this.rerender = false;
-        }
+        super.tick(blink);
         this.view.tick(blink);
+    }
+
+    /** Draws the page shown, which children does not list, into this one: at first, and when it is another one */
+    protected override redraw(): void {
+        this.view.renderInto(this.containerRef.instance);
     }
 
     public swap(page: UsrPage): void {
@@ -132,7 +130,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         }
         this.view = page;
         old.destroy();
-        this.rerender = true;
+        this.requiresRedraw = true;
         this.mainPage.pageViewed();
     }
 

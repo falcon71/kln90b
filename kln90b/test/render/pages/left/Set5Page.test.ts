@@ -188,7 +188,7 @@ describe('SET 5 height above airport alert (3-58)', () => {
     });
 });
 
-it.fails('SET 5 shows the offset again after another page was over it (#754)', async () => {
+it('SET 5 shows the offset again after another page was over it (#754)', async () => {
     const unit = await bootUnit({panelXml: ALERT_INSTALLED});
     await setOffsetTo1000(unit);
     const before = Screen.read().rows('L');

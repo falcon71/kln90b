@@ -5,6 +5,7 @@ import {FullScreenTestPage, NoFieldTestPage, poweredUnit, ScanTestPage, showOver
 import {DirectToPage} from '../../src/pages/DirectToPage';
 import {NearestMenuPage} from '../../src/pages/NearestMenuPage';
 import {FourLinePage} from '../../src/pages/FourLinePage';
+import {FullScreenPage} from '../../src/pages/FullScreenPage';
 import {PAGE_TREE} from '../../src/pages/PageTrees';
 import {PAGE_TYPES} from '../../src/Screen';
 import {NO_CHILDREN, PageProps} from '../../src/pages/Page';
@@ -113,6 +114,37 @@ describe('MainPage and the inner knob pulled out', () => {
         unit.panel.pullScan();
         unit.panel.pushScan();
         expect(top.knob).toHaveLength(2);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/** A full-screen page that hides its second row in the redraw, while its render() shows it */
+class HiddenRowTestPage extends FullScreenPage {
+    readonly children = NO_CHILDREN;
+    readonly cursorController = new CursorController(NO_CHILDREN);
+    private readonly rowRef = FSComponent.createRef<HTMLSpanElement>();
+
+    render(): VNode {
+        return (<pre>{'First\n'}<span ref={this.rowRef}>Second</span></pre>);
+    }
+
+    protected override redraw(): void {
+        this.rowRef.instance.classList.add('d-none');
+    }
+}
+
+describe('MainPage and a full-screen page shown again (FullScreenPage.renderInto)', () => {
+    it('redraws it when the full-screen page over it closes (#754)', async () => {
+        const {unit, props, main} = await poweredMainPage();
+        await showOverlayTestPage(unit, new HiddenRowTestPage(props));
+        const before = unit.screen.text();
+        expect(before.join()).toContain('First');
+        expect(before.join()).not.toContain('Second');
+        await showOverlayTestPage(unit, new FullScreenTestPage(props));
+        expect(unit.screen.text()[0]).toBe('Full screen test page A');
+        main.popOverlayPage();
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 });

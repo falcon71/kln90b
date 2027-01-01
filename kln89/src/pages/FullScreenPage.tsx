@@ -1,4 +1,4 @@
-import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
+import {DisplayComponent, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {CursorController, EnterResult} from "./CursorController";
 
@@ -23,6 +23,13 @@ export abstract class FullScreenPage extends DisplayComponent<PageProps> impleme
             this.redraw();
             this.requiresRedraw = false;
         }
+    }
+
+    /** Draws the page into the container in place of what is there, and redraws it in the next tick, as FourLinePage.renderInto */
+    public renderInto(container: HTMLElement): void {
+        container.innerHTML = "";
+        FSComponent.render(this.render(), container);
+        this.requiresRedraw = true;
     }
 
     /** CRSR: turns the cursor on or off. Returns false on a page without a field, where nothing happens */

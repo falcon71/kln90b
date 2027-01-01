@@ -1,5 +1,4 @@
 import {Facility, FSComponent, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
-import {TickController} from "@klncore/TickController";
 import {TimeStamp, UTC} from "@klncore/data/Time";
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {NavMode} from "@klncore/data/NavState";
@@ -110,8 +109,6 @@ export class Oth3Page extends FourLinePage {
     private seriesStarted = false;
     /** The intervals of the done series, merged once */
     private intervals: RaimInterval[] | null = null;
-    /** The screen the fields' rows show for: the first one shows the fields, a later one two intervals */
-    private fieldsShown = true;
 
     private readonly fieldsRefs: NodeReference<HTMLSpanElement>[] = [FSComponent.createRef<HTMLSpanElement>(), FSComponent.createRef<HTMLSpanElement>()];
 
@@ -161,14 +158,14 @@ export class Oth3Page extends FourLinePage {
     override tick(blink: boolean): void {
         this.refreshDefaults();
         this.showRows();
-        const fieldsShown = this.currentPage === 0;
-        if (fieldsShown !== this.fieldsShown && TickController.checkRef(...this.fieldsRefs)) {
-            this.fieldsShown = fieldsShown;
-            for (const ref of this.fieldsRefs) {
-                ref.instance.classList.toggle('d-none', !fieldsShown);
-            }
-        }
         super.tick(blink);
+    }
+
+    /** The first screen shows the fields, a later one two intervals. setCurrentPage asks for the redraw */
+    protected override redraw(): void {
+        for (const ref of this.fieldsRefs) {
+            ref.instance.classList.toggle('d-none', this.currentPage !== 0);
+        }
     }
 
     /** The texts of the four rows by the state of the series and the screen; the fields are stops on the first screen only */

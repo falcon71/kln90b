@@ -1054,15 +1054,15 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.followHiddenObsMode();
         const overlay = this.getOverlayPage();
         if (this.rerenderOverlayPage) {
-            this.overlayRef.instance.innerHTML = "";
             if (overlay !== null) {
-                FSComponent.render(overlay.render(), this.overlayRef.instance);
+                overlay.renderInto(this.overlayRef.instance);
+            } else {
+                this.overlayRef.instance.innerHTML = "";
             }
             this.rerenderOverlayPage = false;
         }
         if (this.rerenderPage) {
-            this.pageRef.instance.innerHTML = "";
-            FSComponent.render(this.getPage().render(), this.pageRef.instance);
+            this.getPage().renderInto(this.pageRef.instance);
             this.mapLayerRef.instance.innerHTML = "";
             const mapLayer = this.getPage().renderMapLayer();
             if (mapLayer !== null) {
@@ -1101,7 +1101,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.promptRef.instance.innerHTML = "";
         if (this.isPrompting()) {
             this.promptPage = new PowerOffPromptPage(this.props);
-            FSComponent.render(this.promptPage.render(), this.promptRef.instance);
+            this.promptPage.renderInto(this.promptRef.instance);
         }
     }
 

@@ -9,7 +9,6 @@ import {
     VNode,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {EnterResult, NO_CURSOR_CONTROLLER} from "./CursorController";
@@ -100,8 +99,6 @@ export class WaypointConfirmPage extends FourLinePage {
     private readonly views: readonly View[];
     private viewIndex = 0;
     private view: FourLinePage;
-    /** Whether the next display tick draws a page of the type that the inner knob chose */
-    private rerender = false;
     private readonly containerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
     /** Whether the unit has a page that can show the facility for its approval */
@@ -163,16 +160,17 @@ export class WaypointConfirmPage extends FourLinePage {
     }
 
     render(): VNode {
-        return (<div ref={this.containerRef}>{this.view.render()}</div>);
+        return (<div ref={this.containerRef}></div>);
     }
 
     override tick(blink: boolean): void {
-        if (this.rerender && TickController.checkRef(this.containerRef)) {
-            this.containerRef.instance.innerHTML = '';
-            FSComponent.render(this.view.render(), this.containerRef.instance);
-            this.rerender = false;
-        }
+        super.tick(blink);
         this.view.tick(blink);
+    }
+
+    /** Draws the page shown, which children does not list, into this one: at first, and when it is another one */
+    protected override redraw(): void {
+        this.view.renderInto(this.containerRef.instance);
     }
 
     /**
@@ -226,7 +224,7 @@ export class WaypointConfirmPage extends FourLinePage {
             if (direction < 0) {
                 this.view.showLastPage();
             }
-            this.rerender = true;
+            this.requiresRedraw = true;
             this.mainPage.pageViewed();
         }
         return true;

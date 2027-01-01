@@ -152,7 +152,7 @@ describe('SET 8 airspace alert (3-41)', () => {
     });
 });
 
-it.fails('SET 8 shows the buffer again after another page was over it (#754)', async () => {
+it('SET 8 shows the buffer again after another page was over it (#754)', async () => {
     const unit = await bootUnit();
     await unit.panel.selectPage('L', 'SET 8');
     await vi.advanceTimersByTimeAsync(1000);

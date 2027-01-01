@@ -73,7 +73,6 @@ export class Set3Page extends FourLinePage {
     }
 
     render(): VNode {
-        this.requiresRedraw = false;
         return <div ref={this.containerRef}>{this.renderStep()}</div>;
     }
 

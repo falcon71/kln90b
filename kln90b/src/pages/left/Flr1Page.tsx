@@ -62,8 +62,7 @@ export class FlrPage extends SixLineHalfPage implements CustomPageTreeController
     }
 
     protected override redraw(): void {
-        this.ref.instance.innerHTML = "";
-        FSComponent.render(this.pageTreeController.currentPage.render(), this.ref.instance);
+        this.pageTreeController.currentPage.renderInto(this.ref.instance);
     }
 
     public override destroy(): void {

@@ -1,4 +1,4 @@
-import {DisplayComponent, Facility, VNode} from "@microsoft/msfs-sdk";
+import {DisplayComponent, Facility, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {PageType} from "../Screen";
 import {CursorController, EnterResult, Field} from "./CursorController";
@@ -45,6 +45,17 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
             this.redraw();
             this.requiresRedraw = false;
         }
+    }
+
+    /**
+     * Draws the page into the container in place of what is there, for the first time or anew (#754). render() builds the
+     * elements as it writes them, not as the page last changed them, so the page is redrawn in the next tick. Whoever shows a
+     * page that may have been shown before does it by this, never by render(): MainPage, and a page with an inner page
+     */
+    public renderInto(container: HTMLElement): void {
+        container.innerHTML = "";
+        FSComponent.render(this.render(), container);
+        this.requiresRedraw = true;
     }
 
     /**

@@ -2115,8 +2115,8 @@ read as V2 whatever `userDataFormat` says.
     - Both `Nav5Page` → `SuperNav5Page`.
     - Left is `Set0DummyPage` → `Set0Page` (SET 0 is full screen; the dummy only marks the tree position).
     - While a super page is shown, the knobs (cursor off) still move the underlying tree controllers.
-- Rerender: setting a page only flags `rerenderLeftPage/RightPage/OverlayPage`. The actual `innerHTML=""` +
-  `FSComponent.render(page.render())` happens in `MainPage.tick`.
+- Rerender: setting a page only flags `rerenderLeftPage/RightPage/OverlayPage`. `MainPage.tick` then draws the page, a half
+  page by its `renderInto()` ("Tick / redraw discipline").
 - `tellShownLeftPage()` calls `SixLineHalfPage.shownAgain()` on a left page that shows after a key while it did not
   before: the MSG page or a page pushed over it is gone, or the page is new. It runs after the key has acted, so the
   state the key leaves the cursor in counts (CRSR closes the MSG page and then toggles the cursor beneath), and in the
@@ -2422,8 +2422,14 @@ read as V2 whatever `userDataFormat` says.
 - Tick traversal: `PageContainer.tick` → `page.tick(blink)` + `page.children.walk(el => el.tick(blink))`. MainPage
   instead ticks the status line, then either the overlay or both half pages, each with `children.walk`.
 - Pages with live data set `this.requiresRedraw = true` in `tick()` before `super.tick()` (Nav2Page, Nav4Page,
-  Nav5Page). `render()` often sets `requiresRedraw = true`, because `render()` runs again every time the page is
-  re-shown.
+  Nav5Page).
+- **A page is shown by `renderInto(container)` of `SixLineHalfPage`, never by `render()` alone** (#724, #754). A covered
+  page lives on, but it is rendered anew when it shows again, and `render()` builds its elements as it writes them, not
+  as `redraw()` last left them. `renderInto` therefore requests a redraw of the page and of every page among its
+  `children`. `MainPage` and the pages that hold an inner page (FLR, ACT, APT 3, APT 7, APT 8, D/T, the approval) use
+  it, and no page requests the redraw in its own `render()`. So what a page hides belongs into its `redraw()`, not behind a
+  flag of what it drew last. `test/render/pages/PagesShownAgain.test.ts` covers and uncovers every slot of the page
+  trees, each in one state, and compares the text.
 - Every control guards DOM access with `TickController.checkRef(ref...)`, because refs are null while not rendered (
   hidden list rows, page not yet mounted).
 - Lifecycle:

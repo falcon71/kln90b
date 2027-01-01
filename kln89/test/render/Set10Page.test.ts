@@ -145,7 +145,7 @@ describe('SET 10 with an emergency battery', () => {
 
     const statusRow = (unit: HeadlessUnit) => unit.screen.text()[3].substring(0, 6);
 
-    it.fails('shows the second screen again after another page was over it (#754)', async () => {
+    it('shows the second screen again after another page was over it (#754)', async () => {
         const unit = await batterySet10();
         unit.panel.inner(1);
         await unit.ticks();

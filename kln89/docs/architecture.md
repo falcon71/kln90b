@@ -1425,7 +1425,13 @@ page bar stays while the overlay's `keepsPageBar()` says so (the message page wh
   the approval: keyboard mode stays on over it, UI 11), `hasPageBar` (docs/font.md lists the pages without a bar) and
   `statusRow` (UI 4). `shownWaypoint()` and `shownFplIdx()` give the Direct To page its default, the waypoint the page
   shows and the index of its copy in FPL 0 (UI 9); `hasMoreScreens()`, `numPages > 1` by default, decides the `+` of
-  the page id (ACT asks the waypoint page it shows, UI 10). `redraw()` is where a page changes its DOM, in a tick. Three
+  the page id (ACT asks the waypoint page it shows, UI 10). `redraw()` is where a page changes its DOM, in a tick.
+  **A page is shown by `renderInto(container)`, never by `render()` alone** (#754; `FullScreenPage` has it too): a covered
+  page is rendered anew when it shows again, as `render()` writes it and not as `redraw()` last left it, so
+  `renderInto` requests a redraw. A page that draws an inner page (ACT, the approval, the creation) does it in its own
+  `redraw()` with the inner page's `renderInto`. What a page hides belongs into its `redraw()`, not behind a flag of what
+  it drew last (OTH 3 did that). `test/render/PagesShownAgain.test.ts` covers and uncovers every slot of the page tree,
+  each in one state, and compares the text. Three
   hooks of session 6 serve the tree
   (UI 2): `slotClass()`, the slot the page stands in, its own class by default; `standIn()`, the page the tree shows
   when it selects this one, the page itself by default; and `innerKnobWalksPages()`, true by default, false on USR 0.

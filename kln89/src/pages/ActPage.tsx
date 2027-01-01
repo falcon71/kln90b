@@ -175,12 +175,7 @@ export class ActPage extends FourLinePage {
     }
 
     render(): VNode {
-        this.requiresRedraw = false;
-        return <div ref={this.containerRef}>{this.renderShown()}</div>;
-    }
-
-    private renderShown(): VNode {
-        return this.inner === null ? <pre>{NO_ACTIVE_ROWS.join('\n')}</pre> : this.inner.render();
+        return <div ref={this.containerRef}></div>;
     }
 
     override tick(blink: boolean): void {
@@ -239,8 +234,12 @@ export class ActPage extends FourLinePage {
             return;
         }
         const container = this.containerRef.instance;
+        if (this.inner !== null) {
+            this.inner.renderInto(container);
+            return;
+        }
         container.innerHTML = '';
-        FSComponent.render(this.renderShown(), container);
+        FSComponent.render(<pre>{NO_ACTIVE_ROWS.join('\n')}</pre>, container);
     }
 
     /**

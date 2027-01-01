@@ -1,17 +1,26 @@
 import {describe, expect, it, vi} from 'vitest';
+import {BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../harness/boot';
-import {ndb, vor} from '@klncore/testing/navdata/builders';
+import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {AIRDATA, ALTITUDE_ALERT, APR_ARM_SWITCH, fuelComputer, panelXml} from '../../harness/panelXml';
 import {sidStarWorld} from '../../harness/fixtures';
 import {MainPage} from '../../../src/pages/MainPage';
 import {SixLineHalfPage} from '../../../src/pages/FiveSegmentPage';
 import {PageProps} from '../../../src/pages/Page';
-import {buildRightPageTree, RIGHT_PAGE_TREE} from '../../../src/pages/PageTrees';
+import {buildLeftPageTree, buildRightPageTree, LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTrees';
+import {Set0DummyPage} from '../../../src/pages/left/Set0Page';
+import {Set2Page} from '../../../src/pages/left/Set2Page';
+import {Sta1Page} from '../../../src/pages/left/Sta1Page';
+import {Tri2Page} from '../../../src/pages/left/Tri2Page';
+import {Tri4Page} from '../../../src/pages/left/Tri4Page';
+import {Tri6Page} from '../../../src/pages/left/Tri6Page';
 
 /*
- * A page that another one covered is drawn anew when it shows again, and must look as before (#724, #753). The tests
- * walk the page trees themselves, so a new page is swept as soon as it has its slot
+ * A page that another one covered is drawn anew when it shows again, and must look as before (#724, #753, #754). The tests
+ * walk the page trees themselves, so a new page is swept as soon as it has its slot, in the state this world gives it. They read
+ * the text only: not the maps, nor the steps and questions of a page
  */
 
 type PageSlot = new (props: PageProps) => SixLineHalfPage;
@@ -54,10 +63,15 @@ function shown(side: Side): string {
     return copy.textContent!;
 }
 
+/** Pages with a clock or the signals of the satellites, which move on meanwhile: there the digits may differ */
+const LIVE: PageSlot[] = [Set2Page, Sta1Page];
+
+const withoutDigits = (text: string) => text.replace(/\d/g, '#');
+
 /** Covers the page with the ALT page and uncovers it, and returns the page's text before and after */
 async function coverAndUncover(unit: HeadlessUnit, side: Side): Promise<{ before: string, after: string }> {
     const page = () => side === 'left' ? main(unit).getLeftPage() : main(unit).getRightPage();
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000); //A page's search ends meanwhile
     const before = shown(side);
     const covered = page();
     const element = halfPage(side).firstChild;
@@ -70,8 +84,8 @@ async function coverAndUncover(unit: HeadlessUnit, side: Side): Promise<{ before
     return {before, after: shown(side)};
 }
 
-/** Shows a slot of the tree on the side, and compares each of its screens before and after the cover */
-async function sweep(unit: HeadlessUnit, side: Side, Slot: PageSlot): Promise<void> {
+/** Shows a slot of the tree on the side, and compares each of its screens before and after the cover. Returns the screens */
+async function sweep(unit: HeadlessUnit, side: Side, Slot: PageSlot): Promise<string[]> {
     const page = () => side === 'left' ? main(unit).getLeftPage() : main(unit).getRightPage();
     const slot = new Slot(unit.props);
     if (side === 'left') {
@@ -87,13 +101,14 @@ async function sweep(unit: HeadlessUnit, side: Side, Slot: PageSlot): Promise<vo
             break;
         }
         const texts = await coverAndUncover(unit, side);
-        before[screen] = texts.before;
-        after[screen] = texts.after;
+        before[screen] = LIVE.includes(Slot) ? withoutDigits(texts.before) : texts.before;
+        after[screen] = LIVE.includes(Slot) ? withoutDigits(texts.after) : texts.after;
         await unit.panel.inner(side === 'left' ? 'L' : 'R', 1);
     }
     expect(Object.keys(before)).not.toHaveLength(0);
     expect(after).toEqual(before);
     expect(unit.errors).toEqual([]);
+    return Object.keys(before);
 }
 
 const slots = (tree: Function[][]) => tree.reduce((all, group) => all.concat(group), []) as PageSlot[];
@@ -111,5 +126,30 @@ describe('the right pages look the same after the ALT page was over them (#724)'
         const unit = await bootWithEveryPage();
         await unit.panel.selectPage('L', 'FPL 0');
         await sweep(unit, 'right', Slot);
+    });
+});
+
+describe('the left pages look the same after the ALT page was over them (#754)', () => {
+    // SET 0 is a page over the whole screen, which the ALT page does not cover
+    it.each(named(slots(LEFT_PAGE_TREE).filter(slot => slot !== Set0DummyPage)))('%s', async (_, Slot) => {
+        const unit = await bootWithEveryPage();
+        expect(slots(buildLeftPageTree(unit.props))).toContain(Slot);
+        await sweep(unit, 'left', Slot);
+    });
+});
+
+describe('a list of airspaces looks the same on its second page too (#754)', () => {
+    // The second page has no header, and areas on all six rows (#526)
+    it.each([['TRI 2', Tri2Page], ['TRI 4', Tri4Page], ['TRI 6', Tri6Page]] as [string, PageSlot][])('%s', async (name, Slot) => {
+        const [kaaa, kbbb] = [airport('KAAA', 47, 8), airport('KBBB', 46, 8)];
+        const area = (half: number) => airspace(`R-${half}`, BoundaryType.Restricted,
+            [[46.5 + half, 8 - half], [46.5 + half, 8 + half], [46.5 - half, 8 + half], [46.5 - half, 8 - half]]);
+        const unit = await bootUnit({
+            facilities: [kaaa, kbbb], position: {lat: 47, lon: 8}, airspaces: [0.05, 0.07, 0.09, 0.11, 0.13].map(area),
+            panelXml: panelXml(ALTITUDE_ALERT(true)), storage: savedFlightplan(0, [kaaa, kbbb]),
+        });
+        await settle(unit);
+        Object.assign(unit.props.memory.triPage, {tri1To: kbbb, tri3From: kaaa, tri3To: kbbb});
+        expect(await sweep(unit, 'left', Slot)).toEqual([`${name} screen 1`, `${name} screen 2`]);
     });
 });
