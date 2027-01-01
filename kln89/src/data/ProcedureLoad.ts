@@ -1,7 +1,7 @@
 import {AirportFacility, ICAO} from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
-import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteLegs, nextLegToMakeRoom, procedureAirportIndex} from "@klncore/data/flightplan/FlightplanEdit";
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import type {PageProps} from "../pages/Page";
@@ -24,10 +24,35 @@ export const FPL_FULL: [string, string] = ['Fpl Is', ' Full '];
 const REDUNDANT_MESSAGE = ['Redundant WPTs In FPL', 'Edit Enroute WPTs', 'As Necessary'];
 
 /**
+ * The room a load needs (#739; the trainer, 2027-01-01): the first en route waypoints go until the procedure fits, never a
+ * waypoint of another procedure (the core's nextLegToMakeRoom). The procedure's own airport may be one of them; a SID or STAR
+ * then adds it again, which needs room as well, so that is asked anew after every one
+ * @param kept FPL 0's legs without the procedure the load replaces
+ * @param active the engine's active waypoint
+ * @param count how many legs the procedure has
+ * @param addsAirport whether the load adds the airport to a plan of these legs
+ * @returns the legs that go and those that remain, or null when room cannot be made: `Fpl Is Full`
+ */
+export function roomForLoad(kept: KLNFlightplanLeg[], active: ActiveWaypoint, count: number,
+                            addsAirport: (remaining: KLNFlightplanLeg[]) => boolean): { going: KLNFlightplanLeg[], remaining: KLNFlightplanLeg[] } | null {
+    const remaining = [...kept];
+    const going: KLNFlightplanLeg[] = [];
+    while (!legsFit(0, remaining, addsAirport(remaining) ? 1 : 0, count, active.fpl0.sizes)) {
+        const next = nextLegToMakeRoom(remaining, active);
+        if (next === null) {
+            return null;
+        }
+        remaining.splice(remaining.indexOf(next), 1);
+        going.push(next);
+    }
+    return {going, remaining};
+}
+
+/**
  * The adjacent duplicate of a load (design of session 18, section 7.2; design of session 20, section 7.2): the en route
  * leg right in front of the place the procedure goes, when it is the procedure's first waypoint, the same ICAO. The load
  * deletes it, also when it is active (the trainer, 2026-12-10, section 3a and follow-up A; 2026-12-11, F3 and G3)
- * @param kept FPL 0's legs without the procedure the load replaces
+ * @param kept FPL 0's legs without the procedure the load replaces and the waypoints the room took
  * @param insertAt the index in `kept` the procedure goes in front of
  * @param legs the procedure's legs
  * @returns the index in `kept`, or null for none
@@ -65,7 +90,7 @@ export function publishProcedureLoaded(props: PageProps): void {
 
 /**
  * What loading a SID or STAR into FPL 0 does, decided before anything changes (planSidStarLoad). The indices count in
- * FPL 0 without the legs of its old procedure of the type, which the load removes first
+ * FPL 0 without the legs of its old procedure of the type and without `room`, which the load removes first
  */
 export interface SidStarLoadPlan {
     /** The procedure goes in front of this leg; with `addAirport` 'start' the airport goes there, the SID after it */
@@ -74,8 +99,8 @@ export interface SidStarLoadPlan {
     addAirport: 'start' | 'end' | null;
     /** The en route waypoint right before `insertAt` that is the procedure's first waypoint, deleted by the load; null for none */
     adjacentDuplicate: number | null;
-    /** How many legs go from the start of FPL 0 to make room, after the adjacent duplicate: 0, or the count the question names */
-    deleteFront: number;
+    /** The en route waypoints that go to make room, as many as the question names; empty for none */
+    room: KLNFlightplanLeg[];
     /** Whether another en route waypoint is a waypoint of the procedure: `Redundant WPTs In FPL` */
     redundant: boolean;
 }
@@ -118,13 +143,14 @@ function placeSidStar(kept: KLNFlightplanLeg[], airport: AirportFacility, type: 
  * Decides the load of a SID or STAR into FPL 0 (design of session 20, section 7), the KLN 89's own rules over the core's
  * pieces; it changes nothing.
  * - **Where** (7.1): placeSidStar, on FPL 0 without the old procedure of the type, which the load replaces (F5).
- * - **The adjacent duplicate** (7.2): adjacentDuplicate, judged before the airport is added. For a SID the leg in front
- *   is its airport, which is never its first waypoint, so a SID deletes none (a call of the design).
- * - **Redundancy** (7.2, B-5): any other en route waypoint that is a waypoint of the procedure, after the adjacent
- *   deletion and before the room's, as the approach's.
- * - **Room** (7.4): the procedure's legs count toward the 35 of FPL 0 only, an airport the question adds toward the 20
- *   en route waypoints too; the core's roomSteps gives the waypoints that go from the start, never one of the active leg
- *   or the Direct To target, never the airport, and an airport at the start with its SID as one step (#148).
+ * - **Room** (7.4; #739), decided first: the procedure's legs count toward the 35 of FPL 0 only, an airport the question
+ *   adds toward the 20 en route waypoints too. The first en route waypoints go (roomForLoad), the airport among them: the SID
+ *   then goes after the next copy of it, and without one the airport question asks to add it (the trainer, 2027-01-01).
+ * - **The adjacent duplicate** (7.2): adjacentDuplicate, judged before the airport is added. It frees no room (the trainer,
+ *   2027-01-01). For a SID the leg in front is its airport, which is never its first waypoint, so a SID deletes none (a call
+ *   of the design).
+ * - **Redundancy** (7.2, B-5): any other en route waypoint that is a waypoint of the procedure, after both deletions, as
+ *   the approach's.
  * @param fpl0 FPL 0
  * @param active the engine's active waypoint
  * @param airport the airport of the procedure
@@ -135,21 +161,27 @@ function placeSidStar(kept: KLNFlightplanLeg[], airport: AirportFacility, type: 
 export function planSidStarLoad(fpl0: Flightplan, active: ActiveWaypoint, airport: AirportFacility, type: KLNLegType.SID | KLNLegType.STAR,
                                 legs: KLNFlightplanLeg[]): SidStarLoadPlan | null {
     const kept = fpl0.getLegs().filter(leg => leg.type !== type);
-    const {insertAt, addAirport} = placeSidStar(kept, airport, type);
-    const duplicate = adjacentDuplicate(kept, insertAt, legs);
-    const remaining = duplicate === null ? kept : kept.filter((_, i) => i !== duplicate);
-    const redundant = SidStar.hasDuplicates(remaining.filter(leg => leg.type === KLNLegType.USER), legs);
-    const steps = roomSteps(remaining, active, addAirport === null ? 0 : 1, legs.length, airport);
-    if (steps === null) {
+    const room = roomForLoad(kept, active, legs.length, remaining => placeSidStar(remaining, airport, type).addAirport !== null);
+    if (room === null) {
         return null;
     }
-    return {insertAt, addAirport, adjacentDuplicate: duplicate, deleteFront: steps.reduce((sum, size) => sum + size, 0), redundant};
+    const {insertAt, addAirport} = placeSidStar(room.remaining, airport, type);
+    const duplicate = adjacentDuplicate(room.remaining, insertAt, legs);
+    return {insertAt, addAirport, adjacentDuplicate: duplicate, room: room.going, redundant: isRedundant(room.remaining, duplicate, legs)};
+}
+
+/**
+ * B-5: whether an en route waypoint other than the adjacent duplicate is a waypoint of the procedure, in what the room leaves:
+ * a copy that goes to make room posts nothing (the trainer, 2027-01-01, with a control)
+ */
+export function isRedundant(remaining: KLNFlightplanLeg[], duplicate: number | null, legs: KLNFlightplanLeg[]): boolean {
+    return SidStar.hasDuplicates(remaining.filter((leg, i) => i !== duplicate && leg.type === KLNLegType.USER), legs);
 }
 
 /**
  * Loads a SID or STAR into FPL 0 as planSidStarLoad decided, in one batch, so that the plan publishes once: the old
- * procedure of the type out, its inserted waypoints with it (the trainer, 2026-12-11, F5), the adjacent duplicate
- * deleted, the front legs deleted, the procedure inserted with the airport the question added. After it the engine follows
+ * procedure of the type out, its inserted waypoints with it (the trainer, 2026-12-11, F5), the waypoints of the room and
+ * the adjacent duplicate deleted, the procedure inserted with the airport the question added. After it the engine follows
  * the edit by the core's rules (ActiveWaypoint): a Direct To to the deleted duplicate moves to the procedure's copy
  * (#544), a plan leg gives way to the nearest leg (#551), as after an approach's load (design of session 20, section
  * 7.3). Then the messages (postLoadMessages) and `procedureLoaded`. Shows no page: the caller shows FPL 0. The batch is
@@ -167,15 +199,13 @@ export function loadSidStar(props: PageProps, type: KLNLegType.SID | KLNLegType.
     fpl0.startBatchInsert();
     try {
         fpl0.removeProcedure(type);
+        deleteLegs(fpl0, plan.room);
         let at = plan.insertAt;
         if (plan.adjacentDuplicate !== null) {
             deleted = fpl0.getLegs()[plan.adjacentDuplicate].wpt.icaoStruct.ident;
             fpl0.deleteLeg(plan.adjacentDuplicate);
             at--;
         }
-        deleteFrontLegs(fpl0, plan.deleteFront);
-        //The legs the room takes lie in front of the place, unless they reach past it (an airport added at the start)
-        at = Math.max(0, at - plan.deleteFront);
         const airportLeg: KLNFlightplanLeg = {wpt: airport, type: KLNLegType.USER};
         const inserted = plan.addAirport === 'start' ? [airportLeg, ...legs] : plan.addAirport === 'end' ? [...legs, airportLeg] : legs;
         inserted.forEach((leg, i) => fpl0.insertLeg(at + i, leg));

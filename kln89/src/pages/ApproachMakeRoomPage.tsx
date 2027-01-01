@@ -13,7 +13,7 @@ export class ApproachMakeRoomPage extends ProcedureMakeRoomPage {
 
     /**
      * @param props the services
-     * @param count the number of waypoints the load deletes from the start of FPL 0, one or more
+     * @param count the number of waypoints the load deletes from FPL 0, one or more
      * @param onContinue ENT: runs after the page has popped itself
      * @param onCancel CLR or CRSR: runs after the page has popped itself
      */

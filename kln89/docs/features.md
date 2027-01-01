@@ -90,8 +90,8 @@ after it, and its cancel returns to the plan. While that waypoint is the only on
 (#633).
 **Approaches** (5-1, 5-5 to 5-10): on a unit approved for approaches APT 8 lists an airport's non-precision approaches
 and ACT 8 those of an airport the ACT pages show; CRSR there shows `D Base` / `Expire` with an expired data base. ENT on an approach runs the steps of its selection, the IAF list and the preview
-with `ADD TO FPL 0?`, then the question that replaces the approach FPL 0 holds and the one that deletes waypoints from
-its start to make room, and loads the approach into FPL 0 in front of the last occurrence of its airport, without adding
+with `ADD TO FPL 0?`, then the question that replaces the approach FPL 0 holds and the one that deletes its first en
+route waypoints to make room, and loads the approach into FPL 0 in front of the last occurrence of its airport, without adding
 the airport, deleting an en route waypoint right before it that is its first waypoint (`XXXXX Deleted` / `From FPL 0`)
 and telling of any other duplicate (`Redundant WPTs In FPL`). FPL 0 shows the approach under a header, whose
 `CHANGE APPR?` opens APT 8 on it and whose `DELETE APPR?` deletes it, its waypoints numbered on with a blank separator,
@@ -137,8 +137,8 @@ per type (`APT+7` with both, the SID screen first), and ACT 7 those of an airpor
 without one, and CRSR shows `D Base` / `Expire` as on APT 8. ENT on a procedure runs the steps of its selection in its
 type's order, a SID's runway list and then its transitions, a STAR's transitions and then its runways, a step with one
 choice or none skipped, then the preview with `ADD TO FPL 0?`, then the question that replaces the procedure of the
-type FPL 0 holds, the question that adds the airport and the one that deletes waypoints from FPL 0's start to make
-room. The load puts a STAR in front of the last occurrence of its airport, in front of an approach to that airport
+type FPL 0 holds, the question that adds the airport and the one that deletes FPL 0's first en route waypoints to
+make room, the airport among them, which is then added again. The load puts a STAR in front of the last occurrence of its airport, in front of an approach to that airport
 standing there, or, when FPL 0 lacks the airport but holds an approach to it, in front of the approach, which then
 stands for the airport (the trainer: no question, no airport added; the KLN 90B differs here); a SID right after the
 first occurrence of its airport; otherwise, after the airport question, a STAR and its airport at the end and the

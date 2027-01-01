@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, AirportFacility, Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {findUsageInFlightplans, insertLegIntoFpl, isArcEnd, isArcFix, mayAddWaypointBefore, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
+import {deleteLegs, findUsageInFlightplans, insertLegIntoFpl, isArcEnd, isArcFix, legsToMakeRoom, mayAddWaypointBefore, nextLegToMakeRoom, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
 import {fakeNav} from '../../../../testing/nav/fakeNav';
 import {airport, intersection, userAirport, vor} from '../../../../testing/navdata/builders';
 import {arcRoute} from '../../../../testing/navdata/arcRoute';
@@ -245,6 +245,124 @@ describe('roomSteps, the legs that go to make room in FPL 0 (#148)', () => {
         const legs = [...fullPlanLegs(), ...star];
         const {aw} = build(legs, START);
         expect(roomSteps(legs, aw, 0, 1)).toEqual([1]);
+    });
+});
+
+// The KLN 89 trainer, 2027-01-01 (#664, #739); the KLN 90B by the maintainer's decision of that day (#740)
+describe('the waypoints that make room in FPL 0', () => {
+    const {USER, SID, STAR, APP} = {USER: KLNLegType.USER, SID: KLNLegType.SID, STAR: KLNLegType.STAR, APP: KLNLegType.APP};
+
+    /** FPL 0 of waypoints 5 NM apart toward the north, one per type, the aircraft at the first */
+    function rig(types: KLNLegType[], sizes: FlightplanSizes = KLN89_SIZES) {
+        const legs = types.map((type, i): KLNFlightplanLeg => {
+            const p = pointFrom(START, 0, 5 * i);
+            return {wpt: intersection(`WP${i}`, p.lat, p.lon), type};
+        });
+        const {fpl0, aw} = build(legs, START, sizes);
+        return {
+            fpl0, aw, legs: fpl0.getLegs(),
+            /** The index of the leg that goes next, null for none */
+            next(keep: KLNFlightplanLeg | null = null): number | null {
+                const leg = nextLegToMakeRoom(fpl0.getLegs(), aw, keep);
+                return leg === null ? null : fpl0.getLegs().indexOf(leg);
+            },
+            leg(idx: number) {
+                aw.activateFpl0();
+                while (aw.getActiveFplIdx() < idx) {
+                    aw.sequenceToNextWaypoint();
+                }
+                expect([aw.isDctNavigation(), aw.getActiveFplIdx()]).toEqual([false, idx]);
+            },
+            directTo(idx: number) {
+                aw.directToFlightplanIndex(C, idx);
+                expect([aw.isDctNavigation(), aw.getActiveFplIdx()]).toEqual([true, idx]);
+            },
+        };
+    }
+
+    it.each([
+        ['an en route waypoint first', [USER, USER, USER, USER], 0],
+        ['an airport in front of its SID', [USER, SID, SID, USER], 0],
+        ['a SID first', [SID, SID, USER, USER], 2],
+        ['a STAR first', [STAR, STAR, USER, USER], 2],
+        ['an approach first', [APP, APP, USER, USER], 2],
+        ['a STAR and an approach first', [STAR, APP, USER, USER], 2],
+    ])('%s: the first waypoint outside every procedure', (_, types, expected) => {
+        const r = rig(types);
+        expect(r.aw.getActiveFplIdx()).toBe(-1);
+        expect(r.next()).toBe(expected);
+    });
+
+    it('none where every waypoint is a procedure\'s', () => {
+        expect(rig([SID, STAR, STAR]).next()).toBeNull();
+    });
+
+    it('a leg to keep is passed over, not refused', () => {
+        const r = rig([SID, USER, STAR, USER, USER]);
+        expect(r.next(r.legs[1])).toBe(3);
+        expect(r.next(r.legs[3])).toBe(1);
+    });
+
+    //The first en route waypoint is number 3 of six
+    const PLAN = [SID, SID, USER, USER, USER, USER];
+
+    it.each([[1, 2], [2, null], [3, null], [4, 2], [5, 2]])('on the leg to index %i: %s, as the from and the active waypoint stay (C-1)', (idx, expected) => {
+        const r = rig(PLAN);
+        r.leg(idx);
+        expect(r.next()).toBe(expected);
+    });
+
+    it.each([[0, 2], [1, 2], [2, null], [3, 2], [5, 2]])('in a Direct To to index %i: %s, as only the target stays (C-1)', (idx, expected) => {
+        const r = rig(PLAN);
+        r.directTo(idx);
+        expect(r.next()).toBe(expected);
+    });
+
+    //`legs` may lack the legs of a procedure that is replaced, the active one among them: what remains is judged by itself
+    it('the active waypoint goes with the legs a load replaces: the from waypoint still stays', () => {
+        const r = rig([USER, USER, APP, APP, USER]);
+        r.leg(2);
+        const remaining = r.legs.filter(leg => leg.type === USER);
+        expect(nextLegToMakeRoom(remaining, r.aw)).toBe(r.legs[0]);
+        expect(nextLegToMakeRoom(remaining.slice(1), r.aw)).toBeNull();
+    });
+
+    const many = (count: number, type: KLNLegType) => Array.from({length: count}, () => type);
+
+    it.each([
+        ['20 en route behind a STAR, one more en route', [...many(5, STAR), ...many(20, USER)], 1, 0, [5]],
+        ['35 in all with 5 en route, one more of the STAR', [...many(30, STAR), ...many(5, USER)], 0, 1, [30]],
+        ['34 in all, 14 of a STAR, an approach of four', [...many(14, STAR), ...many(20, USER)], 0, 4, [14, 15, 16]],
+        ['room left', [...many(5, STAR), ...many(19, USER)], 1, 0, []],
+    ])('%s: as many as the limits need, in their order', (_, types, enRoute, procedure, expected) => {
+        const r = rig(types);
+        expect(legsToMakeRoom(r.legs, r.aw, enRoute, procedure)!.map(leg => r.legs.indexOf(leg))).toEqual(expected);
+        expect(r.fpl0.getLegs()).toHaveLength(types.length);
+    });
+
+    it('the limits are those of the unit', () => {
+        const types = many(20, USER);
+        expect(legsToMakeRoom(rig(types).legs, rig(types).aw, 1, 0)).toHaveLength(1);
+        const large = rig(types, KLN90B_SIZES);
+        expect(legsToMakeRoom(large.legs, large.aw, 1, 0)).toEqual([]);
+    });
+
+    it('null where one of them is in use, and where no number of them is enough', () => {
+        const r = rig([...many(14, STAR), ...many(20, USER)]);
+        r.directTo(16);
+        expect(legsToMakeRoom(r.legs, r.aw, 0, 3)).toHaveLength(2);
+        expect(legsToMakeRoom(r.legs, r.aw, 0, 4)).toBeNull();
+        expect(legsToMakeRoom(rig(many(30, STAR)).legs, rig(many(30, STAR)).aw, 0, 6)).toBeNull();
+    });
+
+    it('deleteLegs deletes these legs and no other', () => {
+        const r = rig([STAR, USER, STAR, USER, USER]);
+        const [a, b, , d, e] = r.legs;
+        deleteLegs(r.fpl0, [b, d]);
+        expect(r.fpl0.getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['WP0', 'WP2', 'WP4']);
+        expect([r.fpl0.getLegs()[0], r.fpl0.getLegs()[2]]).toEqual([a, e]);
+        deleteLegs(r.fpl0, [b]); // not in the plan any more
+        expect(r.fpl0.getLegs()).toHaveLength(3);
     });
 });
 

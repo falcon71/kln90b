@@ -1974,6 +1974,23 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         expect(unit.errors).toEqual([]);
     });
 
+    it('ENT on the question deletes nothing when there is room again by then, and opens the entry', async () => {
+        const {unit, props} = await sidFirstUnit(directToRow(24));
+        await walkTo(unit, '24');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        props.memory.flightplans[0].deleteLeg(10);
+        const left = plan(props);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(left);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 24, enRoute: 20});
+        expect(unit.errors).toEqual([]);
+    });
+
     it('a Direct To to the first en route waypoint behind the SID: Fpl Is Full, the plan unchanged (#664)', async () => {
         const {unit, props} = await sidFirstUnit(directToRow(5));
         await walkTo(unit, '24');

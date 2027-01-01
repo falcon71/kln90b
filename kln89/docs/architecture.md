@@ -2369,14 +2369,14 @@ cells):
   waypoint row asks `Del XXXXX ?` (cells 7 to 17, the prompt look, the value kept); ENT deletes, the cursor on the
   waypoint that moved up (#242); the outer knob drops it and moves on (#317), the inner knob drops it and opens an
   entry in front (#317 b). `closeEntry()` drops an entry or the question for D-> and keeps the row.
-- **A full plan** (20 waypoints, no blank end, #241): the first inner-knob click (or key) on FPL 0 asks
-  `waypointToMakeRoom` (`data/flightplan/EntryRoom.ts`, #664) for the waypoint that goes: the first one outside every
+- **A full plan** (20 waypoints, no blank end, #241): the first inner-knob click (or key) on FPL 0 asks the core's
+  `legsToMakeRoom` (#664) for the waypoint that goes: the first one outside every
   procedure, so that a SID, STAR or approach in front of it stays whole and an airport goes without its SID (the
   trainer, 2027-01-01). When that waypoint is the active one or the from waypoint of the active leg, it refuses with
   `Fpl Is` / ` Full ` in the scratchpad, else, and always on a numbered plan, whose waypoint 1 goes, it pushes
   `pages/FplMakeRoomPage.tsx` (` Delete 1 Wpt`, ` to Make Room`, `in Flight Plan`, `Continue?`): ENT looks for the
   waypoint again, deletes it and opens the entry with the click that asked applied. One waypoint always makes the room,
-  since an en route one counts toward both limits. A load's room still follows the core's `roomSteps` (#739). CLR
+  since an en route one counts toward both limits. CLR
   and CRSR cancel; the knobs do nothing; no timeout (#385); no page bar. Its keys are those of the abstract `pages/MakeRoomQuestionPage.tsx`, which
   the load's question extends too (`ProcedureMakeRoomPage`, with `ApproachMakeRoomPage` and `SidStarMakeRoomPage` over
   it, UI 10), each with rows of its own (the maintainer's rule of distinct pages per context).
@@ -2761,10 +2761,13 @@ session 18, sections 6 and 7; the class comments have the cells and the keys):
   its airport (the core's `procedureAirportIndex`, #480), else at the end, and the airport is never added (#536). The
   en route waypoint right before that place that is the approach's first waypoint (the same ICAO) is the adjacent
   duplicate, deleted also when it is active: the core's rules then move a Direct To to the approach's copy (#544) and
-  activate the nearest leg (#551). `redundant` is `SidStar.hasDuplicates` over the other en route waypoints, judged
-  after the adjacent deletion and before the room's. The room is the sum of the core's `roomSteps` (the approach's legs
-  count toward the 35 of FPL 0 only), null for `Fpl Is Full`. `loadApproach` makes the load one batch of FPL 0
-  (`removeProcedure(APP)`, the duplicate, the front legs, the approach's legs), finished in a `finally` so that FPL 0
+  activate the nearest leg (#551). **The room is decided first** (`roomForLoad` of `data/ProcedureLoad.ts`, #739; the
+  trainer, 2027-01-01): the approach's legs count toward the 35 of FPL 0 only, and the first en route waypoints go
+  (the core's `nextLegToMakeRoom`), never one of another procedure, the approach's airport as any other, and without
+  another copy of it the approach goes to the end; null for `Fpl Is Full` when one that must go is in use. The place,
+  the duplicate (which frees no room, and may be the target of a Direct To) and `redundant` (`isRedundant`) are judged
+  on what the room leaves. `loadApproach` makes the load one batch of FPL 0
+  (`removeProcedure(APP)`, the room, the duplicate, the approach's legs), finished in a `finally` so that FPL 0
   goes on publishing after an error, and then posts the one-time messages `XXXXX Deleted` / `From FPL 0` (the ident
   cut and padded to five cells, the program's `%-5.5s`) and `Redundant WPTs In FPL` / `Edit Enroute WPTs` / `As
   Necessary` (B-1, B-5). No message names the waypoints the room took (the trainer). The adjacent duplicate, the
@@ -2823,9 +2826,10 @@ SID's screens are the STAR's layout with the program's texts, calls of the desig
   occurrence of its airport, else, after the question, the airport and the SID at the start of FPL 0 (a call). The
   adjacent duplicate is the en route waypoint right in front of the place that is the procedure's first waypoint
   (`XXXXX Deleted` / `From FPL 0`; never for a SID, whose waypoint in front is its airport); any other en route copy
-  stays with `Redundant WPTs In FPL`. The room: the procedure's legs count toward the 35 only, an added airport toward
-  both; the core's `roomSteps` keeps the airport and takes a SID with the airport in front of it as one step (#148), so
-  a SID whose airport is waypoint 1 refuses when room is needed.
+  stays with `Redundant WPTs In FPL`. The room, decided first as the approach's (`roomForLoad`, #739): the procedure's
+  legs count toward the 35 only, an added airport toward both. The airport may be among the waypoints that go: a SID then
+  goes behind the next copy of it, and without one the airport question comes and the airport goes back in with the SID at
+  the start, which takes one more waypoint (the trainer, 2027-01-01).
 - **The bus event `procedureLoaded`** (`ProcedureLoadEvents`, replacing session 19a's `approachLoaded`) is published by
   every load, an approach's or a SID's or STAR's; `data/CourseMessage.ts` arms the course message on it while a pilot's
   Direct To is active (UI 13).
@@ -3427,8 +3431,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   by the entry's type and the fly-over question (`pages/FplSidStar.test.ts`), NAV 4's CLR on the fixes of a STAR's and a
   SID's arc (`pages/Nav4Page.test.ts`), the SIDs and STARs over a power cycle (`PowerCycle.test.ts`) and the use page
   with a SID's and a STAR's copy (`pages/ApproachWaypointUsePage.test.ts`). The unit stage has the load's placement,
-  duplicates and room (`data/ProcedureLoad.test.ts`, over a fake engine), the waypoint a full FPL 0 gives up for an entry
-  (`data/EntryRoom.test.ts`), the SID and STAR names
+  duplicates and room (`data/ProcedureLoad.test.ts`, over a fake engine), the SID and STAR names
   (`data/navdata/ApproachTexts.test.ts`) and the world of `sidStars.ts` (`harness/sidStars.test.ts`). Session 21's: the
   planner `kln89` (`FlightplanMirror.test.ts`), the EFB route (`EfbRoute.test.ts`) and the temporary waypoints
   (`TemporaryWaypoints.test.ts`), with the planner's content in the unit stage (`data/PlannerContent.test.ts`);

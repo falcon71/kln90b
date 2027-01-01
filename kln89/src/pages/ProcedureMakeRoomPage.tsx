@@ -9,7 +9,7 @@ import {FPL_FULL} from "../data/ProcedureLoad";
  * The rows of the question before a procedure is loaded into a full FPL 0, which the approach's question
  * (ApproachMakeRoomPage; design of session 18, section 7.3; the KLN 89 trainer, 2026-12-10, report of session 18, section
  * 2) and a SID's or STAR's (SidStarMakeRoomPage; design of session 20, section 6.5: the approach's texts and cells, the
- * program has no other) share: FPL 0 holds 35 waypoints in all, and the load deletes as many from its start as the
+ * program has no other) share: FPL 0 holds 35 waypoints in all, and the load deletes as many en route ones as the
  * procedure needs, after this question, which names their count. Pushed on the page stack by the steps of the selection;
  * the whole page area is the question, cells 7 to 22:
  *
@@ -33,7 +33,7 @@ export abstract class ProcedureMakeRoomPage extends MakeRoomQuestionPage {
 
     /**
      * @param props the services
-     * @param count the number of waypoints the load deletes from the start of FPL 0, one or more
+     * @param count the number of waypoints the load deletes from FPL 0 (roomForLoad), one or more
      * @param onContinue ENT: runs after the page has popped itself
      * @param onCancel CLR or CRSR: runs after the page has popped itself
      */
@@ -67,7 +67,7 @@ export abstract class ProcedureMakeRoomPage extends MakeRoomQuestionPage {
  * @param load loads as planned
  * @param question the room question's page of the procedure's kind, for the count
  */
-export function loadOrAskRoom<P extends { deleteFront: number }>(props: PageProps, mainPage: MainPage, plan: () => P | null,
+export function loadOrAskRoom<P extends { room: readonly unknown[] }>(props: PageProps, mainPage: MainPage, plan: () => P | null,
                                                                  load: (planned: P) => void,
                                                                  question: (count: number, onContinue: () => void, onCancel: () => void) => ProcedureMakeRoomPage): void {
     const planned = plan();
@@ -75,7 +75,7 @@ export function loadOrAskRoom<P extends { deleteFront: number }>(props: PageProp
         showScratchpad(props.bus, FPL_FULL);
         return;
     }
-    if (planned.deleteFront === 0) {
+    if (planned.room.length === 0) {
         load(planned);
         return;
     }
@@ -83,11 +83,11 @@ export function loadOrAskRoom<P extends { deleteFront: number }>(props: PageProp
         const now = plan();
         if (now === null) {
             showScratchpad(props.bus, FPL_FULL);
-        } else if (now.deleteFront !== count && now.deleteFront > 0) {
-            ask(now.deleteFront);
+        } else if (now.room.length !== count && now.room.length > 0) {
+            ask(now.room.length);
         } else {
             load(now);
         }
     }, () => mainPage.showFirstPage('FPL')));
-    ask(planned.deleteFront);
+    ask(planned.room.length);
 }

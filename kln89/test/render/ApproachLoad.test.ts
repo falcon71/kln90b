@@ -360,19 +360,20 @@ describe('room for the approach (design 7.3; report 2)', () => {
         return {unit, props, world};
     }
 
+    //BAE, waypoint 2, is the approach's MAHP too: redundant while it stays
     it('32 rows and four: waypoint 1 must go (run 1)', async () => {
         const {props, world} = await overflowUnit(32, w => w.kmke);
-        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan).toEqual({insertAt: 31, adjacentDuplicate: null, deleteFront: 1, redundant: true});
+        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan).toMatchObject({insertAt: 30, adjacentDuplicate: null, room: {length: 1}, redundant: true});
     });
 
-    it('33 rows and four: waypoints 1 and 2 must go (run 3)', async () => {
+    it('33 rows and four: waypoints 1 and 2 must go, and nothing is redundant without BAE (run 3; the trainer, 2027-01-01)', async () => {
         const {props, world} = await overflowUnit(33, w => w.kmke);
-        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan).toEqual({insertAt: 32, adjacentDuplicate: null, deleteFront: 2, redundant: true});
+        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan).toMatchObject({insertAt: 30, adjacentDuplicate: null, room: {length: 2}, redundant: false});
     });
 
     it('31 rows and four fit: nothing goes', async () => {
         const {props, world} = await overflowUnit(31, w => w.kmke);
-        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan?.deleteFront).toBe(0);
+        expect((await plan(props, world.kmke, 'NDB 01L', 'MK')).plan?.room).toEqual([]);
     });
 
     it('a Direct To to waypoint 2 with two to go: Fpl Is Full (run 2), and nothing changed', async () => {
@@ -382,12 +383,12 @@ describe('room for the approach (design 7.3; report 2)', () => {
         expect(idents(props, 0)).toEqual(before);
     });
 
-    it('the room question\'s ENT deletes ADAME and BAE and loads to exactly 35; Redundant judged before the deletion (run 3)', async () => {
+    it('the room question\'s ENT deletes ADAME and BAE and loads to exactly 35; no Redundant for the BAE that went (run 3; the trainer, 2027-01-01)', async () => {
         const {unit, props, world} = await overflowUnit(33, w => w.kmke);
         const before = idents(props, 0);
         const planned = await plan(props, world.kmke, 'NDB 01L', 'MK');
         let canceled = false;
-        await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.deleteFront,
+        await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.room.length,
             () => loadApproach(props, planned.legs, planned.plan!), () => canceled = true));
         unit.panel.ent();
         await unit.ticks(CALCULATION);
@@ -395,7 +396,7 @@ describe('room for the approach (design 7.3; report 2)', () => {
         expect(canceled).toBe(false);
         expect(idents(props, 0)).toEqual([...before.slice(2, 32), 'MK', 'MK', 'RW01L', 'BAE', 'KMKE']);
         expect(props.memory.flightplans[0].getLegs().length).toBe(35);
-        expect(texts(props)).toContain(REDUNDANT);
+        expect(texts(props)).not.toContain(REDUNDANT);
         expect(texts(props).filter(t => t.includes('Deleted'))).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
@@ -405,7 +406,7 @@ describe('room for the approach (design 7.3; report 2)', () => {
         const before = idents(props, 0);
         const planned = await plan(props, world.kmke, 'NDB 01L', 'MK');
         let canceled = false;
-        await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.deleteFront,
+        await showTestPage(unit, new ApproachMakeRoomPage(props, planned.plan!.room.length,
             () => loadApproach(props, planned.legs, planned.plan!), () => canceled = true));
         unit.panel.clr();
         await unit.ticks(CALCULATION);

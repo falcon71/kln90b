@@ -504,7 +504,7 @@ and [font.md](font.md) the display's.
       plan page that shows again after another page covered it is as newly opened when its cursor is off, and unchanged when
       it is on (`FourLinePage.uncovered`, which `MainPage` tells for a pushed page and for the message page, after a CRSR
       that closes it; #665). The list owns one `WaypointEditor` and draws its entry in the row; a full plan
-      pushes `FplMakeRoomPage`, whose ENT deletes the first en route waypoint (`data/flightplan/EntryRoom.ts`, #664), or
+      pushes `FplMakeRoomPage`, whose ENT deletes the first en route waypoint (the core's `legsToMakeRoom`, #664), or
       refuses with `Fpl Is` / ` Full ` while that one is in use, and a SID or STAR fly-over fix pushes
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
       (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode
@@ -570,8 +570,8 @@ and [font.md](font.md) the display's.
       answer dropped when the page it started on no longer shows) and `ADD TO FPL 0?`, and `ApproachReplacePage` when
       FPL 0 holds an approach. **The load** is `data/ApproachLoad.ts`: `planApproachLoad` decides, changing nothing,
       where the approach goes (in front of the last occurrence of its airport by the core's `procedureAirportIndex`,
-      else at the end, the airport never added, #536), the adjacent duplicate it deletes, the redundancy and the room by
-      the core's `roomSteps` (null: `Fpl Is` / ` Full `); `loadApproach` makes it one batch of FPL 0, finished in a
+      else at the end, the airport never added, #536), the adjacent duplicate it deletes, the redundancy, and before
+      them the room (`roomForLoad`, the first en route waypoints, #739; null: `Fpl Is` / ` Full `); `loadApproach` makes it one batch of FPL 0, finished in a
       `finally`, and posts the messages (`postLoadMessages` of `data/ProcedureLoad.ts`, which the SID's and STAR's load
       shares, with `adjacentDuplicate` and the bus event `procedureLoaded`). A load that needs room pushes
       `ApproachMakeRoomPage` (`Delete n Wpts` / `to Make Room` / `in Flight Plan` / `CONTINUE?`) through

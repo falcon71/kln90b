@@ -80,6 +80,56 @@ export function isArcFix(legs: KLNFlightplanLeg[], idx: number): boolean {
     return legs[idx]?.arcData !== undefined || isArcEnd(legs, idx);
 }
 
+/**
+ * #664, #739: the leg of `legs` that goes next to make room in FPL 0: the first en route one. The legs of a SID, a STAR or an
+ * approach in front of it stay, also when its airport goes (the KLN 89 trainer, 2027-01-01; KLN 89 4-6 speaks of the beginning of
+ * FPL 0 only). Null when there is none, or while it is in use: the active waypoint or, on a leg, the one the leg comes from
+ * (KLN 90B C-1, KLN 89 C-1). In a Direct To and in OBS mode only the target is in use. Changes nothing.
+ * @param legs FPL 0, or what a load leaves of it
+ * @param keep a leg that stays and is passed over, null for none
+ */
+export function nextLegToMakeRoom(legs: readonly KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint, keep: KLNFlightplanLeg | null = null): KLNFlightplanLeg | null {
+    const first = legs.find(leg => leg.type === KLNLegType.USER && leg !== keep);
+    if (first === undefined) {
+        return null;
+    }
+    const activeIdx = activeWaypoint.getActiveFplIdx();
+    if (activeIdx === -1) {
+        return first;
+    }
+    const plan = activeWaypoint.fpl0.getLegs();
+    const inUse = first === plan[activeIdx] || (!activeWaypoint.isDctNavigation() && first === plan[activeIdx - 1]);
+    return inUse ? null : first;
+}
+
+/**
+ * #664, #739: the legs that go so that `legs` take `enRoute` more en route and `procedure` more procedure legs (#221), in their order
+ * (nextLegToMakeRoom). [] when they fit, null when room cannot be made. Changes nothing
+ */
+export function legsToMakeRoom(legs: readonly KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint, enRoute: number, procedure: number, keep: KLNFlightplanLeg | null = null): KLNFlightplanLeg[] | null {
+    const remaining = [...legs];
+    const going: KLNFlightplanLeg[] = [];
+    while (!legsFit(0, remaining, enRoute, procedure, activeWaypoint.fpl0.sizes)) {
+        const next = nextLegToMakeRoom(remaining, activeWaypoint, keep);
+        if (next === null) {
+            return null;
+        }
+        remaining.splice(remaining.indexOf(next), 1);
+        going.push(next);
+    }
+    return going;
+}
+
+/** Deletes the legs from the plan, one after the other; a leg that is not in it any more changes nothing */
+export function deleteLegs(fpl: Flightplan, legs: readonly KLNFlightplanLeg[]): void {
+    for (const leg of legs) {
+        const idx = fpl.getLegs().indexOf(leg);
+        if (idx !== -1) {
+            fpl.deleteLeg(idx);
+        }
+    }
+}
+
 /** #148: deletes `count` legs from the front of the plan */
 export function deleteFrontLegs(fpl: Flightplan, count: number): void {
     for (let i = 0; i < count; i++) {

@@ -3828,5 +3828,17 @@ READ in the program, 0x410AC4, 0x410903 and 0x413B77, then SEEN)
   active waypoint** too. On a leg the from and the active waypoint are in use, in a Direct To and in OBS mode the active one only (READ). Also refused where the first en route waypoint would be past number 35 (READ).
 - **A load follows the same rule** (high, 2 runs): 14 STAR waypoints, KMKE and 19 more, NDB 01L and NDB 07R of KMKE. `Delete 3 Wpts` took KMKE and the two en route waypoints after it, the STAR stayed, and the approach went to the end.
 - **An approach in front stays whole too** (high, one run): `NDB 01L` of KMKE in rows 1 to 4, a Direct To to row 1, 20 en route waypoints behind it. The question deleted row 5.
-- Not run: an entry on the row of the waypoint that goes.
 - Outcome: #664, fixed for the KLN 89's entries; #739 for its loads. The KLN 90B asks once per waypoint and takes an airport together with its SID, by the maintainer's ruling of 2026-10-23 on #148, which was made without this evidence.
+
+**2027-01-01, how a load makes room in FPL 0 (#739)** (hidden instances, read from the text buffer; the original data base with 14 waypoints of the STAR TRUDO1, KMKE and more en route waypoints, 34 in all, and the NDB 01L of KMKE, which
+needs three to go; `ARCSID.DAT` with 15 waypoints of the STAR ARCTW1, KAUW and 19 more, 35 in all, and the SID SIDAR1 of KAUW; the rule READ in the program, 0x413606 and 0x41339D, then SEEN, one run each unless it says otherwise)
+- **The first en route waypoints go, the airport of the procedure as any other** (high; the block above has the approach). **A SID whose only airport goes:** the unit asked `Add SID  And` / `Airport to Fpl 0`, then `Delete 4 Wpts`, one more than
+  the SID needs, for the airport it adds again. KAUW and the SID then stood at the start, in front of the STAR. This is also the first reading of where a SID and an added airport go.
+- **An entry in front of the waypoint that goes** (high, one run each with the SID of KAUW behind KAUW and with NDB 01L behind ADAME): the entry stood in row 1 with `:`, in front of the procedure's header, and the approved waypoint was an en route one there.
+- **With a second KAUW at the end** the same load asked nothing about the airport, then `Delete 3 Wpts`, and the SID went behind the KAUW that was left.
+- **`Fpl Is Full` at `ADD TO FPL 0?` only while one that must go is in use** (high): refused in a Direct To to the second of the three, loaded in a Direct To to the one right after them. So a Direct To anywhere further on does not matter.
+- **The adjacent duplicate frees no room** (high, 2 runs): with MK, the first waypoint of NDB 01L, right in front of KMKE the unit still asked for three, and after the load FPL 0 held 34. With the Direct To on that MK it asked and loaded
+  in the same way, and the Direct To went to `MKi`.
+- **Redundant is judged on what is left** (high, 2 runs and a control): BAE, a waypoint of the approach, among those that went posted nothing; further back in the plan it posted `Redundant WPTs In FPL`. This corrects the medium reading of 2026-12-10
+  (run 3), which could not be repeated: its plan rebuilt, with BAE in row 2, posted nothing, nor with a second BAE among the STAR's rows (one run each). Where that message came from is not known.
+- Outcome: #739, fixed for the KLN 89.

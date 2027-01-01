@@ -440,13 +440,18 @@ describe('room (design 6.5, 7.4)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('a SID whose airport is waypoint 1 of a full FPL 0: Fpl Is Full, the preview stays, nothing changed', async () => {
+    //The trainer, 2027-01-01, KAUW and SIDAR1: the questions in this order, the airport counted among those that go
+    it('a SID whose airport is waypoint 1 of a full FPL 0: the airport question, then the room one; the airport and the SID at the start (#739)', async () => {
         const {unit, props, world} = await fullUnit(w => w.kugn, w => w.kmke);
         const before = idents(props, 0);
-        expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(SidStarPreviewPage);
-        expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
-        expect(cursorMask(unit)[3]).toBe(underlined(9, 21));
+        expect(await addByPanel(unit, world.kugn, 0, UGN7)).toBeInstanceOf(SidStarAirportPage);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SidStarMakeRoomPage);
+        expect(pageRows(unit)[0]).toBe(' Delete 5 Wpts  ');
         expect(idents(props, 0)).toEqual(before);
+        await press(unit, 'ent');
+        expect(idents(props, 0)).toEqual(['KUGN', 'RW05', 'VOLON', 'KENOS', 'DUBOK', ...before.slice(5)]);
+        expectFpl0(unit);
         expect(unit.errors).toEqual([]);
     });
 });

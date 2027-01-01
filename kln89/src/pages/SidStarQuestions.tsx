@@ -171,16 +171,15 @@ export class SidStarAirportPage extends SidStarQuestionPage {
 
 /**
  * The question before a SID or STAR is loaded into a full FPL 0 (design of session 20, sections 6.5 and 7.4): the rows,
- * texts and keys of the approach's (ProcedureMakeRoomPage; the program has no other), its count the legs that go, a SID's
- * with its airport included (a call of the design). ENT pops the page and loads, or asks again with a new count
- * (loadOrAskRoom); CLR and CRSR show FPL 0 with nothing loaded. A page of its own (the maintainer's rule of distinct pages
+ * texts and keys of the approach's (ProcedureMakeRoomPage; the program has no other), its count the en route waypoints
+ * that go (roomForLoad). ENT pops the page and loads, or asks again with a new count (loadOrAskRoom); CLR and CRSR show FPL 0 with nothing loaded. A page of its own (the maintainer's rule of distinct pages
  * per context), not a step under the selection header.
  */
 export class SidStarMakeRoomPage extends ProcedureMakeRoomPage {
 
     /**
      * @param props the services
-     * @param count the number of waypoints the load deletes from the start of FPL 0, one or more
+     * @param count the number of waypoints the load deletes from FPL 0, one or more
      * @param onContinue ENT: runs after the page has popped itself
      * @param onCancel CLR or CRSR: runs after the page has popped itself
      */

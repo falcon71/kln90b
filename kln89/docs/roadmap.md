@@ -3323,10 +3323,9 @@ waypoint counter-clockwise; the steps as pushed pages whose page id is the one b
 `*CRSR*` while the cursor is on, CLR popping a step, CRSR turning the cursor off and the knobs then popping the step
 and acting on the page beneath, no mode stop, and the selection dropped by a page change; `Fpl Is Full` after the
 replace question showing over the preview; the room judged after the replace, on the plan without the old approach;
-an active adjacent duplicate with room needed answered by `Fpl Is Full` (R5); the room question's ENT asking again
+the room question's ENT asking again
 with a new count when the plan changed under it, and loading at once when no waypoint has to go any more (R7, R7b);
-the redundancy judged on the plan after the adjacent deletion and before the room's (one medium trainer reading); the
-core's room rule protecting the from waypoint of the active leg as well as the Direct To target; an empty row above a
+an empty row above a
 header that starts the plan, for the label; counter-clockwise the label met twice in a full walk of a plan that starts with a
 header, after the top row while a waypoint has it, and again over the empty row above the header (with the header on the
 top row it is met over the empty row only, the trainer, 2026-12-28; #644); `DELETE APPR?` not an entry state, so that
@@ -3410,10 +3409,9 @@ a SID's selection header with the airport in the STAR's cells (`PORTE9-SID  KSFO
 letters right-aligned in the header and in FPL 0 (`  AQN4-STAR`, by the program's `%6s`); `Trans` in the cells of
 `Runway`; the preview's idents in five cells and its outer knob walking the waypoints from the last upward, as the
 approach's preview; the replace question before the airport question; `Fpl Is Full` at `ADD TO FPL 0?` before the
-airport question when no room can be made (ruling R6 of block 20); a SID and its airport added at the start of FPL 0;
+airport question when no room can be made (ruling R6 of block 20);
 an approach to another airport not standing for the STAR's, which then goes with its airport to the end, after that
-approach; a load's count with a SID's legs (the trainer counts and deletes en route waypoints only, #739); no adjacent
-duplicate for a SID; a SID's header, prompts and rows as the STAR's (`CHANGE SID?`,
+approach; no adjacent duplicate for a SID; a SID's header, prompts and rows as the STAR's (`CHANGE SID?`,
 `DELETE SID?`, the `.` separator, bare idents); an en route entry asking the room
 question at 35 waypoints as a SID's or STAR's entry does (R7); the use page's `SID` and `STAR`, the first copy of each
 type, after the approach's uses and before `En Route`; `ARC` and the forced DTK on a SID's or STAR's arc; and, as on the
@@ -3639,8 +3637,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
     - The KLN 89's alert in the approach modes is flown in ARM since session 19a (`test/flight/Approach.test.ts`); in
       ACTV it is held by the core's unit tests only.
 - Session 18's untested paths (the reviews of 2026-12-10):
-    - An active adjacent duplicate with room needed (ruling R5, `Fpl Is Full`) has no test; the comment at the
-      `roomSteps` call of `data/ApproachLoad.ts` says why the load refuses.
     - The order of `dropProcedureLeg` and `removeProcedures` at a power-off of more than 5 minutes cannot be observed:
       the review's mutation of it was equivalent, and `data/VolatileMemory.ts` says why the KLN 90B's order is kept.
 - Session 19a's untested paths (the reviews of 2026-12-10):
@@ -3677,9 +3673,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
 - Session 20's untested paths (the reviews of 2026-12-11):
     - `ProcedureStepPage.stillShown`'s `alive` survives a mutation alone: a destroyed step is never the top page, so
       the check of the top page fails already. It was the same in session 18's `ApproachStepPage`.
-    - An approach standing for a STAR's airport (G1) gives the core's `roomSteps` no airport to keep, so in an unusual
-      plan the room could take approach legs in front of the STAR's place, and the load then inserts at the start;
-      unreachable with the trainer's data, no test.
     - In the flight, `directToFlightplanIndex` one too high survives, because the core repairs the index later; a STAR
       loaded in front of an approach already in FPL 0 is held by the render tests (`SidStarLoad.test.ts`), not flown.
 - Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in
