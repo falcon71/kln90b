@@ -923,7 +923,7 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   of session 19a). Every Direct To flown on the Direct To page calls `deactivateApproach()`, APR ACTV back to ARM (5-4
   step 5; UI 9); OBS in ACTV goes to ARM too, and the approach's deletion to en route. So does another approach loaded in
   ACTV: `nav.approachActiveLeg` holds the leg of the MAP of the approach for which ACTV began, and ACTV ends when FPL 0 no
-  longer holds that leg (#670). A full FPL 0 that gives up the first approach waypoint to make room keeps it, so ACTV
+  longer holds that leg (#670). An entry that makes room in a full FPL 0 leaves the approach whole (#664), so ACTV
   stays. The next calculation arms another approach within 30 NM of the new airport (the trainer, 2026-12-29, which flew the load of another approach). The same approach
   loaded again counts as another one, which is our inference, not flown; past the FAF such a load leaves the unit in ARM.
   A Direct To that stays on the FAF of the removed approach neither activates again nor lists `Arm GPS Approach`:
@@ -2338,9 +2338,8 @@ cells):
   carries a template (`LegTemplate`: the leg's type, `procedure` and `parentFacility`), which `startEntry` takes from
   the row under the cursor: a SID's or a STAR's row gives its own, so that the new waypoint is a leg of that procedure,
   drawn after its header with `.`; anything else (a header, an en route row, the row after a procedure's last row, the
-  blank end) gives the en route template and `:`. The room question takes the entry's type: a procedure's leg counts
-  toward the 35 only, an en route one toward the 20 and the 35 (`roomSteps` with the type, #221, ruling R7 of session
-  20). Nothing goes in front of a DME arc's end fix (`mayAddWaypointBefore`, #511): `Invald` / ` Add `. CLR on a SID's
+  blank end) gives the en route template and `:`. Whether the entry needs room depends on its type: a procedure's leg
+  counts toward the 35 only, an en route one toward the 20 and the 35 (`fits`, #221, ruling R7 of session 20). Nothing goes in front of a DME arc's end fix (`mayAddWaypointBefore`, #511): `Invald` / ` Add `. CLR on a SID's
   or a STAR's row asks `Del XXXXX ?` as on an en route row, the active row too, but not on the fixes of a DME arc (the
   trainer, 2026-12-15, #603): on the start of an arc that begins a STAR it asks `MOVE? ` (#509), on FPL 0 and in NAV 4's
   scan field, and on any other start fix and on every end fix it answers `Invald` / ` Del ` (`isArcFix`). A SID's arc is
@@ -2370,12 +2369,15 @@ cells):
   waypoint row asks `Del XXXXX ?` (cells 7 to 17, the prompt look, the value kept); ENT deletes, the cursor on the
   waypoint that moved up (#242); the outer knob drops it and moves on (#317), the inner knob drops it and opens an
   entry in front (#317 b). `closeEntry()` drops an entry or the question for D-> and keeps the row.
-- **A full plan** (20 waypoints, no blank end, #241): the first inner-knob click (or key) on FPL 0 asks the core's
-  `roomSteps`; when waypoint 1 is the Direct To target or the from waypoint of the active leg, it refuses with
-  `Fpl Is` / ` Full ` in the scratchpad, else, and always on a numbered plan, it pushes `pages/FplMakeRoomPage.tsx`
-  (` Delete 1 Wpt`, ` to Make Room`, `in Flight Plan`, `Continue?`): ENT asks `roomSteps` again, deletes waypoint 1
-  (`deleteFrontLegs`) and opens the entry with the click that asked applied; CLR and CRSR cancel; the knobs do
-  nothing; no timeout (#385); no page bar. Its keys are those of the abstract `pages/MakeRoomQuestionPage.tsx`, which
+- **A full plan** (20 waypoints, no blank end, #241): the first inner-knob click (or key) on FPL 0 asks
+  `waypointToMakeRoom` (`data/flightplan/EntryRoom.ts`, #664) for the waypoint that goes: the first one outside every
+  procedure, so that a SID, STAR or approach in front of it stays whole and an airport goes without its SID (the
+  trainer, 2027-01-01). When that waypoint is the active one or the from waypoint of the active leg, it refuses with
+  `Fpl Is` / ` Full ` in the scratchpad, else, and always on a numbered plan, whose waypoint 1 goes, it pushes
+  `pages/FplMakeRoomPage.tsx` (` Delete 1 Wpt`, ` to Make Room`, `in Flight Plan`, `Continue?`): ENT looks for the
+  waypoint again, deletes it and opens the entry with the click that asked applied. One waypoint always makes the room,
+  since an en route one counts toward both limits. A load's room still follows the core's `roomSteps` (#739). CLR
+  and CRSR cancel; the knobs do nothing; no timeout (#385); no page bar. Its keys are those of the abstract `pages/MakeRoomQuestionPage.tsx`, which
   the load's question extends too (`ProcedureMakeRoomPage`, with `ApproachMakeRoomPage` and `SidStarMakeRoomPage` over
   it, UI 10), each with rows of its own (the maintainer's rule of distinct pages per context).
 - **`pages/UsedAsPage.tsx`**, the abstract base of the two pages of the program's question `Used as:` (0x5D0DC of
@@ -3425,7 +3427,8 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   by the entry's type and the fly-over question (`pages/FplSidStar.test.ts`), NAV 4's CLR on the fixes of a STAR's and a
   SID's arc (`pages/Nav4Page.test.ts`), the SIDs and STARs over a power cycle (`PowerCycle.test.ts`) and the use page
   with a SID's and a STAR's copy (`pages/ApproachWaypointUsePage.test.ts`). The unit stage has the load's placement,
-  duplicates and room (`data/ProcedureLoad.test.ts`, over a fake engine), the SID and STAR names
+  duplicates and room (`data/ProcedureLoad.test.ts`, over a fake engine), the waypoint a full FPL 0 gives up for an entry
+  (`data/EntryRoom.test.ts`), the SID and STAR names
   (`data/navdata/ApproachTexts.test.ts`) and the world of `sidStars.ts` (`harness/sidStars.test.ts`). Session 21's: the
   planner `kln89` (`FlightplanMirror.test.ts`), the EFB route (`EfbRoute.test.ts`) and the temporary waypoints
   (`TemporaryWaypoints.test.ts`), with the planner's content in the unit stage (`data/PlannerContent.test.ts`);

@@ -2,7 +2,7 @@ import {AirportFacility, Facility, FSComponent, VNode} from "@microsoft/msfs-sdk
 import {reportErrors} from "@klncore/ErrorEvent";
 import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
-import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {insertLegIntoFpl, isArcFix, mayAddWaypointBefore} from "@klncore/data/flightplan/FlightplanEdit";
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
@@ -13,6 +13,7 @@ import {
 import {keptTop, PlanWindow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
+import {waypointToMakeRoom} from "../data/flightplan/EntryRoom";
 import {ZONES} from "../data/Timezones";
 import {ACTIVE_ARROW, LEG_BAR, LEG_FROM, LEG_TO} from "../data/Format";
 import {WaypointEditor} from "./editors/WaypointEditor";
@@ -37,8 +38,9 @@ export interface FlightplanListOptions {
     /** The leg symbols, the active arrow and the live values of the plan the engine flies (FPL 0) */
     live: boolean;
     /**
-     * A full plan at the first click of an entry (design 7.7): 'unlessInUse' asks the make-room question unless waypoint 1
-     * is in use by the active leg or the Direct To (`roomSteps`), and refuses with `Fpl Is Full` then (FPL 0);
+     * A full plan at the first click of an entry (design 7.7): 'unlessInUse' asks the make-room question unless the
+     * first en route waypoint is in use by the active leg or the Direct To (`waypointToMakeRoom`), and refuses with
+     * `Fpl Is Full` then (FPL 0);
      * 'always' always asks, and ENT deletes waypoint 1 (a numbered plan, which has no active leg; the trainer, Q1 e)
      */
     makeRoom: 'unlessInUse' | 'always';
@@ -892,10 +894,11 @@ export class FlightplanList implements MultiStopField {
      * Starts an entry at the stop of the cursor and gives the editor its first input. The entry's leg is of the SID or
      * STAR whose row the cursor is on, else en route (design of session 20, section 8.3). A plan without room for that
      * leg answers first, before any character (design 7.7; the trainer, Q1): FPL 0 refuses with `Fpl Is Full` while
-     * waypoint 1 cannot go (roomSteps gives null), and nothing else changes; otherwise the make-room question
-     * (FplMakeRoomPage), whose ENT deletes the front waypoints roomSteps names (waypoint 1 on a numbered plan) and opens
-     * the entry on the same waypoint, now one number up, with this first input applied: the trainer's "last ident used"
-     * pending after the question was the fill-in of the click that asked (a reading of the trainer, Q1 c)
+     * its first en route waypoint cannot go (waypointToMakeRoom gives null), and nothing else changes; otherwise the
+     * make-room question (FplMakeRoomPage), whose ENT deletes that one waypoint (waypoint 1 on a numbered plan) and opens
+     * the entry on the same waypoint, one number up when the deleted one was in front of it, with this first input
+     * applied: the trainer's "last ident used" pending after the question was the fill-in of the click that asked (a
+     * reading of the trainer, Q1 c)
      * @param first the first input: a click of the inner knob or a key of the PC keyboard
      * @returns false where the cursor is on no row that takes an entry
      */
@@ -921,37 +924,33 @@ export class FlightplanList implements MultiStopField {
             this.openEntry(at, template, first);
             return true;
         }
-        if (this.frontStepsToDelete(enRoute) === null) {
+        if (this.roomWaypoint() === null) {
             showScratchpad(this.props.bus, FPL_FULL);
             return true;
         }
         const mainPage = this.props.pageManager.getMainPage()!;
         mainPage.pushPage(new FplMakeRoomPage(this.props, mainPage, () => {
-            //Asked again at ENT: the active leg or a Direct To may have put waypoint 1 in use while the question showed
-            const count = this.frontStepsToDelete(enRoute);
-            if (count === null) {
+            //Asked again at ENT: the active leg or a Direct To may have put the waypoint in use while the question showed
+            const idx = this.roomWaypoint();
+            if (idx === null) {
                 showScratchpad(this.props.bus, FPL_FULL);
                 return;
             }
-            this.keepTopRow(() => deleteFrontLegs(this.options.fpl, count));
-            this.openEntry(Math.max(0, at - count), template, first);
+            this.keepTopRow(() => this.options.fpl.deleteLeg(idx));
+            this.openEntry(idx < at ? at - 1 : at, template, first);
         }, () => undefined));
         return true;
     }
 
     /**
-     * The legs to delete from the front of a full plan for one more waypoint: waypoint 1 on a numbered plan; on FPL 0 the
-     * first step of roomSteps for the entry's type (an en route waypoint, or a leg of a SID or STAR, which counts toward
-     * the 35 only; #221, design of session 20, section 8.3), or null while waypoint 1 is in use by the active leg or the
-     * Direct To (C-1)
-     * @param enRoute 1 for an en route entry, 0 for a SID's or a STAR's
+     * The index of the waypoint a full plan gives up for one more: waypoint 1 on a numbered plan; on FPL 0 the first en
+     * route waypoint (waypointToMakeRoom), or null while that one is in use by the active leg or the Direct To (C-1).
+     * One always makes the room, also for a leg of a SID or STAR: an en route waypoint counts toward the 20 and the 35
      */
-    private frontStepsToDelete(enRoute: number): number | null {
-        if (this.options.makeRoom === 'always') {
-            return 1;
-        }
-        const steps = roomSteps(this.options.fpl.getLegs(), this.props.memory.nav.activeWaypoint, enRoute, 1 - enRoute);
-        return steps === null ? null : steps[0];
+    private roomWaypoint(): number | null {
+        return this.options.makeRoom === 'always'
+            ? 0
+            : waypointToMakeRoom(this.options.fpl.getLegs(), this.props.memory.nav.activeWaypoint);
     }
 
     /** Opens the entry row at the plan index, with the cursor on it, and gives the editor its first input */

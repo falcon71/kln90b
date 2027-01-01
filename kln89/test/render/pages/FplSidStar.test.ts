@@ -1889,37 +1889,99 @@ describe('the room an entry needs by its type (design of session 20, section 8.3
         expect(unit.errors).toEqual([]);
     });
 
-    it('at 20 en route and 35 in all behind a Direct To to the SID\'s second leg: a STAR entry may take the SID\'s first leg, an en route one finds the plan full', async () => {
+    /**
+     * FPL 0 `[KENOS3 1.RW05 2.DAREN 3.KENOS 4.LEESR] 5:ZCD12 6:ZNAMD .. 24:ADAME`, 20 en route, with the SID's airport KUGN in
+     * front of it where `airport` says so (then `1:KUGN` and 19 more en route), and behind it `starLegs` legs of the STAR
+     */
+    async function sidFirstUnit(activate: (props: PageProps) => void, {airport = false, starLegs = 0} = {}) {
         const world = sidStarWorld();
         const {unit, props} = await worldUnit(world);
-        //`[KENOS3 1.RW05 2.DAREN 3.KENOS 4.LEESR] 5:ZCD12 .. 24:ADAME [TRUDO1 25.TRUDO .. 35]`: the SID's airport deleted
-        setFlightplan(props, 0, TWENTY.map(ident => testFacility(ident)));
+        const enRoute = TWENTY.map(ident => testFacility(ident));
+        setFlightplan(props, 0, airport ? [world.kugn, ...enRoute.slice(1)] : enRoute);
         const star = await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null);
-        insertLegs(props, 20, Array.from({length: 11}, (_, i) => ({...star[i % star.length]})));
-        insertLegs(props, 0, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
-        expect(props35(props)).toEqual({all: 35, enRoute: 20});
-        //A Direct To to DAREN: RW05 may go to make room, DAREN may not (C-1)
-        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 1);
+        insertLegs(props, 20, Array.from({length: starLegs}, (_, i) => ({...star[i % star.length]})));
+        insertLegs(props, airport ? 1 : 0, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+        expect(props35(props)).toEqual({all: 24 + starLegs, enRoute: 20});
+        activate(props);
         await unit.ticks(CALCULATION);
         await showFpl0(unit);
         await press(unit, 'crsr');
-        await walkTo(unit, '5');
         clearMessages(props);
-        unit.panel.inner(1);
-        await unit.ticks();
-        //The en route entry needs one en route waypoint gone, and RW05 and DAREN in front of it cannot all go
-        expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
-        await walkTo(unit, '30');
+        return {unit, props};
+    }
+
+    const directToRow = (number: number) => (props: PageProps) =>
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), number - 1);
+
+    /** The inner knob on the row with the number, the question, its ENT, and the entry approved with the fill-in ADAME */
+    async function enterInFrontOf(unit: HeadlessUnit, number: string, direction: 1 | -1 = 1): Promise<void> {
+        await walkTo(unit, number, direction);
         unit.panel.inner(1);
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        expect(pageRows(unit)[0]).toBe(' Delete 1 Wpt   ');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+    }
+
+    const SID = ['SRW05', 'SDAREN', 'SKENOS', 'SLEESR'];
+    const EN_ROUTE = TWENTY.map(ident => `:${ident}`);
+
+    //The trainer, 2027-01-01: the question deletes the first waypoint outside every procedure, and the approval nothing
+    it('with a SID first, the question\'s ENT deletes the first en route waypoint behind it, and the approval deletes nothing (#664)', async () => {
+        const {unit, props} = await sidFirstUnit(directToRow(24));
+        await enterInFrontOf(unit, '24');
+        expect(plan(props)).toEqual([...SID, ...EN_ROUTE.slice(1)]);
+        //The entry stands in front of the waypoint the knob was turned on, one number up
+        expect(rowHeads(unit)).toEqual([' 21:ZUE  ', ' 22:TRA  ', ' 23:ADAME', ' 24:ADAME']);
         await press(unit, 'ent');
         await press(unit, 'ent');
-        await press(unit, 'ent');
-        expect(props35(props)).toEqual({all: 35, enRoute: 20});
-        expect(plan(props).slice(0, 2)).toEqual(['SDAREN', 'SKENOS']);
+        expect(plan(props)).toEqual([...SID, ...EN_ROUTE.slice(1, 19), ':ADAME', ':ADAME']);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(23);
         expect(unit.errors).toEqual([]);
+    });
+
+    it('an airport in front of its SID goes alone, and the SID stays (#664)', async () => {
+        const {unit, props} = await sidFirstUnit(directToRow(24), {airport: true});
+        await enterInFrontOf(unit, '24');
+        expect(plan(props)).toEqual([...SID, ...EN_ROUTE.slice(1)]);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 24, enRoute: 20});
+        expect(plan(props).slice(0, 5)).toEqual([...SID, ':ZNAMD']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a row of the SID in front of the active one may be the entry\'s place: it keeps its number, the waypoint goes behind it (#664)', async () => {
+        //35 in all: an entry of the SID's leg needs room as well, and the first en route waypoint makes it
+        const {unit, props} = await sidFirstUnit(directToRow(2), {starLegs: 11});
+        await enterInFrontOf(unit, '3');
+        expect(plan(props).slice(0, 5)).toEqual([...SID, ':ZNAMD']);
+        expect(pageRows(unit)).toContain(sidStarRow(' ', 3, 'ADAME', '----'));
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 35, enRoute: 19});
+        expect(plan(props).slice(0, 6)).toEqual(['SRW05', 'SDAREN', 'SADAME', 'SKENOS', 'SLEESR', ':ZNAMD']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an entry in front of the waypoint that goes stands in front of the one that moved up (#664)', async () => {
+        const {unit, props} = await sidFirstUnit(directToRow(24));
+        await enterInFrontOf(unit, '5', -1);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([...SID, ':ADAME', ...EN_ROUTE.slice(1)]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To to the first en route waypoint behind the SID: Fpl Is Full, the plan unchanged (#664)', async () => {
+        const {unit, props} = await sidFirstUnit(directToRow(5));
+        await walkTo(unit, '24');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(plan(props)).toEqual([...SID, ...EN_ROUTE]);
     });
 
     it('at 35 with 3 en route a key on a STAR row asks the same; an en route entry asks too, the 35 counting it as well', async () => {

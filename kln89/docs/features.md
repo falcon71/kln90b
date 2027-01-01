@@ -77,7 +77,8 @@ power-off shorter than 5 minutes.
 **The flight plans:** FPL 0, the plan the unit flies, and FPL 1 to FPL 25, each of 20 waypoints, on the FPL pages. A
 plan is built and edited by the knobs and by keyboard: a waypoint appended at the blank end position or inserted in
 front of a row with the fill-in, its approval, the Duplicate Waypoint page or the creation of a user waypoint, deleted
-by CLR and its question; a full plan asks to make room or refuses with `Fpl Is Full`; a fix a SID or STAR flies over
+by CLR and its question; a full plan asks to delete its first en route waypoint, never one of a SID, STAR or approach, or
+refuses with `Fpl Is Full`; a fix a SID or STAR flies over
 asks how it is flown (the waypoint type page). A numbered plan is copied from FPL 0, activated into FPL 0 (`Use?`),
 also inverted, or deleted; FPL 0 is deleted by `Delete FPL?`. The column beside the waypoints shows the distance, the
 ETE, the ETA or the DTK on FPL 0, live, and the distance or the DTK on a numbered plan; FPL 0 marks the active leg

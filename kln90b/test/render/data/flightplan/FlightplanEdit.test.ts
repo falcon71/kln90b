@@ -572,6 +572,36 @@ describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45
     });
 });
 
+// A SID whose airport was deleted stands first: its waypoints go one by one and make no room for an en-route one. The
+// KLN 89 asked once there and deleted the rest without a question (#664)
+describe('adding an en-route waypoint to a full FPL 0 that starts with the waypoints of a SID', () => {
+    it('asks for every waypoint that goes, and the approval deletes none (#664)', async () => {
+        const unit = await bootFull(100);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        ['SD01', 'SD02'].forEach((ident, i) =>
+            fpl0.insertLeg(i, {wpt: intersection(ident, 46.8 + 0.05 * i, 8), type: KLNLegType.SID}));
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'FA29');
+        await unit.panel.inner('L', 1);
+        for (const first of ['SD01', 'SD02', 'FA00']) {
+            expect(Screen.read().half('L').split('\n')[5].trim()).toBe('CONTINUE?');
+            expect(fplIdents(unit, 0)[0]).toBe(first);
+            await unit.panel.ent();
+        }
+        expect(Screen.read().half('L')).not.toContain('CONTINUE?');
+        expect(fplIdents(unit, 0)).toEqual(FIXES.slice(1).map(f => f.icaoStruct.ident));
+
+        await unit.panel.enterIdent('L', 'KNEW');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(fplIdents(unit, 0)).toEqual([...FIXES.slice(1, 29).map(f => f.icaoStruct.ident), 'KNEW', 'FA29']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 // KPRC with the SID DEP1 (SD01 on, east) and the STAR ARR1 (ST01 to ST08, west); fillers along 46.5N
 function kprcWithSidAndStar(sidLength: number, fillerCount: number) {
     const kprcBase = airport('KPRC', 47.0, 8.0);

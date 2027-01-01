@@ -3817,3 +3817,16 @@ was put at random places 0.5 to 400 NM from the active waypoint on random tracks
   DTK up and TK up, on NAV 5 and Super NAV 5 (2 to 4 runs each). Not followed: the figures of the guide say otherwise. Its map contradicts the guide elsewhere too: the top edge is not at the map scale (3-35), and DTK up in OBS mode is not
   turned by the course. Its AUTO depends on the direction of the waypoint: in TK up 40 for one 40.4 NM ahead and 60 for the same one behind, where its center is just off the map (#662).
 - Outcome: #738, fixed in both units, on the KLN 90B for NAV 5 too, which no figure shows in OBS mode.
+
+**2027-01-01, which waypoint makes room in a full FPL 0 (#664)** (hidden instances, read from the text buffer; the original data base with the STAR TRUDO1 of KMKE first in the plan, and `ARCSID.DAT` of 2026-12-15 with the SID `SIDAR1` of KAUW; the rule
+READ in the program, 0x410AC4, 0x410903 and 0x413B77, then SEEN)
+- **The question deletes the first waypoint outside every procedure** (high): `TRUDO1` in rows 1 to 5, KMKE and 19 more en route waypoints, the inner knob on row 25. ENT on `Continue?` deleted KMKE, the STAR's airport, and the STAR stayed
+  whole (6 runs, and one more in OBS mode). The approval of the new waypoint deleted nothing more (2 runs), so one question always makes the room.
+- **An airport in front of its SID goes alone** (high, one run): `KAUW [SIDAR1 2 to 4]` and 19 more; KAUW went and the SID stayed, now rows 1 to 3. Filled up again, the next question deleted the first en route waypoint behind the SID.
+- **On a STAR's row with 35 waypoints in all the same** (high, one run): the question on row 7 of a STAR of 15 deleted KMKE in row 16, and the entry stood on row 7.
+- **`Fpl Is Full` only while that waypoint is in use** (high): with KMKE in row 6, refused in a Direct To to KMKE and on the leg from KMKE to row 7 (one run each); asked in a Direct To to row 7 (3 runs) and to row 4 inside the STAR (one run), so **behind the
+  active waypoint** too. On a leg the from and the active waypoint are in use, in a Direct To and in OBS mode the active one only (READ). Also refused where the first en route waypoint would be past number 35 (READ).
+- **A load follows the same rule** (high, 2 runs): 14 STAR waypoints, KMKE and 19 more, NDB 01L and NDB 07R of KMKE. `Delete 3 Wpts` took KMKE and the two en route waypoints after it, the STAR stayed, and the approach went to the end.
+- **An approach in front stays whole too** (high, one run): `NDB 01L` of KMKE in rows 1 to 4, a Direct To to row 1, 20 en route waypoints behind it. The question deleted row 5.
+- Not run: an entry on the row of the waypoint that goes.
+- Outcome: #664, fixed for the KLN 89's entries; #739 for its loads. The KLN 90B asks once per waypoint and takes an airport together with its SID, by the maintainer's ruling of 2026-10-23 on #148, which was made without this evidence.

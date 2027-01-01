@@ -3412,8 +3412,8 @@ letters right-aligned in the header and in FPL 0 (`  AQN4-STAR`, by the program'
 approach's preview; the replace question before the airport question; `Fpl Is Full` at `ADD TO FPL 0?` before the
 airport question when no room can be made (ruling R6 of block 20); a SID and its airport added at the start of FPL 0;
 an approach to another airport not standing for the STAR's, which then goes with its airport to the end, after that
-approach; the en route room question's ` Delete 1 Wpt` when an airport goes with its SID, and a load's count with a
-SID's legs; no adjacent duplicate for a SID; a SID's header, prompts and rows as the STAR's (`CHANGE SID?`,
+approach; a load's count with a SID's legs (the trainer counts and deletes en route waypoints only, #739); no adjacent
+duplicate for a SID; a SID's header, prompts and rows as the STAR's (`CHANGE SID?`,
 `DELETE SID?`, the `.` separator, bare idents); an en route entry asking the room
 question at 35 waypoints as a SID's or STAR's entry does (R7); the use page's `SID` and `STAR`, the first copy of each
 type, after the approach's uses and before `En Route`; `ARC` and the forced DTK on a SID's or STAR's arc; and, as on the

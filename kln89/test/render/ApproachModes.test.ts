@@ -414,13 +414,14 @@ describe('another approach loaded over the active one (#670)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    // The fix flown over may go to make room (4-5, C-1), and the approach is still the same one
-    it('stays active when the first waypoint of the approach goes to make room for an entry in a full FPL 0', async () => {
+    // The room takes the first en route waypoint, and the approach in front of it stays whole (the trainer, 2027-01-01, #664)
+    it('stays active and whole when an entry makes room in a full FPL 0 that begins with the approach', async () => {
         const {unit, props, world} = await activeBeforeUg(true);
         const nav = props.memory.nav;
         const scale = nav.xtkScale;
         const fpl = props.memory.flightplans[0];
         const approach = fpl.getLegs().slice(1, 5);
+        expect(approach.map(leg => leg.type)).toEqual(Array(4).fill(KLNLegType.APP));
         // `[1 UGi 2 UGf 3 RW23m 4 UGh] 5:KUGN 6:C29 .. 22:KNOA [ARR1 23 to 34] 35:KMKE`: 35 waypoints, 19 of them en route
         fpl.deleteLeg(0);
         const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: world.kmke};
@@ -439,13 +440,32 @@ describe('another approach loaded over the active one (#670)', () => {
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
         await press(unit, 'ent');
-        expect(fpl.getLegs().slice(0, 3)).toEqual(approach.slice(1)); // UGi is gone
+        expect(fpl.getLegs().slice(0, 4)).toEqual(approach);
+        expect(fpl.getLegs()[4].wpt.icaoStruct.ident).toBe('C29'); // KUGN is gone
+        expect(fpl.getLegs().length).toBe(34);
         for (let i = 0; i < 3 * SECOND; i++) {
             await unit.ticks();
             expect(nav.navmode, `display tick ${i + 1}`).toBe(NavMode.APR_LEG);
         }
 
         expect(nav.xtkScale).toBeCloseTo(scale, 3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The core's rule, by the leg of the MAP. No entry of the KLN 89 deletes the fix flown over (#664); one of the KLN 90B may
+    it('stays active when the first waypoint of the approach leaves FPL 0', async () => {
+        const {unit, props} = await activeBeforeUg(true);
+        const nav = props.memory.nav;
+        const fpl = props.memory.flightplans[0];
+        const first = fpl.getLegs().findIndex(leg => leg.type === KLNLegType.APP);
+        const rest = fpl.getLegs().slice(first + 1);
+        fpl.deleteLeg(first);
+        for (let i = 0; i < 3 * SECOND; i++) {
+            await unit.ticks();
+            expect(nav.navmode, `display tick ${i + 1}`).toBe(NavMode.APR_LEG);
+        }
+
+        expect(fpl.getLegs().slice(first)).toEqual(rest);
         expect(unit.errors).toEqual([]);
     });
 });

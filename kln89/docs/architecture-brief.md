@@ -504,7 +504,8 @@ and [font.md](font.md) the display's.
       plan page that shows again after another page covered it is as newly opened when its cursor is off, and unchanged when
       it is on (`FourLinePage.uncovered`, which `MainPage` tells for a pushed page and for the message page, after a CRSR
       that closes it; #665). The list owns one `WaypointEditor` and draws its entry in the row; a full plan
-      pushes `FplMakeRoomPage` or refuses with `Fpl Is` / ` Full `, and a SID or STAR fly-over fix pushes
+      pushes `FplMakeRoomPage`, whose ENT deletes the first en route waypoint (`data/flightplan/EntryRoom.ts`, #664), or
+      refuses with `Fpl Is` / ` Full ` while that one is in use, and a SID or STAR fly-over fix pushes
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
       (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode
       only the active row has a value, in every choice, and cell 7 has the Direct To arrow beside it and no FROM mark
