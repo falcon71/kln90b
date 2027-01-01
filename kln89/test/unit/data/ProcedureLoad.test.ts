@@ -14,6 +14,7 @@ import {
     ProcedureLoadEvents,
     SidStarLoadPlan,
 } from '../../../src/data/ProcedureLoad';
+import {loadApproach, planApproachLoad} from '../../../src/data/ApproachLoad';
 
 // The plan and the load of a SID or STAR (design of session 20, section 7; the trainer, 2026-12-11, report of session 20,
 // sections 4, F2 to F5 and G1 to G3), on facilities of their own around Milwaukee and Waukegan
@@ -250,6 +251,26 @@ describe('loadSidStar (design of session 20, section 7)', () => {
     it('Redundant WPTs In FPL for a copy that stays', () => {
         const r = load([en(trudo), en(bae), en(kmke)], KLNLegType.STAR, kmke, trudo1());
         expect(r.texts).toEqual(['Redundant WPTs In FPL/Edit Enroute WPTs/As Necessary']);
+    });
+});
+
+describe('a load that needs room behind a procedure at the start of FPL 0', () => {
+    /** 14 waypoints of a STAR, KMKE and 19 more en route, 34 in all, and the four waypoints of an approach to KMKE loaded */
+    function loadBehindStar(): string[] {
+        const wpts = (name: string, count: number, lat: number) =>
+            Array.from({length: count}, (_, i) => intersection(`${name}${String(i).padStart(3, '0')}`, lat + i / 100, -88));
+        const r = rig([...wpts('ST', 14, 42).map(proc(KLNLegType.STAR, kmke)), en(kmke), ...wpts('WP', 19, 44).map(en)]);
+        const approach = [mk, mk, mk, bae].map(proc(KLNLegType.APP, kmke));
+        loadApproach(r.props, approach, planApproachLoad(r.fpl0, r.nav.state.activeWaypoint, kmke, approach)!);
+        expect(r.fpl0.getLegs().length).toBe(35);
+        return idents(r.fpl0.getLegs());
+    }
+
+    //The trainer, 2027-01-01: KMKE and the two en route waypoints behind it go, and the approach goes to the end
+    it.fails('deletes the first en route waypoints and leaves the STAR whole (#739)', () => {
+        const loaded = loadBehindStar();
+        expect(loaded.slice(0, 15)).toEqual([...Array.from({length: 14}, (_, i) => `ST${String(i).padStart(3, '0')}`), 'WP002']);
+        expect(loaded.slice(31)).toEqual(['MK', 'MK', 'MK', 'BAE']);
     });
 });
 
