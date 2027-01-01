@@ -41,6 +41,12 @@ export class ActPagePage extends WaypointPage<Facility> {
      */
     private shownLeg: KLNFlightplanLeg | null = null;
 
+    /**
+     * #737: the Direct To target outside the plan that the page knows, null while the active waypoint is in the plan. The
+     * page can be scanned from it into the plan, and only another target takes the page with it ({@link followUnit})
+     */
+    private knownOffPlanTarget: Facility | null = null;
+
     public pageTreeController: PageTreeController;
 
     private readonly noActiveRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
@@ -111,26 +117,29 @@ export class ActPagePage extends WaypointPage<Facility> {
     }
 
     override scanLeft(): boolean {
-        if (this.activeIdx === -1) {
-            return false;
-        }
-
-        const newIdx = Utils.Clamp(this.activeIdx - 1, 0, this.props.memory.fplPage.flightplans[0].getLegs().length - 1);
-        if (newIdx !== this.activeIdx) {
-            this.rebuildPage(newIdx);
-        }
-
-        return true;
+        return this.scan(-1);
     }
 
     override scanRight(): boolean {
-        if (this.activeIdx === -1) {
+        return this.scan(1);
+    }
+
+    /**
+     * 4-10: steps through FPL 0 in its order. 4-10 says nothing about the ends of the plan; the KLN 89 trainer wraps there
+     * in both directions, with a Direct To target outside the plan between the last and the first waypoint (2026-12-07, #737)
+     */
+    private scan(direction: 1 | -1): boolean {
+        this.followUnit(); //An edit since the last display tick can have taken the waypoint shown
+        if (this.facility === null) {
             return false;
         }
 
-        const newIdx = Utils.Clamp(this.activeIdx + 1, 0, this.props.memory.fplPage.flightplans[0].getLegs().length - 1);
-        if (newIdx !== this.activeIdx) {
-            this.rebuildPage(newIdx);
+        const numLegs = this.props.memory.fplPage.flightplans[0].getLegs().length;
+        const steps = numLegs + (this.getOffPlanTarget() === null ? 0 : 1);
+        const at = this.activeIdx === -1 ? numLegs : this.activeIdx;
+        const next = (at + direction + steps) % steps;
+        if (next !== at) {
+            this.rebuildPage(next === numLegs ? -1 : next);
         }
 
         return true;
@@ -178,7 +187,11 @@ export class ActPagePage extends WaypointPage<Facility> {
 
     public override tick(blink: boolean): void {
         super.tick(blink);
+        this.followUnit();
+    }
 
+    /** Brings the page in line with the active waypoint and FPL 0, where the waypoint it shows no longer makes sense */
+    private followUnit(): void {
         const expectedWaypoint = this.getExpectedActiveWaypoint();
         if (expectedWaypoint === null) {
             if (this.facility !== null) {
@@ -193,6 +206,13 @@ export class ActPagePage extends WaypointPage<Facility> {
                 this.rebuildPage(this.props.memory.navPage.activeWaypoint.getActiveFplIdx());
             }
         }
+        this.knownOffPlanTarget = this.getOffPlanTarget();
+    }
+
+    /** The active waypoint when it is a Direct To target outside the plan, else null */
+    private getOffPlanTarget(): Facility | null {
+        const activeWaypoint = this.props.memory.navPage.activeWaypoint;
+        return activeWaypoint.getActiveFplIdx() === -1 ? activeWaypoint.getActiveWpt() : null;
     }
 
     protected override redraw(): void {
@@ -226,34 +246,33 @@ export class ActPagePage extends WaypointPage<Facility> {
      * @private
      */
     private getExpectedActiveWaypoint(): Facility | null {
-        const actualActiveIdx = this.props.memory.navPage.activeWaypoint.getActiveFplIdx();
-        if (actualActiveIdx === -1) {
-            return this.props.memory.navPage.activeWaypoint.getActiveWpt(); //Might be a random DTO
-        } else {
-            const wptAtIdx = this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
-            if (wptAtIdx) {
-                return wptAtIdx.wpt;
-            } else {
-                return this.props.memory.navPage.activeWaypoint.getActiveWpt();
-            }
+        const activeWpt = this.props.memory.navPage.activeWaypoint.getActiveWpt();
+        if (activeWpt === null) {
+            return null;
         }
+        const wptAtIdx = this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
+        return wptAtIdx ? wptAtIdx.wpt : activeWpt; //Without a leg the page is on a random DTO, or past the end of FPL 0
     }
 
     /**
-     * True when the page's own index no longer fits FPL 0 and the active waypoint: exactly one of the page and the unit is
-     * on a Direct To outside the plan, or the leg at the page's index is no longer the leg the page shows: none, another
-     * waypoint, or another copy of the same waypoint inserted in front of it ({@link shownLeg}). The number is the
+     * True when the page's own index no longer fits FPL 0 and the active waypoint: the page is on a Direct To outside the
+     * plan and the unit is not, the unit got a new target outside the plan, or the leg at the page's index is no longer the
+     * leg the page shows: none, another waypoint, or another copy of the same waypoint inserted in front of it ({@link shownLeg}). The number is the
      * position in FPL 0 (4-10), so the page then follows the edit and shows the active waypoint, as a freshly selected ACT
      * page does: with its current number, or none outside the plan (the KLN 89 trainer, 2026-11-30; the 89 never keeps an
      * ACT page on screen over an FPL 0 edit). A delete in front of the active last waypoint (#545), a Direct To target
      * that enters FPL 0, or one deleted from it (#552). #491 is untouched: over a sequence, and on a page scanned to another
-     * waypoint, both are in the plan and the leg at the page's index is still the shown waypoint.
+     * waypoint, both are in the plan and the leg at the page's index is still the shown waypoint. A page scanned into the
+     * plan from a target outside it stays there as well, until the unit gets another target outside the plan (#737).
      */
     private isPageIdxStale(): boolean {
-        const pageOutside = this.activeIdx === -1;
-        const unitOutside = this.props.memory.navPage.activeWaypoint.getActiveFplIdx() === -1;
-        if (pageOutside || unitOutside) {
-            return pageOutside !== unitOutside;
+        const offPlanTarget = this.getOffPlanTarget();
+        if (this.activeIdx === -1) {
+            return offPlanTarget === null;
+        }
+        if (offPlanTarget !== null
+            && (this.knownOffPlanTarget === null || !sameWaypoint(offPlanTarget.icaoStruct, this.knownOffPlanTarget.icaoStruct))) {
+            return true;
         }
         return this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx] !== this.shownLeg;
     }

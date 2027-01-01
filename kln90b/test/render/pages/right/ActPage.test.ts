@@ -131,18 +131,6 @@ describe('ACT page (characterization)', () => {
         `);
     });
 
-    // The guide does not say what happens at the ends of the plan. The code stops there
-    it('stops at the first waypoint of the plan', async () => {
-        const {kaaa, abc, def, kbbb} = dtWorld();
-        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
-        await unit.panel.scan();
-
-        await unit.panel.inner('R', -3);
-        await vi.advanceTimersByTimeAsync(1000);
-
-        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A');
-    });
-
     // 4-10 supports the arrow at the active waypoint, not the second-copy rule at an airport: the KLN 89 trainer
     // showed that rule for a VOR only (2026-10-07, the VOR test below). This is the airport page (#294)
     it('shows the arrow only at the active copy of an airport (characterization, #294)', async () => {
@@ -329,12 +317,12 @@ describe('ACT page, scanning FPL 0 (4-10)', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(Screen.read().rows('R')[0]).toBe('  4 KBBB  A');
 
-        // One click back is one waypoint back, away from the clamp at the first waypoint
+        // One click back is one waypoint back
         await unit.panel.inner('R', -1);
         await vi.advanceTimersByTimeAsync(1000);
         expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('  3 DEF');
 
-        await unit.panel.inner('R', -3);
+        await unit.panel.inner('R', -2);
         await vi.advanceTimersByTimeAsync(1000);
         expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A');
         expect(Screen.read().status().right).toBe('ACT 1');
@@ -358,6 +346,145 @@ describe('ACT page, scanning FPL 0 (4-10)', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(Screen.read().rows('R')[0]).toBe('  4 ABC D V');
+    });
+});
+
+// 4-10 describes the scan in the order of the plan and says nothing about its ends. The KLN 89 trainer, 2026-12-07 (Q6): the
+// ACT scan wraps both ways, and a Direct To target outside the plan is a step between the last waypoint and waypoint 1
+describe('ACT page, the scan at the ends of FPL 0 (the KLN 89 trainer, 2026-12-07, #737)', () => {
+    /** One click of the pulled knob per row; the first row of the page a second after each, so over several display ticks */
+    async function scanRows(unit: HeadlessUnit, direction: 1 | -1, clicks: number): Promise<string[]> {
+        const rows: string[] = [];
+        for (let i = 0; i < clicks; i++) {
+            await unit.panel.inner('R', direction);
+            await vi.advanceTimersByTimeAsync(1000);
+            rows.push(Screen.read().rows('R')[0]);
+        }
+        return rows;
+    }
+
+    /** FPL 0 KAAA, ABC with a Direct To to KCCC outside it, on the ACT page with the knob pulled */
+    async function bootOffPlan(): Promise<HeadlessUnit> {
+        const {kaaa, abc, kbbb} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([kaaa, abc], [kaaa, abc, kbbb, kccc]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1); // precondition: outside FPL 0
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A'); // precondition
+        await unit.panel.scan();
+        return unit;
+    }
+
+    it('wraps from the last waypoint to the first one', async () => {
+        const {kaaa, abc, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, kbbb], [kaaa, abc, kbbb]);
+        await unit.panel.scan();
+
+        expect(await scanRows(unit, 1, 3)).toEqual(['  3 KBBB  A', '  1 KAAA  A', '› 2 ABC D V']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('wraps from the first waypoint to the last one', async () => {
+        const {kaaa, abc, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, kbbb], [kaaa, abc, kbbb]);
+        await unit.panel.scan();
+
+        expect(await scanRows(unit, -1, 3)).toEqual(['  1 KAAA  A', '  3 KBBB  A', '› 2 ABC D V']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('has a Direct To target outside the plan between the last and the first waypoint, clockwise', async () => {
+        const unit = await bootOffPlan();
+
+        expect(await scanRows(unit, 1, 4)).toEqual(['  1 KAAA  A', '  2 ABC D V', '›   KCCC  A', '  1 KAAA  A']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('has a Direct To target outside the plan between the first and the last waypoint, counterclockwise', async () => {
+        const unit = await bootOffPlan();
+
+        expect(await scanRows(unit, -1, 4)).toEqual(['  2 ABC D V', '  1 KAAA  A', '›   KCCC  A', '  2 ABC D V']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('turns the pages of a waypoint scanned to from a target outside the plan, and stays on them', async () => {
+        const unit = await bootOffPlan();
+        await scanRows(unit, 1, 1);
+        await unit.panel.scan();
+
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(Screen.read().status().right).toBe('ACT 2');
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A');
+    });
+
+    // As before #737 for a page in the plan: a new target outside FPL 0 takes the page with it. The Direct To goes to the
+    // model, because the panel's would leave the ACT page
+    it.each(['a plan waypoint', 'another target outside the plan'])('follows a new Direct To target outside the plan that replaces %s', async (replaced) => {
+        const {kaaa, abc, kbbb} = dtWorld();
+        const unit = replaced === 'a plan waypoint' ? await bootOnAct([kaaa, abc], [kaaa, abc, kbbb]) : await bootOffPlan();
+        if (replaced === 'a plan waypoint') {
+            await unit.panel.scan();
+        }
+        await scanRows(unit, replaced === 'a plan waypoint' ? -1 : 1, 1);
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A'); // precondition: scanned to a waypoint of the plan
+
+        unit.props.memory.navPage.activeWaypoint.directTo(kaaa, kbbb);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().rows('R')[0]).toBe('›   KBBB  A');
+    });
+
+    it('follows an edit of FPL 0 that takes the waypoint scanned to, back to the target outside the plan', async () => {
+        const unit = await bootOffPlan();
+        await scanRows(unit, 1, 1);
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0); // KAAA
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A');
+        // The scan goes on from there
+        expect(await scanRows(unit, 1, 2)).toEqual(['  1 ABC D V', '›   KCCC  A']);
+    });
+
+    // The edit and the click between two display ticks: the page still shows the waypoint the edit took
+    it('scans from the active waypoint when an edit took the waypoint shown right before the click', async () => {
+        const unit = await bootOffPlan();
+        await scanRows(unit, 1, 1);
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A'); // precondition
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0); // KAAA
+        expect(await scanRows(unit, 1, 1)).toEqual(['  1 ABC D V']);
+    });
+
+    // The one waypoint there is comes back to itself, which is no step: the page shown stays
+    it('keeps its page with a target outside the plan and an empty FPL 0', async () => {
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([], [kccc], {storage: {}});
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        await unit.panel.inner('R', 1);
+        expect(Screen.read().status().right).toBe('ACT 2'); // precondition
+        await unit.panel.scan();
+
+        expect(await scanRows(unit, 1, 1)).toEqual(['›   KCCC  A']);
+        expect(Screen.read().status().right).toBe('ACT 2');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> offers the waypoint scanned to from a target outside the plan (#493)', async () => {
+        const unit = await bootOffPlan();
+        await scanRows(unit, 1, 2);
+
+        await unit.panel.scan();
+        await unit.panel.dct();
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
     });
 });
 
