@@ -684,19 +684,19 @@ export class KLN89BCore {
         //The five nearest lists search around the receiver's position, the last known one without a fix
         const nearestLists = new NearestLists(this.bus, facilityLoader, facilityRepository, () => gps.coords, userSettingManager, unitFormat);
         reportErrors(nearestLists.init(), this.bus);
+        //The search for the rest of the special use airspace areas that the SUA list and the airspace alert hold a part of (#699)
+        const areaCompletion = new AreaCompletion(facilityLoader);
+        reportErrors(areaCompletion.init(), this.bus);
         //The five nearest special use airspaces, around the same position, with a boundary session of their own (3-30)
-        const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
+        const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords, areaCompletion);
         reportErrors(nearestSua.init(), this.bus);
         //The Center at the same position, with a boundary session of its own too (3-32, #654)
         const nearestCenter = new NearestCenter(facilityLoader, () => gps.coords);
         reportErrors(nearestCenter.init(), this.bus);
         //3-69, 3-70: the core's airspace alert with the KLN 89's texts, its state on the engine's (memory.nav, cleared at a
-        //power-on). The completion searches the rest of its areas (#699). Their search sessions open in the background as the
-        //SUA list's
-        const areaCompletion = new AreaCompletion(facilityLoader);
+        //power-on). Its search session opens in the background as the SUA list's
         const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, areaCompletion, kln89AirspaceTexts(unitFormat));
         reportErrors(airspaceAlert.init(), this.bus);
-        reportErrors(areaCompletion.init(), this.bus);
 
         //ALT 2's VNAV (4-17 to 4-21), over the engine's state and FPL 0. Its from altitude is the indicated altitude while the
         //unit has an altitude input, else the one entered on ALT 2 (4-17 note)
@@ -843,14 +843,14 @@ export class KLN89BCore {
             //4-16: the alert right after the inputs, over the selected altitude of ALT 2 and the indicated altitude of the air data
             new AltAlert(memory.altAlert, () => memory.vnav.selectedAltitude, planeSettings.output.altitudeAlertEnabled, airdata, this.audioGenerator, userSettingManager),
             ...nearestLists.tickables(),
-            nearestSua,
             nearestCenter,
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
             //3-69: after the engine, so that it sees this second's mode, and before the message handler
             airspaceAlert,
-            //#699: after the alert, whose own search goes first
+            //#699: of the searches due in one tick the alert's goes first, then the list's, then a step for the rest of their areas
+            nearestSua,
             areaCompletion,
             //After the engine, so that VNAV reads this second's distances (design of session 14, section 9.3)
             vnav,
@@ -889,7 +889,8 @@ export class KLN89BCore {
             //The first search of each list at the next calculation tick, so that NRST right after a power-on finds the nearest (KLN 89 3-29)
             nearestLists.requestSearch();
             nearestCenter.requestSearch();
-            //The SUA list starts again at 25 NM, with a search at the next calculation tick (spec 6.3 of session 7b)
+            //The SUA list starts again at 25 NM, with a search at the next calculation tick in which no other airspace
+            //search goes first (spec 6.3 of session 7b, #699)
             nearestSua.onPowerOn();
             //Each list is built again at every power-on, in the background: no page waits for it, as the
             //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once

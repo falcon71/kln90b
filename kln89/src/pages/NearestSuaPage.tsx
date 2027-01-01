@@ -43,10 +43,12 @@ type SuaChildren = {
  *   altitude (3-30, 3-69); without an altitude input every altitude counts as inside (SuaRules.verticalPosition).
  * - SUA 2 shows rows 0 and 1 only; CLR does not jump from it (spec section 4).
  * - The page holds its area while the list changes: each display tick looks the rank up anew, and its bearing and
- *   distance are refreshed from the area held, at each new position of the receiver. When the area is no longer one of
- *   the five the page closes, also with others in the list (the KLN 89 trainer, 2026-12-31, #654). While the search
- *   still grows to its radius (NearestSuaList.isComplete) an area missing from the list may be one of the five all the
- *   same: the page then stays, without a rank.
+ *   distance are refreshed from the area held, at each new position of the receiver. While the area is in the list, the
+ *   page takes the list's present one of its key, so that the limits, the distance and whether the aircraft is inside
+ *   follow the sectors that come in (#699). When the area is no longer one of the five the page closes, also with others
+ *   in the list (the KLN 89 trainer, 2026-12-31, #654). While the search still grows to its radius
+ *   (NearestSuaList.isComplete) an area missing from the list may be one of the five all the same: the page then stays,
+ *   without a rank.
  * - The pulled inner knob steps to the next or the previous rank of the list (3-31) and stops at rank 1 and at the last
  *   (the last: the trainer, 2026-12-31); from an area without a rank it goes to rank 1. The other keys are those of the
  *   base.
@@ -164,6 +166,7 @@ export class NearestSuaPage extends NearestResultPage {
     }
 
     override tick(blink: boolean): void {
+        this.area = this.props.nearestSua.areaOf(this.area.key) ?? this.area;
         const shown = this.rows().join('\n');
         if (shown !== this.shownRows) {
             this.shownRows = shown;

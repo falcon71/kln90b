@@ -41,9 +41,10 @@ and [font.md](font.md) the display's.
   repository's changes: a search at the next calculation tick, and no waypoint the repository no longer holds in the
   meantime; the APT list filters again when the altitude unit of SET 8 changes) and `nearestSua`
   (`data/navdata/NearestSuaList.ts`: the five nearest special use airspaces around `gps.coords`, through a boundary
-  session of its own, every 16 s, the order set only by a search; the types by the core's `SuaRules.ts` and the names by
+  session of its own, whose answers the core's `buildBoundaries` builds, every 16 s, the order set only by a search; the types by the core's `SuaRules.ts` and the names by
   `data/navdata/SuaTexts.ts`, the sim's copies and sectors grouped into areas by the core's `AirspaceAreas` with the
-  unit's `SUA_SECTOR_KEY`). **Its
+  unit's `SUA_SECTOR_KEY`; the sectors beyond its circle from the core's `AreaCompletion`, which it shares with the
+  airspace alert, so that a listed area grows until it is whole, #699). **Its
   radius adapts,** because the sim hands an answer over in one piece and stalls the frame in proportion to its size (a
   first answer at 100 NM around London stalled about half a second): 25 NM at every power-on and after a jump of more
   than 10 NM, doubled at once while fewer than five areas lie within it, up to 200 NM, and halved when the fifth lies
@@ -195,12 +196,12 @@ and [font.md](font.md) the display's.
   `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
   the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
   lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
-  was requested, then the SUA list and the Center search, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
+  was requested, then the Center search, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
   nearest state of a type whose waypoint left its list, whatever page shows; then the core's `ModeController` and
   `NavCalculator`, then the core's `AirspaceAlert` (3-69, 3-70; its state on `memory.nav`, its texts
   `data/navdata/AirspaceAlertTexts.ts`, which take SET 8's altitude unit and which the alert gives an open message
-  again at each check), then the core's `AreaCompletion`, which searches the rest of the alert's Class B, C, TMA and CTA
-  areas (#699), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
+  again at each check), then the SUA list, then the core's `AreaCompletion`, which searches the rest of the alert's and the
+  list's Class B, C, TMA and CTA areas (#699; one airspace search of the three at a time, in this order), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
   timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
   variation (`data/ModeMessages.ts`), the core's data base and RAIM messages, the core's approach messages
   (`klncore/src/data/ApproachMessages.ts` and `ReceiverIntegrityMessages.ts`), and last the message handler. Between

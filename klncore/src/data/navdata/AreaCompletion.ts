@@ -234,7 +234,7 @@ export class AreaCompletion implements CalcTickable {
         return this.searching;
     }
 
-    /** Runs a search of a user with the gate closed until its promise settles; throws if the gate is closed already */
+    /** Runs a search of a user with the gate closed until its promise settles; rejects if the gate is closed already */
     public async search<T>(run: () => Promise<T>): Promise<T> {
         if (this.searching) {
             throw new Error("Another airspace search waits for its answer");

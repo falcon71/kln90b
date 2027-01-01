@@ -1,12 +1,11 @@
-import {
-    DefaultLodBoundaryCache, FacilityClient, FacilitySearchType, GeoPoint, LatLonInterface, NearestBoundarySearchSession,
-    NearestLodBoundarySearchSession, UnitType,
-} from "@microsoft/msfs-sdk";
+import {FacilityClient, FacilitySearchType, GeoPoint, LatLonInterface, NearestBoundarySearchSession, UnitType} from "@microsoft/msfs-sdk";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {
-    AirspaceArea, AirspaceAreas, distanceToAreaNm, isInsideArea, nearestEdgePointOfArea,
+    AirspaceArea, AirspaceAreas, AreaWithBoundaries, distanceToAreaNm, groupAreasWithBoundaries, isInsideArea, nearestEdgePointOfArea,
 } from "@klncore/data/navdata/AirspaceAreas";
+import {AreaCompletion, AreaUser} from "@klncore/data/navdata/AreaCompletion";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";
+import {buildBoundaries} from "@klncore/data/navdata/BoundaryBuilder";
 import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf} from "@klncore/data/navdata/SuaRules";
 import {NEAREST_PERIOD_MS} from "./NearestLists";
 
@@ -26,37 +25,55 @@ export const SUA_COUNT = 5;
 
 /** One area of the list */
 export interface NearestSua {
-    readonly area: AirspaceArea;
+    /** Replaced when a sector comes in (#699); the key, the name and the type stay until the next search of the list */
+    area: AirspaceArea;
     /** 0 inside laterally */
     distanceNm: number;
     /** true, to the nearest edge point; null laterally inside */
     bearingTrue: number | null;
 }
 
+/** An area within the searched radius, with its boundaries in the circle and its distance from the circle's center in NM */
+interface Candidate {
+    readonly found: AreaWithBoundaries;
+    readonly distance: number;
+}
+
 /**
  * The five nearest special use airspaces (3-30, spec 6.3): a calculation tickable with a boundary session of its own, so
  * that the airport pages' searches never wait behind it.
  *
- * A search every 16 s, and at the next calculation tick on a request, one at a time, around the receiver's position. The
- * answer is filtered by the types of SuaRules, grouped into areas, and the five areas nearest by their edge (0 inside)
- * within the searched radius are the list, nearest first; the order changes only with a search, while distance and
- * bearing are refreshed every tick.
+ * A search every 16 s, and as soon as the gate is open on a request, around the receiver's position. It runs through the
+ * gate of the AreaCompletion (#699), so that never two answers of the sim come at once: a due search waits while another
+ * one, the airspace alert's or a step of the completion, waits for its answer. The unit ticks the alert before the list and
+ * the completion after it. The answer is filtered by the types of SuaRules, grouped into areas, and the five areas nearest
+ * by their edge (0 inside) within the searched radius are the list, nearest first; the order changes only with a search,
+ * while distance and bearing are refreshed every tick.
  *
  * The radius adapts, because the sim hands each answer over in one piece and stalls the frame in proportion to its size
  * (spec 10): 25 NM at every power-on; doubled at the next tick while fewer than five areas lie within it, up to 200 NM;
  * halved at the next periodic search when the fifth lies within half of it, never below 25 NM; and back to 25 NM at the
  * next tick after a jump of the position by more than 10 NM since the last search, so that a jump into a dense region
  * never hands over a 200 NM answer.
+ *
+ * #699: a Class B, C, TMA or CTA is one area of many sectors, drawn by the outer boundary of them all (3-44), while the
+ * circle holds only those near the aircraft. The list is a user of the AreaCompletion, which searches the rest of the five.
+ * An area is in the list at once, and its sectors grow until it is whole (the maintainer, 2027-01-01); its rank follows from
+ * the sectors of the circle alone, since a sector the circle misses lies farther away than its radius.
  */
-export class NearestSuaList implements CalcTickable {
-    private session: NearestLodBoundarySearchSession | undefined;
+export class NearestSuaList implements CalcTickable, AreaUser {
+    /** After the airspace alert, which warns of an area only once it is whole (#699) */
+    public readonly priority = 2;
+
+    private session: NearestBoundarySearchSession | undefined;
     private readonly held = new AirspaceAreas();
     private nearest: NearestSua[] = [];
+    /** The areas of the list as the last search found them, in its order: what the completion is asked for (#699) */
+    private wanted: readonly AreaWithBoundaries[] = [];
 
     private radius = SUA_MIN_RADIUS_NM;
     private tickTimer = 0;
     private searchRequested = false;
-    private isSearching = false;
     /** Counts the resets of the radius, so that an answer that comes after one does not adapt the radius it reset */
     private resets = 0;
     private hasSearched = false;
@@ -67,29 +84,32 @@ export class NearestSuaList implements CalcTickable {
     private readonly positionPoint = new GeoPoint(0, 0);
     private readonly edgePoint = new GeoPoint(0, 0);
 
-    constructor(private readonly loader: FacilityClient, private readonly position: () => LatLonInterface) {
+    constructor(private readonly loader: FacilityClient, private readonly position: () => LatLonInterface, private readonly completion: AreaCompletion) {
     }
 
     public async init(): Promise<void> {
-        const session = await this.loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
-        this.session = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
-        this.session.setFilter(SUA_SEARCH_FILTER);
+        //#699: the facility session itself, whose answers buildBoundaries builds into boundaries. The promise of the SDK's
+        //NearestLodBoundarySearchSession never settles when a boundary cannot be built in a later frame, and the gate of the
+        //completion would stay closed for the alert too
+        this.session = await this.loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
+        this.session.setBoundaryFilter(SUA_SEARCH_FILTER);
     }
 
-    /** The radius 25 NM, and a search at the next calculation tick (KLN 89 3-29, as the waypoint lists) */
+    /** The radius 25 NM, and a search at the next calculation tick with the gate open (KLN 89 3-29, as the waypoint lists) */
     public onPowerOn(): void {
         this.resetRadius();
     }
 
     /**
-     * Refreshes distance and bearing of the five, and searches when the period is up or a search is due. Returns the
-     * search's promise, so that the TickController shows a rejection on the error page (#95)
+     * Refreshes distance and bearing of the five, and searches when the period is up or a search is due; while the gate of
+     * the completion is closed a due search stays due. Returns the search's promise, so that the TickController shows a
+     * rejection on the error page (#95)
      */
     public async tick(): Promise<void> {
         this.tickTimer += TICK_TIME_CALC;
         const current = this.position();
         this.refresh(current.lat, current.lon);
-        if (this.session === undefined || this.isSearching) {
+        if (this.session === undefined || this.completion.isSearching()) {
             return;
         }
         if (this.hasSearched && UnitType.GA_RADIAN.convertTo(this.searchCenter.distance(current.lat, current.lon), UnitType.NMILE) > SUA_JUMP_NM) {
@@ -99,18 +119,28 @@ export class NearestSuaList implements CalcTickable {
             return;
         }
 
-        this.isSearching = true;
         this.tickTimer = 0;
         this.searchRequested = false;
-        try {
-            await this.search(current.lat, current.lon);
-        } finally {
-            //#95: a failed search keeps the list and stops no later search
-            this.isSearching = false;
-        }
+        //#95: a failed search keeps the list and stops no later search, since the completion opens its gate either way
+        await this.search(current.lat, current.lon);
     }
 
-    /** At most five, nearest first; the same objects until the next search */
+    /** #699: the areas of the list are on SUA 1 and NAV 4 whenever a page asks, so they are always completed */
+    public isActive(): boolean {
+        return true;
+    }
+
+    /** #699: an answer for an area of the list came: the same areas in the same order, with the sectors known now */
+    public onAreaProgress(): void {
+        const completed = this.completion.request(this, this.wanted);
+        for (let i = 0; i < completed.length; i++) {
+            this.nearest[i].area = completed[i].area;
+        }
+        const current = this.position();
+        this.refresh(current.lat, current.lon);
+    }
+
+    /** At most five, nearest first; the same objects until the next search, each with the sectors known so far */
     public list(): readonly NearestSua[] {
         return this.nearest;
     }
@@ -123,6 +153,12 @@ export class NearestSuaList implements CalcTickable {
             }
         }
         return null;
+    }
+
+    /** The area of the list with the key, with the sectors known so far (#699), or null when the area is not in it */
+    public areaOf(areaKey: string): AirspaceArea | null {
+        const rank = this.rankOf(areaKey);
+        return rank === null ? null : this.nearest[rank - 1].area;
     }
 
     /**
@@ -152,29 +188,34 @@ export class NearestSuaList implements CalcTickable {
         //posting an error every second
         this.searchCenter.set(lat, lon);
         this.hasSearched = true;
-        const answer = await this.session!.searchNearest(lat, lon, UnitType.NMILE.convertTo(radius, UnitType.METER), SUA_SEARCH_CAP);
+        //When the building of a boundary fails, the whole answer is lost, and the session does not report its other boundaries
+        //again while they stay in the circle (#742, as in the alert): their areas are missing from the list until then
+        const answer = await this.completion.search(async () => {
+            const {added, removed} = await this.session!.searchNearest(lat, lon, UnitType.NMILE.convertTo(radius, UnitType.METER), SUA_SEARCH_CAP);
+            //SuaRules: only the types of spec 6.1 reach the grouping; the others are not built, and their removal is a no-op
+            return {removed, added: await buildBoundaries(added, facility => suaTypeOf(facility) !== null)};
+        });
         for (const boundary of answer.added) {
-            //SuaRules: only the types of spec 6.1 reach the grouping
-            if (suaTypeOf(boundary.facility) !== null) {
-                this.held.add(boundary);
-            }
+            this.held.add(boundary);
         }
         for (const id of answer.removed) {
             this.held.remove(id);
         }
 
         //An area counts only within the searched radius: one beyond it may be nearer than one the search missed
-        const candidates: { area: AirspaceArea, distance: number }[] = [];
-        for (const area of this.held.groupedAreas(SUA_SECTOR_KEY)) {
-            const distance = distanceToAreaNm(area, lat, lon);
+        const candidates: Candidate[] = [];
+        for (const found of groupAreasWithBoundaries(this.held.copies(), SUA_SECTOR_KEY)) {
+            const distance = distanceToAreaNm(found.area, lat, lon);
             if (distance <= radius) {
-                candidates.push({area, distance});
+                candidates.push({found, distance});
             }
         }
         candidates.sort((a, b) => a.distance - b.distance);
-        const five = candidates.slice(0, SUA_COUNT);
+        const five = this.takeNearest(candidates);
         this.complete = five.length === SUA_COUNT || radius >= SUA_MAX_RADIUS_NM;
-        this.nearest = five.map(c => ({area: c.area, distanceNm: c.distance, bearingTrue: null}));
+        this.wanted = five.map(c => c.found);
+        const completed = this.completion.request(this, this.wanted);
+        this.nearest = five.map((c, i) => ({area: completed[i].area, distanceNm: c.distance, bearingTrue: null}));
         const current = this.position();
         this.refresh(current.lat, current.lon);
 
@@ -191,6 +232,27 @@ export class NearestSuaList implements CalcTickable {
         } else if (five[SUA_COUNT - 1].distance <= radius / 2) {
             this.radius = Math.max(SUA_MIN_RADIUS_NM, radius / 2);
         }
+    }
+
+    /**
+     * The five nearest of the candidates, which are sorted by distance. #699: the circle may hold two parts of one area whose
+     * joining sector lies outside it. Once the completion knows them as one area, only the nearer part counts, and the next
+     * candidate takes the place of the other
+     */
+    private takeNearest(candidates: readonly Candidate[]): Candidate[] {
+        const five: Candidate[] = [];
+        const taken = new Set<number>();
+        for (let i = 0; i < candidates.length && five.length < SUA_COUNT; i++) {
+            const number = this.completion.heldArea(candidates[i].found.boundaries);
+            if (number !== null) {
+                if (taken.has(number)) {
+                    continue;
+                }
+                taken.add(number);
+            }
+            five.push(candidates[i]);
+        }
+        return five;
     }
 
     /** Distance and bearing of the five at the position, without allocation */

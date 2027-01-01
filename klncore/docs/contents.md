@@ -204,9 +204,11 @@ support, to see what already exists,** and add a line when something moves in.
   whole; it is told of every answer for them (`onAreaProgress`). It searches one step per tick, in circles that grow by 5 NM
   up to 200 NM, for the user with the lowest `priority` first, and `search()` is the gate through which the users' own
   searches go, so that only one search waits for the sim at a time. Each unit builds one, starts its `init()` beside the
-  alert's and ticks it after the alert, its user with `priority` 1.
+  alert's and ticks it after its users: the alert, with `priority` 1, and in the KLN 89 the list of the nearest special
+  use airspaces, with `priority` 2.
   `BoundaryBuilder.ts` builds the
-  boundaries of an answer in budgeted tasks of the frame (`buildBoundaries`, #583) and has `nextFrame`. `NearestFss.ts` has the points of contact with a
+  boundaries of an answer in budgeted tasks of the frame (`buildBoundaries`, #583), for the alert, `AreaCompletion` and the KLN 89's
+  list, and has `nextFrame`. `NearestFss.ts` has the points of contact with a
   flight service station from the nearest airports
   (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251). `Frequencies.ts`
   formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and

@@ -574,6 +574,33 @@ describe('NAV 4: SUA (3-43, 3-44)', () => {
         expect(part(rows, 67, 6, 69, 8)).toEqual(SQUARE);
     });
 
+    it('outlines the sectors beyond 25 NM, without the border inside the area (#699)', async () => {
+        const sector = (name: string, type: BoundaryType, west: number, east: number, south: number, north: number) => {
+            const at = (e: number, n: number): [number, number] =>
+                [MAP_HOME.lat + n / 60, MAP_HOME.lon + e / 60 / Math.cos(MAP_HOME.lat * Math.PI / 180)];
+            return airspace(name, type, [at(west, south), at(east, south), at(east, north), at(west, north)]);
+        };
+        const {unit, props} = await nav4({
+            range: 160, airspaces: [
+                sector('BRAVO', BoundaryType.ClassB, 10, 42, -36, 36),
+                sector('BRAVO', BoundaryType.ClassB, 42, 106, -36, 36),
+                //With these four the list has five areas within 25 NM, so its circle does not grow to the second sector
+                ...[-6, -2, 2, 6].map(n => sector(`R${n}`, BoundaryType.Restricted, -4, -3, n, n + 1)),
+            ],
+        });
+        props.memory.nav4.sua = true;
+        expect(props.nearestSua.list().map(sua => sua.area.sectors.length)).toEqual([1, 1, 1, 1, 1]);
+        await unit.ticks(30 * CALC_TICK);
+
+        // At 160 NM a pixel is 8 NM: the area covers columns 58 to 69 and rows 16 to 24, the border of its sectors lies
+        // between columns 61 and 62
+        const rows = mapRows();
+        expect(rows[16].substring(58, 70)).toBe('#'.repeat(12));
+        expect(rows[24].substring(58, 70)).toBe('#'.repeat(12));
+        expect(rows.slice(16, 25).map(row => row[69]).join('')).toBe('#'.repeat(9));
+        expect(rows.slice(17, 24).map(row => row.substring(61, 63))).toEqual(Array(7).fill('..'));
+    });
+
     it('an area past all four edges of the map draws no outline on the map (a mask: a call of the design, 8.4)', async () => {
         // 60 NM east and west, 30 NM north and south of the aircraft: the map shows 28 and 10 NM
         const box = (east: number, north: number): [number, number] =>

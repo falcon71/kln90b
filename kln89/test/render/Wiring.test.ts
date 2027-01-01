@@ -12,6 +12,8 @@ import {PageProps} from '../../src/pages/Page';
 import {waypointType} from '../../src/data/navdata/WaypointTypes';
 import {NearestList} from '@klncore/data/navdata/NearestList';
 import {NearestSuaList} from '../../src/data/navdata/NearestSuaList';
+import {AirspaceAlert} from '@klncore/data/navdata/AirspaceAlert';
+import {AreaCompletion} from '@klncore/data/navdata/AreaCompletion';
 import {NearestStateTick} from '../../src/data/navdata/NearestStates';
 
 afterEach(() => {
@@ -228,16 +230,18 @@ describe('the waypoint type of a facility', () => {
 });
 
 describe('the calculation ticks of the KLN 89B', () => {
-    // The SUA list ticks at the receiver's new position, after the five nearest lists and before NearestStateTick
-    it('ticks the nearest lists, then the SUA list, then the nearest state', async () => {
+    // #699: of the airspace searches due in one tick the alert's goes first, then the SUA list's, then a step of the completion
+    it('ticks the nearest lists, then the nearest state, then the airspace alert, the SUA list and the area completion', async () => {
         const order: string[] = [];
         vi.spyOn(NearestList.prototype, 'tick').mockImplementation(async () => void order.push('list'));
         vi.spyOn(NearestSuaList.prototype, 'tick').mockImplementation(async () => void order.push('sua'));
+        vi.spyOn(AirspaceAlert.prototype, 'tick').mockImplementation(() => void order.push('alert'));
+        vi.spyOn(AreaCompletion.prototype, 'tick').mockImplementation(() => void order.push('completion'));
         vi.spyOn(NearestStateTick.prototype, 'tick').mockImplementation(() => void order.push('state'));
         const {unit} = await poweredUnit();
         order.length = 0;
         await unit.ticks(4);
 
-        expect(order).toEqual(['list', 'list', 'list', 'list', 'list', 'sua', 'state']);
+        expect(order).toEqual(['list', 'list', 'list', 'list', 'list', 'state', 'alert', 'sua', 'completion']);
     });
 });

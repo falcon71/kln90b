@@ -8,8 +8,10 @@ import {MapPixelContext} from "@klncore/map/MapDrawContext";
 let xs = new Float64Array(256);
 let ys = new Float64Array(256);
 const projected = new Float64Array(2);
-const crossings: number[] = [];
-const byValue = (a: number, b: number) => a - b;
+/** How many edges of the sector being filled cross each row of the map, and where: ascending, from row * rowCapacity on */
+let crossingCounts = new Int32Array(0);
+let crossings = new Float64Array(0);
+let rowCapacity = 16;
 
 /**
  * Plots the outline of an airspace area on NAV 4's map: one solid line of pixels around the whole area, and none between
@@ -45,7 +47,10 @@ export function plotAreaOutline(ctx: MapPixelContext, area: AirspaceArea, projec
     }
 }
 
-/** Fills the pixels whose centers lie inside the rings, by the even-odd rule, into the mask */
+/**
+ * Fills the pixels whose centers lie inside the rings, by the even-odd rule, into the mask. Each edge visits only the rows
+ * it crosses, because an area can have thousands of edges that are short on the map (#699)
+ */
 function fillRings(rings: readonly (readonly { lat: number, lon: number }[])[], projection: MapProjection, mask: PixelGrid): void {
     let count = 0;
     for (const ring of rings) {
@@ -65,23 +70,27 @@ function fillRings(rings: readonly (readonly { lat: number, lon: number }[])[], 
         }
     }
 
-    for (let y = 0; y < mask.height; y++) {
-        crossings.length = 0;
-        let start = 0;
-        for (let r = 0; r < rings.length; r++) {
-            const length = rings[r].length;
-            //A ring is closed: its last point is its first
-            for (let a = start; a < start + length - 1; a++) {
-                const y0 = ys[a];
-                const y1 = ys[a + 1];
-                if ((y0 <= y) !== (y1 <= y)) {
-                    crossings.push(xs[a] + (y - y0) * (xs[a + 1] - xs[a]) / (y1 - y0));
-                }
+    clearCrossings(mask.height);
+    let start = 0;
+    for (let r = 0; r < rings.length; r++) {
+        const length = rings[r].length;
+        //A ring is closed: its last point is its first
+        for (let a = start; a < start + length - 1; a++) {
+            const y0 = ys[a];
+            const y1 = ys[a + 1];
+            //The edge crosses a row from its upper end on to just before its lower one, so that two edges that meet on a row
+            //cross it once together, or twice or never where the ring turns back there; a horizontal edge crosses none
+            const last = Math.min(mask.height, Math.ceil(Math.max(y0, y1))) - 1;
+            for (let y = Math.max(0, Math.ceil(Math.min(y0, y1))); y <= last; y++) {
+                addCrossing(y, xs[a] + (y - y0) * (xs[a + 1] - xs[a]) / (y1 - y0));
             }
-            start += length;
         }
-        crossings.sort(byValue);
-        for (let k = 0; k + 1 < crossings.length; k += 2) {
+        start += length;
+    }
+
+    for (let y = 0; y < mask.height; y++) {
+        const first = y * rowCapacity;
+        for (let k = first; k + 1 < first + crossingCounts[y]; k += 2) {
             const from = Math.max(0, Math.ceil(crossings[k]));
             const to = Math.min(mask.width - 1, Math.floor(crossings[k + 1]));
             for (let x = from; x <= to; x++) {
@@ -89,4 +98,37 @@ function fillRings(rings: readonly (readonly { lat: number, lon: number }[])[], 
             }
         }
     }
+}
+
+/** No crossing on any of the rows */
+function clearCrossings(rows: number): void {
+    if (rows > crossingCounts.length) {
+        crossingCounts = new Int32Array(rows);
+        crossings = new Float64Array(rows * rowCapacity);
+    }
+    crossingCounts.fill(0);
+}
+
+/** Adds a crossing to its row, in ascending order: a row has few of them */
+function addCrossing(row: number, x: number): void {
+    if (crossingCounts[row] === rowCapacity) {
+        doubleRowCapacity();
+    }
+    const first = row * rowCapacity;
+    let i = first + crossingCounts[row]++;
+    while (i > first && crossings[i - 1] > x) {
+        crossings[i] = crossings[i - 1];
+        i--;
+    }
+    crossings[i] = x;
+}
+
+function doubleRowCapacity(): void {
+    const grown = new Float64Array(crossings.length * 2);
+    for (let row = 0; row < crossingCounts.length; row++) {
+        const first = row * rowCapacity;
+        grown.set(crossings.subarray(first, first + crossingCounts[row]), first * 2);
+    }
+    crossings = grown;
+    rowCapacity *= 2;
 }

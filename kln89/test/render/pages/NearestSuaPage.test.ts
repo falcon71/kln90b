@@ -45,9 +45,13 @@ const KANSAS_CITY = () => square('KANSAS CITY', 9.3, BoundaryType.ClassB, {minFt
 /** Five restricted areas north of HOME, R2 at rank 1 to R10 at rank 5 */
 const FIVE = () => [2, 4, 6, 8, 10].map(d => square(`R${d}`, d));
 
+/**
+ * A powered unit after the first search of its SUA list. That comes in the second calculation tick: in the first one the
+ * airspace alert searches, and only one search at a time waits for its answer (#699)
+ */
 async function unitWith(airspaces: BoundaryFacility[], options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const booted = await poweredUnit({airspaces, ...options});
-    await booted.unit.ticks(CALC_TICK);
+    await booted.unit.ticks(2 * CALC_TICK);
     return booted;
 }
 
@@ -193,6 +197,20 @@ describe('SUA 1', () => {
         expect(pageRows(unit)[2]).toBe(' 2440m-5490m    ');
         await scan(unit, 1);
         expect(pageRows(unit)[2]).toBe(' Below 2440m    ');
+    });
+
+    // KLN 89 3-44: one area of many sectors. The fourth lies beyond the circle of 25 NM the list searches
+    it('keeps up with a sector that comes in while the page shows (#699)', async () => {
+        const bravo = (d: number, maxFt: number) => square('BRAVO', d, BoundaryType.ClassB, {minFt: 0, maxFt});
+        const {unit} = await unitWith([
+            bravo(2, 5000), bravo(11, 5000), bravo(20, 5000), bravo(29, 9000), ...[4, 6, 8, 10].map(d => square(`R${d}`, -d)),
+        ]);
+        await openSua(unit);
+        expect(pageRows(unit).slice(0, 3)).toEqual(['BRAVO           ', 'CL B   1        ', ' Below 5000ft   ']);
+
+        await unit.ticks(30 * CALC_TICK);
+        expect(pageRows(unit).slice(0, 3)).toEqual(['BRAVO           ', 'CL B   1        ', ' Below 9000ft   ']);
+        expect(unit.errors).toEqual([]);
     });
 
     it('shows the distance in kilometers with SET 8 in kilometers', async () => {

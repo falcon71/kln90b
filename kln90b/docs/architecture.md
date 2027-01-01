@@ -1519,7 +1519,7 @@ in `data/navdata/ProcedureTexts.ts`):
   limits a foot apart (a MOA with ceilings of 3999 and 4000 ft, one copy with another floor altitude type). So two
   boundaries are copies (`areCopies`) when they have the same type, floors and ceilings each within 50 ft (the altitude
   types ignored) and bounding boxes within 0.01 degrees on each edge. The alert works on areas
-  (`AirspaceAreas.groupedAreas()`, built by `groupAirspaceAreas`): a union-find over every held copy joins the copies
+  (`groupAreasWithBoundaries` over the held boundaries, `AirspaceAreas.copies()`): a union-find over every held copy joins the copies
   of each sector and sectors with the same key of `SUA_SECTOR_KEY` whose bounding boxes are within 10 NM of each other:
   a Class B or C by its type and non-empty name, a TMA or CTA by the word and the words before it, whatever class each
   sector is filed under (#582) (`SECTOR_JOIN_DISTANCE_NM`: generic names such as AIRSPACE CLASS C occur at unrelated

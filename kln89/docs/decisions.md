@@ -64,6 +64,10 @@ before you change what the unit does in an area it names,** and add a decision h
   stored MSL above FL195 (the core's `hasTerminalCeiling`), so that Europe's en-route blocks (Germany's Class C above
   FL100, the free-route areas, the upper CTAs) never make SUA 1 say inside. `CAUT` and `TRSA` never show: the sim has
   neither type. An air refueling track filed as a Warning Area shows as `WARN`.
+- **The outline of a special use airspace grows until the area is whole** (the maintainer, 2027-01-01, #699): the list
+  first holds only the sectors its search circle found, and the others of a Class B, C, TMA or CTA come in step by step,
+  about 9 s at the Seattle Class B and about a minute for the large areas west of London. NAV 4 and SUA 1 show what is known meanwhile: hiding
+  the outline until the area is whole would show the pilot less. A wider circle would load every class around at once and stall the sim.
 - **SUA 2 stays blank, and CLR does not jump from it to an airport's frequencies** (3-30; the maintainer, 2026-12-06):
   the sim names no controlling agency and no primary airport, and the research of #210 found no rule good enough; a
   wrong airport or agency is worse than none. If #210 is reopened, SUA 2's lines and the jump come with it.

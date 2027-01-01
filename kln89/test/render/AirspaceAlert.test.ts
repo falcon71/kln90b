@@ -4,7 +4,7 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {AirspaceAlert} from '@klncore/data/navdata/AirspaceAlert';
 import {AreaCompletion} from '@klncore/data/navdata/AreaCompletion';
-import {HOME, poweredUnit} from '../harness/pages';
+import {HOME, loseFix, poweredUnit} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {moveAircraft, NM} from '../harness/nearest';
 import {PageProps} from '../../src/pages/Page';
@@ -191,6 +191,54 @@ describe('the airspace alert of the KLN 89 (3-69, 3-70, B-1)', () => {
         const alert = calculations.findIndex(t => t instanceof AirspaceAlert);
         expect(alert).not.toBe(-1);
         expect(calculations.findIndex(t => t instanceof AreaCompletion)).toBeGreaterThan(alert);
+    });
+
+    // #699: the alert warns of its areas only once they are whole, so they are completed before those the SUA list only shows.
+    // The alert's circle holds ALPHA from its second search on, when the list already wants BRAVO
+    it('completes the areas of the alert before those of the SUA list', async () => {
+        const at = (name: string, type: BoundaryType, d: number) => north(name, type, d, 1, {minFt: 0, maxFt: 5000});
+        const {unit, props} = await unitAt(3000, [
+            ...[15, 24].map(d => at('ALPHA', BoundaryType.ClassB, d)),
+            ...[-11, -20, -29].map(d => at('BRAVO', BoundaryType.ClassC, d)),
+            ...[-3, -5, -7, -9].map((d, i) => at(`R${i}`, BoundaryType.Restricted, d)),
+        ]);
+        const steps = () => unit.navdata.boundarySearches.filter(s => [1 << BoundaryType.ClassB, 1 << BoundaryType.ClassC].includes(s.mask)).map(s => s.mask);
+        for (let i = 0; i < 10 && steps().length === 0; i++) {
+            await unit.advance(1000);
+        }
+        expect(steps()).toEqual([1 << BoundaryType.ClassB]);
+        const list = props.nearestSua.list();
+        expect(list.map(sua => sua.area.name)).toEqual(['R0', 'R1', 'R2', 'R3', 'BRAVO']);
+
+        await unit.advance(25_000);
+        //All steps for ALPHA, then all for BRAVO
+        const masks = steps();
+        expect(masks.filter((mask, i) => mask !== masks[i - 1])).toEqual([1 << BoundaryType.ClassB, 1 << BoundaryType.ClassC]);
+        expect(props.nearestSua.list()[4].area.sectors).toHaveLength(3);
+    });
+
+    // #699: the list completes an area the alert also wants whether the unit has a fix or not. The alert, which is told of every
+    // answer, judges nothing at the last known position
+    it('posts nothing when the SUA list completes an area after the fix was lost, and posts once the fix is back', async () => {
+        //The aircraft is in the first of seven sectors, 9 NM apart
+        const sectors = [0, 1, 2, 3, 4, 5, 6].map(i => north('ALPHA', BoundaryType.ClassB, 9 * i - 0.5, 1, {minFt: 0, maxFt: 10000}));
+        const {unit, props} = await unitAt(3000, sectors);
+        await unit.advance(3000);
+        const count = () => props.nearestSua.list()[0].area.sectors.length;
+        expect(count()).toBeLessThan(7); // Preconditions: the area is listed, and its search still runs
+        expect(suaTexts(props)).toEqual([]);
+
+        loseFix(props);
+        await unit.advance(40_000);
+        expect(props.gps.isValid()).toBe(false);
+        expect(count()).toBe(7); // Precondition: the list has gone on, and the area is whole
+        expect(suaTexts(props)).toEqual([]);
+
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.advance(SEARCH_MS + 2000);
+        expect(props.gps.isValid()).toBe(true);
+        expect(suaTexts(props)).toEqual([`Inside SUA/${'ALPHA'.padEnd(16, ' ')} CL B/Below 10000ft`]);
+        expect(unit.errors).toEqual([]);
     });
 
     // KLN 90B 3-41: no alert in an approach mode. A mode written into memory.nav here is set back to en route by the mode

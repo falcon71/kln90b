@@ -131,8 +131,8 @@ function bucketKey(type: BoundaryType, cell: number): number {
  * The boundaries a search session holds, as one area per group of copies (#410, #548). The session reports additions and
  * removals by id, so add and remove keep that per-id bookkeeping; areas() hands out one representative per group of
  * copies: the copy with the shortest name, ties by the lowest id (the plain names, like SEATTLE, tend to be the short
- * ones). When the representative is removed and other copies stay, the next one takes over. groupedAreas() also joins
- * the sectors of a Class B or C area (#523).
+ * ones). When the representative is removed and other copies stay, the next one takes over. copies() hands out every
+ * boundary, from which groupAirspaceAreas and groupAreasWithBoundaries make areas with their sectors joined (#523).
  */
 export class AirspaceAreas {
     private readonly boundaries = new Map<number, LodBoundary>();
@@ -161,11 +161,6 @@ export class AirspaceAreas {
             }
         }
         return [...best.values()];
-    }
-
-    /** The held boundaries as areas, see groupAirspaceAreas (#523) */
-    public groupedAreas(sectorKey: SectorKey = DEFAULT_SECTOR_KEY): AirspaceArea[] {
-        return groupBoundaries([...this.boundaries.values()], undefined, sectorKey);
     }
 
     /** Every held boundary, every copy included, in the order they were added */

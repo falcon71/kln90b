@@ -227,12 +227,13 @@ After it the core's `RaimPredictionSeries` computes at most one sample of a runn
 its forced fix has come (UI 13), then `BusMonitor` reads the bus voltage and `EmergencyBattery` looks at it (Core 18), then `CalTimers` ticks, at this
 second's clock, and then `Trip`, at the receiver's new position (Core 17), then the core's `AltAlert`, at the new
 indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of its own at the receiver's new
-position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which clears the nearest state of a type
+position (Core 11), then the Center search (Core 11), and last `NearestStateTick`, which clears the nearest state of a type
 whose waypoint left its list (Core 6). Then the navigation engine runs, `ModeController` and then `NavCalculator`, in
 the KLN 90B's order (Core 13), then the core's `AirspaceAlert`, which sees this second's mode and sets the flags of its
 messages before the handler asks (design of session 17, section 6; its texts are `data/navdata/AirspaceAlertTexts.ts`),
-then the core's `AreaCompletion`, which searches the rest of the alert's areas and ticks after it, so that the alert's own
-search goes first (Core 11, #699), then `Vnav`, which reads this second's distances, `VnavAlert` and
+then the SUA list (Core 11), and then the core's `AreaCompletion`, which searches the rest of the areas of both. The three share one
+gate, so that only one of their searches waits for the sim at a time; of those due in one tick the alert's goes first, then the
+list's, then a step of the completion (Core 11, #699). Then come `Vnav`, which reads this second's distances, `VnavAlert` and
 `AltitudeMinimums` (Core 16), then NAV 3's
 `FlightTimer` (UI 9), the `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`,
 which compute the flags of the lasting messages of the modes and the variation, the core's data base and RAIM messages
@@ -738,19 +739,32 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   `nearestRank(lists, type, facility)` (`data/navdata/NearestStates.ts`) is the 1-based rank of a waypoint by its
   ICAO, or null. The tick cost is in the roadmap's block 7a.
 - **The nearest special use airspaces** (`data/navdata/NearestSuaList.ts`, `props.nearestSua`; 3-29 to 3-31, the
-  design of session 7b, section 6): the five areas nearest by their border (0 inside), a calculation tickable after
-  the five nearest lists (Core 2). It opens a boundary session of its own at the facility loader (`init()`, in the
+  design of session 7b, section 6): the five areas nearest by their border (0 inside), a calculation tickable between
+  the airspace alert and the core's `AreaCompletion` (Core 2). It opens a boundary session of its own at the facility loader (`init()`, in the
   background, as the lists), not the shared one of `NearestUtils`, so that APT 3's look-ups never
-  wait behind it; its filter is `SUA_SEARCH_FILTER`, Class A to E and the seven restrictive types. Its tick refreshes
+  wait behind it; its filter is `SUA_SEARCH_FILTER`, Class A to E and the seven restrictive types. The core's `buildBoundaries` builds
+  an answer's boundaries inside the gate, only those `suaTypeOf` keeps, and rejects when one cannot be built, which the SDK's
+  `NearestLodBoundarySearchSession` does not do in a later frame: the gate would stay closed for the alert too. Its tick refreshes
   distance and bearing (true, to the nearest border point by the core's `nearestEdgePointOfArea`; null inside) of the
   five without allocating, and searches around `gps.coords` when 16 s (`NEAREST_PERIOD_MS`) are up or a search is
-  due, one at a time; the tick returns the search's promise, so a rejection reaches the error page and keeps the list
-  (#95). The sim answers with the difference to the session's last search; an `AirspaceAreas` holds the boundaries
+  due, through the gate of the completion (`search()`): while another airspace search waits for its answer, a due search
+  stays due. The tick returns the search's promise, so a rejection reaches the error page and keeps the list
+  (#95). After a boundary that cannot be built the rest of that answer is missing from the list while it stays in the circle
+  (#742, as in the alert). The sim answers with the difference to the session's last search; an `AirspaceAreas` holds the boundaries
   `suaTypeOf` keeps and groups them with `SUA_SECTOR_KEY`, and the five nearest areas within the searched radius are
   the list (an area beyond it may be nearer than one the search missed). The order changes only with a search.
-  `list()` gives the same objects until the next search, `rankOf(areaKey)` the rank 1 to 5 or null, and `isComplete()`
+  `list()` gives the same objects until the next search, `rankOf(areaKey)` the rank 1 to 5 or null, `areaOf(areaKey)` the
+  present area of that key or null, and `isComplete()`
   whether the last answer had five areas or reached 200 NM: before that an area may be missing only because the radius
   has not grown to it yet.
+    - **Whole areas** (#699; 3-44; the design in `docs/superpowers/specs/2027-01-01-699-whole-sua-areas-design.md`): the
+      circle holds only the sectors near the aircraft, so the list is a user of the `AreaCompletion` with priority 2, after
+      the alert, and always active. After each search it asks for its areas with `request()`, and again at every answer for one
+      of them (`onAreaProgress()`), which puts the area with every sector known so far into the same `NearestSua` and
+      refreshes its distance and bearing. An area is listed at once and grows until it is whole. The rank comes from the
+      sectors of the circle: a sector it misses lies farther away than its radius. Two parts of one area in the circle,
+      whose joining sector lies outside it, are two entries until the completion has joined them; the next search then
+      takes the nearer one (by `heldArea()`), and the next area takes the place of the other.
     - **The adaptive radius** (the maintainer, 2026-12-06): the sim hands an answer over in one piece and stalls the
       frame in proportion to its size, so the search starts at `SUA_MIN_RADIUS_NM` (25) at every power-on
       (`onPowerOn()`, which also requests a search at the next tick). After an answer with fewer than five areas the
@@ -783,15 +797,16 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   the engine (Core 2), built by `KLN89BCore` over the receiver, the air data, `memory.nav` (its warned and entered
   areas, cleared at every power-on, Core 6), the message handler, the facility loader, the core's settings
   `airspaceAlertEnabled` and `airspaceAlertBuffer` (SET 7, UI 9) and the KLN 89's texts
-  (`data/navdata/AirspaceAlertTexts.ts`), and over the core's `AreaCompletion`, which ticks right after it. The `init()`
+  (`data/navdata/AirspaceAlertTexts.ts`), and over the core's `AreaCompletion`, which it shares with the SUA list. The `init()`
   of each opens its boundary session in the background, as the SUA list's. The alert's rules are the KLN 90B's
   (kln90b/docs/architecture.md, "Alerts", has them in full) and for the KLN 89 a
   working assumption, since the trainer cannot show airspace: a search of the circle of the next 10 minutes every 10 s,
   grown in steps of 5 NM every 2 s after a fresh start (#583), by the core's SUA rules (above), the sectors of a
   Class B, C, TMA or CTA completed before the area is judged (#573) by the second search of `AreaCompletion`, which ends
-  at 200 NM and shares one gate with the alert's own, so that only one of them waits for the sim at a time (#699), the
+  at 200 NM and shares one gate with the alert's own and the SUA list's, so that only one of them waits for the sim at a time (#699), the
   decision on the moment the circle was built for (#574), `Airspace Alert` when the next 10 minutes of the track meet an area or it is within
-  2 NM, `Inside SUA` inside it, both stretched up and down by the buffer and neither in the approach modes. Its
+  2 NM, `Inside SUA` inside it, both stretched up and down by the buffer and neither in the approach modes. Without a fix it judges
+  nothing, also when the list goes on completing an area both want: the next circle does once the fix is back. Its
   messages answer from flags it sets in its tick, so their `isConditionValid()` is pure (UI 13). The answer of a
   search is built into boundaries in budgeted tasks of 0.5 ms a frame and checked over two frames (Task 17b of
   session 17, the roadmap's block 17 has the cost).
@@ -2454,8 +2469,8 @@ cells):
   and changes no DOM; `paint()` paints it in the display tick when it changed or the canvas is new, through
   `controls/map/DotPainter.ts`, which copies one pre-drawn dot (a circle of `DOT_DIAMETER` in `LIT_COLOR`, the
   font's) onto each lit pixel with `drawImage` (font.md, "The NAV 4 map"). It draws, each later thing cutting the earlier
-  with its dark outline: the SUA outlines (`controls/map/SuaOutline.ts`: an area's sectors filled into a mask, its
-  border plotted, so that the borders between sectors and the map's edges do not show; at ranges up to 160 NM, 3-43),
+  with its dark outline: the SUA outlines (`controls/map/SuaOutline.ts`: an area's sectors filled into a mask, each
+  edge visiting only the rows it crosses, since a whole area can have thousands of edges (#699), its border plotted, so that the borders between sectors and the map's edges do not show; at ranges up to 160 NM, 3-43),
   the legs (every leg of FPL 0 in Leg mode, the flown ones too, up to the missed approach point; during a Direct To
   the line from where it was made and, for a target in FPL 0, the legs after it up to the MAP; below, "An approach"),
   the nine nearest airports and VORs of `props.nearestLists` (a plan
@@ -3087,7 +3102,9 @@ of 2026-12-06. The lists themselves are in Core 11.
     - **SUA 1 and SUA 2** (`NearestSuaPage`, 3-30, 3-31): two screens, the ids `SUA 1` and `SUA 2`. The page holds
       its area, as a nearest waypoint page holds its waypoint: each display tick looks its rank up anew (the digit in
       screen cell 14 of row 1, `RankField`'s look, flashing, no cursor stop), with the bearing and distance computed
-      from the area held, and it closes when the area has left the five. SUA 1 shows the name, the type and the rank, the
+      from the area held, and it closes when the area has left the five. At the start of each display tick it takes the
+      list's present area of its key (`areaOf`), so that the limits and the distance follow the sectors that come in
+      (#699). SUA 1 shows the name, the type and the rank, the
       limits (`suaLimits`) and either the bearing line (the magnetic bearing to the nearest border point by
       `props.magvar`, the arrow of the bearing relative to the ground track, one of four, blank below 2 kt, and the
       distance in the unit of SET 8; dashed without a fix) or, laterally inside, `*A/C INSIDE SUA*`, `*A/C ABOVE SUA*`
@@ -3100,7 +3117,7 @@ of 2026-12-06. The lists themselves are in Core 11.
       from page cell 6. The page keeps its screen while the list changes, down to the number of contacts, and closes
       when there is none. `hasFssContact(props)` tells the menu whether `FSS?` has anything to show.
     - **The CTR page** (`NearestCtrPage`, 3-32): one screen, the id `CTR`, over `props.nearestCenter`
-      (`data/navdata/NearestCenter.ts`), a calculation tickable after the SUA list: a search of the Center sectors at
+      (`data/navdata/NearestCenter.ts`), a calculation tickable after the five nearest lists: a search of the Center sectors at
       `gps.coords` every 16 s, and at the first calculation tick after a power-on, one at a time, through a
       `NearestUtils` of its own (so with its own boundary session); the core's `centerFrequencies` turns the sectors
       into their frequencies, once each, sorted. The trainer searches it in the background too (2026-12-31). Row 0 is
@@ -3340,8 +3357,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
   (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
   (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
-  (`data/MapRanges.test.ts`), its geometry and the map AUTO measures in (`data/Nav4Geometry.test.ts`) and its painter
-  (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`), the
+  (`data/MapRanges.test.ts`), its geometry and the map AUTO measures in (`data/Nav4Geometry.test.ts`), its painter
+  (`controls/DotPainter.test.ts`) and the outline of an airspace against the rule pixel by pixel
+  (`controls/SuaOutline.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`), the
   KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`), VNAV (`Vnav.test.ts`, every rule of the engine
   with the distances set by hand, so that each expectation is a literal), ALT 1's minimums over a test grid
   (`AltitudeMinimums.test.ts`) and the barometer's steps in every unit (`data/UnitFormat.test.ts`); the calculator's

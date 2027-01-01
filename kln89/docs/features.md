@@ -57,7 +57,10 @@ rank 1 of its nearest list, the nine nearest within 200 NM, searched about every
 page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and the cursor parked on the rank of APT 1
 or APT 2 follows the nearest airport. ENT on `SUA?`, `FSS?` or `CTR?` pushes that page in the menu's place: SUA 1
 shows an area's name, type, rank, limits and the bearing line to its nearest border point or whether the aircraft is
-inside, above or below it, from the five nearest areas within 200 NM, kept in the background; the FSS page takes its
+inside, above or below it, from the five nearest areas within 200 NM, kept in the background. A Class B, Class C, TMA or
+CTA is listed at once, and its sectors beyond the searched circle come in over the next seconds, for a large
+TMA or CTA over a minute or more: SUA 1's ceiling follows them, and the outline on NAV 4 grows until it is the whole area's
+(#699). The FSS page takes its
 contacts from the nearest airports, and the CTR page shows the Center, searched in the background every 16 s. A choice
 with nothing to show answers `No` / `Nrst`. NRST on the Direct To page also drops the menu, a SUA, FSS or CTR page, the
 Save page or an ALT page it was opened over, and shows one new menu (#718). A SUA, FSS or CTR page whose entry leaves its list closes by itself. In

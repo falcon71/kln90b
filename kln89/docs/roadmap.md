@@ -879,6 +879,20 @@ Against the plan:
       sparse and cheap; a jump resets it to 25 NM, and a gradual entry into a dense region halves it after one search.
       If that is wrong, one search costs about 100 ms at ten times slower, once, while flying from a sparse region
       into a dense one. London at 100 NM is hypothetical: the radius never grows there.
+    - **Whole areas (#699),** measured on 2027-01-01 with a throwaway benchmark in Node over the booted unit: five areas for
+      the list and five for the airspace alert, two of them shared, each a TMA of 80 sectors with 60 vectors, among 1497
+      cylinder boundaries found in all; several runs. That is a stress case: the area with the most boundaries
+      read in the sim, the Milan CTA, had 77 with the copies of its sectors when the reading stopped at 130 of 173 NM. In brackets the same with 30 sectors an area.
+        - One answer for an area, in its worst frame: the joining of its sectors, and the grouping of the alert or the
+          progress of the list. Median 0.8 to 1.2 ms, at most 3.2 ms (0.6 ms). At ten times slower the maximum is 32 ms, just
+          under the bar of 33 ms. Accepted (2027-01-01): every area read in the sim has fewer sectors, and telling the users in separate
+          frames would save little, since the joining alone takes up to 2.4 ms.
+        - The list's tick without a search, which refreshes the five: median 0.2 ms, at most 0.9 ms (0.07 and 0.4 ms).
+        - NAV 4's redraw with the five areas: median 2.7 to 4.7 ms, at most 7.9 ms, which missed the bar. So
+          the fill of the outline now visits only the rows an edge crosses (`SuaOutline.ts`; the maintainer, 2027-01-01): median
+          1.7 to 1.8 ms, at most 3.7 ms (0.6 to 0.7 and 1.5 ms), for the same pixels. The very first redraw of a session, which
+          Node has not compiled yet, takes 4.8 ms (2.5 ms). In the stress case
+          that one and the single slowest redraw are still over the bar; the median is at about half of it.
 - **The cost of #570 and #572 on the KLN 90B, accepted by the maintainer (2026-12-06).** The alert's circle grows with
   groundspeed (about 41 NM at 450 kt, roughly design section 10's 50 NM case in Europe): its first answer may stall
   about 60 to 75 ms on the maintainer's PC, where the old cap of 100 also bounded the answer. The maintainer accepted it

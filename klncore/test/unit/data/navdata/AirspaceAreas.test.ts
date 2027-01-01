@@ -86,15 +86,13 @@ describe('AirspaceAreas (#410)', () => {
         expect(areas.areas()).toEqual([]);
     });
 
-    it('groups the held copies into one area keyed by their airspaceAreaKey, and hands out every copy', () => {
+    it('hands out every copy, in the order they were added', () => {
         const long = boundary('R-4711 ALPHA');
         const short = boundary('R-4711');
         const areas = new AirspaceAreas();
         areas.add(long);
         areas.add(short);
 
-        const grouped = areas.groupedAreas();
-        expect(grouped.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [long]}]);
         expect(areas.copies()).toEqual([long, short]);
     });
 
@@ -458,13 +456,13 @@ describe('a name key from the caller (session 7b of the KLN 89)', () => {
         expect(areas[0].key).toBe(`${BoundaryType.ClassB}|KANSAS CITY`);
     });
 
-    it('takes the key through AirspaceAreas.groupedAreas', () => {
-        const held = new AirspaceAreas();
-        held.add(new LodBoundary(airspace('LONDON TMA 1', BoundaryType.ClassA, west)));
-        held.add(new LodBoundary(airspace('LONDON TMA 2', BoundaryType.ClassD, adjacent)));
+    it('the default key does not join TMA sectors of different classes', () => {
+        const sectors = [
+            new LodBoundary(airspace('LONDON TMA 1', BoundaryType.ClassA, west)),
+            new LodBoundary(airspace('LONDON TMA 2', BoundaryType.ClassD, adjacent)),
+        ];
 
-        expect(held.groupedAreas(tmaKey).map(a => a.key)).toEqual(['TMA|LONDON']);
-        expect(held.groupedAreas().length).toBe(2);
+        expect(groupAirspaceAreas(sectors)).toHaveLength(2);
     });
 });
 
