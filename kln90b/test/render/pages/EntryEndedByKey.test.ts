@@ -1078,3 +1078,55 @@ describe('D-> closes a half-typed entry of the left page at the key (#750)', () 
         expect(unit.errors).toEqual([]);
     });
 });
+
+/**
+ * CLR on the list of waypoints with the same ident. The guide is silent (3-15); the KLN 89 trainer, 2026-12-05: CLR returns to the
+ * field with its old value
+ */
+describe('CLR closes the Duplicate Waypoint page (#757)', () => {
+    it('on the left, for a field that stays under the cursor with its old value', async () => {
+        const unit = await tri3Entry('DUP');
+        const main = mainPageOf(unit);
+        expect(main.getLeftPage()).toBeInstanceOf(DuplicateWaypointPage); // Precondition
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('CRSR');
+        expect(main.getLeftPage().name).toBe('TRI 3');
+        expect(main.getLeftPage().hasOpenEntry()).toBe(false);
+        expect(rows('L')[0]).toBe('     -     ');
+        // The field takes a new entry, and the list that was closed answers nothing more
+        await unit.panel.enterIdent('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('L')[0]).toBe('KBBB -     ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // FPL 0 with its cursor off asks DELETE FPL? at CLR (4-5), which the list on the right must take first (#307)
+    it.each(['REF', 'INT'])('on the right, for %s beside FPL 0: the plan stays, also at the next ENT', async page => {
+        const unit = await bootUnit({
+            facilities: [KAAA, KBBB, vor('DUP', 47.22, 10.5), ndb('DUP', 47.24, 10.5), intersection('INTAA', 47.3, 10.5)],
+            position: {lat: 46.8, lon: 10.5}, storage: savedFlightplan(0, [KAAA, KBBB]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', page);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('R');
+        if (page === 'INT') {
+            await unit.panel.cursorTo('R', '_____'); // the REF field, still dashed
+        }
+        const before = [rows('R'), rows('L')];
+        await unit.panel.enterIdent('R', 'DUP');
+        await unit.panel.ent();
+        const main = mainPageOf(unit);
+        expect(main.getRightPage()).toBeInstanceOf(DuplicateWaypointPage); // Precondition
+        await unit.panel.clr();
+        expect(main.getRightPage().name.trim()).toBe(page);
+        expect(right()).toBe('CRSR');
+        expect([rows('R'), rows('L')]).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB']);
+        expect(unit.errors).toEqual([]);
+    });
+});

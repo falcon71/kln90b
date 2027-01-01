@@ -2594,7 +2594,8 @@ export class Set3Page extends SixLineHalfPage {
 3. ENT → `convertToValue` → `findNearestFacilitiesByIdent`, filtered to exact ident matches:
     - none → `NO SUCH WPT`, or the creation page of step 9 when `offerCreation` is set;
     - several → `await DuplicateWaypointPage.selectDuplicateWaypoint()`. This pushes a list page and returns a Promise
-      that resolves when a row is ENTed.
+      that resolves when a row is ENTed. CLR closes the list and the field gets its old value back (#757), as MSG, ALT and
+      D-> do (#694); the Promise then never resolves.
 4. `confirmValue()` sets `isAwaitingConfirmation` (the editor chars flash through `EditorField.isParentBlink`, and the
    editor keeps `isEntered` to hold the cursor). It calls
    `mainPage.showWaypointConfirmation({...props, facility, callingEditor: this}, parent)`, which pushes a

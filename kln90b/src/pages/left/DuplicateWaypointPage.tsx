@@ -94,6 +94,21 @@ export class DuplicateWaypointPage extends SixLineHalfPage {
         }
     }
 
+    /** The field's entry waits for the choice, so CLR goes to the list and not to the page beside it (#307, #757) */
+    public override hasOpenEntry(): boolean {
+        return true;
+    }
+
+    /** CLR closes the list, and the field gets its old value back (#757; the guide is silent, the KLN 89 trainer, 2026-12-05) */
+    public override clear(): boolean {
+        const side = (this.props as FullDuplicateWaypointPageProps).side;
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        mainPage.popPage(side);
+        const page = side === PageSide.RightPage ? mainPage.getRightPage() : mainPage.getLeftPage();
+        page.getCursorController().dropOpenEntry();
+        return true;
+    }
+
     private selectWaypoint(wpt: Facility) {
         const props = this.props as FullDuplicateWaypointPageProps;
 
