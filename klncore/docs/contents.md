@@ -110,8 +110,9 @@ support, to see what already exists,** and add a line when something moves in.
   plans, their sizes and the texts of the messages of deleted waypoints; a read changes nothing, the unit takes the plans
   and posts the messages. A slot holds the plan's en route legs as V2 ICAO strings and the trailer of their fly-over
   flags (`FlyOverTrailer.ts`); a slot that does not parse rejects the read (#575). `FlightplanEdit.ts` has the edits
-  both units make: `roomSteps` (which waypoints must go from the front of a full FPL 0, never one of the active leg or
-  the Direct To target; KLN 90B C-1, KLN 89 C-1), `deleteFrontLegs`, `insertLegIntoFpl`, `mayAddWaypointBefore`,
+  both units make: `legsToMakeRoom` with `nextLegToMakeRoom` (which waypoints go from a full FPL 0, the first en route
+  ones, never one of a procedure, of the active leg or the Direct To target; #664, #739, #740; KLN 90B C-1, KLN 89 C-1),
+  `deleteLegs`, `insertLegIntoFpl`, `mayAddWaypointBefore`,
   `isArcEnd` and `isArcFix` (the fixes of a DME arc), `findUsageInFlightplans` (the plan that holds a waypoint) and `procedureAirportIndex` (#480: where a
   procedure goes, a SID after the first occurrence of its airport, a STAR or an approach in front of the last; KLN 90B
   6-22, the KLN 89 trainer; moved from the KLN 90B's `FlightplanUtils.ts` in session 18 of the KLN 89).

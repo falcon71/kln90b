@@ -497,8 +497,7 @@ describe('adding a waypoint in front of a SID waypoint of a full FPL 0', () => {
 });
 
 // FPL 0 of 45 legs: KPRC, the SID DEP1 (SD01 to SD15), then FL01 to FL29. ENT on SD01 opens an empty SID row in front of
-// it; the room for a SID leg is made by deleting KPRC, which takes its SID legs (#148). The row the insert was tried at
-// then belongs to no procedure in the plan any more and is remade as an en-route row (#386)
+// it; the room for a SID leg is made by deleting KPRC, and the SID stays without its airport (#740), so the row is one of it
 describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45 legs', () => {
     const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
     const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
@@ -550,7 +549,7 @@ describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45
         return unit;
     }
 
-    it('adds the waypoint as an en-route waypoint once the SID went with its airport (#148, #386)', async () => {
+    it('deletes the airport alone and adds the waypoint to the SID, which stays (#740)', async () => {
         const unit = await insertInFrontOfFirstSidWaypoint();
         await unit.panel.enterIdent('L', 'KNEW');
         await unit.panel.ent();
@@ -558,46 +557,119 @@ describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45
         await vi.advanceTimersByTimeAsync(1500);
 
         const legs = fpl0Legs(unit);
-        expect(legs.slice(0, 2).map(l => [l.wpt.icaoStruct.ident, l.type])).toEqual([['KNEW', KLNLegType.USER], ['FL01', KLNLegType.USER]]);
-        expect(legs).toHaveLength(30);
-        expect(legs.filter(l => l.type === KLNLegType.SID)).toEqual([]);
-        expect(legs[0].procedure).toBeUndefined();
+        expect(legs.slice(0, 2).map(l => [l.wpt.icaoStruct.ident, l.type])).toEqual([['KNEW', KLNLegType.SID], ['SD01', KLNLegType.SID]]);
+        expect(legs).toHaveLength(45);
+        expect(legs.filter(l => l.type === KLNLegType.SID)).toHaveLength(16);
+        expect(legs[0].procedure?.displayName).toBe('DEP1-SID');
         expect(unit.errors).toEqual([]);
     });
 
-    it('shows no SID header over the open insert row (#386)', async () => {
+    it('shows the SID header over the open insert row (#740)', async () => {
         await insertInFrontOfFirstSidWaypoint();
 
-        expect(leftRows().slice(0, 2)).toEqual(['  1:A', '  2:FL01']);
+        expect(leftRows().slice(0, 2)).toEqual([' DEP1-SID', '  1.A']);
     });
 });
 
-// A SID whose airport was deleted stands first: its waypoints go one by one and make no room for an en-route one. The
-// KLN 89 asked once there and deleted the rest without a question (#664)
-describe('adding an en-route waypoint to a full FPL 0 that starts with the waypoints of a SID', () => {
-    it('asks for every waypoint that goes, and the approval deletes none (#664)', async () => {
+// The room in a full FPL 0 of 30 en-route waypoints behind a procedure (the KLN 89 trainer, 2027-01-01, which the KLN 90B follows
+// by the maintainer's decision, #740): one question, for the first en-route waypoint by its number, and the procedure stays whole
+describe('adding an en-route waypoint to a full FPL 0 that starts with a procedure (#740)', () => {
+    /** FA00 to FA29 behind two waypoints of the type, or FA00 in front of them, a Direct To to the waypoint `active`; FPL 0 shown */
+    async function bootBehind(type: KLNLegType, active: number, firstAt = 0) {
         const unit = await bootFull(100);
         const fpl0 = unit.props.memory.fplPage.flightplans[0];
-        ['SD01', 'SD02'].forEach((ident, i) =>
-            fpl0.insertLeg(i, {wpt: intersection(ident, 46.8 + 0.05 * i, 8), type: KLNLegType.SID}));
+        ['PR01', 'PR02'].forEach((ident, i) => fpl0.insertLeg(firstAt + i, {wpt: intersection(ident, 46.8 + 0.05 * i, 8), type}));
+        unit.props.memory.navPage.activeWaypoint.directToFlightplanIndex(knew, active);
         await vi.advanceTimersByTimeAsync(1000);
         await unit.panel.selectPage('L', 'FPL 0');
         await unit.panel.cursor('L');
-        await unit.panel.cursorTo('L', 'FA29');
-        await unit.panel.inner('L', 1);
-        for (const first of ['SD01', 'SD02', 'FA00']) {
-            expect(Screen.read().half('L').split('\n')[5].trim()).toBe('CONTINUE?');
-            expect(fplIdents(unit, 0)[0]).toBe(first);
-            await unit.panel.ent();
-        }
-        expect(Screen.read().half('L')).not.toContain('CONTINUE?');
-        expect(fplIdents(unit, 0)).toEqual(FIXES.slice(1).map(f => f.icaoStruct.ident));
+        return unit;
+    }
 
+    const idents = FIXES.map(f => f.icaoStruct.ident);
+    const question = (number: string) => ['DELETING', `WPT   ${number}`, 'TO MAKE', 'ROOM IN', 'FLIGHTPLAN-', 'CONTINUE?'];
+    const rows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
+
+    /** The list may be scrolled to either end, and cursorTo gives up after 20 clicks */
+    async function toLastRow(unit: HeadlessUnit) {
+        await unit.panel.outer('L', 20);
+        await unit.panel.cursorTo('L', 'FA29');
+    }
+
+    async function approve(unit: HeadlessUnit) {
         await unit.panel.enterIdent('L', 'KNEW');
         await unit.panel.ent();
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(1500);
-        expect(fplIdents(unit, 0)).toEqual([...FIXES.slice(1, 29).map(f => f.icaoStruct.ident), 'KNEW', 'FA29']);
+        expect(unit.errors).toEqual([]);
+    }
+
+    it.each([
+        ['a SID', KLNLegType.SID, 31, 0, '3', ['PR01', 'PR02']],
+        ['a STAR', KLNLegType.STAR, 31, 0, '3', ['PR01', 'PR02']],
+        ['an approach', KLNLegType.APP, 31, 0, '3', ['PR01', 'PR02']],
+        ['a SID, its 2nd waypoint active', KLNLegType.SID, 1, 0, '3', ['PR01', 'PR02']],
+        ['an airport and its SID', KLNLegType.SID, 31, 1, '1', ['PR01', 'PR02']],
+    ])('%s: one question, and the approval deletes nothing more', async (_, type, active, firstAt, number, procedure) => {
+        const unit = await bootBehind(type, active, firstAt);
+        await toLastRow(unit);
+        await unit.panel.inner('L', 1);
+        expect(rows()).toEqual(question(number));
+        await unit.panel.ent();
+        expect(rows()).not.toContain('CONTINUE?');
+        expect(fplIdents(unit, 0)).toEqual([...procedure, ...idents.slice(1)]);
+        await approve(unit);
+        expect(fplIdents(unit, 0)).toEqual([...procedure, ...idents.slice(1, 29), 'KNEW', 'FA29']);
+    });
+
+    it('FPL FULL while the first en-route waypoint behind the SID is the target of the Direct To (C-1)', async () => {
+        const unit = await bootBehind(KLNLegType.SID, 2);
+        await toLastRow(unit);
+        await unit.panel.inner('L', 1);
+        expect(rows()).not.toContain('CONTINUE?');
+        await approve(unit);
+        expect(Screen.read().status().mode).toBe('FPL FULL');
+        expect(fplIdents(unit, 0)).toEqual(['PR01', 'PR02', ...idents]);
+    });
+
+    it('in front of the waypoint that goes: the row opens in front of the one that moved up, behind the SID (#148)', async () => {
+        const unit = await bootBehind(KLNLegType.SID, 31);
+        await unit.panel.cursorToTop('L');
+        await unit.panel.cursorTo('L', 'FA00');
+        await unit.panel.inner('L', 1);
+        await unit.panel.ent();
+        await approve(unit);
+        expect(fplIdents(unit, 0)).toEqual(['PR01', 'PR02', 'KNEW', ...idents.slice(1)]);
+    });
+
+    // The KLN 89 trainer, 2027-01-01, with a SID and with an approach: the entry stays an en-route one in front of the header
+    it.each([['a SID', KLNLegType.SID], ['a STAR', KLNLegType.STAR], ['an approach', KLNLegType.APP]])(
+        'in front of the waypoint that goes, %s behind it: the row stays en-route, in front of the procedure', async (_, type) => {
+            const unit = await bootBehind(type, 31, 1);
+            await unit.panel.cursorToTop('L');
+            await unit.panel.cursorTo('L', 'FA00');
+            await unit.panel.inner('L', 1);
+            expect(rows()).toEqual(question('1'));
+            await unit.panel.ent();
+            expect(rows()[0]).toBe('  1:A');
+            await approve(unit);
+            expect(fplIdents(unit, 0)).toEqual(['KNEW', 'PR01', 'PR02', ...idents.slice(1)]);
+            expect(unit.props.memory.fplPage.flightplans[0].getLegs().slice(0, 3).map(leg => leg.type)).toEqual([KLNLegType.USER, type, type]);
+        });
+
+    it('deletes no waypoint the question did not name: it asks again when another is the first one by then', async () => {
+        const unit = await bootBehind(KLNLegType.SID, 31);
+        await toLastRow(unit);
+        await unit.panel.inner('L', 1);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        fpl0.deleteLeg(10);
+        fpl0.insertLeg(0, {wpt: knew, type: KLNLegType.USER});
+        const changed = fplIdents(unit, 0);
+        await unit.panel.ent();
+        expect(rows()).toEqual(question('1'));
+        expect(fplIdents(unit, 0)).toEqual(changed);
+        await unit.panel.ent();
+        expect(fplIdents(unit, 0)).toEqual(changed.slice(1));
         expect(unit.errors).toEqual([]);
     });
 });
@@ -680,19 +752,19 @@ describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs th
         return unit;
     }
 
-    // Making room for a SID leg deletes the first KPRC and its SID (#148); the STAR, whose airport is the same KPRC,
-    // stays. The pending row was copied from the SID, which is gone, so it is en-route
-    it('adds the waypoint as an en-route waypoint when the SID went and a STAR of its airport stays (#148, #386)', async () => {
+    // The SID leaves the plan while the question shows, and the STAR, whose airport is the same KPRC, stays. The row the insert
+    // was tried at is gone with the SID, so the insert is en-route, and there is room now: nothing is deleted
+    it('adds the waypoint as an en-route waypoint when the SID went and a STAR of its airport stays (#386, #740)', async () => {
         const unit = await bootRoundTrip();
         await unit.panel.selectPage('R', 'NAV 2');
         await unit.panel.cursor('L');
         await unit.panel.cursorToTop('L');
         await unit.panel.cursorTo('L', 'SD01');
-        await unit.panel.ent(); // an empty SID row in front of SD01
         await unit.panel.inner('L', 1); // the question
         expect(leftRows()[5]).toBe('CONTINUE?'); // Precondition
+        unit.props.memory.fplPage.flightplans[0].removeProcedure(KLNLegType.SID);
         await unit.panel.ent();
-        expect(leftRows().slice(0, 2)).toEqual(['  1:A', '  2:FL00']); // no SID header over the row
+        expect(leftRows().slice(0, 3)).toEqual(['  1:KPRC', '  2:A', '  3:FL00']); // no SID header over the row
 
         await unit.panel.enterIdent('L', 'KNEW');
         await unit.panel.ent();
@@ -700,12 +772,13 @@ describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs th
         await vi.advanceTimersByTimeAsync(1500);
 
         const legs = fpl0Legs(unit);
-        expect(legs.slice(0, 2).map(l => [l.wpt.icaoStruct.ident, l.type])).toEqual([['KNEW', KLNLegType.USER], ['FL00', KLNLegType.USER]]);
-        expect(legs[0].procedure).toBeUndefined();
+        expect(legs.slice(0, 3).map(l => [l.wpt.icaoStruct.ident, l.type]))
+            .toEqual([['KPRC', KLNLegType.USER], ['KNEW', KLNLegType.USER], ['FL00', KLNLegType.USER]]);
+        expect(legs[1].procedure).toBeUndefined();
         expect(legs.filter(l => l.type === KLNLegType.SID)).toEqual([]);
         expect(legs.filter(l => l.type === KLNLegType.STAR).map(l => l.wpt.icaoStruct.ident))
             .toEqual(['ST01', 'ST02', 'ST03', 'ST04', 'ST05', 'ST06', 'ST07', 'ST08']);
-        expect(legs).toHaveLength(35);
+        expect(legs).toHaveLength(36);
         expect(unit.errors).toEqual([]);
     });
 });

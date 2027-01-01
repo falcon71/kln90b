@@ -940,31 +940,35 @@ Flightplan really is dead simple".
 - There are 26 plans: index 0 is the active plan and 1 to 25 are stored. Each numbered plan holds 30 legs. FPL 0 holds
   30 en-route legs (type USER) and 45 legs in total, because SID, STAR and approach legs come on top of the en-route
   limit (#221, `legsFit`, `Flightplan.fits`); `insertLeg` throws past them. Use
-  `insertLegIntoFpl` (the core's `klncore/src/data/flightplan/FlightplanEdit.ts`), which deletes from the front of a full FPL 0 as `roomSteps` says (#148):
-  one waypoint per step, an airport with the SID legs behind it, never a leg of the active leg (C-1). The insert index
-  follows the deleted legs.
-- The procedure loads of APT 7 and APT 8 (`load`) decide the room before they change FPL 0 (#222): `roomSteps` over the
-  legs without the procedure being replaced, with the airport the load adds as en-route and the procedure legs on top.
+  `insertLegIntoFpl` (the core's `klncore/src/data/flightplan/FlightplanEdit.ts`), which makes room in a full FPL 0 as `legsToMakeRoom` says
+  (#740): the first en-route waypoints go, never one of a SID, STAR or approach, an airport without its SID, and nothing
+  goes when one of them is part of the active leg (C-1). The guide does not describe the deletion; the rule is the KLN 89
+  trainer's (2027-01-01), which the maintainer chose for the KLN 90B on that day in place of the ruling of 2026-10-23
+  (#148). The insert index follows the legs deleted in front of it.
+- The procedure loads of APT 7 and APT 8 (`load`) decide the room before they change FPL 0 (#222): `legsToMakeRoom` over the
+  legs without the procedure being replaced, passing over the airport the procedure goes to (a call of #740: 6-5, 6-22
+  and 6-23 put the procedure beside it; the KLN 89 deletes it as any other), with the airport the load adds as en-route and the procedure legs on top.
   No room is FPL FULL with FPL 0 unchanged. When waypoints must go, `pages/left/ProcedureMakeRoomPage` (a subclass of
-  the abstract `MakeRoomPage`) asks on the left once per waypoint; ENT on the last question deletes them and loads,
+  the abstract `MakeRoomPage`) asks on the left once per waypoint, naming its number in FPL 0; ENT on the last question deletes them and loads (the
+  load starts over when a waypoint it did not name would have to go by then),
   CLR or CRSR cancels (#385). A load is one batch with one `flightplanChanged`, inserting with plain `insertLeg`.
 - An insert on the FPL 0 page asks before it makes room (#380). The inner-knob click, typed key or ENT (3-15, only
   when it takes the waypoint of the right page) that would open an insert row or the entry of the blank position first
   calls `EditableFlightplan.askRoom` through the row (`FlightplanListItem` prop `askRoom`). The added leg is a SID or
-  STAR leg in front of such a row (as `createLeg` copies the type), else en-route. When `roomSteps` says waypoints must
-  go, `pages/left/FplInsertMakeRoomPage` (a second subclass of `MakeRoomPage`) asks on the left; ENT deletes one step,
-  rebuilds the list with the cursor on the row the insert goes in front of (the new first waypoint when that one was
+  STAR leg in front of such a row (as `createLeg` copies the type), else en-route. When `legsToMakeRoom` says a waypoint must
+  go, `pages/left/FplInsertMakeRoomPage` (a second subclass of `MakeRoomPage`) asks on the left and names its number in
+  FPL 0; ENT deletes it, one always being enough,
+  rebuilds the list with the cursor on the row the insert goes in front of (the waypoint that moved up when that one was
   deleted, #148) and repeats the action through the cursor controller, which asks again or opens the entry. A row not
   in the plan yet that asked (the en-route row an inner click on a procedure header creates, or the empty row of an
   ENT) is made again there as it was, so a header's row stays an en-route leg in front of the procedure. A row copied
-  from a SID or STAR row is made again as an en-route row when that procedure went with the deleted legs (#386; an
-  airport deleted from the front takes its SID, #148), as an insert in front of the new first waypoint is. CLR or CRSR
+  from a SID or STAR row is made again as an en-route row when that procedure left the plan while the question showed (#386). CLR or CRSR
   cancels: the list is rebuilt with FPL 0 unchanged. The cursor stays on under the question and the rebuilt list keeps
   its index, so it stays on the waypoint, header or blank end where the insert was tried (checked in the KLN 89 trainer,
   2026-10-23, #385). When room cannot be made (C-1) nothing is asked: the entry opens and its ENT answers FPL FULL.
   The REF page asks the same before it makes its reference waypoint (#507): `FlightplanList.askRefRoom` calls `askRoom`
   with the type the reference waypoint gets (en-route in front of the first approach waypoint, #377) and
-  `pages/left/RefMakeRoomPage` (another `MakeRoomPage` subclass) as the question; ENT deletes one step and the REF page works the
+  `pages/left/RefMakeRoomPage` (another `MakeRoomPage` subclass) as the question; ENT deletes the waypoint and the REF page works the
   reference waypoint out again on the shorter plan, so it may land on another leg; CLR or CRSR leaves FPL 0 as stored
   and makes no waypoint. CTR 1 needs no room made: it creates nothing when its waypoints do not fit (5-26).
 - Before `load` runs, `loadIfFplContainsApt` of APT 7 and APT 8 chooses the question (#274). A procedure of the type being
@@ -1055,7 +1059,7 @@ Flightplan really is dead simple".
   the bisector, once the next leg is active, the two legs still tie at the waypoint just sequenced, the active leg's
   from waypoint; such a tie keeps the active leg and its run-out (`isClosestLeg`; the KLN 89 trainer, 2026-11-30, 3
   runs: the active waypoint, the DTK and line 2 went on unchanged). An insert into a
-  full FPL 0 deletes waypoints from the front first (#148), and both edits go through the same rule (the design's call,
+  full FPL 0 deletes an en-route waypoint first (#148, #740), and both edits go through the same rule (the design's call,
   not flown in the trainer). The designs are docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section
   3.3, and docs/superpowers/specs/2026-11-29-edit-reorients-nearest-leg-design.md.
 - **Gotcha:** `CACHED_CIRCLE` is a module-level shared `GeoCircle` that is used as `from.path` for great-circle legs. It
@@ -1291,7 +1295,7 @@ sim.
   lasts. When FPL 0 no longer holds it, the unit goes to ENR, and the next calculation arms it within 30 NM of the new
   airport (the KLN 89 trainer, 2026-12-29, which flew the load of another approach). The same approach loaded again
   counts as another one, since its legs are new objects: that is our inference, not flown. Past the FAF such a load
-  leaves the unit in ARM. A full FPL 0 that gives up the first approach waypoint to make room keeps the MAP, so APR stays.
+  leaves the unit in ARM. Making room in a full FPL 0 leaves the approach whole (#740), so APR stays.
 - **The ACTV integrity gate** (`ModeController.checkApproachIntegrity`, #453, 6-3, 6-20): ACTV also needs RAIM available
   now for the approach limit of 0.3 NM and predicted available at the FAF and at the MAP for their ETAs (`predictRaim`
   on `gps.raimPrediction`, with the altitude row when the unit has an altitude input, as the live solution and STA 5

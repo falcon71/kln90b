@@ -654,7 +654,8 @@ describe('APT 7 loading a SID into a full FPL 0 that lacks its airport', () => {
 describe('APT 7 loading a long STAR into a full FPL 0', () => {
     const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
 
-    async function bootLongStarWorld(kprcFirst = false) {
+    /** With `longSid` KPRC has a SID of the 17 waypoints of ARR2 as well, which APT 7 then shows first */
+    async function bootLongStarWorld(kprcFirst = false, longSid = false) {
         const w = approachWorld();
         const east = (nm: number) => pointFrom(w.mapaa, 90, nm);
         const short = ['STRAA', 'STRAB', 'STRAC', 'STRAD', 'STRAE'].map((ident, i) => intersection(ident, east(40 - 5 * i).lat, east(40 - 5 * i).lon));
@@ -665,6 +666,7 @@ describe('APT 7 loading a long STAR into a full FPL 0', () => {
                 star('ARR1', {common: [Leg.IF(short[0]), ...short.slice(1).map(s => Leg.TF(s))]}),
                 star('ARR2', {common: [Leg.IF(long[0]), ...long.slice(1).map(s => Leg.TF(s))]}),
             ],
+            departures: longSid ? [sid('DEP2', {common: [Leg.IF(long[0]), ...long.slice(1).map(s => Leg.TF(s))]})] : [],
         });
         const fillers = Array.from({length: 29}, (_, i) => intersection(`FL${String(i).padStart(2, '0')}`, 46.5, 7.0 + 0.02 * i));
         const unit = await bootUnit({
@@ -709,9 +711,9 @@ describe('APT 7 loading a long STAR into a full FPL 0', () => {
         expect(legs.map(l => l[0])).not.toContain('STRAA');
     });
 
-    // The ruling: the airport of the STAR is never deleted to make room for it. The active leg would let the two first
-    // waypoints go, so the refusal is the airport's
-    it('answers FPL FULL rather than delete the airport of the STAR (characterization, #222)', async () => {
+    // The airport of the STAR is never deleted to make room for it: the next en-route waypoints go instead, by their numbers
+    // (#222; the maintainer, 2027-01-01, #740)
+    it('passes over the airport of the STAR and deletes the two waypoints behind it (#740)', async () => {
         const unit = await bootLongStarWorld(true);
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBeGreaterThan(3); // Precondition
         await unit.panel.selectPage('R', 'APT 1');
@@ -719,12 +721,121 @@ describe('APT 7 loading a long STAR into a full FPL 0', () => {
         await unit.panel.enterIdent('R', 'KPRC');
         await unit.panel.cursor('R');
         await loadArr2(unit);
-        await vi.advanceTimersByTimeAsync(500);
 
+        expect(leftRows()[1]).toBe('WPT   2');
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   3');
+        expect(fpl0Legs(unit)).toHaveLength(30);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], legs[16]]).toEqual(['ST000', 'ST016']);
+        expect(legs.slice(17, 20)).toEqual(['KPRC', 'FL02', 'FL03']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // #740: a STAR goes in front of the last copy of its airport, so that one stays and the first one goes as any other
+    it('deletes the first of two copies of the airport (#480, #740)', async () => {
+        const unit = await bootLongStarWorld();
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        fpl0.deleteLeg(20);
+        fpl0.insertLeg(0, {...fpl0.getLegs()[28]});
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fpl0Legs(unit).filter(l => l[0] === 'KPRC')).toHaveLength(2); // Precondition
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await loadArr2(unit);
+
+        expect(leftRows()[1]).toBe('WPT   1');
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   2');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], ...legs.slice(-2)]).toEqual(['FL01', 'ST016', 'KPRC']);
+    });
+
+    // #740: a SID goes behind the first copy of its airport, so that one stays, and the last one counts as any other
+    it('passes over the first of two copies of the airport for a SID (#480, #740)', async () => {
+        const unit = await bootLongStarWorld(true, true);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        fpl0.deleteLeg(20);
+        fpl0.insertLeg(1, {...fpl0.getLegs()[0]}); // KPRC twice, next to each other, so that both are among the first
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 1); // the SIDs
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // DEP2: its waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+
+        expect(leftRows()[1]).toBe('WPT   2');
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   3');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([...legs.slice(0, 2), ...legs.slice(17, 19)]).toEqual(['KPRC', 'ST000', 'ST016', 'FL01']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    /** The question for WPT 1 and 2 of the long STAR, answered for WPT 1 */
+    async function askedOnce() {
+        const unit = await bootLongStarWorld();
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await loadArr2(unit);
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   2'); // Precondition
+        return {unit, fpl0: unit.props.memory.fplPage.flightplans[0]};
+    }
+
+    it('asks anew on the last ENT when another waypoint would have to go by then, for the same STAR (#222, #740)', async () => {
+        const {unit, fpl0} = await askedOnce();
+        fpl0.deleteLeg(10);
+        fpl0.insertLeg(0, {wpt: intersection('NEWWP', 46.5, 6.9), type: KLNLegType.USER});
+        const changed = fpl0Legs(unit);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(leftRows()[1]).toBe('WPT   1');
+        expect(fpl0Legs(unit)).toEqual(changed);
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], ...legs.slice(-2)]).toEqual(['FL01', 'ST016', 'KPRC']);
+    });
+
+    it('deletes no more than is still needed on the last ENT (#222, #740)', async () => {
+        const {unit, fpl0} = await askedOnce();
+        fpl0.deleteLeg(10); // FL10 goes meanwhile: one deletion is left
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], ...legs.slice(-2)]).toEqual(['FL01', 'ST016', 'KPRC']);
+    });
+
+    it('answers FPL FULL on the last ENT when a waypoint it named came in use (C-1, #222)', async () => {
+        const {unit, fpl0} = await askedOnce();
+        unit.props.memory.navPage.activeWaypoint.directToFlightplanIndex(fpl0.getLegs()[5].wpt, 1);
+        const before = fpl0Legs(unit);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
         expect(Screen.read().status().mode).toBe('FPL FULL');
-        const legs = fpl0Legs(unit);
-        expect(legs).toHaveLength(30);
-        expect(legs[0][0]).toBe('KPRC');
+        expect(fpl0Legs(unit)).toEqual(before);
     });
 });
 

@@ -3841,4 +3841,5 @@ needs three to go; `ARCSID.DAT` with 15 waypoints of the STAR ARCTW1, KAUW and 1
   in the same way, and the Direct To went to `MKi`.
 - **Redundant is judged on what is left** (high, 2 runs and a control): BAE, a waypoint of the approach, among those that went posted nothing; further back in the plan it posted `Redundant WPTs In FPL`. This corrects the medium reading of 2026-12-10
   (run 3), which could not be repeated: its plan rebuilt, with BAE in row 2, posted nothing, nor with a second BAE among the STAR's rows (one run each). Where that message came from is not known.
-- Outcome: #739, fixed for the KLN 89.
+- Outcome: #739, fixed for the KLN 89. The KLN 90B follows the rule of both blocks too (#740), by the maintainer's decision of this day, which replaces the ruling of 2026-10-23 on #148: its guide describes no deletion, and the AVsoftech trainer, too,
+  deleted an airport without its SID. It keeps its own question, one per waypoint, and the airport of the procedure being loaded.

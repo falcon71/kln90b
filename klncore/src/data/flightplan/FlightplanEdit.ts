@@ -4,57 +4,6 @@ import {ActiveWaypoint} from "./ActiveWaypoint";
 import {sameWaypoint} from "../navdata/WaypointIdentity";
 
 /**
- * #148: the index of the first leg of `legs` that must stay: legs before it may be deleted to make room. During a
- * Direct To every leg before the target may go, otherwise every leg before the from leg (KLN 90B C-1, KLN 89 C-1, which names the FPL FULL message for a first waypoint that is part of the active leg; the KLN 89 trainer, 2026-12-07). With nothing active
- * every leg may go. When the active leg is not in `legs` (it goes with a procedure that is replaced) none may go.
- */
-function firstLegThatMustStay(legs: KLNFlightplanLeg[], aw: ActiveWaypoint): number {
-    if (aw.getActiveFplIdx() === -1) {
-        return legs.length;
-    }
-    const at = legs.indexOf(aw.getActiveLeg()!);
-    if (at === -1) {
-        return 0;
-    }
-    return aw.isDctNavigation() ? at : at - 1;
-}
-
-/**
- * #148: the legs that go from the front of FPL 0 so that `legs` take `enRoute` more en-route and `procedure` more
- * procedure legs (#221), as the number of legs per step: one step per waypoint, and an airport takes the SID legs that
- * follow it. KLN 90B 4-4 and KLN 89 4-5: a full FPL 0 gives up its first waypoint. [] when they fit; null when room cannot be made: a leg to delete is part of the active leg (KLN 90B C-1, KLN 89 C-1), or `keep`
- * (the airport of the procedure being loaded) would go. Changes nothing.
- */
-export function roomSteps(legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint, enRoute: number, procedure: number, keep: Facility | null = null): number[] | null {
-    const mustStay = firstLegThatMustStay(legs, activeWaypoint);
-    const steps: number[] = [];
-    let start = 0;
-    while (!legsFit(0, legs.slice(start), enRoute, procedure, activeWaypoint.fpl0.sizes)) {
-        if (start >= legs.length) {
-            return null;
-        }
-        const first = legs[start];
-        if (keep !== null && sameWaypoint(first.wpt.icaoStruct, keep.icaoStruct)) {
-            return null;
-        }
-        let size = 1;
-        if (first.type === KLNLegType.USER) {
-            while (start + size < legs.length && legs[start + size].type === KLNLegType.SID
-            && legs[start + size].parentFacility !== undefined
-            && sameWaypoint(legs[start + size].parentFacility!.icaoStruct, first.wpt.icaoStruct)) {
-                size++;
-            }
-        }
-        if (start + size > mustStay) {
-            return null;
-        }
-        steps.push(size);
-        start += size;
-    }
-    return steps;
-}
-
-/**
  * #349, #377 KLN 90B 6-7: whether a waypoint may be added on the leg to the plan index `toIdx`: not between two approach
  * waypoints, and not between the start of a DME arc and its end fix (#511). The leg into the IAF and the leg from the
  * approach to the airport may take one
@@ -83,7 +32,7 @@ export function isArcFix(legs: KLNFlightplanLeg[], idx: number): boolean {
 /**
  * #664, #739: the leg of `legs` that goes next to make room in FPL 0: the first en route one. The legs of a SID, a STAR or an
  * approach in front of it stay, also when its airport goes (the KLN 89 trainer, 2027-01-01; KLN 89 4-6 speaks of the beginning of
- * FPL 0 only). Null when there is none, or while it is in use: the active waypoint or, on a leg, the one the leg comes from
+ * FPL 0 only; the KLN 90B's guide does not describe it, and it follows the KLN 89 by the maintainer's decision, #740). Null when there is none, or while it is in use: the active waypoint or, on a leg, the one the leg comes from
  * (KLN 90B C-1, KLN 89 C-1). In a Direct To and in OBS mode only the target is in use. Changes nothing.
  * @param legs FPL 0, or what a load leaves of it
  * @param keep a leg that stays and is passed over, null for none
@@ -130,17 +79,10 @@ export function deleteLegs(fpl: Flightplan, legs: readonly KLNFlightplanLeg[]): 
     }
 }
 
-/** #148: deletes `count` legs from the front of the plan */
-export function deleteFrontLegs(fpl: Flightplan, count: number): void {
-    for (let i = 0; i < count; i++) {
-        fpl.deleteLeg(0);
-    }
-}
-
 /**
- * Inserts a new waypoint into the flightplan. If the fpl is 0 and the flightplan is full, then it deletes legs from the
- * front to make space, as `roomSteps` says (KLN 90B C-1 and 4-4, KLN 89 C-1 and 4-5), and the insert index follows the deleted legs (#148). Throws when the
- * first waypoint is part of the active leg; nothing is deleted then.
+ * Inserts a new waypoint into the flightplan. If the fpl is 0 and the flightplan is full, then it deletes legs to make space, as
+ * `legsToMakeRoom` says (KLN 90B C-1 and 4-4, KLN 89 C-1 and 4-5), and the insert index follows the legs deleted in front of it
+ * (#148). Throws when a leg that would have to go is in use; nothing is deleted then.
  * @param fpl
  * @param activeWaypoint
  * @param idx
@@ -153,13 +95,14 @@ export function insertLegIntoFpl(fpl: Flightplan, activeWaypoint: ActiveWaypoint
         return;
     }
 
-    const steps = roomSteps(fpl.getLegs(), activeWaypoint, enRoute, 1 - enRoute);
-    if (steps === null) {
-        throw new Error("First waypoint is part of the active leg");
+    const legs = fpl.getLegs();
+    const going = legsToMakeRoom(legs, activeWaypoint, enRoute, 1 - enRoute);
+    if (going === null) {
+        throw new Error("No room: the first en route waypoint is part of the active leg");
     }
-    const count = steps.reduce((sum, size) => sum + size, 0);
-    deleteFrontLegs(fpl, count);
-    fpl.insertLeg(Math.max(0, idx - count), leg); //#148: the index follows the deleted legs; in front of the first is 0
+    const inFront = going.filter(l => legs.indexOf(l) < idx).length;
+    deleteLegs(fpl, going);
+    fpl.insertLeg(idx - inFront, leg);
 }
 
 /**

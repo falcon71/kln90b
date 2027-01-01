@@ -452,7 +452,7 @@ describe('another approach loaded over the active one (#670)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    // The core's rule, by the leg of the MAP. No entry of the KLN 89 deletes the fix flown over (#664); one of the KLN 90B may
+    // The core's rule, by the leg of the MAP. Neither unit's room deletes a waypoint of an approach any more (#664, #740)
     it('stays active when the first waypoint of the approach leaves FPL 0', async () => {
         const {unit, props} = await activeBeforeUg(true);
         const nav = props.memory.nav;

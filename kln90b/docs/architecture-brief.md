@@ -57,7 +57,7 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
   `NavSensors`, which `Sensors` meets, and its state is the core's `NavState`, which `NavPageState` extends.
     - 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with procedures), the sizes the
       unit passes (`data/flightplan/KLN90BFlightplanSizes.ts`), and the core's `ActiveWaypoint` with its turn stack.
-    - The flight plan's storage (`FlightplanStore`, with the fly-over trailer), its room logic (`roomSteps`,
+    - The flight plan's storage (`FlightplanStore`, with the fly-over trailer), its room logic (`legsToMakeRoom`,
       `insertLegIntoFpl` and the rest of `FlightplanEdit.ts`) and the values the D/T pages show beside its waypoints
       (`flightplanColumn`) are core code (`klncore/src/data/flightplan/`), as the fly-over rule of #77
       (`klncore/src/data/navdata/FlyOverWaypoints.ts`), and so is `procedureAirportIndex` (#480, in `FlightplanEdit.ts`

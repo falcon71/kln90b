@@ -789,6 +789,49 @@ describe('REF page, a full flight plan (#507)', () => {
         expect(Screen.read().status().left).toBe('FPL 0');
     });
 
+    it('names and deletes the first en-route waypoint behind a SID (#740)', async () => {
+        const unit = await bootFull('FPL 0');
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        ['SD01', 'SD02'].forEach((ident, i) => fpl0.insertLeg(i, {wpt: intersection(ident, 44.8 + 0.05 * i, 10), type: KLNLegType.SID}));
+        await vi.advanceTimersByTimeAsync(1000);
+
+        await enterReference(unit, 'TXK');
+        expect(leftRows()[1]).toBe('WPT   3');
+        await unit.panel.ent(); // CONTINUE?
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit, 0)).toEqual(['SD01', 'SD02', ...FULL.slice(1)]);
+        expect(Screen.read().status().right).toBe('SUP');
+    });
+
+    /**
+     * FL00 is the waypoint that goes, and the reference waypoint of TXK lies on the leg into it: SD02 to FL00 passes closer to
+     * TXK than KAAA to KBBB. The question is shown
+     */
+    async function askedInFrontOfFl00() {
+        const unit = await bootFull('FPL 0');
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        ['SD01', 'SD02'].forEach((ident, i) => fpl0.insertLeg(i, {wpt: intersection(ident, 48.1 - 0.1 * i, 10.4), type: KLNLegType.SID}));
+        unit.props.memory.navPage.activeWaypoint.directToFlightplanIndex(fpl0.getLegs()[30].wpt, 31);
+        await vi.advanceTimersByTimeAsync(1000);
+        await enterReference(unit, 'TXK');
+        expect(leftRows()[1]).toBe('WPT   3');
+        return {unit, fpl0};
+    }
+
+    it('puts the reference waypoint on the shorter leg when the waypoint behind it goes (#507, #740)', async () => {
+        const {unit, fpl0} = await askedInFrontOfFl00();
+        await unit.panel.ent(); // CONTINUE?
+        await vi.advanceTimersByTimeAsync(500);
+        await unit.panel.ent(); // the approval
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit, 0)).toEqual(['SD01', 'SD02', 'TXKA', ...FULL.slice(1)]);
+        expect(fpl0.getLegs()[2].type).toBe(KLNLegType.USER);
+    });
+
     it('leaves FPL 0 as it is on CLR (characterization, #380, #507)', async () => {
         const unit = await bootFull('FPL 0');
         await enterReference(unit, 'TXK');

@@ -704,8 +704,8 @@ export class ModeController implements CalcTickable {
 
     /**
      * Whether FPL 0 no longer holds the approach that approach active began for, told by the leg of its MAP. A load makes new leg objects,
-     * also the load of the same approach, while an edit around the approach keeps them. Not the first leg: a full FPL 0 may give that up to
-     * make room once it is flown (roomSteps), and the MAP is still ahead then (#670)
+     * also the load of the same approach, while an edit around the approach keeps them (#670). The MAP is still ahead while the approach
+     * is active, whatever happens to a leg that is flown
      */
     private isApproachReplaced(): boolean {
         const active = this.navState.approachActiveLeg;

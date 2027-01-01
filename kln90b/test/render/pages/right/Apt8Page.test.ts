@@ -788,18 +788,112 @@ describe('APT 8 loading a long approach into a full FPL 0', () => {
         expect(legs.slice(-6).map(l => l[0])).toEqual(['IAFAA', 'IFAAA', 'FAFAA', 'SDFAA', 'MAPAA', 'KPRC']);
     });
 
-    // The ruling: the airport of the approach is never deleted to make room for it. Here the active leg would let the
-    // two first waypoints go, so the refusal is the airport's
-    it('answers FPL FULL rather than delete the airport of the approach (characterization, #222)', async () => {
+    // The airport of the approach is never deleted to make room for it: the next en-route waypoints go instead, by their
+    // numbers (#222; the maintainer, 2027-01-01, #740)
+    it('passes over the airport of the approach and deletes the two waypoints behind it (#740)', async () => {
         const unit = await bootReplaceWorld(7.12, true);
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBeGreaterThan(3); // Precondition
         await loadRnav36(unit);
-        await vi.advanceTimersByTimeAsync(500);
 
+        expect(leftRows()[1]).toBe('WPT   2');
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   3');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], legs[16]]).toEqual(['AP000', 'AP016']);
+        expect(legs.slice(17, 20)).toEqual(['KPRC', 'FL02', 'FL03']);
+    });
+
+    // The KLN 89 trainer, 2027-01-01, which the KLN 90B follows (#740)
+    it('leaves a STAR at the start of FPL 0 whole and names the waypoints behind it (#740)', async () => {
+        const unit = await bootReplaceWorld(7.12);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        ['STRAA', 'STRAB'].forEach((ident, i) => fpl0.insertLeg(i, {wpt: intersection(ident, 46.4, 7 + 0.02 * i), type: KLNLegType.STAR}));
+        await vi.advanceTimersByTimeAsync(1000);
+        await loadRnav36(unit);
+
+        for (const number of ['3', '4', '5', '6']) {
+            expect(leftRows()[1]).toBe(`WPT   ${number}`);
+            expect(fpl0Legs(unit)).toHaveLength(32);
+            await unit.panel.ent();
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect(legs.slice(0, 3)).toEqual(['STRAA', 'STRAB', 'FL04']);
+        expect(legs.slice(-2)).toEqual(['AP016', 'KPRC']);
+    });
+
+    // #740: an approach goes in front of the last copy of its airport, so that one stays and the first one goes as any other
+    it('deletes the first of two copies of the airport (#480, #740)', async () => {
+        const unit = await bootReplaceWorld(7.12);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        fpl0.deleteLeg(20);
+        fpl0.insertLeg(0, {...fpl0.getLegs()[28]});
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fpl0Legs(unit).filter(l => l[0] === 'KPRC')).toHaveLength(2); // Precondition
+        await loadRnav36(unit);
+
+        expect(leftRows()[1]).toBe('WPT   1');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], ...legs.slice(-2)]).toEqual(['FL01', 'AP016', 'KPRC']);
+    });
+
+    // The numbers are those FPL 0 shows while the question stands, with the approach that is replaced still in it
+    it('numbers the waypoints as FPL 0 has them, behind the approach it replaces (#740)', async () => {
+        const unit = await bootReplaceWorld(7.12, true);
+        await unit.panel.loadProcedure('APT 8'); // RNAV 18, in front of KPRC
+        expect(fpl0Legs(unit).slice(4, 7).map(l => l[0])).toEqual(['MAPAA', 'KPRC', 'FL00']); // Precondition
+        await loadRnav36(unit, true);
+
+        expect(leftRows()[1]).toBe('WPT   7');
+        await unit.panel.ent();
+        expect(leftRows()[1]).toBe('WPT   8');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fpl0Legs(unit).slice(16, 19).map(l => l[0])).toEqual(['AP016', 'KPRC', 'FL02']);
+    });
+
+    it('answers FPL FULL on the last ENT when a waypoint it named came in use (C-1, #222)', async () => {
+        const unit = await bootReplaceWorld(7.12);
+        await loadRnav36(unit);
+        await unit.panel.ent(); // WPT 1
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        unit.props.memory.navPage.activeWaypoint.directToFlightplanIndex(fpl0.getLegs()[5].wpt, 1);
+        const before = fpl0Legs(unit);
+        await unit.panel.ent(); // WPT 2
+        await vi.advanceTimersByTimeAsync(500);
         expect(Screen.read().status().mode).toBe('FPL FULL');
-        const legs = fpl0Legs(unit);
-        expect(legs).toHaveLength(30);
-        expect(legs[0][0]).toBe('KPRC');
+        expect(fpl0Legs(unit)).toEqual(before);
+    });
+
+    it('asks anew on the last ENT when another waypoint would have to go by then (#740)', async () => {
+        const unit = await bootReplaceWorld(7.12);
+        await loadRnav36(unit);
+        await unit.panel.ent(); // WPT 1
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        fpl0.deleteLeg(10);
+        fpl0.insertLeg(0, {wpt: intersection('NEWWP', 46.5, 6.9), type: KLNLegType.USER});
+        const changed = fpl0Legs(unit);
+
+        await unit.panel.ent(); // WPT 2
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(leftRows()[1]).toBe('WPT   1');
+        expect(fpl0Legs(unit)).toEqual(changed);
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fpl0Legs(unit)).toHaveLength(45);
+        expect(fpl0Legs(unit)[0][0]).toBe('FL01');
     });
 
     // The deletions are part of the load's one batch: one change after the last ENT
@@ -834,6 +928,20 @@ describe('APT 8 loading a long approach into a full FPL 0', () => {
         const legs = fpl0Legs(unit);
         expect(legs).toHaveLength(45);
         expect(legs[0][0]).toBe('FL02');
+    });
+
+    it('deletes no more than is still needed on the last ENT (#222, #740)', async () => {
+        const unit = await bootReplaceWorld(7.12);
+        await loadRnav36(unit);
+        await unit.panel.ent(); // WPT 1
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(10); // FL10 goes meanwhile: one deletion is left
+
+        await unit.panel.ent(); // WPT 2
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const legs = fpl0Legs(unit).map(l => l[0]);
+        expect(legs).toHaveLength(45);
+        expect([legs[0], ...legs.slice(-2)]).toEqual(['FL01', 'AP016', 'KPRC']);
     });
 });
 

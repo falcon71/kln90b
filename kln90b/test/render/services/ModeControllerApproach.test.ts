@@ -802,8 +802,8 @@ describe('another approach loaded over the active one (#670)', () => {
         expect(nav(unit).xtkScale).toBe(0.3);
     });
 
-    // The first waypoint may go to make room (4-4, C-1), and the approach is still the same one
-    it('stays active when the first waypoint of the approach goes to make room for an entry in a full FPL 0', async () => {
+    // The room takes the first en-route waypoint, here the airport, and the approach in front of it stays whole (#740)
+    it('stays active and whole when an entry makes room in a full FPL 0 that begins with the approach (#740)', async () => {
         const {w, unit} = await activeBesideKsun(20);
         const fpl0 = unit.props.memory.fplPage.flightplans[0];
         await unit.panel.selectPage('L', 'NAV 1'); // FPL 0 on the screen would not show the edits made behind it
@@ -831,7 +831,7 @@ describe('another approach loaded over the active one (#670)', () => {
         await unit.panel.inner('L', 1);
         expect(unit.panel.focused('L').text).toBe('CONTINUE?');
         await unit.panel.ent();
-        expect(fplIdents(unit).slice(0, 5)).toEqual(['IFAAA', 'FAFAA', 'SDFAA', 'MAPAA', 'KPRC']); // IAFAA is gone
+        expect(fplIdents(unit).slice(0, 6)).toEqual(['IAFAA', 'IFAAA', 'FAFAA', 'SDFAA', 'MAPAA', 'ENR00']); // KPRC is gone
         for (let i = 0; i < 12; i++) {
             await vi.advanceTimersByTimeAsync(250);
             expect(nav(unit).navmode, `display tick ${i + 1}`).toBe(NavMode.APR_LEG);

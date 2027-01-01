@@ -663,8 +663,8 @@ export class ActiveWaypoint {
 
         //#440: an edit in front of the active waypoint (the design,
         //docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.3). An insert into a full FPL 0 deletes
-        //waypoints from the front first (#148), and both edits go through the same rule, by analogy (the design's call, not
-        //flown in the trainer); roomSteps never deletes the from waypoint
+        //an en route waypoint first (#148, #740), and both edits go through the same rule, by analogy (the design's call, not
+        //flown in the trainer); legsToMakeRoom never deletes the from waypoint
         const idx = legs.indexOf(this.to);
         if (idx >= 1 && legs[idx - 1] === this.fromPlanLeg && this.isClosestLeg(legs, idx)) {
             //The from and the active waypoint are still neighbors, the edit was in front of them, and their leg is still

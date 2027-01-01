@@ -33,7 +33,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {RunwayChoice, SidStar} from "@klncore/data/navdata/SidStar";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
-import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteLegs, legsToMakeRoom, procedureAirportIndex} from "@klncore/data/flightplan/FlightplanEdit";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
@@ -469,45 +469,58 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         console.log("load", proc, rwy, trans, legs);
         const type = this.getProcedureType();
         const facility = unpackFacility(this.facility)!;
-        //#222: the room is decided before anything changes. The old SID or STAR goes in the same step, so its legs free
-        //room; procedure legs do not count toward the 30 en-route waypoints, only toward the 45 in total (#221)
-        const steps = this.roomFor(type, facility, legs);
-        if (steps === null) {
-            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL"); //C-1
-            return;
-        }
-        if (steps.length === 0) {
-            this.loadNow(type, facility, legs, 0);
-            return;
-        }
-        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        mainPage.pushLeftPage(new ProcedureMakeRoomPage(this.props, steps.length, () => {
-            //A right knob step does not remove the question, so the room is checked again (#222)
-            const now = this.roomFor(type, facility, legs);
-            if (now === null) {
-                this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL");
-                return;
-            }
-            this.loadNow(type, facility, legs, now.reduce((sum, size) => sum + size, 0));
-        }), this);
-    }
-
-    /** #222: the steps `roomSteps` gives for this load: the legs of FPL 0 without the procedure of `type`, the airport if it is missing */
-    private roomFor(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[]): number[] | null {
-        const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== type);
-        const addAirport = !remaining.some(leg => sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct));
-        return roomSteps(remaining, this.props.memory.navPage.activeWaypoint, addAirport ? 1 : 0, legs.length, facility);
+        this.loadWithRoom(type, facility, legs);
     }
 
     /**
-     * Loads the procedure as one batch after deleting `deleteCount` legs from the front. The room was decided before (#222)
+     * #222: the room is decided before anything changes. The old procedure goes in the same step, so its legs free room;
+     * procedure legs do not count toward the 30 en-route waypoints, only toward the 45 in total (#221). For this `facility`
+     * also when it starts over: a knob may have turned the page to another airport under the question
+     */
+    private loadWithRoom(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[]): void {
+        const going = this.roomFor(type, facility, legs);
+        if (going === null) {
+            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL"); //C-1
+            return;
+        }
+        if (going.length === 0) {
+            this.loadNow(type, facility, legs, going);
+            return;
+        }
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        const fpl0Legs = this.props.memory.fplPage.flightplans[0].getLegs();
+        mainPage.pushLeftPage(new ProcedureMakeRoomPage(this.props, going.map(leg => fpl0Legs.indexOf(leg) + 1), () => {
+            //A right knob step does not remove the question, so the room is checked again (#222). Only the waypoints it
+            //named go, and no more than are still needed: when another would have to, the load starts over and asks anew
+            const now = this.roomFor(type, facility, legs);
+            if (now === null || now.some(leg => !going.includes(leg))) {
+                this.loadWithRoom(type, facility, legs);
+                return;
+            }
+            this.loadNow(type, facility, legs, now);
+        }), this);
+    }
+
+    /**
+     * #222, #740: the waypoints that go for this load, the first en-route ones (legsToMakeRoom), from FPL 0 without the
+     * procedure of `type`, with the airport if it is missing; null when there is no room. The airport the procedure goes to
+     * in FPL 0 stays (a call of #740 for the KLN 90B, whose guide puts the procedure beside it, 6-5, 6-22, 6-23)
+     */
+    private roomFor(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[]): KLNFlightplanLeg[] | null {
+        const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== type);
+        const airport = remaining[procedureAirportIndex(remaining, facility, type)] ?? null;
+        return legsToMakeRoom(remaining, this.props.memory.navPage.activeWaypoint, airport === null ? 1 : 0, legs.length, airport);
+    }
+
+    /**
+     * Loads the procedure as one batch after deleting the legs `going`. The room was decided before (#222)
      * for this `facility`, so the load takes the same airport and does not read the page's again
      */
-    private loadNow(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[], deleteCount: number): void {
+    private loadNow(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
         const fpl0 = this.props.memory.fplPage.flightplans[0];
         fpl0.startBatchInsert();
         fpl0.removeProcedure(type); //I don't think you can have two approaches at the same time
-        deleteFrontLegs(fpl0, deleteCount);
+        deleteLegs(fpl0, going);
         const fpl0Legs = fpl0.getLegs();
         let idx = procedureAirportIndex(fpl0Legs, facility, type); //#480: a SID at the first, a STAR at the last
         if (idx === -1) {

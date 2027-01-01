@@ -15,7 +15,7 @@ import {TickController} from "@klncore/TickController";
 import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
 import type {MainPage} from "../pages/MainPage";
-import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, isArcFix, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteLegs, insertLegIntoFpl, isArcEnd, isArcFix, legsToMakeRoom} from "@klncore/data/flightplan/FlightplanEdit";
 import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
@@ -527,9 +527,9 @@ class EditableFlightplan {
     }
 
     /**
-     * #380: an addition to a full FPL 0 asks before it deletes the first waypoint (checked in the KLN 89 trainer,
-     * 2026-10-15). `idx` is the row the insert row would open at: in front of a waypoint, or the blank position at the
-     * end. ENT deletes one step of roomSteps, puts the cursor back on the row the insert goes in front of and calls
+     * #380: an addition to a full FPL 0 asks before it deletes a waypoint (checked in the KLN 89 trainer, 2026-10-15): the
+     * first en-route one, which the question names, never one of a SID, STAR or approach (#740; legsToMakeRoom). `idx` is
+     * the row the insert row would open at: in front of a waypoint, or the blank position at the end. ENT deletes the waypoint, puts the cursor back on the row the insert goes in front of and calls
      * `retry`, which asks again while that is not enough, or opens the entry. CLR or CRSR cancels: the plan is shown as
      * stored and the cursor stays on, at the row where the insert was tried (checked in the KLN 89 trainer, 2026-10-23,
      * #385). When room cannot be made (C-1) nothing is asked: the entry opens and its ENT answers FPL FULL (insertLeg).
@@ -540,18 +540,20 @@ class EditableFlightplan {
      */
     private askRoom(idx: number, retry: () => void,
                    type: KLNLegType = this.legs[idx]?.leg?.type ?? KLNLegType.USER,
-                   question: (deleteAndContinue: () => void, cancel: () => void) => MakeRoomPage =
-                       (deleteAndContinue, cancel) => new FplInsertMakeRoomPage(this.props, deleteAndContinue, cancel)): boolean {
+                   question: (waypointNumber: number, deleteAndContinue: () => void, cancel: () => void) => MakeRoomPage =
+                       (waypointNumber, deleteAndContinue, cancel) => new FplInsertMakeRoomPage(this.props, waypointNumber, deleteAndContinue, cancel)): boolean {
         if (this.flightplan.idx !== 0) {
             return false;
         }
-        const steps = this.roomSteps(type);
-        if (steps === null || steps.length === 0) {
+        const going = this.roomLegs(type);
+        if (going === null || going.length === 0) {
             return false;
         }
+        const waypoint = going[0];
         //The waypoint of the plan the insert goes in front of; null for the blank position at the end. An insert row
         //that is open and not entered yet goes in front of the plan row that follows it
         const before = this.legs.slice(idx).find(l => l.origIdx !== -1)?.leg ?? null;
+        const beforeIdx = before === null ? -1 : this.flightplan.getLegs().indexOf(before);
         //A row that is not in the plan yet asks, before the blank position at the end: a row a procedure header or an ENT
         //created. The rebuild drops it, so it is made again as it was: a header's row stays an en-route leg in front of
         //the procedure, where a click on the procedure's first waypoint would copy its type (createLeg)
@@ -559,16 +561,17 @@ class EditableFlightplan {
         const remake = pending !== undefined && pending.origIdx === -1 && before !== null;
 
         const deleteAndContinue = () => {
-            const now = this.roomSteps(type); //The plan may have changed while the question was shown
-            if (now !== null && now.length > 0) {
-                deleteFrontLegs(this.flightplan, now[0]);
+            //The plan may have changed while the question was shown. Only the waypoint it named goes; `retry` asks for another
+            if (this.roomLegs(type)?.[0] === waypoint) {
+                deleteLegs(this.flightplan, [waypoint]);
             }
             this.syncLegsFromFlightplan();
-            //#148: when the waypoint the insert went in front of was deleted, it goes in front of the new first one
-            const at = before === null ? this.legs.length - 1 : Math.max(this.flightplan.getLegs().indexOf(before), 0);
+            //#148: when the waypoint the insert went in front of was deleted, it goes in front of the one that moved up
+            const moved = before === null ? this.legs.length - 1 : this.flightplan.getLegs().indexOf(before);
+            const at = moved !== -1 ? moved : Math.min(beforeIdx, this.legs.length - 1);
             if (remake) {
-                //#386: a row copied from a SID or STAR the deletion took (an airport deleted from the front takes its SID
-                //legs, #148) is remade as an en-route row, as the insert in front of the new first waypoint is (6-23).
+                //#386: a row copied from a SID or STAR that left the plan while the question was shown is remade as an
+                //en-route row (6-23). The room itself takes no procedure's waypoint (#740).
                 //Compared by name and airport rather than by object, so that a reload of the same procedure, which
                 //builds new objects, counts as the same
                 const procedureStays = pending.leg === undefined || this.flightplan.getLegs().some(l =>
@@ -577,6 +580,11 @@ class EditableFlightplan {
                     && sameWaypoint(l.parentFacility.icaoStruct, pending.leg!.parentFacility.icaoStruct));
                 const leg = procedureStays ? pending.leg : undefined;
                 this.legs.splice(at, 0, {wpt: null, leg: leg, origIdx: -1, focusMe: true});
+            } else if (moved === -1 && type === KLNLegType.USER) {
+                //The waypoint the insert went in front of is the one that went. A click on the one that moved up would copy its
+                //type, and an approach's would refuse it: the insert stays en-route, in front of the procedure (the KLN 89
+                //trainer, 2027-01-01, #740)
+                this.legs.splice(at, 0, {wpt: null, leg: undefined, origIdx: -1, focusMe: true});
             } else {
                 this.legs[at].focusMe = true;
             }
@@ -592,19 +600,20 @@ class EditableFlightplan {
         };
 
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        mainPage.pushLeftPage(question(deleteAndContinue, cancel), null);
+        mainPage.pushLeftPage(question(this.flightplan.getLegs().indexOf(waypoint) + 1, deleteAndContinue, cancel), null);
         return true;
     }
 
     /** #507: askRoom for the reference waypoint of the REF page (FlightplanList.askRefRoom) */
     public askRefRoom(idx: number, retry: () => void, type: KLNLegType): boolean {
-        return this.askRoom(idx, retry, type, (deleteAndContinue, cancel) =>
-            new RefMakeRoomPage(this.props, deleteAndContinue, cancel));
+        return this.askRoom(idx, retry, type, (waypointNumber, deleteAndContinue, cancel) =>
+            new RefMakeRoomPage(this.props, waypointNumber, deleteAndContinue, cancel));
     }
 
-    private roomSteps(type: KLNLegType): number[] | null {
+    /** The legs that go for one more leg of the type (legsToMakeRoom): none or one, as an en-route one counts toward both limits */
+    private roomLegs(type: KLNLegType): KLNFlightplanLeg[] | null {
         const enRoute = type === KLNLegType.USER ? 1 : 0;
-        return roomSteps(this.flightplan.getLegs(), this.props.memory.navPage.activeWaypoint, enRoute, 1 - enRoute);
+        return legsToMakeRoom(this.flightplan.getLegs(), this.props.memory.navPage.activeWaypoint, enRoute, 1 - enRoute);
     }
 
     public askDeleteAll(): void {
@@ -750,7 +759,7 @@ class EditableFlightplan {
     /**
      * Whether a blank position stands behind the plan with this many waypoints. 4-4: only a plan of fewer than 30
      * waypoints takes another one, so a full numbered plan has no blank position (#241). FPL 0 keeps it: an addition to a
-     * full FPL 0 can make room by dropping the first waypoint (C-1)
+     * full FPL 0 can make room by dropping a waypoint (C-1, #740)
      */
     private takesWaypointAfter(numWaypoints: number): boolean {
         return this.flightplan.idx === 0 || numWaypoints < this.flightplan.sizes.enRouteLegs;
@@ -910,7 +919,7 @@ export class FlightplanList extends List {
     }
 
     /**
-     * #507: the reference waypoint for the leg into `idx` asks before it deletes the first waypoint of a full FPL 0, as
+     * #507: the reference waypoint for the leg into `idx` asks before it deletes a waypoint of a full FPL 0, as
      * every other addition does (#380). ENT deletes one waypoint and calls `retry`, which works out the reference
      * waypoint again on the shorter plan and asks again while there is not enough room. CLR or CRSR cancels: the plan
      * stays as it is then. The left cursor stays off on the first question; a waypoint deleted by an earlier ENT stays

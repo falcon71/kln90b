@@ -599,7 +599,7 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(flight.nav.waypointAlert).toBe(false);
     });
 
-    // An insert into a full FPL 0 deletes waypoints from the front first (#148), and the active leg follows both edits by
+    // An insert into a full FPL 0 deletes an en-route waypoint first (#148, #740), and the active leg follows both edits by
     // the same rule. Not flown in the trainer: by analogy with the deletes in front, the design's call
     it("follows the active leg through an insert into a full FPL 0 during a turn (by analogy, the design's call)", async () => {
         const {flight, aw, spr, spb} = await boot({withFront: true, tail: 25});

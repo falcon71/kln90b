@@ -28,7 +28,7 @@ import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan"
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {formatApproachListName, formatApproachName, getWptSuffix} from "../../data/navdata/ProcedureTexts";
-import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteLegs, legsToMakeRoom, procedureAirportIndex} from "@klncore/data/flightplan/FlightplanEdit";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
@@ -229,41 +229,54 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
     private load(app: ApproachProcedure, iaf: ApproachTransition | null, legs: KLNFlightplanLeg[]): void {
         console.log("load", app, iaf, legs);
         const facility = unpackFacility(this.facility)!;
-        //#222: the room is decided before anything changes. The old approach goes in the same step, so its legs free
-        //room; procedure legs do not count toward the 30 en-route waypoints, only toward the 45 in total (#221)
-        const steps = this.roomFor(facility, legs);
-        if (steps === null) {
-            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL"); //C-1
-            return;
-        }
-        if (steps.length === 0) {
-            this.loadNow(app, iaf, facility, legs, 0);
-            return;
-        }
-        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        mainPage.pushLeftPage(new ProcedureMakeRoomPage(this.props, steps.length, () => {
-            //A right knob step does not remove the question, so the room is checked again (#222)
-            const now = this.roomFor(facility, legs);
-            if (now === null) {
-                this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL");
-                return;
-            }
-            this.loadNow(app, iaf, facility, legs, now.reduce((sum, size) => sum + size, 0));
-        }), this);
-    }
-
-    /** #222: the steps `roomSteps` gives for this load: the legs of FPL 0 without its approach, the airport if it is missing */
-    private roomFor(facility: AirportFacility, legs: KLNFlightplanLeg[]): number[] | null {
-        const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== KLNLegType.APP);
-        const addAirport = !remaining.some(leg => sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct));
-        return roomSteps(remaining, this.props.memory.navPage.activeWaypoint, addAirport ? 1 : 0, legs.length, facility);
+        this.loadWithRoom(app, iaf, facility, legs);
     }
 
     /**
-     * Loads the approach as one batch after deleting `deleteCount` legs from the front. The room was decided before (#222)
+     * #222: the room is decided before anything changes. The old procedure goes in the same step, so its legs free room;
+     * procedure legs do not count toward the 30 en-route waypoints, only toward the 45 in total (#221). For this `facility`
+     * also when it starts over: a knob may have turned the page to another airport under the question
+     */
+    private loadWithRoom(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, legs: KLNFlightplanLeg[]): void {
+        const going = this.roomFor(facility, legs);
+        if (going === null) {
+            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "FPL FULL"); //C-1
+            return;
+        }
+        if (going.length === 0) {
+            this.loadNow(app, iaf, facility, legs, going);
+            return;
+        }
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        const fpl0Legs = this.props.memory.fplPage.flightplans[0].getLegs();
+        mainPage.pushLeftPage(new ProcedureMakeRoomPage(this.props, going.map(leg => fpl0Legs.indexOf(leg) + 1), () => {
+            //A right knob step does not remove the question, so the room is checked again (#222). Only the waypoints it
+            //named go, and no more than are still needed: when another would have to, the load starts over and asks anew
+            const now = this.roomFor(facility, legs);
+            if (now === null || now.some(leg => !going.includes(leg))) {
+                this.loadWithRoom(app, iaf, facility, legs);
+                return;
+            }
+            this.loadNow(app, iaf, facility, legs, now);
+        }), this);
+    }
+
+    /**
+     * #222, #740: the waypoints that go for this load, the first en-route ones (legsToMakeRoom), from FPL 0 without the
+     * approach it replaces, with the airport if it is missing; null when there is no room. The airport the procedure goes to
+     * in FPL 0 stays (a call of #740 for the KLN 90B, whose guide puts the procedure beside it, 6-5, 6-22, 6-23)
+     */
+    private roomFor(facility: AirportFacility, legs: KLNFlightplanLeg[]): KLNFlightplanLeg[] | null {
+        const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== KLNLegType.APP);
+        const airport = remaining[procedureAirportIndex(remaining, facility, KLNLegType.APP)] ?? null;
+        return legsToMakeRoom(remaining, this.props.memory.navPage.activeWaypoint, airport === null ? 1 : 0, legs.length, airport);
+    }
+
+    /**
+     * Loads the approach as one batch after deleting the legs `going`. The room was decided before (#222)
      * for this `facility`, so the load takes the same airport and does not read the page's again
      */
-    private loadNow(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, legs: KLNFlightplanLeg[], deleteCount: number): void {
+    private loadNow(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, legs: KLNFlightplanLeg[], going: KLNFlightplanLeg[]): void {
         const fpl0 = this.props.memory.fplPage.flightplans[0];
         fpl0.startBatchInsert();
         //The batch is finished whatever happens inside it: an edit that throws would otherwise leave FPL 0 publishing
@@ -271,7 +284,7 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
         //of the KLN 89). The error still reaches the error page
         try {
             fpl0.removeProcedure(KLNLegType.APP); //I don't think you can have two approaches at the same time
-            deleteFrontLegs(fpl0, deleteCount);
+            deleteLegs(fpl0, going);
             const fpl0Legs = fpl0.getLegs();
             let idx = procedureAirportIndex(fpl0Legs, facility, KLNLegType.APP); //#480: in front of the last time it is in FPL 0
             if (idx === -1) {
