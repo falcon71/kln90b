@@ -827,6 +827,55 @@ describe('MSG and ALT over an FPL page (#747)', () => {
     });
 });
 
+// 4-5 does not describe another page over the question. The KLN 89 trainer, 2026-12-28 and 2026-12-31: the question goes and the
+// cursor with it, and FPL 0 is on its active leg, which this unit follows (the maintainer, 2027-01-01)
+describe('another page over DELETE FPL? (#748)', () => {
+    const IDENTS = ['KAAA', 'ABC', 'KBBB', 'DEFAA', 'EFGAA', 'KCCC', 'GHIAA'];
+    const KEYS = {msg: ['msg', 'msg'], alt: ['alt', 'alt'], dct: ['dct', 'clr', 'clr']} as const;
+    const CASES = [0, 3].flatMap(plan => (['msg', 'alt', 'dct'] as const).map(key => ({plan, key})));
+
+    /** The plan shown with the cursor off and CLR pressed; the right page shows no waypoint that ENT or D-> could take */
+    async function asked(plan: number) {
+        const unit = await bootRoute({...savedFlightplan(0, route7()), ...savedFlightplan(3, route7())});
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', `FPL ${plan}`);
+        const shown = left();
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DELETE FPL?'); // Precondition
+        return {unit, shown};
+    }
+
+    it.each(CASES)('$key over FPL $plan: the question is gone, the cursor off, and ENT deletes nothing', async ({plan, key}) => {
+        const {unit, shown} = await asked(plan);
+        for (const press of KEYS[key]) {
+            await unit.panel[press]();
+            await vi.advanceTimersByTimeAsync(500);
+        }
+        expect(Screen.read().status().left).toBe(`FPL ${plan}`);
+        expect((await blinkCycle(cursorRows)).flat()).toEqual([]);
+        expect(left()).toEqual(shown);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, plan)).toEqual(IDENTS);
+        // The next CLR asks anew, and its ENT deletes this plan alone
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DELETE FPL?');
+        await unit.panel.ent();
+        expect(fplIdents(unit, plan)).toEqual([]);
+        expect(fplIdents(unit, 3 - plan)).toEqual(IDENTS);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> over the question offers the active waypoint', async () => {
+        const {unit} = await asked(0);
+        const active = activeIdent(unit);
+        await unit.panel.dct();
+        expect(left()[0]).toBe('DIRECT TO: ');
+        expect(left().join()).toContain(active);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 /** 31 fixes FA00 to FA30 on a line north of 47N 8E; FPL 5 holds the first 30 */
 const FIXES31 = () => Array.from({length: 31}, (_, i) => intersection(`FA${String(i).padStart(2, '0')}`, 47 + i * 0.05, 8));
 

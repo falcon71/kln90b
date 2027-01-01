@@ -3895,3 +3895,4 @@ brought about as on 2026-12-28, by leading the two routines that answer for it t
 - Outcome: #746, fixed in both units. The KLN 90B's guide (6-17) does not describe the case; there only D-> had closed the question.
 - For the KLN 90B the maintainer then took the readings of 2026-12-28 and 2026-12-31, an open entry and `Del XXXXX ?` closed by all four keys, over the third-party AVsoftech trainer, which keeps both under MSG (2026-12-31): this trainer is based
   on the real unit. #747, fixed for MSG and ALT. It replaces the ruling of 2026-12-31 that a half-typed entry stays open there.
+  `DELETE FPL?` follows the same way, gone with the cursor off under MSG, ALT and D-> (#748).

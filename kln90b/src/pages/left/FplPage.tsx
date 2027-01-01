@@ -108,6 +108,16 @@ export abstract class FplPage extends SixLineHalfPage {
         }
     }
 
+    /**
+     * DELETE FPL? goes under another page, and the cursor with it, so that no later ENT deletes the plan (the KLN 89 trainer,
+     * 2026-12-28 and 2026-12-31; 4-5 is silent; the maintainer, 2027-01-01; #748). The question goes with the cursor (#505)
+     */
+    public override covered(): void {
+        if (this.children.get("wptList").isDeleteAllAsked()) {
+            this.cursorController.setCursorActive(false);
+        }
+    }
+
     public refreshFpl() {
         this.children.get("wptList").refreshFpl();
     }

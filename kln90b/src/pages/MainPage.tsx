@@ -761,6 +761,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 } else {
                     this.endShownEntry();
                     this.closeLeftEntry();
+                    this.getLeftPage().covered();
                     this.pushOverlayPage(new MessagePage(this.props));
                     return true;
                 }
@@ -781,6 +782,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     if (overlay instanceof SuperNav5Page) {
                         overlay.endDeclutter();
                     }
+                    this.getLeftPage().covered();
                     this.pushLeftPage(new DirectToPage(this.props), null);
                 }
                 return true;
@@ -801,6 +803,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     this.popLeftPage();
                 } else {
                     this.closeLeftEntry();
+                    this.getLeftPage().covered();
                     const altPage = new AltPage(this.props);
                     this.pushLeftPage(altPage, null);
                     const page = new Nav4RightPage(this.props);

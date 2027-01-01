@@ -605,6 +605,10 @@ class EditableFlightplan {
         return legsToMakeRoom(this.flightplan.getLegs(), this.props.memory.navPage.activeWaypoint, enRoute, 1 - enRoute);
     }
 
+    public isDeleteAllAsked(): boolean {
+        return this.firstLine.isDeleteFocused();
+    }
+
     public askDeleteAll(): void {
         this.firstLine.askDeleteAll();
         this.cursorController.setCursorActive(true);
@@ -802,6 +806,11 @@ export class FlightplanList extends List {
 
     public askDeleteAll() {
         this.editPlan.askDeleteAll();
+    }
+
+    /** Whether the cursor is on DELETE FPL?, which the page shows only then (#505) */
+    public isDeleteAllAsked(): boolean {
+        return this.editPlan.isDeleteAllAsked();
     }
 
     public rejectRefApproval(): boolean {

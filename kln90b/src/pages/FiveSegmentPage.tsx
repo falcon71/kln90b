@@ -78,6 +78,10 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
     public shownAgain(): void {
     }
 
+    /** MainPage calls this on the left page when MSG, ALT or D-> is about to put another page over it */
+    public covered(): void {
+    }
+
     /**
      * The page of the tree is left: a knob turns to another page, or another page takes its place. Called before a knob builds the next
      * page, which may read the same memory (#720). A page pushed over it, the message page and a step between its own pages leave nothing
