@@ -299,7 +299,8 @@ and [font.md](font.md) the display's.
       `cursorToCourse`: an open entry closed, the cursor on and on the course, unless the course is read or the page
       keeps its cursor (`obsMovesCursor()` false: the NRST menu and the pages without the stop). Back to Leg it tells
       the page (`obsToLeg`: a cursor on the course goes off; the FPL pages turn it off from anywhere, but with the course
-      read from the indicator they leave it on its field and close only a delete question of its row, #669).
+      read from the indicator they leave it on its field and close only a delete question of its row, #669;
+      `Delete FPL?` stays in any case, #744).
       `followHiddenObsMode` in the display tick moves the cursor to the course when the hidden OBS mode gets an active
       waypoint.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show

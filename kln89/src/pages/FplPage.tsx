@@ -88,7 +88,7 @@ const INVERTED = ' Inverted?';
  * it in row 0; ENT empties the plan and turns the cursor off. CLR, CRSR and the knobs drop it and turn the cursor off;
  * CLR and the knobs do nothing else (a ruling of the plan for 4-7's "any other key"). D->, ALT, and
  * OBS where it puts the cursor on the course, drop it and turn the cursor off too (closeEntry), and so do NRST and MSG
- * (MainPage.coverPage; the trainer for MSG, #648).
+ * (MainPage.coverPage; the trainer for MSG, #648). OBS back to Leg leaves it standing (the trainer, 2027-01-01; #744).
  *
  * A stop that has vanished under the cursor (the plan emptied, the question dropped) counts as the first stop of now,
  * for the look, the outer knob and ENT alike (currentStop).
@@ -458,9 +458,13 @@ export abstract class FplPage extends FourLinePage {
      * OBS back to Leg (the KLN 89 trainer, 2026-12-08, section 2, for FPL 0, and 2027-01-01 for the numbered plans too).
      * With the course set on the unit it turns the cursor off from anywhere on the page, as CRSR does. With the course read
      * from the indicator the cursor stays on its field, and only a delete question of its row goes (#669); on the course
-     * itself, where it stayed when the course became readable (#661), it goes off then too
+     * itself, where it stayed when the course became readable (#661), it goes off then too. `Delete FPL?` stays with the
+     * cursor on it, wherever the course comes from (#744)
      */
     public override obsToLeg(): void {
+        if (this.children.get('header').question) {
+            return;
+        }
         if (this.props.modeController.isObsReadFromIndicator() && !this.cursorController.hasCursorOnLeadingField()) {
             this.children.get('list').closeDeleteQuestion();
             return;

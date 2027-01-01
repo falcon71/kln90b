@@ -195,6 +195,9 @@ before you change what the unit does in an area it names,** and add a decision h
   the trainer erases it under each of the four keys, while it keeps an entered `Ref`, and the waypoint could then not be completed
   with the longitude alone (2026-12-31, the same report, 1.2). With a user waypoint stored it keeps the latitude under MSG. That looks like a
   defect of the trainer, so it is left out.
+- **OBS into OBS mode drops `Delete FPL?` where it puts the cursor on the course** (#744). The trainer leaves the question in the first row
+  then, although the cursor is on the course, until the next click takes both away (2027-01-01, 2 runs each on FPL 0). That looks like a
+  defect of the trainer, so it is left out. Back to Leg the question stays, with the cursor on it, as in the trainer.
 - **No cursor stop on a rank that does not show** (#714, a call for now; #717 is open to decide it). With an ident without a match typed over
   the nearest airport the trainer's cursor still stops for one click on the blank cell of the rank, mostly without a visible cursor and without
   following the nearest airport. Ours goes from the ident to the bearing field: the stop has no effect, looks like a leftover of the rank's

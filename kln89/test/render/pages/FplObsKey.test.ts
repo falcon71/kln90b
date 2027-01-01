@@ -249,3 +249,33 @@ describe('OBS back to Leg with the course set on the unit: the cursor goes off',
         }
     });
 });
+
+describe('Delete FPL? stays at OBS back to Leg, wherever the course comes from (#744)', () => {
+    describe.each(COURSES)('the course $course', ({read}) => {
+        it.each(PLANS)('FPL $plan: the question keeps the cursor, and ENT empties the plan', async ({plan}) => {
+            const u = await planShown(plan, 'OBS', read);
+            await clr(u.unit);
+            expect(cursorAt(u.unit)).toBe('Delete FPL?');
+            await pressObs(u, 'Leg');
+            expect(at(u.unit)).toEqual(['Delete FPL?', ['', '1', '2', '7']]);
+            await ent(u.unit);
+            expect(cursorAt(u.unit)).toBeNull();
+            expect(idents(u.props, plan)).toEqual([]);
+            expect(idents(u.props, 1 - plan)).toEqual(SEVEN);
+        });
+    });
+
+    it('CLR then drops it, and a page that was scrolled before shows the active leg', async () => {
+        const u = await planShown(0, 'OBS', false);
+        await crsr(u.unit);
+        await walkTo(u.unit, '8');
+        await crsr(u.unit);
+        expect(at(u.unit)).toEqual([null, ['5', '6', '7', '8']]);
+        await clr(u.unit);
+        await pressObs(u, 'Leg');
+        expect(cursorAt(u.unit)).toBe('Delete FPL?');
+        await clr(u.unit);
+        expect(at(u.unit)).toEqual([null, ['1', '2', '3', '7']]);
+        expect(idents(u.props, 0)).toEqual(SEVEN);
+    });
+});

@@ -2236,7 +2236,8 @@ cells):
   in OBS mode CRSR lands on the course, and OBS back to Leg turns the cursor off while the course is set on the unit
   (`FplPage.obsToLeg`, the trainer). With the course read from the indicator the cursor and the rows stay, a half-typed
   waypoint and `MOVE? ` stay open, and a delete question of the row goes (the list's `closeDeleteQuestion`); only a cursor on
-  the course goes off (the trainer, 2026-12-28 and 2027-01-01; #669).
+  the course goes off (the trainer, 2026-12-28 and 2027-01-01; #669). `Delete FPL?` stays at OBS back to Leg, with the cursor
+  on it, wherever the course comes from (#744).
   **CLR with the cursor off** asks `Delete FPL?`
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the
