@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
 import {
-    ClearBox, isMapDrawn, Nav4Map, Nav4MapState, shiftedCellsBox, upTrue,
+    ClearBox, isMapDrawn, isObsCourseFlown, Nav4Map, Nav4MapState, shiftedCellsBox, upTrue,
 } from "../controls/map/Nav4Map";
 import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
@@ -14,9 +14,9 @@ import {DEGREE} from "../data/Format";
 import {approachSuffix} from "../data/navdata/ApproachTexts";
 import {NO_INTERCEPT} from "../controls/FlightplanList";
 import {showScratchpad} from "../controls/StatusColumn";
-import {nav4AutoRangeMap} from "../data/Nav4Geometry";
+import {isAircraftLow, nav4AutoRangeMap} from "../data/Nav4Geometry";
 import {chooseAutoRange, offsetFromAircraft} from "@klncore/map/AutoRange";
-import {isApproachMode, isObsMode} from "@klncore/data/NavState";
+import {isApproachMode} from "@klncore/data/NavState";
 import {STATUS_COLUMNS} from "../Screen";
 import {Button} from "../controls/Button";
 import {Nav4RangeField, RANGE_CELLS} from "../controls/Nav4RangeField";
@@ -103,7 +103,8 @@ class MenuPrompt extends Button {
  * an input that changes it (`mapChanged`), and painted in the display tick when it changed.
  *
  * **AUTO** (setting `nav4Range` 0) uses the range of the core's rule (`chooseAutoRange`), kept in `memory.nav4`: computed
- * when the active waypoint changes (the engine's new from or active leg, a Direct To, a sequencing) and at every redraw
+ * when the active waypoint changes (the engine's new from or active leg, a Direct To, a sequencing, the OBS mode begun or
+ * ended) and at every redraw
  * while the groundspeed is valid and above 0, not on an edit of FPL 0 at rest (the trainer, section 2), and when the
  * menu changes the orientation, in which it measures (ruling 10 of session 12, a call of the design). The points are
  * the active waypoint and the next one of FPL 0, measured in the orientation of the map; while the active waypoint is an
@@ -724,6 +725,7 @@ export class Nav4Page extends FourLinePage {
         const moving = gps.isValid() && gps.groundspeed > 0;
         //A heading that returns at rest in HDG up changes the points
         const orientation = this.drawnOrientation();
+        const isObs = isObsCourseFlown(this.props);
         //Without a fix there is nothing to measure, and the range is kept until the fix returns
         if (memory.autoRangeNm !== null && !gps.isValid()) {
             return memory.autoRangeNm;
@@ -733,9 +735,8 @@ export class Nav4Page extends FourLinePage {
         if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving || isAnew
             || orientation !== this.autoOrientation) {
             //Without a direction AUTO measures as north up, as autoPoints does
-            const navmode = this.props.memory.nav.navmode;
-            memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm, nav4AutoRangeMap(orientation ?? 'N'),
-                {obs: isObsMode(navmode), approach: isApproachMode(navmode)}, isAnew);
+            memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm, nav4AutoRangeMap(isAircraftLow(orientation ?? 'N', isObs)),
+                {obs: isObs, approach: isApproachMode(this.props.memory.nav.navmode)}, isAnew);
             memory.autoFrom = from;
             memory.autoLeg = leg;
             this.autoOrientation = orientation;

@@ -2489,8 +2489,8 @@ export class Set3Page extends SixLineHalfPage {
 - **NAV 5 and Super NAV 5 draw no map while the orientation has no direction,** and the orientation value is dashed: TK up
   without a track (below 2 kt, 3-35), HDG up when the configured heading input fails (#498), and DTK up without an active
   waypoint, also in the OBS mode the external switch enters then (#627; the KLN 89 trainer, 2026-12-27).
-- `getDrawingContextWithCenterRange` (NAV 5 north up), `...WithOffsetCenterRangeRotation` (DTK/TK/HDG up, aircraft 3/4
-  down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
+- `getDrawingContextWithOffsetCenterRangeRotation` (NAV 5 and Super NAV 5; `aircraftOffset` puts the aircraft 3/4 down in
+  DTK/TK/HDG up, and in the middle north up and in an OBS mode, #738) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
   `MapProjection`. It offers `drawLine`, `drawFlightplanLine`, `drawFlightplanArrow`, `drawArc`, `drawArcWithArrow`,
   `drawLabel` and `drawIcon` in lat/lon, with `GeoCircleResampler` for great circles and arcs.
 - `MapPixelContext` plots into a **grid of lit pixels** (`klncore/src/map/PixelGrid.ts`, #577): **manual Bresenham

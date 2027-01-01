@@ -17,9 +17,9 @@ import {
 } from '@microsoft/msfs-sdk';
 import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {AIRCRAFT_LOW_OFFSET, Canvas, CanvasSize} from "../../controls/Canvas";
+import {aircraftOffset, Canvas, CanvasSize, OBS_LINE_RANGES} from "../../controls/Canvas";
 import {AutoRangeMap, chooseAutoRange, offsetFromAircraft} from "@klncore/map/AutoRange";
-import {isApproachMode, isObsMode} from "@klncore/data/NavState";
+import {isApproachMode} from "@klncore/data/NavState";
 import {CoordinateMapDrawContext} from "@klncore/map/MapDrawContext";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {effectiveMapOrientation, Nav5Orientation, SuperNav5VOR} from "../../settings/KLN90BUserSettings";
@@ -195,9 +195,8 @@ export class SuperNav5Page extends SevenLinePage {
             return;
         }
 
-        const ctx: CoordinateMapDrawContext = orientation === Nav5Orientation.NORTH_UP
-            ? this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range)
-            : this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, up);
+        const ctx: CoordinateMapDrawContext = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(
+            this.props.sensors.in.gps.coords, range, up, aircraftOffset(orientation, this.isObsCourseFlown()));
 
         //The labels face away from the aircraft (the KLN 89 trainer, 2026-12-08, #577)
         ctx.setLabelReference(this.props.sensors.in.gps.coords);
@@ -271,6 +270,11 @@ export class SuperNav5Page extends SevenLinePage {
          */
     }
 
+    /** An OBS mode with an active waypoint: without one the map stays that of Leg mode (the KLN 89 trainer, 2027-01-01, #738) */
+    private isObsCourseFlown(): boolean {
+        return this.props.modeController.isObsModeActive() && this.props.memory.navPage.activeWaypoint.getActiveWpt() !== null;
+    }
+
     /** The true direction that points up on the map. Null while the orientation has none, and then there is no map */
     private upTrue(orientation: Nav5Orientation): Degrees | null {
         switch (orientation) {
@@ -310,20 +314,20 @@ export class SuperNav5Page extends SevenLinePage {
             points.push(offsetFromAircraft(coords, following.wpt, up ?? 0));
         }
 
-        const navmode = this.props.memory.navPage.navmode;
-        const isAircraftLow = up !== null && orientation !== Nav5Orientation.NORTH_UP;
+        const obs = this.isObsCourseFlown();
+        const offset = aircraftOffset(up === null ? Nav5Orientation.NORTH_UP : orientation, obs);
         const canvas = this.children.get("canvas");
         const map: AutoRangeMap = {
             ranges: MAP_RANGES,
-            pixelsToTop: canvas.getHeight() * (isAircraftLow ? AIRCRAFT_LOW_OFFSET : 0.5),
+            pixelsToTop: canvas.getHeight() * offset,
             pixelsToSide: canvas.getWidth() / 2,
-            isAircraftLow,
+            isAircraftLow: offset > 0.5,
         };
         const isAnew = this.isAutoAnew || orientation !== this.autoOrientation;
         this.isAutoAnew = false;
         this.autoOrientation = orientation;
         return chooseAutoRange(points, this.props.memory.navPage.superNav5ActualRange, map,
-            {obs: isObsMode(navmode), approach: isApproachMode(navmode)}, isAnew);
+            {obs, approach: isApproachMode(this.props.memory.navPage.navmode)}, isAnew);
     }
 
     /**
@@ -410,7 +414,7 @@ export class SuperNav5Page extends SevenLinePage {
         const actGeo = new GeoPoint(actWpt.lat, actWpt.lon);
         const toGeo = new GeoPoint(0, 0);
         const obs = this.props.modeController.getObsTrue();
-        const dist = UnitType.NMILE.convertTo(range + this.props.memory.navPage.distToActive!, UnitType.GA_RADIAN);
+        const dist = UnitType.NMILE.convertTo(OBS_LINE_RANGES * range + this.props.memory.navPage.distToActive!, UnitType.GA_RADIAN);
 
         toGeo.set(actGeo);
         toGeo.offset(obs, dist);

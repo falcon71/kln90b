@@ -6,7 +6,7 @@ import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {MapGlyphs} from "@klncore/map/MapGlyphs";
 import {CoordinateMapDrawContext, MapPixelContext} from "@klncore/map/MapDrawContext";
 import {PageProps} from "../../pages/Page";
-import {aircraftPixel, NAV4_HEIGHT, NAV4_WIDTH, nav4Projection} from "../../data/Nav4Geometry";
+import {aircraftPixel, isAircraftLow, NAV4_HEIGHT, NAV4_WIDTH, nav4Projection} from "../../data/Nav4Geometry";
 import type {Nav4Orientation} from "../../settings/KLN89BUserSettings";
 import {DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN} from "../../Screen";
 import {DotPainter} from "./DotPainter";
@@ -37,7 +37,7 @@ const AIRPORT = '+';
 export const SUA_MAX_RANGE_NM = 160;
 
 /**
- * Every pixel of the map lies within this many ranges of the aircraft (north up 2.98 R to a corner, DTK and TK up 2.2 R),
+ * Every pixel of the map lies within this many ranges of the aircraft (2.98 R to a corner with it in the middle, 2.2 R with it low),
  * so the OBS line reaches this far beyond the aircraft's distance from the active waypoint on each side
  */
 const MAP_REACH_RANGES = 3;
@@ -97,6 +97,14 @@ const ARC_LABEL_TOP = 33;
  */
 export function trackTrue(props: PageProps): number | null {
     return props.gps.isValid() ? props.gps.getTrackTrueRespectingGroundspeed() : null;
+}
+
+/**
+ * Whether the unit is in OBS mode with an active waypoint. OBS pressed with nothing active is the hidden OBS mode, in which
+ * the map stays that of Leg mode (the KLN 89 trainer, 2027-01-01, #738)
+ */
+export function isObsCourseFlown(props: PageProps): boolean {
+    return props.modeController.isObsModeActive() && props.memory.nav.activeWaypoint.getActiveWpt() !== null;
 }
 
 /**
@@ -221,7 +229,7 @@ export class Nav4Map {
     /**
      * The lines, built anew when the projection's range changes: the context takes the distance its arcs are resampled at
      * from the projection's range when it is built (a context built before the first projection would draw an arc as its
-     * chord). The projection's range follows the map's range and its orientation (`pixelsPerRange`)
+     * chord). The projection's range follows the map's range and where the aircraft stands (`pixelsPerRange`)
      */
     private lines: CoordinateMapDrawContext;
     /** The projection's range, in great-arc radians, that `lines` was built with */
@@ -257,12 +265,13 @@ export class Nav4Map {
         if (up === null) {
             return;
         }
-        nav4Projection(this.projection, this.props.gps.coords, state.range, state.orientation, up);
+        const isLow = isAircraftLow(state.orientation, isObsCourseFlown(this.props));
+        nav4Projection(this.projection, this.props.gps.coords, state.range, isLow, up);
         if (this.projection.getRange() !== this.linesProjectionRange) {
             this.lines = new CoordinateMapDrawContext(this.pixels, this.projection);
             this.linesProjectionRange = this.projection.getRange();
         }
-        const aircraft = aircraftPixel(state.orientation);
+        const aircraft = aircraftPixel(isLow);
         const ax = aircraft[0];
         const ay = aircraft[1];
         const layers = !state.declutter;

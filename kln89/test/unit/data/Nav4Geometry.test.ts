@@ -1,7 +1,7 @@
 import {GeoPoint, MapProjection, UnitType} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
 import {
-    aircraftPixel, NAV4_HEIGHT, NAV4_WIDTH, nav4AutoRangeMap, nav4Projection, pixelsPerRange,
+    aircraftPixel, isAircraftLow, NAV4_HEIGHT, NAV4_WIDTH, nav4AutoRangeMap, nav4Projection, pixelsPerRange,
 } from '../../../src/data/Nav4Geometry';
 import {chooseAutoRange} from '@klncore/map/AutoRange';
 
@@ -10,7 +10,7 @@ const HERE = new GeoPoint(47, 8);
 /** Where a point at the distance and bearing from the aircraft lands, as a [column, row] of fractions of pixels */
 function projectAt(orientation: 'N' | 'DTK' | 'TK', rangeNm: number, bearing: number, distanceNm: number, rotationTrue = 0): [number, number] {
     const projection = new MapProjection(NAV4_WIDTH, NAV4_HEIGHT);
-    nav4Projection(projection, HERE, rangeNm, orientation, rotationTrue);
+    nav4Projection(projection, HERE, rangeNm, isAircraftLow(orientation, false), rotationTrue);
     const point = new GeoPoint(0, 0);
     HERE.offset(bearing, UnitType.NMILE.convertTo(distanceNm, UnitType.GA_RADIAN), point);
     const out = new Float64Array(2);
@@ -19,13 +19,17 @@ function projectAt(orientation: 'N' | 'DTK' | 'TK', rangeNm: number, bearing: nu
 }
 
 describe('Nav4Geometry: the projection (the KLN 89 trainer, 2026-12-08, report section 1)', () => {
-    it('the aircraft pixel and the pixels per range are 56/20 and 20 north up, 56/29 and 29 DTK up and TK up', () => {
-        expect(aircraftPixel('N')).toEqual([56, 20]);
-        expect(aircraftPixel('DTK')).toEqual([56, 29]);
-        expect(aircraftPixel('TK')).toEqual([56, 29]);
-        expect(pixelsPerRange('N')).toBe(20);
-        expect(pixelsPerRange('DTK')).toBe(29);
-        expect(pixelsPerRange('TK')).toBe(29);
+    it('the aircraft pixel and the pixels per range are 56/20 and 20 in the middle, 56/29 and 29 low', () => {
+        expect(aircraftPixel(false)).toEqual([56, 20]);
+        expect(aircraftPixel(true)).toEqual([56, 29]);
+        expect(pixelsPerRange(false)).toBe(20);
+        expect(pixelsPerRange(true)).toBe(29);
+    });
+
+    it('the aircraft is low in every orientation but north up, and never in OBS mode (the trainer, 2027-01-01, #738)', () => {
+        const orientations = ['N', 'DTK', 'TK', 'HDG'] as const;
+        expect(orientations.map(o => isAircraftLow(o, false))).toEqual([false, true, true, true]);
+        expect(orientations.map(o => isAircraftLow(o, true))).toEqual([false, false, false, false]);
     });
 
     it('the aircraft lands on its pixel', () => {
@@ -47,10 +51,15 @@ describe('Nav4Geometry: the projection (the KLN 89 trainer, 2026-12-08, report s
         expect(y).toBeCloseTo(0, 1);
     });
 
-    it('north up ignores the rotation: R due north stays 20 rows above the aircraft whatever the track (a call of the design)', () => {
-        const [x, y] = projectAt('N', 10, 0, 10, 95);
-        expect(x).toBeCloseTo(56, 1);
-        expect(y).toBeCloseTo(0, 1);
+    it('in the middle the map turns too: in OBS mode the course or the track points up (the trainer, 2027-01-01, #738)', () => {
+        const projection = new MapProjection(NAV4_WIDTH, NAV4_HEIGHT);
+        nav4Projection(projection, HERE, 10, false, 95);
+        const point = new GeoPoint(0, 0);
+        HERE.offset(95, UnitType.NMILE.convertTo(10, UnitType.GA_RADIAN), point);
+        const out = new Float64Array(2);
+        projection.project(point, out);
+        expect(out[0]).toBeCloseTo(56, 1);
+        expect(out[1]).toBeCloseTo(0, 1);
     });
 
     it('a point at R due east is 20 columns right of the aircraft north up', () => {
@@ -91,16 +100,16 @@ describe('Nav4Geometry: the projection (the KLN 89 trainer, 2026-12-08, report s
 describe('Nav4Geometry: the map AUTO measures in (the KLN 89 trainer, 2027-01-01, #662)', () => {
     const LEG = {obs: false, approach: false};
 
-    it('north up 50 NM is 60 above and below, and 25 to a side', () => {
-        const map = nav4AutoRangeMap('N');
+    it('with the aircraft in the middle 50 NM is 60 above and below, and 25 to a side', () => {
+        const map = nav4AutoRangeMap(false);
         expect(chooseAutoRange([[0, 50]], null, map, LEG)).toBe(60);
         expect(chooseAutoRange([[0, -50]], null, map, LEG)).toBe(60);
         expect(chooseAutoRange([[50, 0]], null, map, LEG)).toBe(25);
         expect(chooseAutoRange([[-50, 0]], null, map, LEG)).toBe(25);
     });
 
-    it.each(['DTK', 'TK', 'HDG'] as const)('%s up 50 NM is 60 ahead, 30 to a side and 240 behind', orientation => {
-        const map = nav4AutoRangeMap(orientation);
+    it('with the aircraft low 50 NM is 60 ahead, 30 to a side and 240 behind', () => {
+        const map = nav4AutoRangeMap(true);
         expect(chooseAutoRange([[0, 50]], null, map, LEG)).toBe(60);
         expect(chooseAutoRange([[50, 0]], null, map, LEG)).toBe(30);
         expect(chooseAutoRange([[-50, 0]], null, map, LEG)).toBe(30);

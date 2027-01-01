@@ -1084,6 +1084,97 @@ describe('Super NAV 5 AUTO scale shows the waypoint in every orientation (#662)'
     });
 });
 
+/*
+ * #738: figures 6-20 (6-12) and 6-22 (6-14) show Super NAV 5 track up in an OBS mode with the aircraft in the middle of the map,
+ * the figures in Leg mode (6-26 on 6-17) three quarters down it. The KLN 89 trainer does the same (2027-01-01). The map is 148
+ * by 91 map pixels: the middle is row 45 with 45.5 pixels a range
+ */
+describe('Super NAV 5 puts the aircraft in the middle of the map in OBS mode (figures 6-20 and 6-22, #738)', () => {
+    const P = {lat: 47.0, lon: 8.0};
+    const NORTH_UP = 0, DTK_UP = 1, TK_UP = 2;
+
+    /** A Direct To 10 NM away at the bearing at the 20 NM scale, in OBS mode or not, flying the true track at 120 kt */
+    async function inMode(o: {orientation: number, bearing: number, track: number, obs: boolean, range?: number, nm?: number}) {
+        const wpt = pointFrom(P, o.bearing, o.nm ?? 10);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [intersection('AAAF', wpt.lat, wpt.lon)], position: P, panelXml: panelXml(NO_OBS),
+            storage: {superNav5MapRange: o.range ?? 20, superNav5MapOrientation: o.orientation},
+        });
+        await settle(unit);
+        await unit.panel.directTo('AAAF', {waitMs: 2000});
+        if (o.obs) {
+            await unit.panel.obsMode();
+        }
+        await moveAircraft(unit, P, {groundspeedKt: 120, trackTrue: o.track});
+        await showSuperNav5(unit);
+        expect(unit.props.modeController.isObsModeActive()).toBe(o.obs);
+        const pixel = (symbol: string) => map.pixels.find(p => p[0] === symbol)!.slice(1);
+        return {unit, pixel};
+    }
+
+    it('track up in Leg mode, the sibling: three quarters down, the waypoint ahead above it (figure 6-26)', async () => {
+        const {pixel} = await inMode({orientation: TK_UP, bearing: 90, track: 90, obs: false});
+        expect(pixel('#')).toEqual([74, 68].map(v => expect.closeTo(v, 0)));
+        expect(pixel('%')[1]).toBeCloseTo(68 - 10 / 20 * 68.25, 0);
+    });
+
+    it.each<[string, number, string]>([['track up', TK_UP, '#'], ['desired track up', DTK_UP, '$'], ['north up', NORTH_UP, '$']])(
+        '%s in OBS mode: row 45, and the range is the distance to the top', async (_, orientation, symbol) => {
+            const {pixel} = await inMode({orientation, bearing: 0, track: 0, obs: true});
+            expect(pixel(symbol)).toEqual([74, 45].map(v => expect.closeTo(v, 0)));
+            expect(pixel('%')[0]).toBeCloseTo(74, 0);
+            expect(pixel('%')[1]).toBeCloseTo(45 - 10 / 20 * 45.5, 0);
+        });
+
+    it('track up in OBS mode the map is still turned by the track (figure 6-20)', async () => {
+        // East of the aircraft, which flies south: left, 22.75 pixels
+        const {pixel} = await inMode({orientation: TK_UP, bearing: 90, track: 180, obs: true});
+        expect(pixel('%')).toEqual([74 - 10 / 20 * 45.5, 45].map(v => expect.closeTo(v, 0)));
+    });
+
+    it('heading up in OBS mode: row 45', async () => {
+        const unit = await bootUnit({
+            facilities: [intersection('AAAF', pointFrom(P, 0, 10).lat, P.lon)], position: P, panelXml: panelXml({...NO_OBS, ...HEADING_INPUT}),
+            storage: {superNav5MapRange: 20, superNav5MapOrientation: 3},
+        });
+        const map = recordMap();
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 0);
+        await settle(unit);
+        await unit.panel.directTo('AAAF', {waitMs: 2000});
+        await showSuperNav5(unit);
+        expect(map.pixels.find(p => p[0] === '#')![2]).toBeCloseTo(68, 0);
+        unit.props.modeController.switchToEnrObsMode();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(map.pixels.find(p => p[0] === '#')![2]).toBeCloseTo(45, 0);
+    });
+
+    it('the OBS line runs to both edges across the map', async () => {
+        // The course 090 to a waypoint 1 NM east, on a track of 0: a line from the left to the right edge
+        await inMode({orientation: TK_UP, bearing: 90, track: 0, obs: true, nm: 1, range: 20});
+        const lit = mapRows(document.querySelector('canvas.canvas-fullpage'))[45];
+        expect(lit.slice(0, 60)).toBe('#'.repeat(60));
+        expect(lit.slice(-50)).toBe('#'.repeat(50));
+    });
+
+    it('AUTO counts a waypoint behind no more than one ahead in OBS mode', async () => {
+        const {unit} = await inMode({orientation: TK_UP, bearing: 180, track: 0, obs: true, range: 0, nm: 9});
+        // 9 NM times 1.3 is 11.7; in Leg mode it takes 40
+        expect(unit.props.memory.navPage.superNav5ActualRange).toBe(15);
+    });
+
+    it('stays three quarters down in OBS mode with nothing active', async () => {
+        const map = recordMap();
+        const unit = await bootUnit({facilities: [], position: P, storage: {superNav5MapRange: 20, superNav5MapOrientation: TK_UP}});
+        await settle(unit);
+        unit.props.memory.navPage.navmode = NavMode.ENR_OBS;
+        await moveAircraft(unit, P, {groundspeedKt: 120, trackTrue: 0});
+        await showSuperNav5(unit);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true);
+        expect(map.pixels.find(p => p[0] === '#')![2]).toBeCloseTo(68, 0);
+    });
+});
+
 describe('Super NAV 5 near the MAP', () => {
     /**
      * RNAV 18 to KPRC: FAFAA 5 NM north of MAPAA, MAPAA on the airport, the missed approach to MAHAA 5 NM east of MAPAA.
@@ -1301,7 +1392,7 @@ describe('Super NAV 5 map painting (#577, a call of the design)', () => {
 });
 
 // 3-34, 5-34: as on NAV 5 (Nav5Page.test.ts). With the course 150, AHEAD on the bearing 060 stands to the left of the
-// aircraft, level with it: 8/10 of the 68.25 pixels, at x = 19.4
+// aircraft, level with it: 8/10 of the 45.5 pixels, at x = 37.6. In OBS mode the aircraft is in the middle, at y = 45.5 (#738)
 describe('Super NAV 5 desired track up in OBS mode with an active waypoint (#627)', () => {
     it('turns the map by the OBS course and shows the course as the value', async () => {
         const w = world();
@@ -1322,11 +1413,11 @@ describe('Super NAV 5 desired track up in OBS mode with an active waypoint (#627
 
         const at = (sym: string) => map.pixels.find(p => p[0] === sym)!;
         expect(Math.abs(at('$')[1] - 74)).toBeLessThanOrEqual(1);
-        expect(Math.abs(at('$')[2] - 68.25)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('$')[2] - 45.5)).toBeLessThanOrEqual(1);
         const squares = map.pixels.filter(p => p[0] === '@'); // KAAA, then AHEAD
         expect(squares).toHaveLength(2);
-        expect(Math.abs(squares[1][1] - 19.4)).toBeLessThanOrEqual(1);
-        expect(Math.abs(squares[1][2] - 68.25)).toBeLessThanOrEqual(1);
+        expect(Math.abs(squares[1][1] - 37.6)).toBeLessThanOrEqual(1);
+        expect(Math.abs(squares[1][2] - 45.5)).toBeLessThanOrEqual(1);
 
         await unit.panel.cursor('R');
         expect(SuperNav5.read().right![3].trim()).toMatch(/^150\u00b0/);

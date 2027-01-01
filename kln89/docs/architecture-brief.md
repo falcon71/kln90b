@@ -482,7 +482,7 @@ and [font.md](font.md) the display's.
       prompt (or `No` / `Intcpt` at once when the aircraft is not in motion), held as the leg; ENT calls the core's
       `moveArcEntry` and the field follows the new entry, which it shows with its suffix, as every approach waypoint; a
       second CLR, CRSR, an inner click, the knob pushed in and the leg's going end it. The SUA layer, the declutter, the
-      open menu and AUTO's state are `memory.nav4`. In OBS mode the map draws the OBS line through the active waypoint,
+      open menu and AUTO's state are `memory.nav4`. In OBS mode the aircraft stands in the middle of the map in every orientation (#738), and the map draws the OBS line through the active waypoint,
       the engine's laid leg extended across the map, and no leg of FPL 0; row 3 skips the DTK, and a row 3 on the DTK
       turns to the groundspeed, the setting with it, when NAV 4 sees OBS mode (the trainer, 2026-12-08). **Heading up**
       (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only while `indicator.isHeadingAvailable()`: the map

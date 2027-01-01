@@ -1,6 +1,7 @@
 import {NO_CHILDREN, UiElement} from "../pages/Page";
 import {CHAR_HEIGHT, CHAR_HEIGHT_MAP, CHAR_WIDTH, ZOOM_FACTOR} from "../data/Constants";
 import {FSComponent, GeoPoint, GeoPointInterface, MapProjection, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {Nav5Orientation} from "../settings/KLN90BUserSettings";
 import {Degrees, Latitude, Longitude, NauticalMiles} from "@klncore/data/Units";
 import {PixelGrid} from "@klncore/map/PixelGrid";
 import {MapGlyphs} from "@klncore/map/MapGlyphs";
@@ -50,8 +51,20 @@ export class BlockPainter implements MapPixelPainter {
     }
 }
 
-/** How far down the map the aircraft stands in every orientation but north up, as a part of the map's height */
-export const AIRCRAFT_LOW_OFFSET = 0.75;
+/**
+ * How far down the map the aircraft stands, as a part of the map's height: three quarters in every orientation but north up,
+ * and the middle north up and in the OBS modes, where the map stays turned (figures 6-20 and 6-22 against 6-26; the KLN 89
+ * trainer, 2027-01-01, #738)
+ */
+export function aircraftOffset(orientation: Nav5Orientation, isObsMode: boolean): number {
+    return orientation === Nav5Orientation.NORTH_UP || isObsMode ? 0.5 : 0.75;
+}
+
+/**
+ * How many ranges the OBS line reaches beyond the aircraft: with the aircraft in the middle the corners of Super NAV 5 lie 1.9
+ * ranges away and those of NAV 5 1.6, so the line always runs to the edge of the map (#738)
+ */
+export const OBS_LINE_RANGES = 2;
 
 const KLN90B_PAINTER = new BlockPainter(ZOOM_FACTOR, LIT_COLOR);
 
@@ -75,41 +88,20 @@ export class Canvas implements UiElement {
     }
 
     /**
-     * The map will be centered at lat and lon with the given range
-     * Used by NAV 5 north up
-     * @param center
-     * @param range
-     */
-    public getDrawingContextWithCenterRange(center: GeoPointInterface, range: NauticalMiles): CoordinateMapDrawContext {
-        const ctx = this.getDrawingContext();
-
-        //3-35 Range is aircraft to top of the screen
-        this.projection!.set({
-            target: center,
-            targetProjectedOffset: this.wholePixelOffset(ctx, 0, 0),
-            range: UnitType.NMILE.convertTo(range, UnitType.GA_RADIAN) * 2,
-            rotation: 0,
-        });
-
-
-        return new CoordinateMapDrawContext(ctx, this.projection!);
-    }
-
-    /**
-     * The center will offset be two thirds down the screen. Also applies the given range and rotation
-     * Used by NAV 5 for everything except north up
+     * The center lies `offset` down the map. Also applies the given range and rotation
+     * Used by NAV 5
      * @param center
      * @param range
      * @param rotation
-     * @param offset How far the center point is down the screen
+     * @param offset How far the center point is down the screen (aircraftOffset)
      */
-    public getDrawingContextWithOffsetCenterRangeRotation(center: GeoPointInterface, range: NauticalMiles, rotation: Degrees, offset: number = AIRCRAFT_LOW_OFFSET): CoordinateMapDrawContext {
+    public getDrawingContextWithOffsetCenterRangeRotation(center: GeoPointInterface, range: NauticalMiles, rotation: Degrees, offset: number): CoordinateMapDrawContext {
         const ctx = this.getDrawingContext();
         //3-35 Range is aircraft to top of the screen
 
         this.projection!.set({
             target: center,
-            targetProjectedOffset: this.wholePixelOffset(ctx, 0, ctx.height * (1 - offset)),
+            targetProjectedOffset: this.wholePixelOffset(ctx, 0, ctx.height * (offset - 0.5)),
             range: UnitType.NMILE.convertTo(range, UnitType.GA_RADIAN) / offset,
             rotation: -rotation * Avionics.Utils.DEG2RAD,
         });

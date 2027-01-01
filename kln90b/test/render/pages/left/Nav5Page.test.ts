@@ -8,6 +8,7 @@ import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../../harness/fixtures';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 import {recordMap} from '../../../harness/render/mapRecorder';
 import {APR_ARM_SWITCH, HEADING_INPUT, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
@@ -667,10 +668,64 @@ describe('NAV 5 desired track up in OBS mode with an active waypoint (#627)', ()
 
         const at = (sym: string) => map.pixels.find(p => p[0] === sym)!;
         expect(Math.abs(at('$')[1] - 49.5)).toBeLessThanOrEqual(1);
-        expect(Math.abs(at('$')[2] - 58.5)).toBeLessThanOrEqual(1);
-        expect(Math.abs(at('2')[1] - 2.7)).toBeLessThanOrEqual(1);
-        expect(Math.abs(at('2')[2] - 58.5)).toBeLessThanOrEqual(1);
+        //#738: in OBS mode the aircraft is in the middle (figures 6-20 and 6-22), with 39 pixels a range
+        expect(Math.abs(at('$')[2] - 39)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('2')[1] - (49.5 - 0.8 * 39))).toBeLessThanOrEqual(1);
+        expect(Math.abs(at('2')[2] - 39)).toBeLessThanOrEqual(1);
         expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('150\u00b0');
+    });
+
+    it.each([['track up', 2], ['heading up', 3]])('%s in OBS mode the aircraft is in the middle too, and low in Leg mode (#738)', async (_, orientation) => {
+        const at = {lat: 47.0, lon: 8.0};
+        const wpt = intersection('NORTH', pointFrom(at, 0, 5).lat, at.lon);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [wpt], position: at, panelXml: panelXml({...NO_OBS, 'Input.HeadingInput': true}),
+            storage: {nav5MapRange: 10, nav5MapOrientation: orientation},
+        });
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 0);
+        await settle(unit);
+        await unit.panel.directTo('NORTH', {waitMs: 2000});
+        await unit.panel.selectPage('L', 'NAV 5');
+        await moveAircraft(unit, at, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(1000);
+        const row = () => map.pixels.find(p => p[0] === '#')![2];
+        expect(Math.abs(row() - 58.5)).toBeLessThanOrEqual(1);
+        unit.props.modeController.switchToEnrObsMode();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Math.abs(row() - 39)).toBeLessThanOrEqual(1);
+    });
+
+    it('track up in OBS mode with nothing active the aircraft stays three quarters down (the KLN 89 trainer, 2027-01-01, #738)', async () => {
+        const at = {lat: 47.0, lon: 8.0};
+        const map = recordMap();
+        const unit = await bootUnit({facilities: [], position: at, storage: {nav5MapRange: 10, nav5MapOrientation: 2}});
+        await settle(unit);
+        unit.props.memory.navPage.navmode = NavMode.ENR_OBS;
+        await unit.panel.selectPage('L', 'NAV 5');
+        await moveAircraft(unit, at, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true);
+        expect(Math.abs(map.pixels.find(p => p[0] === '#')![2] - 58.5)).toBeLessThanOrEqual(1);
+    });
+
+    it('draws the OBS line to both edges of the map (#738)', async () => {
+        const w = standardRoute();
+        const east = pointFrom(w.kaaa, 90, 1);
+        const wpt = intersection('EAST', east.lat, east.lon);
+        const unit = await bootUnit({
+            facilities: [w.kaaa, wpt], position: {lat: w.kaaa.lat, lon: w.kaaa.lon}, panelXml: panelXml(NO_OBS),
+            storage: {...savedFlightplan(0, [w.kaaa, wpt]), nav5MapRange: 10, nav5MapOrientation: 0},
+        });
+        await settle(unit);
+        await unit.panel.obsMode();
+        unit.props.modeController.setObsOnUnit(90);
+        await unit.panel.selectPage('L', 'NAV 5');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(activeIdent(unit)).toBe('EAST');
+        const row = mapRows(document.querySelector('canvas'))[39];
+        expect(row.slice(0, 40)).toBe('#'.repeat(40));
+        expect(row.slice(-35)).toBe('#'.repeat(35));
     });
 });
 

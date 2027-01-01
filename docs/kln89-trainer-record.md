@@ -3803,3 +3803,17 @@ was put at random places 0.5 to 400 NM from the active waypoint on random tracks
 - **In OBS mode the aircraft stands in the middle of the map** (high; the lit dots of the display in TK up, the memory in DTK up): on row 20 instead of 29, with 20 pixels a range, still turned by the track or the course.
   Outcome: #738, filed for both units.
 - Outcome: #662, fixed in both units with this rule. The KLN 90B's guide says the same as the KLN 89's about AUTO (KLN 90B 3-36), and nothing about how it is measured.
+
+**2027-01-01, the aircraft on the map in OBS mode (#738)** (hidden instances with the original data base, a Direct To to BAE, 15.6 NM away, every row SEEN in the lit dots of the display; the block above has the first readings)
+- **In OBS mode the aircraft stands on row 20, the middle, and in Leg mode on row 29** (high): DTK up at rest, 3 instances, OBS pressed four times in each, back and forth; TK up in flight, one instance. The range is the distance to the
+  top edge in both, 20 pixels and 29. The map stays turned, in DTK up by the OBS course.
+- **AUTO follows at rest** (high, 3 instances): 17 in Leg mode, 20 after OBS was pressed, and still 20 back in Leg mode, which the rule keeps.
+- **With nothing active OBS changes nothing** (high for the program's state, which stays that of Leg mode with row 29; one instance, OBS pressed four times in TK up at 30 kt; the airplane itself was not read there).
+- **The KLN 90B's Pilot's Guide shows the same on Super NAV 5:** figures 6-20 (6-12) and 6-22 (6-14), both track up in an OBS mode, have the aircraft in the middle of the map (0.53 of its height from the top), and the figures in Leg mode
+  (6-26 and 6-27 on 6-17: 0.77, and the one on 6-10: 0.69) low on it. For the scale of the map in OBS mode they disagree: a range is 0.55 of the map's height in
+  6-22, measured up and down, and 0.76 in 6-20, measured to the side, which is the scale of the Leg figures. The trainer and 6-22 were followed.
+- **The third-party AVsoftech KLN 90B trainer, which is unreliable, does not do so** (an agent check in the virtual machine, with the maintainer's permission; every reading with its runs in
+  [the report](kln89-trainer-data/2027-01-01/report-avsoftech-obs-map.md), the pictures in the maintainer's library, `2027-01-01/avsoftech-obs-map/`): the aircraft stands in the same row in Leg and OBS mode, at 0.50 north up and 0.70 in
+  DTK up and TK up, on NAV 5 and Super NAV 5 (2 to 4 runs each). Not followed: the figures of the guide say otherwise. Its map contradicts the guide elsewhere too: the top edge is not at the map scale (3-35), and DTK up in OBS mode is not
+  turned by the course. Its AUTO depends on the direction of the waypoint: in TK up 40 for one 40.4 NM ahead and 60 for the same one behind, where its center is just off the map (#662).
+- Outcome: #738, fixed in both units, on the KLN 90B for NAV 5 too, which no figure shows in OBS mode.

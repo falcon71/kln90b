@@ -102,10 +102,10 @@ describe('recordMap with a flight plan (harness)', () => {
     // 5-34: in OBS mode the map shows the course line through the waypoint, one call for each side of it
     it('records the plain lines of the OBS course through the active waypoint', async () => {
         const {kaaa, abc, kbbb} = standardRoute();
-        // Each line runs from the waypoint, 40 NM (the range of NAV 5) plus the distance to it, along the course and
+        // Each line runs from the waypoint, 80 NM (twice the range of NAV 5, #738) plus the distance to it, along the course and
         // back along its reciprocal; the course is the default 000 (checked below). The ends are named by the points the
         // textbook geometry (flight/geo.ts) puts there.
-        const reach = 40 + distanceNm(kaaa, abc);
+        const reach = 80 + distanceNm(kaaa, abc);
         const map = recordMap({KAAA: kaaa, ABC: abc, KBBB: kbbb, AHEAD: pointFrom(abc, 0, reach), BEHIND: pointFrom(abc, 180, reach)});
         const unit = await bootOnStandardRoute();
         await unit.panel.obsMode();

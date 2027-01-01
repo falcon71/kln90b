@@ -2432,7 +2432,7 @@ cells):
   behind an aircraft that stands low on the map counts four times. An OBS mode takes a larger range, the approach
   modes choose at most 30 NM, and with nothing active the range is 500. A range is held within a hysteresis, but not when the map
   shows anew: NAV 4 comes back after another page, AUTO was chosen or the orientation changed. Without a fix it is kept. The page computes it again when the engine's from leg or
-  active leg is another object (a sequencing, a Direct To: `memory.nav4.autoFrom`, `autoLeg`), at every redraw while
+  active leg is another object (a sequencing, a Direct To, the OBS mode begun or ended: `memory.nav4.autoFrom`, `autoLeg`), at every redraw while
   the aircraft moves, and when the menu changes the orientation (ruling 10 of the session), not on an edit of FPL 0 at
   rest (the trainer).
 - **The orientation** (setting `nav4Orientation`, `N`, `DTK`, `TK` or `HDG`), stepped in the menu: `upTrue` of
@@ -2449,8 +2449,10 @@ cells):
   cursor, else the magnetic DTK or track with the degree sign, `---°` without one.
 - **The map** (`controls/map/Nav4Map.tsx`): a grid of 112 by 40 lit pixels of the core's drawing (`klncore/src/map/`,
   #577), over dot columns 49 to 160 and all 40 dot rows, and a canvas of 560 by 200 panel pixels (`.nav4-map`, in the
-  lit layer through the map layer). `data/Nav4Geometry.ts` has the geometry: the aircraft on map column 56, row 20
-  north up and row 29 DTK and TK up (`aircraftPixel`), R NM 20 pixels north up and 29 otherwise (`pixelsPerRange`),
+  lit layer through the map layer). `data/Nav4Geometry.ts` has the geometry: the aircraft on map column 56, low on
+  row 29 in DTK, TK and HDG up, and in the middle on row 20 north up and in OBS mode in every orientation, where the map
+  stays turned (`isAircraftLow`, `aircraftPixel`; the trainer, 2027-01-01, #738; in the hidden OBS mode without an active
+  waypoint as in Leg mode, `isObsCourseFlown`), R NM 29 pixels low and 20 in the middle (`pixelsPerRange`),
   the same both ways, and `nav4Projection`, which sets the SDK's `MapProjection` so. `redraw(state)` computes the grid
   and changes no DOM; `paint()` paints it in the display tick when it changed or the canvas is new, through
   `controls/map/DotPainter.ts`, which copies one pre-drawn dot (a circle of `DOT_DIAMETER` in `LIT_COLOR`, the

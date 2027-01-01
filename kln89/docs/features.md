@@ -19,7 +19,7 @@ column, the page bar and the page id. The knobs walk the page types and their pa
 to the active waypoint, with the deviation indicator, which moves on between the calculations, #643), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA at the destination
 of FPL 0 and the flight time), NAV 4 (the moving map: FPL 0's route and waypoints with their labels, the aircraft,
-north, desired track, track or, with a heading input, heading up, the range with AUTO, the menu with the nearest VORs,
+north, desired track, track or, with a heading input, heading up (the aircraft then stands low on the map, but in OBS mode in the middle), the range with AUTO, the menu with the nearest VORs,
 airports and special use airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the
 scan through FPL 0 that sets the Direct To default; an approach below), OTH 1 (receiver state, GPS altitude, position
 error), OTH 2 (the satellites, with the pilot's deselection), OTH 3 (the RAIM prediction, below), SET 1 (the

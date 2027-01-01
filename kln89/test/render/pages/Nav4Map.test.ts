@@ -171,7 +171,7 @@ describe('NAV 4: DTK up', () => {
         // A Direct To gives the OBS course its waypoint, and the map is there
         directTo(props, MAP_HOME, wpt('NC'));
         await settle(unit);
-        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(DIAMOND);
+        expect(part(mapRows(), 54, 18, 58, 22)).toEqual(DIAMOND);
     });
 
     it('turns by the OBS course in OBS mode (3-41: the course line points up; 4-37)', async () => {
@@ -184,9 +184,9 @@ describe('NAV 4: DTK up', () => {
         unit.panel.obs();
         await settle(unit);
         expect([props.modeController.isObsModeActive(), props.modeController.getObsMag()]).toEqual([true, 53]);
-        // EB, 10 NM east, lies 37 degrees right of the course: 29 pixels away, 17 columns to the right and 23 rows up
-        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(DIAMOND);
-        expect(part(mapRows(), 72, 5, 74, 7)).toEqual(SQUARE);
+        // EB, 10 NM east, lies 37 degrees right of the course: 20 pixels away in OBS mode, 12 columns to the right and 16 rows up
+        expect(part(mapRows(), 54, 18, 58, 22)).toEqual(DIAMOND);
+        expect(part(mapRows(), 67, 3, 69, 5)).toEqual(SQUARE);
     });
 });
 
@@ -885,6 +885,82 @@ describe('NAV 4: AUTO shows the waypoint in every orientation (the KLN 89 traine
         const {props} = await nav4({range: 0});
         expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
         expect(props.memory.nav4.autoRangeNm).toBe(500);
+    });
+});
+
+describe('NAV 4: the aircraft in the middle of the map in OBS mode (the KLN 89 trainer, 2027-01-01, #738)', () => {
+    /** The aircraft at 60 kt on a true track of 90, over some calculation ticks */
+    async function flyEast(unit: HeadlessUnit): Promise<void> {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        for (let i = 1; i <= 4; i++) {
+            moveAircraft(MAP_HOME.lat, MAP_HOME.lon + i * 0.01 / 60 / Math.cos(MAP_HOME.lat * Math.PI / 180));
+            await unit.ticks(CALC_TICK);
+        }
+    }
+
+    it('DTK up: the diamond at row 20, R is 20 rows, and the course points up; back in Leg mode row 29', async () => {
+        const {unit, props} = await nav4({orientation: 'DTK'});
+        // EB 10 NM east: the course 090 points up
+        directTo(props, MAP_HOME, wpt('EB'));
+        await settle(unit);
+        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(DIAMOND);
+        await obsPressed(unit);
+        unit.panel.crsr(); // Menu? covers cells of the map while the cursor is on
+        await settle(unit);
+        let rows = mapRows();
+        expect(part(rows, 54, 18, 58, 22)).toEqual(DIAMOND);
+        expect(columnOf(rows, 56, 3, 16)).toBe('#'.repeat(14)); // the OBS line up to EB at the top edge
+        expect(rows[0].substring(55, 58)).toBe('###');
+        unit.panel.obs();
+        await settle(unit);
+        rows = mapRows();
+        expect(part(rows, 54, 27, 58, 31)).toEqual(DIAMOND);
+    });
+
+    it('TK up: the airplane at row 20, a waypoint behind at R on the bottom edge', async () => {
+        const {unit, props} = await nav4({orientation: 'TK'});
+        // 9 NM west of the aircraft, which flies east: 18 rows below it
+        const west = destination(MAP_HOME, 270, 9);
+        directTo(props, MAP_HOME, intersection('WB', west.lat, west.lon));
+        await obsPressed(unit);
+        unit.panel.crsr();
+        await flyEast(unit);
+        const rows = mapRows();
+        expect(part(rows, 54, 18, 58, 22)).toEqual(AIRPLANE);
+        expect(part(rows, 55, 37, 57, 39)).toEqual(SQUARE);
+    });
+
+    it('stays at row 29 with nothing active, where OBS lays no course', async () => {
+        const {unit, props} = await nav4({orientation: 'TK'});
+        unit.panel.obs();
+        await flyEast(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(part(mapRows(), 54, 27, 58, 31)).toEqual(AIRPLANE);
+    });
+
+    it('AUTO is computed again at rest when OBS is pressed, for the map with the aircraft in the middle', async () => {
+        const {unit, props} = await nav4({range: 0, orientation: 'DTK'});
+        // 15.3 NM ahead: 17 in Leg mode, and 19.9 NM needed in OBS mode (the trainer showed 17 and 20 for 15.6 NM, at rest)
+        const ahead = destination(MAP_HOME, 90, 15.3);
+        directTo(props, MAP_HOME, intersection('AHEAD', ahead.lat, ahead.lon));
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(17);
+        await obsPressed(unit);
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(20);
+    });
+
+    it('AUTO counts a waypoint behind no more than one ahead in OBS mode', async () => {
+        const {unit, props} = await nav4({range: 0, orientation: 'TK'});
+        const west = destination(MAP_HOME, 270, 9);
+        directTo(props, MAP_HOME, intersection('WB', west.lat, west.lon));
+        await flyEast(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(40);
+        await obsPressed(unit);
+        await flyEast(unit);
+        // 9 NM times 1.3 is 11.7, but coming down from 40 the rule stops at 15 and keeps it
+        expect(props.memory.nav4.autoRangeNm).toBe(15);
     });
 });
 

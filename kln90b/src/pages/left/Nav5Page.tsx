@@ -2,7 +2,7 @@ import {FSComponent, GeoPoint, UnitType, UserSetting, VNode} from '@microsoft/ms
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Canvas} from "../../controls/Canvas";
+import {aircraftOffset, Canvas, OBS_LINE_RANGES} from "../../controls/Canvas";
 import {CoordinateMapDrawContext} from "@klncore/map/MapDrawContext";
 import {SelectField} from "../../controls/selects/SelectField";
 import {MainPage} from "../MainPage";
@@ -70,10 +70,14 @@ export class Nav5Page extends SixLineHalfPage {
             return;
         }
 
+        //#738: in an OBS mode with an active waypoint the aircraft stands in the middle in every orientation
+        const isObs = this.props.modeController.isObsModeActive() && this.props.memory.navPage.activeWaypoint.getActiveWpt() !== null;
+        const orientation = effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput);
+        const offset = aircraftOffset(orientation, isObs);
         let ctx: CoordinateMapDrawContext;
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
+        switch (orientation) {
             case Nav5Orientation.NORTH_UP:
-                ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, this.rangeSetting.get());
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), 0, offset);
                 break;
             case Nav5Orientation.DTK_UP:
                 //#627: without an active waypoint there is no desired track, in OBS mode too, and no map (the KLN 89
@@ -83,7 +87,7 @@ export class Nav5Page extends SixLineHalfPage {
                     this.children.get("canvas").clear();
                     return;
                 }
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), dtk);
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), dtk, offset);
                 break;
             case Nav5Orientation.TK_UP:
                 const tk = this.props.sensors.in.gps.getTrackTrueRespectingGroundspeed();
@@ -91,7 +95,7 @@ export class Nav5Page extends SixLineHalfPage {
                     this.children.get("canvas").clear();
                     return;
                 }
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), tk);
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), tk, offset);
                 break;
             case Nav5Orientation.HDG_UP:
                 //3-35, #498: a configured heading input that fails draws no map, as TK up without a track
@@ -101,7 +105,7 @@ export class Nav5Page extends SixLineHalfPage {
                     return;
                 }
                 const hdg = this.props.magvar.magToTrue(heading);
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), hdg);
+                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, this.rangeSetting.get(), hdg, offset);
                 break;
             default:
                 throw new Error("orientation not implemented");
@@ -211,7 +215,7 @@ export class Nav5Page extends SixLineHalfPage {
         const actGeo = new GeoPoint(actWpt.lat, actWpt.lon);
         const toGeo = new GeoPoint(0, 0);
         const obs = this.props.modeController.getObsTrue();
-        const dist = UnitType.NMILE.convertTo(range + this.props.memory.navPage.distToActive!, UnitType.GA_RADIAN);
+        const dist = UnitType.NMILE.convertTo(OBS_LINE_RANGES * range + this.props.memory.navPage.distToActive!, UnitType.GA_RADIAN);
 
         toGeo.set(actGeo);
         toGeo.offset(obs, dist);
