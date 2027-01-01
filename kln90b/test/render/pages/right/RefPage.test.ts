@@ -14,6 +14,7 @@ import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {EVT_ALT, EVT_DCT, EVT_ENT} from '../../../../src/HEvents';
 import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
+import {DuplicateWaypointPage} from '../../../../src/pages/left/DuplicateWaypointPage';
 
 // The world of the REF tests: a leg KAAA to KBBB due north along 10 E, a VOR TXK 0.3 degree east of the middle of the
 // leg (a perpendicular to the leg exists, 5-21) and a VOR GRW beyond the end of the leg (only a perpendicular to the
@@ -950,13 +951,25 @@ describe('REF page, the look-ups around the approval', () => {
         expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
     });
 
-    it.fails('takes one of two waypoints with the same ident (#756)', async () => {
+    // 5-21 does not describe it. The list stands where the field is, as for the REF field of INT and SUP (3-14)
+    it.each([['first', 0, 47.5], ['second', 1, 47.6]])('takes the %s of two waypoints with the same ident (#756)', async (_, clicks, lat) => {
         const unit = await bootOnRef('FPL 0', [vor('TWO', 47.5, 10.3), ndb('TWO', 47.6, 10.3)]);
-        await enterReference(unit, 'TWO'); // the list of duplicates, and its first waypoint
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TWO');
         await unit.panel.ent();
-        await unit.panel.ent();
+        expect(main.getRightPage()).toBeInstanceOf(DuplicateWaypointPage);
+        expect(main.getLeftPage().name).toBe('FPL 0');
+        await unit.panel.outer('R', clicks);
+        await unit.panel.ent(); // the waypoint page
+        expect(main.isWaypointConfirmationShown()).toBe(true);
+        await unit.panel.ent(); // the reference waypoint
+        await vi.advanceTimersByTimeAsync(500);
+        await unit.panel.ent(); // into the plan
         await vi.advanceTimersByTimeAsync(1000);
-        expect(fplIdents(unit, 0)).toHaveLength(3);
+        const legs = unit.props.memory.fplPage.flightplans[0].getLegs();
+        expect(legs.map(leg => leg.wpt.icaoStruct.ident)).toEqual(['KAAA', 'TWOA', 'KBBB']);
+        expect(legs[1].wpt.lat).toBeCloseTo(lat, 2); // the point of the leg beside the waypoint chosen
         expect(unit.errors).toEqual([]);
     });
 });

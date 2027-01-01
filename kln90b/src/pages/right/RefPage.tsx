@@ -10,7 +10,7 @@ import {
     VNode,
 } from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
-import {PageProps, UIElementChildren} from "../Page";
+import {PageProps, PageSide, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
@@ -57,6 +57,7 @@ export class RefPage extends SixLineHalfPage {
                 enterCallback: this.calcRef.bind(this),
                 value: null,
                 parent: this,
+                pageSite: PageSide.RightPage, //#756: on the left the list of duplicates would take the flight plan page away, and the entry with it
             }),
         });
 
