@@ -466,12 +466,20 @@ export abstract class FplPage extends FourLinePage {
             return;
         }
         if (this.props.modeController.isObsReadFromIndicator() && !this.cursorController.hasCursorOnLeadingField()) {
-            this.children.get('list').closeDeleteQuestion();
+            this.obsLeftCursor();
             return;
         }
         if (this.isCursorActive()) {
             this.cursorPressed();
         }
+    }
+
+    /**
+     * Where OBS leaves the cursor on its field, in either direction, `Del XXXXX ?` and a header's `DELETE ...?` go, while a
+     * half-typed waypoint, `MOVE? ` and `Delete FPL?` stay (the trainer, 2027-01-01; #669, #745)
+     */
+    public override obsLeftCursor(): void {
+        this.children.get('list').closeDeleteQuestion();
     }
 
     /**

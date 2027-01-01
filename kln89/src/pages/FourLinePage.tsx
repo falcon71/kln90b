@@ -86,6 +86,13 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
+     * OBS switched the mode and left the page's cursor where it was (MainPage.obsPressed): into OBS mode without putting it
+     * on the course, or out of the hidden OBS mode. Nothing by default; the FPL pages close a delete question of its row (#745)
+     */
+    public obsLeftCursor(): void {
+    }
+
+    /**
      * MainPage hands the frame's mode field to the page when the page enters the page area, as the base page or pushed
      * (design of session 13, section 8.2): a page that takes the stop makes it the leading field of its cursor, in front
      * of its own fields, where the cursor starts in OBS mode while the course is a stop. A page whose cursor controller

@@ -279,3 +279,88 @@ describe('Delete FPL? stays at OBS back to Leg, wherever the course comes from (
         expect(idents(u.props, 0)).toEqual(SEVEN);
     });
 });
+
+describe('OBS into OBS mode with the course read from the indicator: the cursor stays, and a question of its row goes (#745)', () => {
+    it.each(PLANS)('Del XXXXX ? of FPL $plan; ENT then deletes nothing', async ({plan}) => {
+        const u = await planShown(plan, 'Leg', true);
+        const rows = await onRow5(u, plan);
+        await clr(u.unit);
+        expect(cursorAt(u.unit)).toBe('Del');
+        await pressObs(u, 'OBS');
+        expect(at(u.unit)).toEqual(['5', rows]);
+        await ent(u.unit);
+        expect(idents(u.props, plan)).toEqual(SEVEN);
+    });
+
+    it('DELETE STAR? is CHANGE STAR? again', async () => {
+        const u = await starHeader('Leg', true);
+        await clr(u.unit);
+        expect(cursorAt(u.unit)).toBe('DELETE STAR?');
+        await pressObs(u, 'OBS');
+        expect(cursorAt(u.unit)).toBe('CHANGE STAR?');
+    });
+
+    it.each(PLANS)('a half-typed waypoint of FPL $plan stays open', async ({plan}) => {
+        const u = await planShown(plan, 'Leg', true);
+        await onRow5(u, plan);
+        u.unit.panel.inner(1);
+        await u.unit.ticks();
+        const line = plan === 0 ? 0 : 1;
+        const ident = pageRows(u.unit)[line].substring(0, 9);
+        expect(ident).not.toContain('ZZTF');
+        await pressObs(u, 'OBS');
+        expect(pageRows(u.unit)[line].substring(0, 9)).toBe(ident);
+        expect(pageRows(u.unit)[line + 1]).toContain('ZZTF');
+    });
+
+    it.each(PLANS)('Delete FPL? of FPL $plan stays', async ({plan}) => {
+        const u = await planShown(plan, 'Leg', true);
+        await clr(u.unit);
+        await pressObs(u, 'OBS');
+        expect(cursorAt(u.unit)).toBe('Delete FPL?');
+        expect(idents(u.props, plan)).toEqual(SEVEN);
+    });
+});
+
+describe('OBS with no active waypoint: the cursor stays too, and the question of its row goes (#745)', () => {
+    /** FPL 1 with seven waypoints on an empty FPL 0, so that nothing is active, in the mode given; the cursor on waypoint 5 */
+    async function nothingActive(mode: 'OBS' | 'Leg', read: boolean): Promise<Unit> {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        setFlightplan(props, 1, SEVEN.map(ident => testFacility(ident)));
+        await setCourseRead({unit, props}, read);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        await showFpl(unit, 1);
+        if (mode === 'OBS') {
+            await pressObs({unit, props}, 'OBS');
+        }
+        await onRow5({unit, props}, 1);
+        return {unit, props};
+    }
+
+    describe.each(COURSES)('the course $course', ({read}) => {
+        it.each([{from: 'Leg', to: 'OBS'}, {from: 'OBS', to: 'Leg'}] as const)('Del XXXXX ? from $from to $to', async ({from, to}) => {
+            const u = await nothingActive(from, read);
+            await clr(u.unit);
+            expect(cursorAt(u.unit)).toBe('Del');
+            await pressObs(u, to);
+            expect(at(u.unit)).toEqual(['5', ['', '5', '6', '7']]);
+            await ent(u.unit);
+            expect(idents(u.props, 1)).toEqual(SEVEN);
+        });
+
+        it.each([{from: 'Leg', to: 'OBS'}, {from: 'OBS', to: 'Leg'}] as const)('a half-typed waypoint and Delete FPL? stay from $from to $to', async ({from, to}) => {
+            const u = await nothingActive(from, read);
+            u.unit.panel.inner(1);
+            await u.unit.ticks();
+            const ident = pageRows(u.unit)[1].substring(0, 9);
+            expect(ident).not.toContain('ZZTF');
+            await pressObs(u, to);
+            expect(pageRows(u.unit)[1].substring(0, 9)).toBe(ident);
+            await pressObs(u, from);
+            await crsr(u.unit);
+            await clr(u.unit);
+            await pressObs(u, to);
+            expect(cursorAt(u.unit)).toBe('Delete FPL?');
+        });
+    });
+});

@@ -1547,7 +1547,7 @@ and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), APT 7 (`Apt7Page`) a
 | NRST | The NRST menu pushed over the page (UI 12) | The page's cursor kept on its field, an open entry closed (as MSG; #668), then the menu pushed; over the menu, whose cursor is always on, the menu popped; a page whose `closesForNearestMenu()` is true (the menu's pages, the Direct To page, the ALT pages, the Save page of NAV 2) dropped first, with every such page beneath the Direct To page |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9); on the Direct To page (its cursor off) `toggleActivate()`: `DIRECT TO:` and `ACTIVATE:` in OBS mode, nothing in Leg mode | An open entry of the field closed, the cursor kept (by the field's `closeEntry()` where it has one: the FPL list keeps the row, whose waypoint is the default), then the Direct To page pushed; on the Direct To page `toggleActivate()` |
 | MSG | The message page pushed on the overlay stack (`messagePressed`); the Direct To page, whose `closesForMessagePage()` is true, is dropped first; the NRST menu, its pages, the Save page of NAV 2 and the ALT pages stay beneath it (#718) | The page's cursor kept on its field, an open entry or `Del XXXXX ?` closed, `Delete FPL?` dropped with the cursor off (`coverPage`; the trainer, 2026-12-28 and 2026-12-31, #665, #668), then the message page pushed |
-| OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()` | The same, from a page field too; an open entry closed first |
+| OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()`; where the cursor stays otherwise, `page.obsLeftCursor()` (#745) | The same, from a page field too; an open entry closed first where the cursor goes to the course |
 | ALT | `altPressed(page)`: ALT 1, ALT 2, back (UI 14) | An open entry closed first, the cursor kept, then as with the cursor off |
 | The GPS APR switch (`EVT_APPR_ARM`) | `approachArmPressed()`, before any page or overlay is asked: the mode controller's `armApproachPressed()` (Core 13), the page, its cursor and an open entry left as they are; over the message page the same, the message page staying open; over another full-screen page (the start-up pages) nothing (calls of the design of session 19a, section 5) | The same |
 
@@ -1682,6 +1682,7 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   closed with its old value (`closeOpenEntry`, D->'s rule), the cursor turned on and put on the course. Back to Leg
   `setExternalObsMode(false)`, and, when the field showed the course, `page.obsToLeg()`: a cursor on the course goes
   off, one on a page field stays, except on the FPL pages, where it goes off while the course is set on the unit (#669).
+  Where the key leaves the cursor in place, `MainPage` tells the page with `obsLeftCursor()` (#745).
   Without an active waypoint the hidden OBS
   mode keeps `Leg` and the scratchpad shows `No Act` / `Wpt` (Core 13); `followHiddenObsMode`, at the start of
   `MainPage`'s display tick, moves the cursor to the course once that mode gets an active waypoint, whatever made it
@@ -2237,7 +2238,8 @@ cells):
   (`FplPage.obsToLeg`, the trainer). With the course read from the indicator the cursor and the rows stay, a half-typed
   waypoint and `MOVE? ` stay open, and a delete question of the row goes (the list's `closeDeleteQuestion`); only a cursor on
   the course goes off (the trainer, 2026-12-28 and 2027-01-01; #669). `Delete FPL?` stays at OBS back to Leg, with the cursor
-  on it, wherever the course comes from (#744).
+  on it, wherever the course comes from (#744). Into OBS mode, and with nothing active both ways, a delete question of the row
+  goes too where the cursor stays (`FplPage.obsLeftCursor`, #745).
   **CLR with the cursor off** asks `Delete FPL?`
   (4-7): the header shows it in row 0 with the cursor on it, FPL 0's rows move down one under it (`setRows(3)`),
   ENT empties the plan, and CLR, CRSR or a knob drops it with the cursor off. Under the question the rows start at the

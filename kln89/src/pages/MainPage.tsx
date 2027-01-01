@@ -803,11 +803,13 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      *   indicator, 4-37) and the page lets OBS move its cursor (FourLinePage.obsMovesCursor, modeStopNow), an entry open
      *   in the page is closed with its old value as D-> closes it (the trainer misdraws there: a call), and the cursor
      *   goes on, from off or from a page field, onto the course (ORS 02, 4-37). The Direct To page, the NRST menu and the
-     *   pages without the mode stop keep their cursor; with the course read from the indicator nothing happens to it.
+     *   pages without the mode stop keep their cursor, and so does every page with the course read from the indicator.
      * - **Back to Leg** the page is told (FourLinePage.obsToLeg) when the mode field showed the course: a cursor on the
      *   course goes off, one on a page field stays, except on the FPL pages, where it goes off while the course is set on
-     *   the unit (#669). Leaving the hidden mode
-     *   shows nothing and changes no cursor (the trainer: the second press is silent; a call for the cursor).
+     *   the unit (#669). Leaving the hidden mode shows nothing and changes no cursor (the trainer: the second press is
+     *   silent; the cursor on a numbered plan, 2027-01-01).
+     * - **Where the key leaves the cursor in place** without obsToLeg, into OBS mode or out of the hidden mode, the page is
+     *   told that instead (FourLinePage.obsLeftCursor, #745).
      *
      * During the start-up pages OBS does nothing: onOverlayEvent does not take it. Over the message page,
      * onMessagePageEvent closes it first
@@ -820,13 +822,17 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             modeController.setExternalObsMode(false);
             if (showedCourse) {
                 page.obsToLeg();
+            } else {
+                page.obsLeftCursor();
             }
             return true;
         }
         //The front panel key is the engine's external switch, which enters the hidden OBS mode without an active
         //waypoint (#537), where the KLN 90B's MOD 2 refuses
         modeController.setExternalObsMode(true);
-        this.cursorToCourse(page);
+        if (!this.cursorToCourse(page)) {
+            page.obsLeftCursor();
+        }
         //Entered here, so that a waypoint that becomes active before the next display tick still moves the cursor
         this.hiddenObsSeen = this.isHiddenObsMode();
         return true;
@@ -838,12 +844,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * (FourLinePage.obsMovesCursor, modeStopNow): OBS into OBS mode (obsPressed), and the hidden OBS mode getting an
      * active waypoint (followHiddenObsMode). An entry open in the page is closed first with its old value, by D->'s
      * rule (closeOpenEntry): defensive, as focusField closes it too, but the rule of an entry closed by a key that moves
-     * the cursor away from it is D->'s, and stays one rule
+     * the cursor away from it is D->'s, and stays one rule. Returns whether the cursor went to the course
      */
-    private cursorToCourse(page: FourLinePage): void {
+    private cursorToCourse(page: FourLinePage): boolean {
         const field = this.modeField;
         if (!field.showsCourse() || field.isReadonly || !page.obsMovesCursor() || !page.modeStopNow()) {
-            return;
+            return false;
         }
         this.closeOpenEntry(page);
         const cursor = page.cursorController;
@@ -852,6 +858,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             cursor.setCursorActive(true);
         }
         cursor.focusField(field);
+        return true;
     }
 
     /** OBS mode with the mode field showing `Leg`: the hidden OBS mode without an active waypoint (#537) */

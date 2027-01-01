@@ -157,6 +157,20 @@ describe('the OBS key with the course read from the indicator takes back a heade
         await press(unit, 'ent');
         expect(plan(props)).toEqual(before);
     });
+
+    it.each(['SID', 'APPR'])('into OBS mode: DELETE %s? is CHANGE again, and ENT deletes nothing (#745)', async type => {
+        const {unit, props} = await threeUnit();
+        await readCourse(unit, props);
+        const before = plan(props);
+        await press(unit, 'crsr');
+        await walkTo(unit, `CHANGE ${type}?`);
+        await press(unit, 'clr');
+        expect(cursorAt(unit)).toBe(`DELETE ${type}?`);
+        await pressObs(unit, props, 'OBS');
+        expect(cursorAt(unit)).toBe(`CHANGE ${type}?`);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(before);
+    });
 });
 
 function messages(props: PageProps): string[] {
@@ -1608,6 +1622,21 @@ describe('a DME arc of a STAR or a SID (#509, #511, #603; KLN 89 5-24, 5-25; the
         expect(asked()).toBe(0);
         expect(plan(props)).toEqual([':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE']);
         expect(cursorAt(unit)).toBe('3');
+    });
+
+    //The trainer, 2027-01-01, 5 runs
+    it('OBS into OBS mode with the course read from the indicator leaves `MOVE? ` open, and CLR then withdraws it (#745)', async () => {
+        const {unit, props} = await arcUnit({speed: 120});
+        await readCourse(unit, props);
+        await clrOn(unit, '3');
+        const asked = () => pageRows(unit).filter(row => row.startsWith('  3 MOVE?')).length;
+        expect(asked()).toBe(1);
+        await pressObs(unit, props, 'OBS');
+        expect(asked()).toBe(1);
+        await press(unit, 'clr');
+        expect(asked()).toBe(0);
+        expect(cursorAt(unit)).toBe('3');
+        expect(plan(props)).toEqual(ENTERED);
     });
 
     it('ENT on `MOVE? ` answers No / Intcpt when the aircraft has slowed down to 20 kt, and keeps the entry', async () => {
