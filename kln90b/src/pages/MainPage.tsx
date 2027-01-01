@@ -760,6 +760,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     return this.getOverlayPage()!.msg();
                 } else {
                     this.endShownEntry();
+                    this.dropRightLookUp();
                     this.dropDirectToPage();
                     this.closeLeftEntry();
                     this.getLeftPage().covered();
@@ -779,6 +780,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     if (this.endShownEntry() && this.getLeftPage() instanceof DirectToPage) {
                         this.popLeftPage(); //The page of the entry that ended goes too: a new one offers its default (#694)
                     }
+                    this.dropRightLookUp();
                     const overlay = this.getOverlayPage(); //Before the new page, which may cover it at once with the waypoint to approve
                     if (overlay instanceof SuperNav5Page) {
                         overlay.endDeclutter();
@@ -804,6 +806,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     }
                     leftPage = this.getLeftPage();
                 }
+                this.dropRightLookUp(); //On NAV 4 beside the ALT page too, which goes with it
                 if (leftPage instanceof AltPage) {
                     this.popLeftPage();
                 } else {
@@ -891,6 +894,18 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     private closeLeftEntry(): void {
         const cursorController = this.getLeftPage().getCursorController();
         if (!cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
+            cursorController.dropOpenEntry();
+        }
+    }
+
+    /**
+     * MSG, ALT and D-> end an entry of the right page whose ident is still looked up, as they end one whose approval shows
+     * (endShownEntry, #694): otherwise the approval would come up later, over whatever shows then (#697). The field gets its old
+     * value back. An ident that is still being typed there stays open. On the left closeLeftEntry does it
+     */
+    private dropRightLookUp(): void {
+        const cursorController = this.getRightPage().getCursorController();
+        if (cursorController.getCurrentFocusedField()?.isLookingUp?.()) {
             cursorController.dropOpenEntry();
         }
     }

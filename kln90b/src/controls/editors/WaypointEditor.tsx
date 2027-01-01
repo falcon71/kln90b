@@ -59,6 +59,11 @@ export class WaypointEditor extends Editor<Facility | null> {
     private approvesOwnValue = false;
     /** Counts the searches that fill in the rest of the ident, so that only the answer of the last one counts (#749) */
     private searchCount = 0;
+    /**
+     * The look-up of the entry, from its ENT until its waypoint is accepted or the entry ends; null without one. An answer counts
+     * only while its own look-up is still this one (#697). `listShown`: it waits for the pilot, on the list of duplicates
+     */
+    private lookUp: { listShown: boolean } | null = null;
     private valueToConfirm: Facility | null = null;
     /**
      * #262: the SUP page that creates the typed ident, from the ENT that brought it up until the waypoint is stored or
@@ -105,13 +110,17 @@ export class WaypointEditor extends Editor<Facility | null> {
         } else {
             const mainPage = this.props.pageManager.getMainPage();
             const editedValue = this.editorFields.map(f => f.value ?? 0);
+            const lookUp = {listShown: false};
+            this.lookUp = lookUp;
             const value = await this.convertToValue(editedValue);
             if (!this.isStillShownOn(mainPage)) {
                 return EnterResult.Handled_Keep_Focus; //#452 the unit was turned off during the search: the entry is lost
             }
-            if (!this.isEntered) {
-                return EnterResult.Handled_Keep_Focus; //#747 the entry was closed during the search, by MSG, ALT or the cursor
+            if (this.lookUp !== lookUp) {
+                //#747 the entry was closed during the search, by MSG, ALT or the cursor, or a second ENT has started the next one
+                return EnterResult.Handled_Keep_Focus;
             }
+            this.lookUp = null;
             if (value === null) {
                 //#343: only the trailing blanks go, a blank inside the ident stays
                 const ident = editedValue.map((v, i) => this.editorFields[i].charset[v]).join("").replace(/ +$/, "");
@@ -158,6 +167,11 @@ export class WaypointEditor extends Editor<Facility | null> {
      */
     public pendingValue(): Facility | null {
         return this.isAwaitingConfirmation ? this.valueToConfirm : null;
+    }
+
+    /** True from ENT on a typed ident until its look-up has answered: the approval, or the list of duplicates, is on its way (#697) */
+    public isLookingUp(): boolean {
+        return this.lookUp !== null && !this.lookUp.listShown;
     }
 
     /**
@@ -328,15 +342,19 @@ export class WaypointEditor extends Editor<Facility | null> {
         }
         const ident = val.join("").trim();
         const mainPage = this.props.pageManager.getMainPage();
+        const lookUp = this.lookUp;
         const results = (await this.props.facilityLoader.findNearestFacilitiesByIdent(FacilitySearchType.All, ident, this.props.sensors.in.gps.coords.lat, this.props.sensors.in.gps.coords.lon, 99))
             .filter(wpt => wpt.icaoStruct.ident === ident && isInDatabase(wpt)); //We only want exact matches of the database (#489)
         if (results.length === 0) {
             return null;
         } else if (results.length === 1) {
             return results[0];
-        } else if (!this.isStillShownOn(mainPage) || !this.isEntered) {
+        } else if (!this.isStillShownOn(mainPage) || this.lookUp !== lookUp) {
             return null; //#452 the unit was turned off during the search, or the entry was closed (#747): enter drops it
         } else {
+            if (lookUp !== null) {
+                lookUp.listShown = true; //Closed without a choice, the list never answers
+            }
             return await this.selectDuplicateWaypoint(ident, results);
         }
     }
@@ -418,6 +436,7 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     protected override setEntered(isEntered: boolean) {
+        this.lookUp = null; //An entry that ends or starts has none (#697)
         if (!isEntered) {
             this.cancelCreation(); //#262 the cursor was turned off or the page left: the creation page goes
         }

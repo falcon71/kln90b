@@ -2301,7 +2301,9 @@ read as V2 whatever `userDataFormat` says.
   on OTH 3 with its waypoint page on the right (#752), the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and
   2026-12-31; the maintainer, 2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so
   does one whose waypoint is being created on the right; after D-> that one goes when CLR leaves the Direct To page. An entry
-  closed while its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page is left as it is.
+  closed while its ident is still looked up drops the answer: it counts only while its look-up is still the field's own
+  (`WaypointEditor.lookUp`). On the right page the keys end, besides an entry whose approval or list shows (`endShownEntry`),
+  one whose ident is still looked up (`MainPage.dropRightLookUp()`, #697); an ident being typed there stays open.
 - `EVT_MSG` and `EVT_ALT` first drop a Direct To page (`MainPage.dropDirectToPage()`; the KLN 89 trainer, 2026-12-06 and
   2026-12-31; the maintainer, 2027-01-01; #751), so that the page beneath shows after them; ALT on a Direct To page over the
   ALT page drops both and opens the ALT page anew. With the page's cursor off only MSG drops it in the trainer, which is taken

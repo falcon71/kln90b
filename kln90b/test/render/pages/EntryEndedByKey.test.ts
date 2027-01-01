@@ -110,18 +110,31 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         expect(rows('R')[0]).not.toContain('KBBB');
     });
 
-    it.fails('MSG ends the entry of the right page also while its ident is still looked up (#697)', async () => {
+    // An approval on its way ends as one that shows does. The ident has one waypoint or two
+    it.each((['msg', 'alt', 'dct'] as const).flatMap(key => ['KBBB', 'DUP'].map(ident => ({key, ident}))))('$key ends the entry of the right page also while $ident is still looked up (#697)', async ({key, ident}) => {
         const unit = await boot();
         await unit.panel.selectPage('L', 'NAV 2');
         await unit.panel.selectPage('R', 'INT  ');
         await unit.panel.cursor('R');
         await unit.panel.cursorTo('R', '_____'); // the REF field, still dashed
-        await unit.panel.enterIdent('R', 'KBBB');
+        const before = [rows('R'), unit.panel.focused('R')];
+        await unit.panel.enterIdent('R', ident);
         unit.send(EVT_ENT);
-        unit.send(EVT_MSG);
+        unit.send({msg: EVT_MSG, alt: EVT_ALT, dct: EVT_DCT}[key]);
         await vi.advanceTimersByTimeAsync(1000);
-        await unit.panel.msg();
-        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else if (key === 'alt') {
+            expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
+            await unit.panel.alt();
+        } else {
+            expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
+            await unit.panel.clr();
+            await unit.panel.clr();
+        }
+        expect([rows('R'), unit.panel.focused('R')]).toEqual(before);
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(false);
+        expect(unit.errors).toEqual([]);
     });
 
     it('MSG: the waypoint page stays on its sub-page, and the knob goes on from there', async () => {
@@ -389,14 +402,37 @@ describe('an entry on NAV 4 beside the ALT page (#694)', () => {
     }
 
     async function nav4Ident(unit: HeadlessUnit, ident: string): Promise<void> {
+        await nav4Typed(unit, ident);
+        await unit.panel.ent();
+    }
+
+    /** ALT, and the ident typed on NAV 4 */
+    async function nav4Typed(unit: HeadlessUnit, ident: string): Promise<void> {
         await unit.panel.alt();
         for (let clicks = 0; unit.panel.focused('R')?.row !== 4; clicks++) {
             expect(clicks).toBeLessThan(6);
             await unit.panel.outer('R', 1);
         }
         await unit.panel.enterIdent('R', ident);
-        await unit.panel.ent();
     }
+
+    it.each(['alt', 'msg'] as const)('%s while the waypoint of NAV 4 beside the ALT page is still looked up: no approval comes up (#697)', async key => {
+        const unit = await boot();
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'NAV 1');
+        await nav4Typed(unit, 'KBBB');
+        unit.send(EVT_ENT);
+        unit.send(key === 'msg' ? EVT_MSG : EVT_ALT);
+        await vi.advanceTimersByTimeAsync(1000);
+        if (key === 'msg') {
+            await readMessages(unit);
+            await unit.panel.alt();
+        }
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
+        expect([Screen.read().status().left, right()]).toEqual(['NAV 2', 'NAV 1']);
+        await unit.panel.ent();
+        expect(unit.errors).toEqual([]);
+    });
 
     async function endByKey(unit: HeadlessUnit, key: 'msg' | 'alt'): Promise<void> {
         if (key === 'msg') {
@@ -611,6 +647,104 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(true);
         expect(rows('L')[0].substring(0, 5)).toBe('ABC  ');
+    });
+
+    /** The cursor on the dashed REF field of the INT page on the right */
+    async function refField(): Promise<HeadlessUnit> {
+        const unit = await boot();
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'INT  ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', '_____');
+        return unit;
+    }
+
+    // The list is no look-up any more, and closed without a choice it never answers
+    it.each([
+        ['MSG', readMessages],
+        ['ALT, ALT', async (unit: HeadlessUnit) => {
+            await unit.panel.alt();
+            await unit.panel.alt();
+        }],
+        ['CRSR and the outer knob', async (unit: HeadlessUnit) => {
+            await unit.panel.cursor('R');
+            await unit.panel.outer('R', 1);
+        }],
+    ] as [string, (unit: HeadlessUnit) => Promise<void>][])('MSG leaves an ident typed on the right page open, also after a list of duplicates was left with %s (#697)', async (_, leave) => {
+        const unit = await refField();
+        await unit.panel.enterIdent('R', 'DUP');
+        await unit.panel.ent();
+        expect(mainPageOf(unit).getRightPage()).toBeInstanceOf(DuplicateWaypointPage); // Precondition
+        await leave(unit);
+        expect(mainPageOf(unit).getRightPage()).not.toBeInstanceOf(DuplicateWaypointPage); // Precondition
+        // MSG and ALT have closed the entry, the knob left DUP open; the cursor is on the field either way
+        const open = mainPageOf(unit).getRightPage().hasOpenEntry();
+        if (!open) {
+            await unit.panel.enterIdent('R', 'KBB');
+        }
+        const typed = rows('R');
+        expect(typed.join()).toContain(open ? 'DUP' : 'KBB'); // Precondition
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(true); // Precondition
+        await coverBy(unit, 'msg');
+        expect(rows('R')).toEqual(typed);
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the answer of a look-up whose entry was closed does not reach the next entry (#697)', async () => {
+        const unit = await refField();
+        const loader = unit.props.facilityLoader;
+        const find = loader.findNearestFacilitiesByIdent.bind(loader) as (...args: unknown[]) => Promise<unknown>;
+        let answer: () => void = () => undefined;
+        const late = new Promise<void>(resolve => answer = resolve);
+        vi.spyOn(loader, 'findNearestFacilitiesByIdent').mockImplementationOnce((async (...args: unknown[]) => {
+            const found = await find(...args);
+            await late;
+            return found;
+        }) as never);
+        await unit.panel.enterIdent('R', 'KBBB');
+        await unit.panel.ent();
+        await readMessages(unit);
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(false); // Precondition
+        await unit.panel.enterIdent('R', 'AB');
+        const typed = rows('R');
+        answer();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
+        expect(rows('R')).toEqual(typed);
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT twice while an ident with two waypoints is looked up shows one list of them (#697)', async () => {
+        const unit = await refField();
+        await unit.panel.enterIdent('R', 'DUP');
+        unit.send(EVT_ENT);
+        unit.send(EVT_ENT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(mainPageOf(unit).getRightPage()).toBeInstanceOf(DuplicateWaypointPage);
+        await readMessages(unit);
+        expect(mainPageOf(unit).getRightPage()).not.toBeInstanceOf(DuplicateWaypointPage);
+        expect(right()).toBe('CRSR');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('MSG leaves an ident on the right page open whose look-up found nothing (#697)', async () => {
+        const unit = await boot();
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'INT  ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', '_____'); // the REF field, still dashed
+        await unit.panel.enterIdent('R', 'QQQ');
+        await unit.panel.ent(); // NO SUCH WPT
+        await vi.advanceTimersByTimeAsync(1000);
+        const typed = rows('R');
+        expect(typed.join()).toContain('QQQ'); // Precondition
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(true); // Precondition
+        await coverBy(unit, 'msg');
+        expect(mainPageOf(unit).getRightPage().hasOpenEntry()).toBe(true);
+        expect(rows('R')).toEqual(typed);
+        expect(unit.errors).toEqual([]);
     });
 
     it('MSG leaves a half-typed entry on the right page open', async () => {

@@ -41,6 +41,9 @@ export interface Field extends CursorHandler, UiElement {
     /** Whether the page that creates the waypoint of the typed ident is open on the right (#262). Left out, never */
     isWaitingForCreation?(): boolean;
 
+    /** Whether the look-up of an entered ident has not answered yet (#697). Left out, never */
+    isLookingUp?(): boolean;
+
     isEnterAccepted(): boolean;
 
     isClearAccepted(): boolean;
