@@ -721,26 +721,12 @@ describe('MSG and ALT drop the Direct To page (#751)', () => {
     it('MSG on a Direct To page over the ALT page shows the ALT page after the messages', async () => {
         const unit = await onFpl0();
         await unit.panel.alt();
-        const shown = () => [rows('L').slice(0, 3), rows('R')]; // without the WARN line (#753)
-        const alt = shown();
+        const alt = [rows('L'), rows('R')];
         await unit.panel.dct();
         await readMessages(unit);
         expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
-        expect(shown()).toEqual(alt);
+        expect([rows('L'), rows('R')]).toEqual(alt);
         expect(unit.errors).toEqual([]);
-    });
-
-    it.fails('the ALT page keeps its WARN line hidden with the alert off once a Direct To page was over it (#753)', async () => {
-        const unit = await onFpl0();
-        await unit.panel.alt();
-        await vi.advanceTimersByTimeAsync(1000);
-        const warn = rows('L')[3];
-        await unit.panel.dct();
-        await unit.panel.clr();
-        await unit.panel.clr();
-        await vi.advanceTimersByTimeAsync(1000);
-        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
-        expect(rows('L')[3]).toBe(warn);
     });
 
     it('D-> on the message page then opens a new page with its offer', async () => {

@@ -49,13 +49,15 @@ export class AltPage extends SixLineHalfPage {
         }
     }
 
+    /** Rendered anew when the page shows again, without a redraw: the two lines start as the alert is now (#753) */
     public render(): VNode {
+        const alertClass = this.isAlertOn() ? "" : "d-none";
         return (<pre>
             &nbspALTITUDE<br/>
-            <br ref={this.brRef} class="d-none"/>
+            <br ref={this.brRef} class={alertClass}/>
             BARO:{this.children.get("baro").render()}<br/>
             ALERT: {this.children.get("alert").render()}<br/>
-            <div ref={this.warnRef} className="d-none">
+            <div ref={this.warnRef} class={alertClass}>
             WARN:±{this.children.get("warn").render()}00ft
             </div>
         </pre>);

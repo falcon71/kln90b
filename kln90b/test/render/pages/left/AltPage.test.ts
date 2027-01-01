@@ -43,6 +43,42 @@ async function alertOn(unit: HeadlessUnit) {
     }
 }
 
+// 3-57: without the alerter the page shows OFF, whatever was stored while the aircraft had it
+it('ALT page without the altitude alerter looks as before after another page, also with the stored alert on (#753)', async () => {
+    const unit = await bootUnit({panelXml: panelXml(ALTITUDE_ALERT(false)), storage: {altAlertEnabled: true}});
+    const shown = () => Screen.read().rows('L').slice(0, 4);
+    await unit.panel.alt();
+    await vi.advanceTimersByTimeAsync(1000);
+    await unit.panel.dct();
+    await unit.panel.clr();
+    await unit.panel.clr();
+    expect(shown()).toEqual([' ALTITUDE  ', 'BARO:29.92"', 'ALERT:  OFF', '           ']);
+});
+
+// The page is rendered anew when it shows again. With the alert off it has no WARN line, and with it on a blank row above BARO (3-55)
+describe('ALT page after another page was over it (#753)', () => {
+    it.each([
+        {name: 'the alert off', on: false, rows: [' ALTITUDE  ', 'BARO:29.92"', 'ALERT:  OFF', '           ', '           ']},
+        {name: 'the alert on', on: true, rows: [' ALTITUDE  ', '           ', 'BARO:29.92"', 'ALERT: ON ›', 'WARN:±500ft']},
+    ])('looks as before with $name', async ({on, rows}) => {
+        const unit = await bootUnit({panelXml: ALERT_INSTALLED, storage: {altAlertEnabled: on, altAlertWarn: 500}});
+        const shown = () => Screen.read().rows('L').slice(0, 5);
+        await unit.panel.alt();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(shown()).toEqual(rows);
+
+        await unit.panel.dct();
+        expect(shown()).not.toEqual(rows); // Precondition: another page
+        await unit.panel.clr();
+        await unit.panel.clr();
+
+        expect(shown()).toEqual(rows);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(shown()).toEqual(rows);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('ALT page (characterization)', () => {
     it('shows the barometer, ALERT ON and the WARN line with the cursor on ALERT (characterization)', async () => {
         const unit = await bootUnit({panelXml: ALERT_INSTALLED});
