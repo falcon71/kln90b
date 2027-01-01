@@ -1,6 +1,6 @@
 # Whole special use airspace areas for the SUA list (#699)
 
-Draft for the maintainer's approval. Branch `699-whole-sua-areas`. The approach was picked by the maintainer on 2027-01-01.
+Approved by the maintainer on 2027-01-01. Branch `699-whole-sua-areas`.
 
 ## Intent
 
@@ -62,8 +62,9 @@ of what was found with what the user holds. The rules of #573 and #583 stay as t
 - **How long an area is kept.** As long as one user wants it.
 - **A paused user.** While the alert is off, inhibited by an approach mode or without a fix, its areas are kept but not searched, as now. What the list
   wants goes on.
-- **Matching.** Two requests mean the same area only if the key is equal **and** they share a boundary of the area. Unrelated airports can have areas of
-  one name (`AIRSPACE CLASS C`), and the two users may each see another one.
+- **Matching.** Two requests mean the same area if they share a boundary of it, whatever their keys (changed while planning, 2027-01-01: the key had to
+  be equal too). A boundary is in exactly one area. Unrelated airports can have areas of one name (`AIRSPACE CLASS C`), and the key of one area differs
+  between two users when only one of them sees a second area of that name.
 - **One search at a time.** The users' own circle searches go through the same gate: none starts while another search waits for its answer. When several are
   due in one tick, the alert's circle goes first, then the list's, then a completion step. For that the KLN 89 ticks the list after the alert, and the
   completion after both.
@@ -103,8 +104,9 @@ its boundaries change, or the work is spread over frames as the alert's is.
 
 ## Commits
 
-1. `references #699`: the move out of the alert into `AreaCompletion`, no change of behavior.
-2. `fixes #699`: the list and SUA 1 on the completion, with the tests and the documents (`kln89/docs/architecture.md` and its brief,
+1. `references #699`: `AreaCompletion` with its tests, not used yet.
+2. `references #699`: the alert of both units on it, no change of behavior.
+3. `fixes #699`: the list and SUA 1 on the completion, with the tests and the documents (`kln89/docs/architecture.md` and its brief,
    `kln90b/docs/architecture.md`, `klncore/docs/contents.md`, `kln89/docs/decisions.md` for the growing outline).
 
 ## Left out
