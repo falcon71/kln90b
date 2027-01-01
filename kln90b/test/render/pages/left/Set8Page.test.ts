@@ -151,3 +151,16 @@ describe('SET 8 airspace alert (3-41)', () => {
         expect(visited.filter(v => v === '5:7' || v === '5:8')).toEqual([]);
     });
 });
+
+it.fails('SET 8 shows the buffer again after another page was over it (#754)', async () => {
+    const unit = await bootUnit();
+    await unit.panel.selectPage('L', 'SET 8');
+    await vi.advanceTimersByTimeAsync(1000);
+    const before = Screen.read().rows('L');
+    expect(before.join()).toContain('VERT BUFFER'); // Precondition
+    await unit.panel.dct();
+    await unit.panel.clr();
+    await unit.panel.clr();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(Screen.read().rows('L')).toEqual(before);
+});

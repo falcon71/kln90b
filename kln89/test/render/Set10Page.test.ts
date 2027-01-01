@@ -145,6 +145,21 @@ describe('SET 10 with an emergency battery', () => {
 
     const statusRow = (unit: HeadlessUnit) => unit.screen.text()[3].substring(0, 6);
 
+    it.fails('shows the second screen again after another page was over it (#754)', async () => {
+        const unit = await batterySet10();
+        unit.panel.inner(1);
+        await unit.ticks();
+        const before = page(unit);
+        expect(before[0]).toBe(' EMERGENCY BAT  '); // Precondition
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks(CALC_TICK);
+        expect(page(unit)).toEqual(before);
+    });
+
     it('shows EMERGENCY BAT and Use At on the second screen, SET+10 on both', async () => {
         const unit = await batterySet10();
         expect(page(unit)).toEqual([' BUS MONITOR    ', 'Bus Volt   28.5V', 'Alert Volt OFF  ', BLANK]);

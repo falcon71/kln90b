@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FacilityType, FixTypeFlags} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
@@ -12,6 +12,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
+import {EVT_ALT, EVT_DCT, EVT_ENT} from '../../../../src/HEvents';
 import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
 
 // The world of the REF tests: a leg KAAA to KBBB due north along 10 E, a VOR TXK 0.3 degree east of the middle of the
@@ -933,4 +934,29 @@ describe('REF page, a full flight plan (#507)', () => {
         await unit.panel.selectPage('R', 'REF');
         return unit;
     }
+});
+
+describe('REF page, the look-ups around the approval', () => {
+    // ENT approves TXK, and the name of the reference waypoint is searched while the key comes
+    it.fails.each([['ALT', EVT_ALT], ['D->', EVT_DCT]])('%s right after the ENT that approves the waypoint does no harm (#755)', async (_, key) => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        expect((unit.props.pageManager.getCurrentPage() as MainPage).isWaypointConfirmationShown()).toBe(true); // Precondition
+        unit.send(EVT_ENT);
+        unit.send(key);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+    });
+
+    it.fails('takes one of two waypoints with the same ident (#756)', async () => {
+        const unit = await bootOnRef('FPL 0', [vor('TWO', 47.5, 10.3), ndb('TWO', 47.6, 10.3)]);
+        await enterReference(unit, 'TWO'); // the list of duplicates, and its first waypoint
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, 0)).toHaveLength(3);
+        expect(unit.errors).toEqual([]);
+    });
 });

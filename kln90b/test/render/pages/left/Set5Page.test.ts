@@ -187,3 +187,15 @@ describe('SET 5 height above airport alert (3-58)', () => {
         expect(Screen.read().status().left).toBe('SET 5');
     });
 });
+
+it.fails('SET 5 shows the offset again after another page was over it (#754)', async () => {
+    const unit = await bootUnit({panelXml: ALERT_INSTALLED});
+    await setOffsetTo1000(unit);
+    const before = Screen.read().rows('L');
+    expect(before.join()).toContain('APT ELEV'); // Precondition
+    await unit.panel.dct();
+    await unit.panel.clr();
+    await unit.panel.clr();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(Screen.read().rows('L')).toEqual(before);
+});
