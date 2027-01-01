@@ -78,6 +78,11 @@ export class DirectToPage extends SixLineHalfPage {
         return this.children.get("wpt").isApprovingOwnValue();
     }
 
+    /** True while the page that creates the waypoint of the typed ident is open on the right (#262) */
+    public isCreatingWaypoint(): boolean {
+        return this.children.get("wpt").isWaitingForCreation();
+    }
+
     public directToPressed(): void {
         if (!this.props.modeController.isObsModeActive()) {
             return;

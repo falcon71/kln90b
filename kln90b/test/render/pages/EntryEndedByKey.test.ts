@@ -4,6 +4,7 @@ import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {activeIdent, fplIdents} from '../../harness/readers';
+import {showSuperNav5} from '../../harness/render/superNav5';
 import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_RIGHT, EVT_MSG} from '../../../src/HEvents';
 import {MainPage} from '../../../src/pages/MainPage';
 import {DuplicateWaypointPage} from '../../../src/pages/left/DuplicateWaypointPage';
@@ -218,37 +219,20 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         expect(rows('L')[2]).toBe('   KBBB    ');
     });
 
-    it('MSG for an entry on the Direct To page: the page stays without it, the waypoint page on the right', async () => {
+    it('MSG for an entry on the Direct To page: the page is gone, the waypoint page stays on the right (#751)', async () => {
         const unit = await boot();
         await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'NAV 2');
         await unit.panel.dct();
         await unit.panel.enterIdent('L', 'KBBB');
         await unit.panel.ent();
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true); // Precondition
         await readMessages(unit);
-        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
+        expect(Screen.read().status().left).toBe('NAV 2');
         expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
-        expect(rows('L')[2].trim()).toBe('');
         expect(right()).toBe('APT 1');
         expect(rows('R')[0]).toBe(' KBBB      ');
         expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull();
-        expect(unit.errors).toEqual([]);
-    });
-
-    // Nothing was entered, so MSG ends nothing: ENT after the messages still flies the Direct To
-    it.each(['msg', 'alt'] as const)('%s leaves the approval of the waypoint the Direct To page offers by itself', async key => {
-        const unit = await boot();
-        await unit.panel.selectPage('R', 'APT 1');
-        await unit.panel.dct();
-        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true); // Precondition
-        if (key === 'msg') {
-            await readMessages(unit);
-        } else {
-            await unit.panel.alt();
-            await unit.panel.alt();
-        }
-        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true);
-        await unit.panel.ent();
-        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KAAA');
         expect(unit.errors).toEqual([]);
     });
 
@@ -306,7 +290,7 @@ describe('a key that ends the approval of a waypoint (#694)', () => {
         expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
         expect(right().trim()).toBe('VOR');
         expect(rows('R')[0]).toContain('ABC');
-        expect(rows('L')[2].trim()).toBe('');
+        expect(mainPageOf(unit).getLeftPage()).not.toBeInstanceOf(DirectToPage); // #751
         expect(unit.errors).toEqual([]);
     });
 
@@ -481,20 +465,6 @@ describe('an entry on NAV 4 beside the ALT page (#694)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('MSG leaves the waypoint that a Direct To page beneath the ALT page offers, on both sides', async () => {
-        const unit = await nav4Entry('KBBB', async u => {
-            await u.panel.selectPage('R', 'APT 1');
-            await u.panel.dct();
-            expect(rows('L')[2]).toBe('   KAAA    '); // Precondition: offered
-        });
-        await readMessages(unit);
-        expect(rows('L')[2]).toBe('   KAAA    ');
-        expect(rows('R')[0]).toBe(' KAAA      ');
-        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true);
-        await unit.panel.ent();
-        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KAAA');
-        expect(unit.errors).toEqual([]);
-    });
 });
 
 // The KLN 89 trainer, 2026-12-31: an open entry closes with its old value under each of these keys, the cursor on its field, which this
@@ -541,68 +511,6 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         await coverBy(unit, key);
         expect([rows('L'), unit.panel.focused('L')]).toEqual(before);
         expect(unit.errors).toEqual([]);
-    });
-
-    // The Direct To page stays under MSG and ALT on this unit, and so does what is open on it: its ENT must still do what it shows
-    describe.each(['msg', 'alt'] as const)('%s over the Direct To page', key => {
-        /** FPL 0 KAAA KBBB ABC with a leg active, NAV 1 on the right, and the Direct To page */
-        async function directToPage(): Promise<HeadlessUnit> {
-            const unit = await bootUnit({
-                facilities: [KAAA, KBBB, vor('ABC', 47.0, 10.6), airport('KCCC', 47.5, 10.9)], position: {lat: 47.1, lon: 10.5},
-                storage: savedFlightplan(0, [KAAA, KBBB, vor('ABC', 47.0, 10.6)]),
-            });
-            await settle(unit);
-            await unit.panel.selectPage('R', 'NAV 1');
-            return unit;
-        }
-
-        const field = () => rows('L')[2].trim();
-
-        it('keeps the offered waypoint for approval after the right knob has turned its page away', async () => {
-            const unit = await directToPage();
-            await unit.panel.dct();
-            const offered = field();
-            await unit.panel.outer('R', 1);
-            expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false); // Precondition
-            await coverBy(unit, key);
-            expect(field()).toBe(offered);
-            await unit.panel.ent();
-            await vi.advanceTimersByTimeAsync(1000);
-            expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
-            expect(activeIdent(unit)).toBe(offered);
-            expect(unit.errors).toEqual([]);
-        });
-
-        it('keeps a half-typed ident open', async () => {
-            const unit = await directToPage();
-            await unit.panel.dct();
-            const offered = field();
-            await unit.panel.enterIdent('L', 'KCCC');
-            expect(offered).not.toBe('KCCC'); // Precondition
-            await coverBy(unit, key);
-            expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
-            expect(field()).toBe('KCCC');
-            await unit.panel.ent(); // the look-up
-            await unit.panel.ent(); // the approval
-            await vi.advanceTimersByTimeAsync(1000);
-            expect(activeIdent(unit)).toBe('KCCC');
-            expect(unit.errors).toEqual([]);
-        });
-
-        // 3-29
-        it('keeps the blank field that cancels a Direct To', async () => {
-            const unit = await directToPage();
-            await unit.panel.directTo('KCCC', {waitMs: 2000});
-            expect(activeIdent(unit)).toBe('KCCC'); // Precondition
-            await unit.panel.dct();
-            await unit.panel.clr();
-            await coverBy(unit, key);
-            expect(field()).toBe('');
-            await unit.panel.ent();
-            await vi.advanceTimersByTimeAsync(1000);
-            expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
-            expect(unit.errors).toEqual([]);
-        });
     });
 
     // The key comes before the look-up has answered
@@ -675,6 +583,179 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         expect(rows('R').join()).toContain('CREATE NEW'); // Precondition
         await coverBy(unit, key);
         expect([rows('L'), rows('R'), right()]).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-06 and 2026-12-31 (report-overlay-pages.md, 1.4, and its Follow-up 3), which this unit follows (the
+// maintainer, 2027-01-01, in place of the design of 2026-12-31); 3-28 is silent
+describe('MSG and ALT drop the Direct To page (#751)', () => {
+    /** FPL 0 KAAA KBBB ABC with a leg active, NAV 1 on the right and FPL 0 on the left with its cursor on KBBB */
+    async function onFpl0(): Promise<HeadlessUnit> {
+        const abc = vor('ABC', 47.0, 10.6);
+        const unit = await bootUnit({
+            facilities: [KAAA, KBBB, abc, airport('KCCC', 47.5, 10.9)], position: {lat: 47.1, lon: 10.5}, storage: savedFlightplan(0, [KAAA, KBBB, abc]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'KBBB');
+        return unit;
+    }
+
+    /** What the pilot did on the page before the key */
+    const STATES: [string, (unit: HeadlessUnit) => Promise<void>][] = [
+        ['its offer waiting for approval', async () => undefined],
+        ['the offered waypoint page turned away', unit => unit.panel.outer('R', 1)],
+        ['a half-typed ident', unit => unit.panel.enterIdent('L', 'KC')],
+        ['the field cleared', unit => unit.panel.clr()],
+        ['the cursor off', unit => unit.panel.cursor('L')],
+    ];
+
+    it.each((['msg', 'alt'] as const).flatMap(key => STATES.map(([state, act]) => ({key, state, act}))))('$key with $state: the page beneath comes back as it was, and ENT flies nothing', async ({key, act}) => {
+        const unit = await onFpl0();
+        const active = unit.props.memory.navPage.activeWaypoint;
+        const plan = () => rows('L').map(r => r.slice(2)); // without the arrow, which a later tick draws
+        const before = {plan: plan(), cursor: unit.panel.focused('L'), leg: active.getActiveFplIdx()};
+        await unit.panel.dct();
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage); // Precondition
+        await act(unit);
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else {
+            await unit.panel.alt();
+            expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
+            await unit.panel.alt();
+        }
+        expect({plan: plan(), cursor: unit.panel.focused('L'), leg: active.getActiveFplIdx()}).toEqual(before);
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(false);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(active.isDctNavigation()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To that is flown stays', async () => {
+        const unit = await onFpl0();
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.dct();
+        await unit.panel.clr(); // 3-29: ENT would cancel it
+        await readMessages(unit);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KCCC');
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+    });
+
+    it('ALT on a Direct To page over the ALT page opens the ALT page anew, and ALT then shows the page beneath both', async () => {
+        const unit = await onFpl0();
+        await unit.panel.alt();
+        const first = mainPageOf(unit).getLeftPage();
+        const alt = [rows('L'), rows('R')];
+        await unit.panel.dct();
+        await unit.panel.alt();
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
+        expect(mainPageOf(unit).getLeftPage()).not.toBe(first);
+        expect([rows('L'), rows('R')]).toEqual(alt);
+        await unit.panel.alt();
+        expect(Screen.read().status().right).toBe('NAV 1');
+        expect(unit.panel.focused('L').text).toBe('KBBB ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('MSG on a Direct To page over the ALT page shows the ALT page after the messages', async () => {
+        const unit = await onFpl0();
+        await unit.panel.alt();
+        const shown = () => [rows('L').slice(0, 3), rows('R')]; // without the WARN line (#753)
+        const alt = shown();
+        await unit.panel.dct();
+        await readMessages(unit);
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
+        expect(shown()).toEqual(alt);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> on the message page then opens a new page with its offer', async () => {
+        const unit = await onFpl0();
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'KC');
+        await unit.panel.msg();
+        expect(mainPageOf(unit).isMessagePageShown()).toBe(true); // Precondition
+        await unit.panel.dct();
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
+        expect(rows('L')[2].trim()).toBe('KBBB');
+        expect(mainPageOf(unit).isWaypointConfirmationShown()).toBe(true);
+    });
+
+    // An ident with one waypoint, with two and with none. The answer comes after the page is gone
+    it.each((['msg', 'alt'] as const).flatMap(key => ['KCCC', 'DUP', 'QQQ'].map(ident => ({key, ident}))))('$key while $ident is still looked up: the answer is dropped with the page, and ENT does nothing', async ({key, ident}) => {
+        const abc = vor('ABC', 47.0, 10.6);
+        const unit = await bootUnit({
+            facilities: [KAAA, KBBB, abc, airport('KCCC', 47.5, 10.9), vor('DUP', 47.1, 10.7), ndb('DUP', 47.2, 10.8)],
+            position: {lat: 47.1, lon: 10.5}, storage: savedFlightplan(0, [KAAA, KBBB, abc]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', ident);
+        unit.send(EVT_ENT);
+        unit.send(key === 'msg' ? EVT_MSG : EVT_ALT);
+        await vi.advanceTimersByTimeAsync(1000);
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else {
+            expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(AltPage);
+            await unit.panel.alt();
+        }
+        expect([Screen.read().status().left, right()]).toEqual(['FPL 0', 'NAV 1']);
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB', 'ABC']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each(['msg', 'alt'] as const)('%s on a Direct To page over Super NAV 5: that page comes back with its left cursor', async key => {
+        const unit = await onFpl0();
+        await unit.panel.cursor('L');
+        await showSuperNav5(unit);
+        await unit.panel.cursor('L');
+        const page = mainPageOf(unit).getOverlayPage()!;
+        expect(page.lCursorController.cursorActive).toBe(true); // Precondition
+        await unit.panel.dct();
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else {
+            await unit.panel.alt();
+            await unit.panel.alt();
+        }
+        expect(mainPageOf(unit).getLeftPage()).not.toBeInstanceOf(DirectToPage);
+        expect(mainPageOf(unit).getOverlayPage()).toBe(page);
+        expect(page.lCursorController.cursorActive).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Dropping the page would close the creation page and lose what was entered there
+    it.each(['msg', 'alt'] as const)('%s leaves the page while its waypoint is being created', async key => {
+        const unit = await onFpl0();
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'QQQ');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('R').join()).toContain('CREATE NEW'); // Precondition
+        const before = [rows('L'), rows('R')];
+        if (key === 'msg') {
+            await readMessages(unit);
+        } else {
+            await unit.panel.alt();
+            await unit.panel.alt();
+        }
+        expect(mainPageOf(unit).getLeftPage()).toBeInstanceOf(DirectToPage);
+        expect([rows('L'), rows('R')]).toEqual(before);
         expect(unit.errors).toEqual([]);
     });
 });

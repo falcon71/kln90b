@@ -332,8 +332,8 @@ export class WaypointEditor extends Editor<Facility | null> {
             return null;
         } else if (results.length === 1) {
             return results[0];
-        } else if (!this.isStillShownOn(mainPage)) {
-            return null; //#452 the unit was turned off during the search: enter drops the entry
+        } else if (!this.isStillShownOn(mainPage) || !this.isEntered) {
+            return null; //#452 the unit was turned off during the search, or the entry was closed (#747): enter drops it
         } else {
             return await this.selectDuplicateWaypoint(ident, results);
         }

@@ -2296,8 +2296,13 @@ read as V2 whatever `userDataFormat` says.
 - `EVT_MSG` and `EVT_ALT` close the same on the left page, by `MainPage.closeLeftEntry()`: a half-typed entry gets its old value
   back and `DEL` goes, the cursor staying on its field (the KLN 89 trainer, 2026-12-28 and 2026-12-31; the maintainer,
   2027-01-01; #747). An entry that waits for an approval which `endShownEntry` leaves stays, and so does one whose waypoint is
-  being created on the right, and everything on the Direct To page, which itself stays under the two keys. An entry closed while
+  being created on the right. An entry closed while
   its ident is still looked up drops the answer (`WaypointEditor.enter`). The right page is left as it is.
+- `EVT_MSG` and `EVT_ALT` first drop a Direct To page (`MainPage.dropDirectToPage()`; the KLN 89 trainer, 2026-12-06 and
+  2026-12-31; the maintainer, 2027-01-01; #751), so that the page beneath shows after them; ALT on a Direct To page over the
+  ALT page drops both and opens the ALT page anew. With the page's cursor off only MSG drops it in the trainer, which is taken
+  for a defect (#718): here both keys do. An ident still looked up is dropped with the page. The page stays while its waypoint
+  is being created.
 - All three keys tell the left page that another page comes over it (`SixLineHalfPage.covered()`). The FPL pages then turn
   the cursor off on `DELETE FPL?`, which takes the question away (#505), and show from the active leg afterwards (#674; the
   KLN 89 trainer, 2026-12-28 and 2026-12-31; #748).

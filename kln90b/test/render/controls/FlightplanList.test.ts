@@ -433,14 +433,12 @@ describe('FlightplanList, the page after another page covered it (#665, #674)', 
         expect(left()).toEqual(FPL4_END);
     });
 
-    // MSG over the Direct To page: only the key that uncovers the flight plan page counts
-    it('shows a numbered plan from its start after the MSG page over the Direct To page over it (#674)', async () => {
+    // MSG drops the Direct To page (#751), and the plan shows once the message page is gone
+    it('shows a numbered plan from its start after MSG over the Direct To page over it (#674)', async () => {
         const unit = await scrolledToEnd(SCROLLED_PLANS[0]);
         await unit.panel.cursor('L');
         await unit.panel.dct();
         await throughMessages(unit);
-
-        await closeDirectTo(unit);
 
         expect(left()).toEqual(FPL4_START);
     });

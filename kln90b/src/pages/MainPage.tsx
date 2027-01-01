@@ -760,6 +760,7 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                     return this.getOverlayPage()!.msg();
                 } else {
                     this.endShownEntry();
+                    this.dropDirectToPage();
                     this.closeLeftEntry();
                     this.getLeftPage().covered();
                     this.pushOverlayPage(new MessagePage(this.props));
@@ -802,6 +803,9 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
                 if (leftPage instanceof AltPage) {
                     this.popLeftPage();
                 } else {
+                    if (this.dropDirectToPage() && this.getLeftPage() instanceof AltPage) {
+                        this.popLeftPage(); //D-> was pressed on the ALT page: it goes as well, and ALT opens it anew
+                    }
                     this.closeLeftEntry();
                     this.getLeftPage().covered();
                     const altPage = new AltPage(this.props);
@@ -877,17 +881,30 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
      * page does when CLR closes it: a half-typed waypoint or value gets its old value back, and the DEL question of a waypoint goes. The
      * guide is silent; the KLN 89 trainer, 2026-12-28 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #747).
      * What waits for an approval that endShownEntry leaves stays, the question of a deletion on the OTH pages with it, and so does
-     * an ident whose waypoint is being created on the right: dropping it would close the creation page. The Direct To page keeps
-     * what is open on it, as it stays itself under the two keys, where the KLN 89 drops it: without the approval of its offer, or of
-     * the blank field that cancels the Direct To (3-29), its ENT would do nothing
+     * an ident whose waypoint is being created on the right: dropping it would close the creation page
      */
     private closeLeftEntry(): void {
-        const leftPage = this.getLeftPage();
-        const cursorController = leftPage.getCursorController();
-        if (leftPage instanceof DirectToPage || this.isWaypointConfirmationShown() || cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
+        const cursorController = this.getLeftPage().getCursorController();
+        if (this.isWaypointConfirmationShown() || cursorController.getCurrentFocusedField()?.isWaitingForCreation?.()) {
             return;
         }
         cursorController.dropOpenEntry();
+    }
+
+    /**
+     * MSG and ALT drop the Direct To page with its offer or its entry, and the page beneath shows afterwards as it was. 3-28 is
+     * silent; the KLN 89 trainer, 2026-12-06 and 2026-12-31, which this unit follows (the maintainer, 2027-01-01; #751). With the
+     * page's cursor off ALT does nothing in the trainer, which is taken for a defect (#718): here both keys drop it. The page stays while its waypoint is being created: dropping it would close the creation page
+     * @returns whether the page was dropped
+     */
+    private dropDirectToPage(): boolean {
+        const leftPage = this.getLeftPage();
+        if (!(leftPage instanceof DirectToPage) || leftPage.isCreatingWaypoint()) {
+            return false;
+        }
+        leftPage.getCursorController().setCursorActive(false); //Closes an entry: a look-up still running drops its answer
+        this.popLeftPage();
+        return true;
     }
 
     /** Whether the left page waits for an approval that endShownEntry leaves */
