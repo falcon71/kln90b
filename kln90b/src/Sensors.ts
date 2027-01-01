@@ -254,9 +254,8 @@ export class SensorsOut {
 
     /**
      * @param toFrom
-     * @param _onArc not used: the KLN 90B's output has no band between TO and FROM, on an arc or off it
      */
-    public setToFrom(toFrom: boolean | null, _onArc: boolean) {
+    public setToFrom(toFrom: boolean | null) {
         //Real unit: TO/FROM, any of
         //- analog: P901 pin 21 +TO against pin 20 +FROM, TO = +40 to +160 mV, FROM = -40 to -160 mV (Installation manual
         //  1-8, 2-5). The flagged state 0 shows on the NAV flag (pins 19/25) and the NAV

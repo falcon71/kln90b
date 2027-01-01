@@ -63,10 +63,8 @@ export interface NavOutputs {
 
     /**
      * @param toFrom TO, FROM or null while flagged
-     * @param onArc whether the DTK is the tangent of a DME arc, also in the turn onto the arc, which shows its DTK already;
-     * false in OBS mode, in the self test and while flagged
      */
-    setToFrom(toFrom: boolean | null, onArc: boolean): void;
+    setToFrom(toFrom: boolean | null): void;
 
     setObs(obsMag: number | null): void;
 

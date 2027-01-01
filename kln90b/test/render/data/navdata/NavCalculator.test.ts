@@ -1085,7 +1085,8 @@ describe('ground speed below 2 kt (characterization)', () => {
         await moveAircraft(unit, past, {groundspeedKt: 1, trackTrue: leg1});
         await vi.advanceTimersByTimeAsync(500);
         expect(activeIdent(unit)).toBe('ABC');
-        expect(nav(unit).toFrom).toBe(false); // FROM: past ABC
+        // TO although ABC is behind: a leg follows it (#705, the rule read in the KLN 89 trainer's program, 2026-12-30)
+        expect(nav(unit).toFrom).toBe(true);
         expect(nav(unit).eteToActive).toBeNull();
         expect(Screen.read().rows('L')[4]).toBe('ETE   --:--');
 

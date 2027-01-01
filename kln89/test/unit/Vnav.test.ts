@@ -2,14 +2,14 @@ import {describe, expect, it} from 'vitest';
 import {DefaultUserSettingManager, Facility, ICAO, UserFacilityUtils, UserSetting} from '@microsoft/msfs-sdk';
 import {FakeNav, fakeNav} from '@klncore/testing/nav/fakeNav';
 import {intersection} from '@klncore/testing/navdata/builders';
-import {pointFrom} from '@klncore/testing/navdata/geometry';
+import {angleBetween, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {FROM, NavMode, TO} from '@klncore/data/NavState';
 import {freshVnavMemory, Vnav, VnavMemory, VnavState} from '../../src/data/Vnav';
 
 /*
  * The KLN 89's VNAV by a vertical speed and a groundspeed (4-17 to 4-21; design of session 14, sections 9.2 to 9.4).
- * The engine of the core is not ticked: each test sets the distance to the active waypoint and the TO/FROM itself, so
+ * The engine of the core is not ticked, but in the test of a turn (#705): each other test sets the distance to the active waypoint and the TO/FROM itself, so
  * that every expected value is a literal computed by hand from the distances. The plan lies on the equator, flown east:
  * ALPHA 30 NM behind the aircraft, BRAVO 50 NM ahead, CHRLY 92.2 NM after BRAVO and DELTA 40 NM after CHRLY, placed by
  * the test's own great-circle formula (pointFrom), so that the legs have these lengths on the sphere the unit uses.
@@ -541,6 +541,45 @@ describe('the end of the path and the reset (9.3; the trainer, 2026-10-06 and 20
         //2 NM past: the end
         at(r, 2);
         expectResetInputs(r, 500, 150);
+    });
+
+    //#705: in the turn the DTK is the next leg's, and the bearing to the waypoint of the turn is more than 90 degrees off it. It is not passed, so the
+    //offset still counts from it on. The engine flies here, straight on along the leg at 160 kt
+    it('a non-zero offset in an anticipated turn of 120 degrees counts to the waypoint and on, up to the sequencing', () => {
+        const turnAt = {lat: 47, lon: 8.5};
+        const a = pointFrom(turnAt, 270, 15);
+        const c = pointFrom(turnAt, 210, 15);
+        const r = rig(false);
+        const nav = fakeNav({...pointFrom(turnAt, 270, 5), groundspeed: 160, trackTrue: 90, turnAnticipation: true});
+        const fpl0 = nav.state.activeWaypoint.fpl0;
+        [intersection('TAA', a.lat, a.lon), intersection('TBB', turnAt.lat, turnAt.lon), intersection('TCC', c.lat, c.lon)]
+            .forEach((wpt, idx) => fpl0.insertLeg(idx, {wpt, type: KLNLegType.USER}));
+        nav.state.activeWaypoint.activateFpl0();
+        nav.state.onCourse = true;
+        nav.tick();
+        r.memory.selectedAltitude = 500;
+        r.gs.set(160);
+        const vnav = new Vnav(r.memory, nav.state, fpl0, nav.gps, () => r.from.get(), r.gs, r.from);
+        vnav.setOffset(2);
+        vnav.tick();
+        vnav.setVerticalSpeed(-1600);
+        expect(r.memory.state).toBe(VnavState.Active);
+
+        let largest = 0;
+        for (let s = 1; s < 300; s++) {
+            const pos = pointFrom(turnAt, 270, Math.max(5 - s * 160 / 3600, 0));
+            nav.move(pos.lat, pos.lon);
+            nav.tick();
+            vnav.tick();
+            if (nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident !== 'TBB') {
+                break;
+            }
+            largest = Math.max(largest, angleBetween(nav.state.bearingToActive, nav.state.desiredTrack!));
+            //1600 * 60 / 160 = 600 ft/NM down to 500 ft, 2 NM behind TBB
+            expect(vnav.advisoryAltitude).toBeCloseTo(500 + 600 * (distanceNm(pos, turnAt) + 2), 0);
+        }
+        expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('TCC');
+        expect(largest).toBeGreaterThan(90); //Precondition
     });
 });
 

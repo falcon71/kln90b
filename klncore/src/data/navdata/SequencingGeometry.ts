@@ -250,7 +250,7 @@ export function crossesBisectorForward(inboundDtk: Degrees, nextDtk: Degrees, tr
 
 /**
  * #591: whether the position lies between the ends of a DME arc leg with more than half of the circle still to fly to its
- * end, where the end lies behind the aircraft (FROM) although it has not been reached. Not past the end or before the
+ * end, where the end counts as passed by the angle to it although it has not been reached. Not past the end or before the
  * start, and never on an arc of 180 degrees or less. The position is projected onto the circle first
  * @param arc the circle of the arc, in the direction it is flown
  * @param from the start of the leg

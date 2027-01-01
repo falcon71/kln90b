@@ -82,27 +82,19 @@ set the loudness of a sound, so an aircraft that wants SET 9's volume maps `L:KL
 reported, and the rest of the pattern is dropped.
 
 **`L:KLN90B_HSI_TF_FLAGS`** stands for three outputs of the real unit at once: the lateral flag (IM 1-3, 2-5), the
-superflag (IM 1-3, 2-6) and the TO/FROM pair (IM 1-4, 2-8). The real unit shows TO only while the desired course lies
-within 85° of the bearing to the active waypoint and FROM only within 85° of its reciprocal; between them it shows
-neither, while the deviation and its flag stay valid. That gives the KLN 89 a fourth state, which the KLN 90B's LVar
-does not have:
+superflag (IM 1-3, 2-6) and the TO/FROM pair (IM 1-4, 2-8). Its values are those of the KLN 90B's LVar:
 
 | Value | Flag | TO/FROM indicator | When |
 |---|---|---|---|
 | 0 | in view | empty | Flagged: no valid navigation (nothing active, no fix), or the unit off |
-| 1 | out of view | TO | The desired course within 85° of the bearing to the active waypoint; on a DME arc, up to its end fix |
-| 2 | out of view | FROM | The desired course within 85° of the reciprocal of that bearing; on a DME arc, past its end fix |
-| -1 | out of view | empty | Valid, while the desired course is between 85° and 95° off the bearing to the active waypoint, on either side |
+| 1 | out of view | TO | In every other case |
+| 2 | out of view | FROM | The aircraft is past the line abeam the active waypoint, and the unit does not go on to a next leg there: the last waypoint of the flight plan, the missed approach point, a Direct To outside the flight plan, or OBS mode |
 
-On a DME arc there is no band, so the LVar is never -1 there, although the desired course, the tangent of the arc, lies
-up to 90° off the bearing to the end fix.
+At a waypoint with a next leg the LVar stays 1 until the unit goes on to that leg, also in a turn, where the desired course is the next leg's already. It always
+shows the same as the triangle on NAV 1.
 
-In OBS mode the desired course is the OBS course, so the band is taken from the course the pilot sets, and turning it
-can show TO, FROM or neither on the same side of the waypoint.
-
-0 keeps the KLN 90B's meaning of flagged, and a positive value means a TO/FROM indication, so an aircraft that draws
-its flag for 0 and TO and FROM for 1 and 2 shows a clean window for -1 without a change. An aircraft that tests for
-"not 0" to hide its flag handles -1 right as well; one that treats anything but 1 as FROM does not.
+In OBS mode the desired course is the OBS course, so turning it can show TO or FROM on the same side of the waypoint; the change is at 90° off the
+bearing.
 
 **The lamps** (IM 1-3, 2-5; 3-66): WPT flashes while the waypoint alert runs before a turn and is steady during the
 turn; MSG flashes while a message is unread and is steady while only read ones are listed (it is on whenever the

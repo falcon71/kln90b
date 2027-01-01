@@ -1144,7 +1144,7 @@ async function flyToSequencing(flight: Flight, timeout: number): Promise<FlyOver
 
 /**
  * Asserts that WWW was flown over: no turn and the DTK on the inbound course while it was active, and the sequencing in
- * the calculation that found the aircraft past its abeam line (FROM), within the tick of flight at `gs`, with no turn
+ * the calculation that found the aircraft past its abeam line, within the tick of flight at `gs`, with no turn
  * and the DTK of the leg to KBBB (`next`) in that calculation (#407)
  */
 function expectFlownOver(flight: Flight, samples: FlyOverSample[], gs: number, next: number) {

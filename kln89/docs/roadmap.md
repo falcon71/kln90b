@@ -3502,9 +3502,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
     - The early return of `KLN89BNavOutputs.claimGps()` without `Output.WriteGPSSimVars` is redundant: every write in
       it goes through `gps()`, so no test can tell it from its absence. The tests hold that a power cycle with the
       override off writes no GPS SimVar.
-    - `toFromOutput` gives 0 for a null TO/FROM of the engine whatever the angles, but the KLN 89 reaches no state in
-      which the engine flags while it hands over valid angles, so ignoring the engine's flag in the outputs survives at
-      the render stage; the unit test of `ToFromOutput` holds it.
     - The flight world of the outputs' flight test has no variation; the magnetic RMI bearing is held by the render
       test with a variation of 5 degrees (`Navigation.test.ts`). The flight test sees the WPT lamp both lit and dark,
       not its rate.
@@ -3566,7 +3563,7 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
       `CourseMessage`'s OBS guards, because the engine's own Direct To of the press disarms the message; the arm guard
       is held by the unit test alone, and `ModeMessages`' `FlagMessage.onPowerOff` is defensive (the handler reads the
       flags only after they are computed again).
-    - The OBS flights assert the TO/FROM band coarsely (`ToFromOutput.test.ts` holds it), and they boot with
+    - The OBS flights boot with
       `Input.ObsSource` 0, where the unit's default is 1 (`test/harness/flight/Flight.ts` says so).
 - Session 14's untested paths (the reviews of 2026-12-09):
     - The core's `testing/sounds.ts` has no core test of its own; the KLN 90B's and the KLN 89's tests hold it.

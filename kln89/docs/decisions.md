@@ -92,11 +92,11 @@ before you change what the unit does in an area it names,** and add a decision h
   sim's navdata often connects the last fix to the arc by a leg without a fix, which the unit drops. Such a waypoint
   stays a row of its own, and the arc starts at a computed waypoint at its published beginning, which `MOVE?` does not
   move.
-- **The TO/FROM output on a DME arc follows the unit's TO/FROM, without the band in which it shows neither** (the
-  maintainer, 2026-12-15): the trainer's NAV 1 showed TO with the desired track and the bearing 165 degrees apart, and
-  its program never compares the two. This replaces the ruling of 2026-12-11, which took the band from the bearing to
-  the arc's end fix on an arc too. The trainer does not show the output itself. On a straight leg and in OBS mode the
-  band of IM 1-4 and 2-8 stays.
+- **The TO/FROM output is the triangle of NAV 1, without a band in which it shows neither** (the maintainer, 2027-01-01, #705): in the
+  trainer's program the output is one bit, which changed together with the triangle at 90 degrees, in OBS mode too, and never showed a third state. The 85 degrees of IM 1-4 and 2-8 are
+  taken for what the output promises. This replaces the rulings of 2026-12-07 and 2026-12-15, which kept the band off a DME arc; in a turn it would
+  have shown neither or FROM.
+- **FROM only behind a waypoint without a next leg** (2027-01-01, #705, for both units): the trainer's rule, read in its program and flown.
 - **`GPS OBS ACTIVE` always shows the unit's mode** (the maintainer, 2026-12-31, #632), although the real unit has no
   annunciator output for LEG/OBS: with `Output.WriteGPSSimVars` it follows the mode while the unit is on and is 0 while
   it is off. Only a unit that is disabled for hot swapping leaves it to the unit that replaced it.

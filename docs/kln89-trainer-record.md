@@ -3854,4 +3854,7 @@ twice a second, one run a case; every line FLOWN or SEEN at rest)
 - **The output has no band** (high): it is one bit, and it changed together with the triangle, at 90 degrees. The 85 degrees of the installation manual (1-4) were not seen in any case.
 - **A DME arc as the last leg:** TO up to the end radial and FROM there, on the arc and 2 NM inside and outside it (high, steered along the circle at 200 kt). Inside it the next calculation showed TO again, up to 12 degrees past the end
   radial, because the unit then goes on along a straight line of its own (medium, one run; not followed).
+- **A waypoint is sequenced at 0 kt too** (SEEN, one run with and one without turn anticipation): placed at rest 0.1, 0.3 and 0.6 NM behind a waypoint with a turn of 120 degrees, the unit was on the
+  next leg at the first look 6 s later, TO throughout. Ours sequences nothing below 2 kt.
 - Two arc runs were discarded: the position was written into memory in every sample, or the aircraft stood still, and the unit's phase did not follow.
+- Outcome: #705, fixed in both units. The KLN 89's output lost its band of 85 degrees (the maintainer, 2027-01-01).

@@ -34,8 +34,7 @@ export function lvarNames(prefix: string) {
         SCAN: `L:${prefix}RightScan`,
 
         /**
-         * Enum, the TO/FROM output and its flag: 0 flagged, 1 TO, 2 FROM, and -1 valid but neither TO nor FROM, the KLN 89's
-         * band of 10 degrees on each side between them (src/data/ToFromOutput.ts). The KLN 90B's LVar has only 0, 1 and 2
+         * Enum, the TO/FROM output and its flag: 0 flagged, 1 TO, 2 FROM, as the KLN 90B's
          */
         HSI_TF_FLAGS: `L:${prefix}HSI_TF_FLAGS`,
 

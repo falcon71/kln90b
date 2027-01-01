@@ -1,14 +1,13 @@
 import {LVarNames} from "../LVars";
 import {EventBus, Facility, LatLonInterface, MagVar, NavMath, SimVarValueType, UnitType} from "@microsoft/msfs-sdk";
 import {NavOutputs} from "@klncore/data/navdata/NavSensors";
-import {NavMode} from "@klncore/data/NavState";
+import {NavMode, TO} from "@klncore/data/NavState";
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {SignalOutputFilter} from "@klncore/services/SignalOutputFilter";
 import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {Interconnect, OutputPort} from "../Interconnect";
 import {Hardware} from "../Hardware";
-import {toFromOutput} from "./ToFromOutput";
 
 //"Real unit:" comments say how a real KLN 89 puts out each value. Pins and RS-232 items are those of the KLN 89's
 //installation manual (IM): the signals in 1-2 to 1-4, the pins in 2-4 to 2-8, the RS-232 output in appendix A, A-8 to
@@ -28,13 +27,6 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
 
     /** The course last handed over by the engine, magnetic; the KLN 89 drives no course pointer, but the engine reads it */
     public obsOut: number | null = null;
-
-    /** The engine's TO/FROM of this calculation, kept for the band of the TO/FROM output (setWpBearing) */
-    private toFrom: boolean | null = null;
-    /** Whether the desired course of this calculation is the tangent of a DME arc, kept for the TO/FROM output (setWpBearing) */
-    private onArc = false;
-    /** The desired course of this calculation, true, kept for the band of the TO/FROM output (setWpBearing) */
-    private dtkTrue: Degrees | null = null;
 
     private readonly xtkFilter = new SignalOutputFilter();
     /** The scale last written to GPS CDI SCALING, NM (setCarriedXtk) */
@@ -189,12 +181,15 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     /**
-     * Only keeps the engine's values: the TO/FROM output needs the course and the bearing too, which the engine hands
-     * over later in the same calculation, so setWpBearing writes it
+     * The TO/FROM output and its flag, the same as the triangle on NAV 1. The L:KLN90B_* outputs stand for pins of the unit, so they are written
+     * whatever Output.WriteGPSSimVars says
      */
-    public setToFrom(toFrom: boolean | null, onArc: boolean): void {
-        this.toFrom = toFrom;
-        this.onArc = onArc;
+    public setToFrom(toFrom: boolean | null): void {
+        //Real unit: the TO/FROM pair, P892-32 +TO against P892-33 +FROM, 100 to 900 mV positive for TO and negative for
+        //FROM (IM 1-4, 2-8). The 0 is the lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the
+        //superflag P892-9 (IM 1-3, 2-6). The IM promises TO and FROM within 85 degrees of the bearing and its reciprocal; in the program of the KLN 89
+        //trainer the output is one bit that changes at 90 degrees, so there is no state in which it shows neither (2027-01-01, #705)
+        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFrom === null ? 0 : toFrom === TO ? 1 : 2);
     }
 
     /**
@@ -214,7 +209,6 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * course less the track, computed in true (the KLN 90B's SensorsOut.setDesiredTrack)
      */
     public setDesiredTrack(dtkTrue: Degrees | null, actualTrack: Degrees | null, magvar: Degrees): void {
-        this.dtkTrue = dtkTrue;
         const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
         //Real unit: GPS WP TRACK ANGLE ERROR is fictional. No item carries it; a receiver can subtract item C magnetic
         //track from item I desired track (IM A-9, A-10)
@@ -234,21 +228,13 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     /**
-     * The TO/FROM output, the RMI's bearing and the autopilot's bearing. NavCalculator.setOutput calls this after
-     * setToFrom and setDesiredTrack, the last of the three, so the TO/FROM output is written here, once per calculation,
-     * with the course and the bearing of the same calculation
+     * The RMI's bearing and the autopilot's bearing
      * @param bearingForAP the bearing for the autopilot, true; on a DME arc the DTK
      * @param bearingToActive the bearing to the active waypoint, true
      * @param magvar the variation of the navigation: at the aircraft, or an approach's while its waypoint is active
      */
     public setWpBearing(bearingForAP: Degrees | null, bearingToActive: Degrees | null, magvar: Degrees): void {
         //The L:KLN90B_* outputs stand for pins of the unit, so they are written whatever Output.WriteGPSSimVars says
-        //Real unit: the TO/FROM pair, P892-32 +TO against P892-33 +FROM, 100 to 900 mV positive for TO and negative for
-        //FROM, TO within 85 degrees of the bearing, FROM within 85 degrees of its reciprocal (IM 1-4, 2-8). Its 0 is the
-        //lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the superflag
-        //P892-9 (IM 1-3, 2-6). -1 is the band between, in which the pair shows neither, and which a DME arc does not have
-        //(data/ToFromOutput.ts)
-        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive, this.onArc));
         //Real unit: the OBI bus, P891-7 sync, P891-8 clock, P891-9 data: the bearing to the active waypoint, serial, for
         //the manufacturer's RMIs, or as sine and cosine through a KDA 692 (IM 1-2, 2-4, 2-5). Magnetic, as RS-232 item L
         this.interconnect.obiBus.write(this.lvars.GPS_WP_BEARING, SimVarValueType.Radians, bearingToActive === null ? 0 : UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
@@ -427,8 +413,6 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     private onPowerChange(evt: PowerEventData): void {
         //The L:KLN90B_* outputs stand for pins of the unit, not for GPS SimVars, so their null state is written whatever
         //Output.WriteGPSSimVars says, as the KLN 90B's setPoweredOff
-        this.toFrom = null;
-        this.dtkTrue = null;
         this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, 0);
         this.interconnect.obiBus.write(this.lvars.GPS_WP_BEARING, SimVarValueType.Radians, 0);
         this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, false);

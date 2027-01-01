@@ -1002,19 +1002,11 @@ lists them for aircraft developers.
   cross track ten times a second, and writes `GPS CDI SCALING` when the scale has changed (#643). `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
   carries a time), `setAnnunTest` writes nothing (the lamp outputs light themselves on the self test), and `setPos`
   leaves the integrity warning unused (an ARINC 429 bit of the KLN 90B).
-- **The TO/FROM output** (`data/ToFromOutput.ts`, `toFromOutput`): `L:KLN90B_HSI_TF_FLAGS` is 0 while the engine's
-  TO/FROM is null (flagged), 1 while the desired course lies within 85 degrees of the bearing to the active waypoint, 2
-  within 85 degrees of its reciprocal, and -1 in the band between (IM 1-4, 2-8; the maintainer, 2026-12-07). The
-  engine's own TO/FROM, shared with the KLN 90B, splits at 90 degrees, so the band is the KLN 89's output stage:
-  `setToFrom` and `setDesiredTrack` only keep their values, and `setWpBearing`, the last of the three in
-  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing. **On a DME
-  arc the output follows the engine's TO/FROM, without the band** (the maintainer, 2026-12-15, in place of the ruling of
-  2026-12-11): the angle between the arc's tangent and the bearing to its end fix is half the arc still to fly, so the
-  band would show neither from 170 degrees ahead on, where the trainer's NAV 1 showed TO with the two 165 degrees apart.
-  The output then shows TO up to 180 degrees ahead. `NavCalculator` says so by the second argument of `setToFrom`,
-  `onArc`: true while the path the DTK is taken from is no great circle, so from the start of a turn onto the arc to the
-  start of the turn off it, and false in OBS mode, in the self test and while flagged. The flights of `DmeArc.test.ts`
-  hold TO along the KAUW arc.
+- **The TO/FROM output:** `setToFrom` writes `L:KLN90B_HSI_TF_FLAGS`, 0 while the engine's TO/FROM is null (flagged), 1 for TO and 2 for FROM, the same
+  as the triangle on NAV 1. The engine's rule is the core's, shared with the KLN 90B: FROM only behind a waypoint without a next leg, which is the last one of
+  FPL 0, the missed approach point, a Direct To outside FPL 0 and every waypoint in OBS mode (#705). The output has no band in which it shows neither
+  (the maintainer, 2027-01-01, [decisions.md](decisions.md)). `ToFromTurn.test.ts` holds TO through an anticipated turn, and the flights of `DmeArc.test.ts` along the
+  KAUW arc.
 - **FCS LOC ENG** (P892-17, IM 2-7; design of session 19a, section 6): `setMode` writes `L:KLN90B_FcsLocEng` on
   `fcsLocEng`, true while 0.3 NM is the chosen step of the CDI scale (`chosenScale`, the engine's `cdiScale.chosenStep`;
   the trainer, 2026-12-29): from the first moment of approach active, also when the pilot chose 0.3 NM in another mode,
@@ -1046,20 +1038,19 @@ lists them for aircraft developers.
   `gps()` anyway: no test can tell it from its absence. What the tests hold is the behavior: a power cycle with the
   override off writes no GPS SimVar.
 - **In OBS mode** the engine's desired track is the OBS course, so `GPS WP DESIRED TRACK` and `GPS OBS VALUE` carry
-  it and the TO/FROM band is taken from it; the course is written at the OBS press and at each click of the mode field,
+  it and TO/FROM is taken from it; the course is written at the OBS press and at each click of the mode field,
   not only at the next calculation (`test/flight/ObsMode.test.ts`).
 - **At a power change** the outputs write the null state of the LVars (the flag 0, the bearing 0, both lamps off, the
   RS-232 LVar false, the alert lamp off with both its parts cleared, FCS LOC ENG false) whatever
   `Output.WriteGPSSimVars` says, as the
   KLN 90B's `setPoweredOff`, and reset the D-bar
   filter at a power-off.
-- Tests: `test/unit/data/ToFromOutput.test.ts` (the band on both sides, none on a DME arc, 0 when flagged),
-  `Navigation.test.ts` (the outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
+- Tests: `Navigation.test.ts` (the outputs on a flown Direct To, TO/FROM at the abeam line and right on the waypoint, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
   and port, the alert lamp in the self test), `AltitudeAlert.test.ts` (the volume LVar, the tones and the alert lamp),
   `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
   `ApproachModes.test.ts` (the GPS APR switch, `No Apr` / `In Fpl`, `GPS APPROACH MODE` against the mode and FCS LOC ENG
   against the chosen scale, the self test, the null state and `Output.WriteGPSSimVars`), and the flight tests `DirectTo.test.ts` (TO before
-  the waypoint, the RMI bearing, the WPT lamp, FROM past it), `ObsMode.test.ts` (the outputs and the band in OBS mode)
+  the waypoint, the RMI bearing, the WPT lamp, FROM past it), `ObsMode.test.ts` (the outputs and TO/FROM in OBS mode)
   and `Approach.test.ts` (the lamps and FCS LOC ENG every second of an approach).
 
 ## Core 15. `SimVarSync`: power, hot swap and the overrides
@@ -3343,8 +3334,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`pages/Nav1Format.test.ts`), the KLN 89's approach names and suffixes (`data/navdata/ApproachTexts.test.ts`), the
   packing of the message page (`pages/MessagePage.test.ts`), the course message's rule
   (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
-  (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the TO/FROM band
-  (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
+  (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
   (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
   (`data/MapRanges.test.ts`), its geometry and the map AUTO measures in (`data/Nav4Geometry.test.ts`) and its painter
   (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`), the
@@ -3460,7 +3450,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   next waypoint nears and widening at the sequencing, and the legs drawn following the active leg out of a Direct To
   to a plan waypoint; `ObsMode.test.ts` Leg to OBS before a waypoint and past the last one, OBS to Leg on the FROM
   side (before and past the waypoint, onto the nearest leg) and on the TO side, each with the deviation, the outputs
-  and the TO/FROM band, and the course read from the indicator followed as it turns; `Vnav.test.ts` a VNAV descent to
+  and TO/FROM, and the course read from the indicator followed as it turns; `ToFromTurn.test.ts` TO through an anticipated turn; `Vnav.test.ts` a VNAV descent to
   a waypoint of FPL 0 with an offset, entered through the front panel, through NAV 1's `Vnv Off`, the countdown, `Vnv
   Alert` about 90 s before the start, the advisory altitude the pilot follows and the end with its reset; and
   `AltitudeAlert.test.ts` a climb to the selected altitude and a descent out of the warn band with the three, two and

@@ -111,6 +111,10 @@ export class NavState {
     /** #702: the turn whose bank roll steering adds; null without an anticipated turn, and where the next leg is steered on instead of its circle */
     public steeringTurn: SteeringTurn | null = null;
     public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
+    /**
+     * TO/FROM as the pages and the outputs show it, null while flagged. FROM only behind a waypoint without a next leg (#705, NavCalculator.updateCourse),
+     * so it does not say whether a waypoint of the plan is passed
+     */
     public toFrom: ToFrom | null = null;
     /** The CDI scale and its rules. ModeController sets the step of the mode and runs the law of approach active */
     public readonly cdiScale: CdiScale = new CdiScale();

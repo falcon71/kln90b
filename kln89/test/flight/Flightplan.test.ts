@@ -411,7 +411,7 @@ describe('FPL 0 flown with turn anticipation off (SET 4, 4-10; the trainer recor
         const flight = await startWithoutAnticipation();
         for (const turn of TURNS) {
             const r = await flyPass(flight, turn);
-            // Sequenced in the calculation that finds the waypoint abeam (FROM): past it within a tick of flight, and the
+            // Sequenced in the calculation that finds the waypoint abeam: past it within a tick of flight, and the
             // DTK the next leg's in that calculation (#407; the trainer, 2026-10-27, run a12)
             expect(r.pastAbeam, turn.ident).toBeGreaterThanOrEqual(-POSITION_TOLERANCE_NM);
             expect(r.pastAbeam, turn.ident).toBeLessThanOrEqual(TICK_NM + POSITION_TOLERANCE_NM);

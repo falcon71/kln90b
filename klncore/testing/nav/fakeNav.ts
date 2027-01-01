@@ -105,8 +105,8 @@ export class RecordingNavOutputs implements NavOutputs {
         this.record('setCarriedXtk', [xtk, scaling]);
     }
 
-    setToFrom(toFrom: boolean | null, onArc: boolean): void {
-        this.record('setToFrom', [toFrom, onArc]);
+    setToFrom(toFrom: boolean | null): void {
+        this.record('setToFrom', [toFrom]);
     }
 
     setObs(obsMag: number | null): void {

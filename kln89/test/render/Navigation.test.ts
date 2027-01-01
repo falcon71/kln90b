@@ -258,33 +258,32 @@ describe('the navigation engine of the KLN 89B', () => {
         expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
     });
 
-    it('abeam the waypoint the TO/FROM output is -1 while the deviation stays valid', async () => {
+    // #705: one bit in the KLN 89 trainer, which changes with the triangle at 90 degrees (2027-01-01); no band as in IM 1-4
+    it('the TO/FROM output changes at the line abeam the waypoint, with no band in which it shows neither', async () => {
         const {unit, props} = await poweredUnit({facilities: testDatabase()});
         const wpt = zzsh();
-        // The leg runs north to ZZSH; 1 NM east of it the bearing to ZZSH is 270, 90 degrees from the DTK
+        // The leg runs north to ZZSH; 1 NM east of it the bearing to ZZSH is 270 on the line abeam it, and 3 degrees off that 0.05 NM from the line
         directTo(props, destination(wpt, 180, 10), wpt);
         const abeam = destination(wpt, 90, 1);
-        moveAircraft(abeam.lat, abeam.lon);
-        await unit.ticks(4);
-
-        expect(props.memory.nav.toFrom).not.toBeNull();
-        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(-1);
-        expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
-        expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
+        for (const [direction, expected] of [[180, 1], [0, 2]]) {
+            const beside = destination(abeam, direction, 0.05);
+            moveAircraft(beside.lat, beside.lon);
+            await unit.ticks(4);
+            expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(expected);
+            expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
+            expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
+        }
     });
 
-    it('on a DME arc the TO/FROM output shows the engine\'s TO and FROM without the band', async () => {
-        const {props} = await poweredUnit({facilities: testDatabase()});
-        const output = (toFrom: boolean, bearing: number, onArc: boolean) => {
-            props.outputs.setToFrom(toFrom, onArc);
-            props.outputs.setDesiredTrack(0, null, 0);
-            props.outputs.setWpBearing(bearing, bearing, 0);
-            return written(DEFAULT_LVARS.HSI_TF_FLAGS);
-        };
-        expect(output(true, 87, true)).toBe(1);
-        expect(output(true, 87, false)).toBe(-1);
-        expect(output(false, 93, true)).toBe(2);
-        expect(output(false, 93, false)).toBe(-1);
+    // #426: there is no bearing there, but the navigation is valid
+    it('the TO/FROM output is 1 with the aircraft right on the waypoint', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const wpt = zzsh();
+        directTo(props, HOME, wpt);
+        moveAircraft(wpt.lat, wpt.lon);
+        await unit.ticks(4);
+        expect(props.memory.nav.bearingToActive).toBeNull(); // Precondition
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
     });
 
     it('the RMI bearing is the magnetic bearing to the active waypoint, written also without Output.WriteGPSSimVars', async () => {

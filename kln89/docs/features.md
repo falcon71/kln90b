@@ -119,9 +119,7 @@ its entry to its end fix and, where the entry is not the published start, dashed
 approach point on, a Direct To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down
 to 1 NM, chooses no more than 30 NM in the approach modes, and leaves the leg after the MAP out while the MAP is active; and while the arc is flown, from the entry within
 30 NM of the arc to its end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in
-the map's lower right corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM
-output on an arc shows TO up to the arc's end fix, without the band in which it shows neither (the maintainer,
-2026-12-15). The turns onto and off an arc start at a fixed place whatever the ground speed, as in the real unit, while
+the map's lower right corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The turns onto and off an arc start at a fixed place whatever the ground speed, as in the real unit, while
 the aircraft can fly their circle with 25 degrees of bank (#605); an autopilot in NAV mode cuts inside them at low speed
 (5-26). An arc with more than 180 degrees still to fly is dropped at once for the leg after it, as the real unit cannot
 fly one (#590). **OTH 3** (5-27, 5-28) predicts RAIM at the destination, by default NAV 3's with its ETA (the MAP
@@ -216,7 +214,7 @@ interruption when its circuit is lost or the bus falls below the configured volt
 without an answer it switches itself off to save the battery, and starts again when the bus is back or the knob is turned off and
 on. SET 10 shows the configured voltage on a second screen.
 The unit drives the outputs to the aircraft that the real one has, each through the port of its interface: the
-deviation, the flag and the TO/FROM output with the real unit's band, the RMI bearing, the WPT and MSG annunciators,
+deviation, the flag and the TO/FROM output, which is the triangle of NAV 1 (FROM only behind a waypoint without a next leg and in OBS mode, #705), the RMI bearing, the WPT and MSG annunciators,
 the approach annunciators ARM and ACTV, FCS LOC ENG, the altitude alert annunciator and the volume of its tones, and the
 fixed values of the self test while the Self Test page shows. It follows the aircraft's power with the
 ride-through, can be taken out for hot swapping, and takes the runtime overrides of its course source and of the GPS

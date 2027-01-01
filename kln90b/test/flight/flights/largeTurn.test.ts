@@ -49,9 +49,7 @@ describe('a turn close to 180° at a waypoint (#76, #404)', () => {
             samples.push({ident: n.activeIdent, dtk: n.dtkTrue, toFrom: n.toFrom, xtk: n.xtkNm});
         }
 
-        // The turn is flown: ABC is sequenced during it, and KBBB stays active from then on. KBBB is flown TO from the
-        // calculation after the sequencing on; the sequencing calculation itself still shows the TO/FROM it computed
-        // for ABC before it sequenced, FROM once ABC is abeam
+        // The turn is flown: ABC is sequenced during it, and KBBB stays active from then on, TO all the time
         const kbbbFrom = samples.findIndex(s => s.ident === 'KBBB');
         expect(kbbbFrom).toBeGreaterThan(0);
         const onKbbb = samples.slice(kbbbFrom);

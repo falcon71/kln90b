@@ -19,7 +19,8 @@ The flagged TO/FROM of a last leg without length and without a leg before it (#1
 - **The decisions keep today's comparison** under a name of its own, "past the abeam line": the abeam turn, the sequencing without a turn and the alert before a turn.
 - **The other readers keep `toFrom`:** OBS to Leg, the Direct To pages at the MAP, and the KLN 89's VNAV behind a waypoint the unit does not sequence. They ask about the
   cases in which FROM is still possible. VNAV with an offset no longer takes the waypoint for passed in a turn.
-- **A consequence:** below 2 kt nothing is sequenced, so an aircraft standing behind a waypoint with a next leg now shows TO (the rule as read, not flown).
+- **A consequence:** below 2 kt nothing is sequenced, so an aircraft standing behind a waypoint with a next leg now shows TO.
+  The trainer shows TO there as well, but of the next leg: it sequences also at 0 kt (seen 2027-01-01), which is a deviation of ours of its own.
 - **The KLN 89's output loses its band** of 85 degrees and the value -1 (the maintainer, 2027-01-01, in place of 2026-12-07 and 2026-12-15): in the trainer it is one bit, which
   changed with the triangle at 90 degrees. `L:KLN90B_HSI_TF_FLAGS` is 0, 1 or 2 in both units. Right on a waypoint it is 1, where it was 0.
 

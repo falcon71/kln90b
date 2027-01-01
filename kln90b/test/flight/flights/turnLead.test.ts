@@ -283,7 +283,7 @@ describe('near-reversal turns are flown over (#444)', () => {
         const all = JSON.stringify(samples);
         expect(samples.filter(s => s.stack > 0), 'no turn before ABC: ' + all).toEqual([]);
         expect(samples.filter(s => angleBetween(s.dtk, 90) >= 0.5), 'the DTK on the inbound course: ' + all).toEqual([]);
-        // Sequenced in the calculation that finds ABC abeam (FROM): within the tick of flight past it, and the display
+        // Sequenced in the calculation that finds ABC abeam: within the tick of flight past it, and the display
         // tick of rounding
         expect(flight.nav.activeIdent).toBe('KBBB');
         const gps = flight.unit.props.sensors.in.gps.coords;

@@ -16,7 +16,7 @@ import {DEFAULT_LVARS} from '../../src/LVars';
  * to Leg on the TO side makes the OBS course the desired track and the plan goes on at the waypoint (4-39 item 4), NAV 1
  * without the Direct To symbol (the trainer, 2026-11-25, #495); on the FROM side the unit re-orients on FPL 0 (4-39; the
  * trainer, 2026-10-06, 2026-11-27, #497); the course follows an indicator the GPS drives (4-37; the maintainer,
- * 2026-12-08). The outputs are those of design section 7.4 and the TO/FROM band of IM 1-4 and 2-8.
+ * 2026-12-08). The outputs are those of design section 7.4; the TO/FROM output changes at 90 degrees as the triangle does (#705).
  *
  * The plan FPA FPB FPC: 12 NM on 030 to FPB, a right turn of 30 degrees, 10 NM on 060 to FPC. The aircraft flies at
  * 120 kt on navModeAutopilot. The world's variation is 10 degrees east, also at the waypoints (intersections, whose
@@ -139,7 +139,7 @@ async function obsModePastFpb(flight: Flight): Promise<void> {
 }
 
 describe('Leg to OBS (4-38)', () => {
-    it('before a waypoint: the course of the leg at it, the deviation kept, the outputs and the TO/FROM band of the course, no sequencing, FROM past it', async () => {
+    it('before a waypoint: the course of the leg at it, the deviation kept, the outputs and the TO/FROM of the course, no sequencing, FROM past it', async () => {
         const flight = await startPlan(START, FPB);
         expect(flight.nav.activeIdent).toBe('FPB');
         expect(modeField(flight)).toBe('Leg');
@@ -166,22 +166,23 @@ describe('Leg to OBS (4-38)', () => {
         // NAV 1: the arrow and the ident, no Direct To symbol (#495)
         expect(pageRows(flight.unit)[0]).toBe(`        ${ARROW} FPB   `);
 
-        // The TO/FROM band is the course's: turned on the unit 90 degrees off the bearing, neither; 100 off, FROM, the
-        // aircraft still before FPB (IM 1-4, 2-8: TO within 85 degrees of the bearing, FROM within 85 of its reciprocal)
+        // TO/FROM is the course's: turned on the unit 86 degrees off the bearing, TO; 94 off, FROM, the aircraft still before FPB (the KLN 89
+        // trainer, 2027-01-01: the change at 90 degrees, with no band as in IM 1-4, #705)
         const bearing = courseDeg(flight.aircraft, FPB);
         const startMag = Math.round(mag(COURSE_AT_FPB));
-        const clicks = Math.round(norm360(mag(bearing) + 90 - startMag));
+        const clicks = Math.round(norm360(mag(bearing) + 86 - startMag));
         flight.unit.panel.inner(clicks);
         // The course a click sets is written at once, a whole magnetic degree
         expect(Number(flight.sim.lastWrite('GPS OBS VALUE')!.value)).toBe(norm360(startMag + clicks));
         await flight.fly(1);
-        expect(angleBetween(flight.props.modeController.getObsTrue(), courseDeg(flight.aircraft, FPB) + 90)).toBeLessThan(2);
-        expect(tfFlags(flight)).toBe(-1);
-        flight.unit.panel.inner(10);
+        expect(angleBetween(flight.props.modeController.getObsTrue(), courseDeg(flight.aircraft, FPB) + 86)).toBeLessThan(2);
+        expect(tfFlags(flight)).toBe(1);
+        flight.unit.panel.inner(8);
         await flight.fly(1);
+        expect(angleBetween(flight.props.modeController.getObsTrue(), courseDeg(flight.aircraft, FPB) + 94)).toBeLessThan(2);
         expect(pastLine(flight.aircraft, FPB, COURSE_AT_FPB)).toBeLessThan(-2);
         expect(tfFlags(flight)).toBe(2);
-        flight.unit.panel.inner(-(clicks + 10));
+        flight.unit.panel.inner(-(clicks + 8));
         await flight.fly(1);
         // Back at 020 magnetic, a whole degree: 030 true (#425: a click loses the fraction)
         const course = startMag + MAGVAR;

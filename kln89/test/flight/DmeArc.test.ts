@@ -117,7 +117,7 @@ function turnStarted(flight: Flight): boolean {
     return flight.props.memory.nav.activeWaypoint.turnStack.length > 0;
 }
 
-/** The TO/FROM output, L:KLN90B_HSI_TF_FLAGS: 1 TO, 2 FROM, -1 neither, 0 flagged (data/ToFromOutput.ts) */
+/** The TO/FROM output, L:KLN90B_HSI_TF_FLAGS: 1 TO, 2 FROM, 0 flagged */
 function toFromOutput(): number {
     return Number(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HSI_TF_FLAGS)?.value ?? NaN);
 }
