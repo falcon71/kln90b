@@ -199,7 +199,8 @@ and [font.md](font.md) the display's.
   nearest state of a type whose waypoint left its list, whatever page shows; then the core's `ModeController` and
   `NavCalculator`, then the core's `AirspaceAlert` (3-69, 3-70; its state on `memory.nav`, its texts
   `data/navdata/AirspaceAlertTexts.ts`, which take SET 8's altitude unit and which the alert gives an open message
-  again at each check), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
+  again at each check), then the core's `AreaCompletion`, which searches the rest of the alert's Class B, C, TMA and CTA
+  areas (#699), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
   timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
   variation (`data/ModeMessages.ts`), the core's data base and RAIM messages, the core's approach messages
   (`klncore/src/data/ApproachMessages.ts` and `ReceiverIntegrityMessages.ts`), and last the message handler. Between

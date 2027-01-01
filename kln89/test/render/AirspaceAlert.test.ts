@@ -2,6 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {airspace} from '@klncore/testing/navdata/airspaces';
+import {AirspaceAlert} from '@klncore/data/navdata/AirspaceAlert';
+import {AreaCompletion} from '@klncore/data/navdata/AreaCompletion';
 import {HOME, poweredUnit} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {moveAircraft, NM} from '../harness/nearest';
@@ -167,6 +169,28 @@ describe('the airspace alert of the KLN 89 (3-69, 3-70, B-1)', () => {
             row(` ${TRUMAN}`),
             row('   150m  to  5490m '),
         ]);
+    });
+
+    // #573, #699: the core's AreaCompletion searches the sectors of a Class B that the alert's circle does not hold. Flying
+    // north at 120 kt the circle (12.3 NM around a point 10 NM north) ends about 2 NM south of the aircraft; the sector with
+    // the higher ceiling starts 12 NM south of it. At 8000 ft the aircraft is above the sector it is in, and below the area's
+    // ceiling
+    it('counts the ceiling of a sector of the Class B outside the circle of the alert (#573, #699)', async () => {
+        const {unit, props} = await unitAt(8000, [
+            around('SEATTLE', BoundaryType.ClassB, {minFt: 0, maxFt: 7000}),
+            north('SEATTLE', BoundaryType.ClassB, -20, 8, {minFt: 0, maxFt: 10000}),
+        ]);
+        await unit.advance(20_000);
+        expect(suaTexts(props)).toEqual([`Inside SUA/${'SEATTLE'.padEnd(16, ' ')} CL B/Below 10000ft`]);
+    });
+
+    // #699: both may want to search in one tick, and the alert's circle goes first
+    it('ticks the alert before the search for the rest of its areas', async () => {
+        const {unit} = await unitAt(3000, []);
+        const calculations = (unit.core as unknown as { tickController: { calcTickables: unknown[] } }).tickController.calcTickables;
+        const alert = calculations.findIndex(t => t instanceof AirspaceAlert);
+        expect(alert).not.toBe(-1);
+        expect(calculations.findIndex(t => t instanceof AreaCompletion)).toBeGreaterThan(alert);
     });
 
     // KLN 90B 3-41: no alert in an approach mode. A mode written into memory.nav here is set back to en route by the mode

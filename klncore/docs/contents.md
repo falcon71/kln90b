@@ -193,17 +193,19 @@ support, to see what already exists,** and add a line when something moves in.
   formats the names and limits itself. `AirspaceAlert.ts` is the airspace alert of both units (KLN 90B 3-39 to 3-41,
   KLN 89 3-68 to 3-71; moved from the KLN 90B in session 17 of the KLN 89), a calculation tickable with its two
   message classes: the unit passes its settings (`airspaceAlertEnabled`, `airspaceAlertBuffer`), the receiver, the air
-  data, the `NavState` that holds its state, the message handler, the facility loader and its texts
+  data, the `NavState` that holds its state, the message handler, the facility loader, the `AreaCompletion` and its texts
   (`AirspaceAlertTexts`). It searches the circle of the next 10 minutes (#570), grown in steps after a fresh start
-  (#583), completes each Class B, C, TMA or CTA by a second search (#573), decides on the moment its circle was built
-  for (#574), builds an answer's boundaries in budgeted tasks of the frame and sets its messages' flags in its tick;
+  (#583), takes the rest of each Class B, C, TMA or CTA from `AreaCompletion` (#573, #699), decides on the moment its circle was built
+  for (#574) and only while it is on and has a fix, builds an answer's boundaries in budgeted tasks of the frame and sets its messages' flags in its tick;
   `kln90b/docs/architecture.md` ("Alerts") has its rules in full. `AreaCompletion.ts` is the search for the rest of a Class B,
   C, TMA or CTA of which a circle around the aircraft holds only the near sectors (#573, #699), a calculation tickable that
   several users share: an `AreaUser` hands over the areas it wants with `request()`, as `AreaWithBoundaries` from
   `groupAreasWithBoundaries` (`AirspaceAreas.ts`), and gets them back with every sector known so far and whether they are
   whole; it is told of every answer for them (`onAreaProgress`). It searches one step per tick, in circles that grow by 5 NM
   up to 200 NM, for the user with the lowest `priority` first, and `search()` is the gate through which the users' own
-  searches go, so that only one search waits for the sim at a time. Nothing uses it yet. `BoundaryBuilder.ts` builds the
+  searches go, so that only one search waits for the sim at a time. Each unit builds one, starts its `init()` beside the
+  alert's and ticks it after the alert, its user with `priority` 1.
+  `BoundaryBuilder.ts` builds the
   boundaries of an answer in budgeted tasks of the frame (`buildBoundaries`, #583) and has `nextFrame`. `NearestFss.ts` has the points of contact with a
   flight service station from the nearest airports
   (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251). `Frequencies.ts`

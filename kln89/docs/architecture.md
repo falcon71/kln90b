@@ -231,7 +231,9 @@ position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, wh
 whose waypoint left its list (Core 6). Then the navigation engine runs, `ModeController` and then `NavCalculator`, in
 the KLN 90B's order (Core 13), then the core's `AirspaceAlert`, which sees this second's mode and sets the flags of its
 messages before the handler asks (design of session 17, section 6; its texts are `data/navdata/AirspaceAlertTexts.ts`),
-then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's
+then the core's `AreaCompletion`, which searches the rest of the alert's areas and ticks after it, so that the alert's own
+search goes first (Core 11, #699), then `Vnav`, which reads this second's distances, `VnavAlert` and
+`AltitudeMinimums` (Core 16), then NAV 3's
 `FlightTimer` (UI 9), the `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`,
 which compute the flags of the lasting messages of the modes and the variation, the core's data base and RAIM messages
 and its approach messages, which compute theirs, and last the message handler (UI 13). The fast loop runs the core's
@@ -781,12 +783,14 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   the engine (Core 2), built by `KLN89BCore` over the receiver, the air data, `memory.nav` (its warned and entered
   areas, cleared at every power-on, Core 6), the message handler, the facility loader, the core's settings
   `airspaceAlertEnabled` and `airspaceAlertBuffer` (SET 7, UI 9) and the KLN 89's texts
-  (`data/navdata/AirspaceAlertTexts.ts`). Its `init()` opens its boundary sessions in the background, as the SUA
-  list's. Its rules are the KLN 90B's (kln90b/docs/architecture.md, "Alerts", has them in full) and for the KLN 89 a
+  (`data/navdata/AirspaceAlertTexts.ts`), and over the core's `AreaCompletion`, which ticks right after it. The `init()`
+  of each opens its boundary session in the background, as the SUA list's. The alert's rules are the KLN 90B's
+  (kln90b/docs/architecture.md, "Alerts", has them in full) and for the KLN 89 a
   working assumption, since the trainer cannot show airspace: a search of the circle of the next 10 minutes every 10 s,
   grown in steps of 5 NM every 2 s after a fresh start (#583), by the core's SUA rules (above), the sectors of a
-  Class B, C, TMA or CTA completed by a second search before the area is judged (#573), the decision on the moment the
-  circle was built for (#574), `Airspace Alert` when the next 10 minutes of the track meet an area or it is within
+  Class B, C, TMA or CTA completed before the area is judged (#573) by the second search of `AreaCompletion`, which ends
+  at 200 NM and shares one gate with the alert's own, so that only one of them waits for the sim at a time (#699), the
+  decision on the moment the circle was built for (#574), `Airspace Alert` when the next 10 minutes of the track meet an area or it is within
   2 NM, `Inside SUA` inside it, both stretched up and down by the buffer and neither in the approach modes. Its
   messages answer from flags it sets in its tick, so their `isConditionValid()` is pure (UI 13). The answer of a
   search is built into boundaries in budgeted tasks of 0.5 ms a frame and checked over two frames (Task 17b of

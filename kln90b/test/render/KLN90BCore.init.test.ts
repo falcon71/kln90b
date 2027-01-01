@@ -19,6 +19,7 @@ import {PropsReadyEvent} from '../../src/KLN90BCore';
 import {WelcomePage} from '../../src/pages/WelcomePage';
 import {NavCalculator} from '@klncore/data/navdata/NavCalculator';
 import {AirspaceAlert} from '@klncore/data/navdata/AirspaceAlert';
+import {AreaCompletion} from '@klncore/data/navdata/AreaCompletion';
 import {HtAboveAirportAlert} from '../../src/services/HtAboveAirportAlert';
 import {AltAlert} from '@klncore/services/AltAlert';
 import {VnavAlert} from '../../src/services/VnavAlert';
@@ -71,7 +72,7 @@ describe('KLN90BCore.init, sample and minimal panel.xml (spec: public contract, 
 });
 
 // docs/architecture.md, Core 2: the calculation tickables run in the order sensors, magvar, the NDB, APT and VOR
-// nearest lists, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav,
+// nearest lists, modeController, NavCalculator, airspaceAlert, areaCompletion, HtAboveAirportAlert, AltAlert, Timers, vnav,
 // messageHandler, RollSteeringController, and "the order matters"; the signal loop runs SignalOutputFillterTick alone.
 // The order is read from the TickController that KLN90BCore.init built; the services in PageProps are compared by
 // identity, the others by class.
@@ -94,7 +95,7 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
             const known = byIdentity.find(([service]) => service === t);
             if (known !== undefined) return known[1];
             const byClass: [Function, string][] = [
-                [NavCalculator, 'NavCalculator'], [AirspaceAlert, 'airspaceAlert'],
+                [NavCalculator, 'NavCalculator'], [AirspaceAlert, 'airspaceAlert'], [AreaCompletion, 'areaCompletion'],
                 [HtAboveAirportAlert, 'HtAboveAirportAlert'], [AltAlert, 'AltAlert'], [FailureTrigger, 'FailureTrigger'], [FailureDetector, 'FailureDetector'], [Timers, 'Timers'],
                 [RollSteeringController, 'RollSteeringController'],
                 [SignalOutputFillterTick, 'SignalOutputFillterTick'], [VnavAlert, 'VnavAlert'],
@@ -108,7 +109,7 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
 
         expect(tickController.calcTickables.map(name)).toEqual([
             'sensors', 'raimSeries', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
-            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
+            'NavCalculator', 'airspaceAlert', 'areaCompletion', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
             'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage',
             'ArmGPSApproachMessage', 'IfRequiredSelectObsMessage', 'PressAltToSetBaroMessage', 'BadGeometryApproachMessage',
             'AprModeInhibitedMessage', 'PressGpsAprMessage', 'messageHandler',

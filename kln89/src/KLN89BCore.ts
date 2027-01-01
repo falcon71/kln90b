@@ -105,6 +105,7 @@ import {Trip} from "./data/Trip";
 import {CalTimers} from "./data/CalTimers";
 import {greatCircleNm} from "./data/ReferenceMeasure";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
+import {AreaCompletion} from "@klncore/data/navdata/AreaCompletion";
 import {kln89AirspaceTexts} from "./data/navdata/AirspaceAlertTexts";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {
@@ -690,9 +691,12 @@ export class KLN89BCore {
         const nearestCenter = new NearestCenter(facilityLoader, () => gps.coords);
         reportErrors(nearestCenter.init(), this.bus);
         //3-69, 3-70: the core's airspace alert with the KLN 89's texts, its state on the engine's (memory.nav, cleared at a
-        //power-on); its search sessions open in the background as the SUA list's
-        const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, kln89AirspaceTexts(unitFormat));
+        //power-on). The completion searches the rest of its areas (#699). Their search sessions open in the background as the
+        //SUA list's
+        const areaCompletion = new AreaCompletion(facilityLoader);
+        const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, areaCompletion, kln89AirspaceTexts(unitFormat));
         reportErrors(airspaceAlert.init(), this.bus);
+        reportErrors(areaCompletion.init(), this.bus);
 
         //ALT 2's VNAV (4-17 to 4-21), over the engine's state and FPL 0. Its from altitude is the indicated altitude while the
         //unit has an altitude input, else the one entered on ALT 2 (4-17 note)
@@ -846,6 +850,8 @@ export class KLN89BCore {
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
             //3-69: after the engine, so that it sees this second's mode, and before the message handler
             airspaceAlert,
+            //#699: after the alert, whose own search goes first
+            areaCompletion,
             //After the engine, so that VNAV reads this second's distances (design of session 14, section 9.3)
             vnav,
             //4-19 step 7: the alert after VNAV, before the message handler

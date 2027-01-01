@@ -90,12 +90,12 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
       (Core 6, #641).
     - When a restore failed, or `userDataFormat` is not 2, it re-persists everything in the V2 format and sets
       `userDataFormat=2` (see Core 7).
-7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
+7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AreaCompletion`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
    the calculations to the `TickController` (Core 2, `addCalculations`), then `SimVarSync`,
    `MSA`, `TemporaryWaypointDeleter` and the core's `SidStar` with the unit's names (`KLN90B_PROCEDURE_NAMES`). The
    platform's route manager (in the sim `FlightPlanRouteManager.getManager()`) then creates `KlnEfbSaver` and
    `KlnEfbLoader` (EFB route sync).
-8. `Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), msa.init(basePath)])` (the MSA file
+8. `Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), areaCompletion.init(), msa.init(basePath)])` (the MSA file
    is tracked in `PendingCalls`) then builds the **`PageProps`**,
    sets `messageHandler.persistentMessages = buildPersistentMessages(props)` and publishes **`propsReady`** with the
    props. A call in this chain that never answers means `propsReady` never comes; the self-test below reports it.
@@ -229,7 +229,7 @@ Turn-On page ticks during the boot (#416).
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
-| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, areaCompletion, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
 | `TICK_TIME_FAST = 100` ms (10 Hz)        | `CalcTickable.tick()`; allocates nothing and reads no SimVar                 | `FastNavigation`, which carries the XTK forward between two calculations and moves the ramps of the CDI scale (#643), then `RollCommandTick`, which moves the roll command toward the wanted bank and sends it (#702)                                                                                             |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
@@ -261,8 +261,8 @@ Turn-On page ticks during the boot (#416).
   stop the later ones, and it does not search before its session exists (`init()` has resolved, #424): the first search
   runs at the first tick after it.
 - Expensive work throttles itself inside the 1 Hz tick: `NearestList` and `AirspaceAlert` search every 10 s (
-  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`; the alert every 2 s while its circle grows, #583, and the search for the rest
-  of a cylinder area once a second until it is done, #573); `GPS` and `Timers` save
+  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`; the alert every 2 s while its circle grows, #583), and `AreaCompletion` searches
+  the rest of the alert's cylinder areas in one step a second until they are whole (#573, #699); `GPS` and `Timers` save
   every 60 s.
 - Separate intervals: `SimVarSync` runs every 100 ms and always runs, even when powered off. `BrightnessManager` uses
   `Wait.awaitDelay` loops.
@@ -1483,9 +1483,9 @@ in `data/navdata/ProcedureTexts.ts`):
 **Alerts:**
 
 - `AirspaceAlert` (3-39; in the core, `klncore/src/data/navdata/AirspaceAlert.ts`) takes its texts from
-  `AirspaceAlertTexts.ts` and searches every 10 s. It opens its boundary sessions itself
+  `AirspaceAlertTexts.ts` and searches every 10 s. It opens its boundary session itself
   (`NearestBoundarySearchSession`) and builds the boundaries of an answer in the SDK's `ThrottledTaskQueueProcess`, at
-  most 0.5 ms of a frame (`buildBoundaries`): a facility the SUA rules drop is never built, and each kept one takes
+  most 0.5 ms of a frame (`buildBoundaries` of the core's `BoundaryBuilder.ts`): a facility the SUA rules drop is never built, and each kept one takes
   three tasks, its LOD boundary from the shared `DefaultLodBoundaryCache`, its area key and its rings, so that the check
   after the answer finds them built; that check groups in the frame after the last task and judges in the next one, with
   the circle's moment of #574 copied in the first (#583, after the benchmark of session 17 of the KLN 89, whose numbers
@@ -1509,7 +1509,7 @@ in `data/navdata/ProcedureTexts.ts`):
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
   vertical check applied to both. Both are tested against the position, track and groundspeed the last circle was built
-  for, at the circle's answer and at every area search's answer until the next circle (#574): the circle covers that
+  for, at the circle's answer and at every answer for one of its areas until the next circle (#574): the circle covers that
   projection, while a turn during the sim's answer could swing the present one onto an area it does not hold. Whether
   the aircraft is inside is tested at the present position, which the circle always holds, so an area the aircraft is
   laterally inside gets no alert that the next tick would end. The sim holds most areas two or three times, as
@@ -1545,14 +1545,24 @@ in `data/navdata/ProcedureTexts.ts`):
   core's `verticalPosition` with the buffer of SET 8, in whole feet with a floor stored MSL at or below 0 ft as the
   surface (the rule of `SuaRules.ts`, which says why). A Class B, C, TMA or CTA area is one cylinder below the highest
   ceiling of its sectors (3-40, `highestCeilingFt`), which the message shows; any other area has one sector and keeps
-  its own floor and ceiling. The circle holds only the sectors near the aircraft, so the alert looks for the rest of
-  each such area it holds with a second search on a session of its own (#573), kept while the circle holds the area:
-  centered on the box of the sectors first found, for the area's classes only (Class B, Class C, or Class A to E for a
-  TMA or CTA), its radius growing by `STEP_RADIUS_NM` per search from 5 NM as the circle's does (#583), one search in
-  each calculation tick in which no search of the alert waits for its answer (the circle's goes first; a failed one
-  is reported through the tick and searched again), until it holds 10 NM (`SECTOR_JOIN_DISTANCE_NM`) and a
-  margin of 1 NM around every sector's box found so far. What it finds joins the area by the grouping's rules. Such an
-  area is judged, and its messages posted, only once that search is done, so that its ceiling and whether the
+  its own floor and ceiling. The circle holds only the sectors near the aircraft, so the rest of
+  each such area comes from a second search (#573), which the core's `AreaCompletion`
+  (`klncore/src/data/navdata/AreaCompletion.ts`, #699) owns, on a session of its own. The alert is its user, in the
+  KLN 90B the only one: at every check it hands over the areas its circle holds (`request`) and gets each back with every
+  sector known so far and whether it is whole, and it checks again at every answer for one of them (`onAreaProgress`). It
+  judges nothing while it is off, inhibited or without a position, also when an answer comes then, which another user may have
+  asked for; its next circle does once it is back. An area is searched for as long as the circle holds it, and not while the alert is off, inhibited or without a position:
+  centered on the box of the first sector found, for the area's classes only (Class B, Class C, or Class A to E for a
+  TMA or CTA), its radius growing by `STEP_RADIUS_NM` per step from 5 NM as the circle's does (#583), until it holds 10 NM
+  (`SECTOR_JOIN_DISTANCE_NM`) and a margin of 1 NM around every sector's box found so far. What it finds joins the area by
+  the grouping's rules. The completion knows an area by its boundaries, not by its key, so a key that changes does not start
+  the search again, and two parts of one area in the circle, whose joining sector lies outside it, are the same area to it:
+  the alert takes the first of them only (`heldArea`), so that the area has one message. No circle is larger than 200 NM (`MAX_AREA_RADIUS_NM`), and an area whose search has reached that
+  counts as whole: the sim holds `MADRID CTA` as one sector over all of Spain, for which the search would run to 420 NM
+  (#699). One search at a time: the circle's own search runs through the completion's gate (`search`), so none starts while
+  another waits for its answer, and the completion ticks right after the alert and takes one step in a tick in which no
+  search waits, so the circle's goes first. A failed step is reported through the completion's tick and searched again in
+  the next one. Such an area is judged, and its messages posted, only once it is whole, so that its ceiling and whether the
   aircraft is inside or above it do not depend on where in the area the aircraft is; its open messages stay meanwhile.
   The message shows the type by the core's texts (`CL B`, `CL C`, `CTA`, `TMA`, `MOA`,
   `REST`, ...) and a TMA or CTA by the words before TMA or CTA (`areaStem`), so that the type does not show twice; the

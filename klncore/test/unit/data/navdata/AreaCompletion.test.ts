@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, LodBoundary} from '@microsoft/msfs-sdk';
-import {AREA_SEARCH_CAP, AreaCompletion, AreaUser, CompletedArea, MAX_AREA_RADIUS_NM, STEP_RADIUS_NM} from '../../../../src/data/navdata/AreaCompletion';
+import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary} from '@microsoft/msfs-sdk';
+import {AREA_SEARCH_CAP, AreaCompletion, AreaUser, boxCenter, CompletedArea, MAX_AREA_RADIUS_NM, STEP_RADIUS_NM} from '../../../../src/data/navdata/AreaCompletion';
 import {AreaWithBoundaries, groupAreasWithBoundaries} from '../../../../src/data/navdata/AirspaceAreas';
 import {SUA_SECTOR_KEY} from '../../../../src/data/navdata/SuaRules';
 import {airspace, AirspaceOptions} from '../../../../testing/navdata/airspaces';
@@ -909,5 +909,22 @@ describe('one search at a time (#583, #699)', () => {
         expect(t.centers(1)).toEqual([-60, -60, -60]);
         expect(t.radii(1)).toEqual([5, 10, 11.7]);
         expect(user.results.map(r => [r.area.name, r.isWhole])).toEqual([['BRAVO', true]]);
+    });
+});
+
+describe("the center of an area search (#573)", () => {
+    it('is the center of the box', () => {
+        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]), new GeoPoint(0, 0));
+
+        expect(center.lat).toBeCloseTo(47, 9);
+        expect(center.lon).toBeCloseTo(8, 9);
+    });
+
+    // A box across the date line is stored from its smallest to its largest longitude, wider than 180 degrees
+    it('is the center of a box across the date line', () => {
+        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[51.1, 179.8], [51.1, -179.9], [50.9, -179.9], [50.9, 179.8]]), new GeoPoint(0, 0));
+
+        expect(center.lat).toBeCloseTo(51, 9);
+        expect(distanceNm({lat: center.lat, lon: center.lon}, {lat: 51, lon: 179.95})).toBeLessThan(1e-3);
     });
 });

@@ -1,16 +1,17 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
-import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, boxCenter, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {AreaCompletion, AreaUser, STEP_RADIUS_NM} from '../../../../src/data/navdata/AreaCompletion';
 import {CdiScale} from '../../../../src/data/navdata/CdiScale';
 import {NavMode, NavState} from '../../../../src/data/NavState';
 import {GPS} from '../../../../src/gps/Gps';
 import {Airdata} from '../../../../src/inputs/Airdata';
 import {MessageHandler} from '../../../../src/data/MessageHandler';
-import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
+import {groupAirspaceAreas, groupAreasWithBoundaries} from '../../../../src/data/navdata/AirspaceAreas';
 import {BoundaryUtils} from '../../../../src/data/navdata/BoundaryUtils';
 import {airspace, distanceToBoxNm} from '../../../../testing/navdata/airspaces';
-import {highestCeilingFt, SUA_SEARCH_FILTER} from '../../../../src/data/navdata/SuaRules';
+import {highestCeilingFt, SUA_SEARCH_FILTER, SUA_SECTOR_KEY} from '../../../../src/data/navdata/SuaRules';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
 import {distanceNm, pointFrom} from '../../../../testing/navdata/geometry';
 import {startFakeClock} from '../../../../testing/sim/clock';
@@ -19,6 +20,27 @@ const TEXTS: AirspaceAlertTexts = {
     alert: () => ['AIRSPACE ALERT:'],
     inside: () => ['INSIDE SPC USE AIRSPACE'],
 };
+
+/** The alert with the search for the rest of its areas (#699) over the same client, started and ticked as a unit does */
+function alertWith(settings: UserSettingManager<CoreUserSettingsTypes>, gps: GPS, airdata: Airdata, navState: NavState, handler: MessageHandler,
+                   client: FacilityClient, texts: AirspaceAlertTexts) {
+    const completion = new AreaCompletion(client);
+    const alert = new AirspaceAlert(settings, gps, airdata, navState, handler, client, completion, texts);
+    return {
+        alert, completion,
+        /** The alert opens its session first, then the completion */
+        async init(): Promise<void> {
+            await alert.init();
+            await completion.init();
+        },
+        /** One calculation tick of both, the alert first; the promise of the one that started a search */
+        tick(): Promise<void> | undefined {
+            const circle = alert.tick();
+            const step = completion.tick();
+            return circle ?? step;
+        },
+    };
+}
 
 // KLN 90B 3-40: the alert looks 10 minutes ahead and 2 NM around; the search covers that circle and the way flown until the next one (#570)
 describe("the alert's search circle (KLN 90B 3-40, #570)", () => {
@@ -63,7 +85,7 @@ describe('the alert\'s messages answer from flags (KLN 90B 3-40, #412, #523)', (
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS);
+        const alert = alertWith(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS);
         return {
             area, pos, alert, handler, navState,
             setEnabled: (value: boolean) => enabled = value,
@@ -200,7 +222,7 @@ describe("the alert's state in NavState (#412)", () => {
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], [moa], SEARCH_DELAY_MS);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
         await alert.init();
         alert.tick();
         expect(client.boundarySearches).toHaveLength(1); // Precondition: the search waits for its answer
@@ -267,7 +289,7 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], airspaces);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, texts);
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, texts);
         let second = 0;
         /** The second of each search, counted from the first tick (1) */
         const at: number[] = [];
@@ -476,19 +498,21 @@ describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () =>
                    x: { texts?: AirspaceAlertTexts, searchDelayMs?: number, client?: (client: MemoryFacilityClient) => unknown } = {}) {
         startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
         const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: o.trackTrue, groundspeed: o.groundspeedKt};
-        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        let enabled = true;
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], airspaces, x.searchDelayMs ?? 0);
         const airdata = {getIndicatedAlt: () => o.altitudeFt} as unknown as Airdata;
         const facilityClient = (x.client ? x.client(client) : client) as unknown as FacilityClient;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, facilityClient, x.texts ?? CEILING_TEXTS);
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, handler, facilityClient, x.texts ?? CEILING_TEXTS);
         /** The number of searches each tick started */
         const perTick: number[] = [];
         /** The errors of the promises the ticks returned, as the tick controller reports them */
         const errors: unknown[] = [];
         return {
             alert, client, navState, handler, perTick, errors, gps,
+            setEnabled: (value: boolean) => enabled = value,
             async run(seconds: number) {
                 for (let i = 0; i < seconds; i++) {
                     const before = client.boundarySearches.length;
@@ -739,7 +763,7 @@ describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () =>
             client: client => ({
                 startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
                     const session = await client.startNearestSearchSessionWithIcaoStructs(type);
-                    if (areaSessions++ === 1) { //The alert opens the circle's session first, then the areas'
+                    if (areaSessions++ === 1) { //The circle's session is opened first, then the areas'
                         const search = session.searchNearest.bind(session);
                         session.searchNearest = (...args: unknown[]) => {
                             areaAttempts++;
@@ -825,24 +849,152 @@ describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () =>
         for (let i = 1; i < ticks.length; i++) {
             expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(3);
         }
+        expect(t.errors).toEqual([]); // A search started at the closed gate would be refused
         expect(t.messages()).toEqual([['INSIDE 10000']]);
     });
-});
 
-describe("the center of an area search (#573)", () => {
-    it('is the center of the box', () => {
-        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]), new GeoPoint(0, 0));
+    // #699: the megabytes of an area's search are not loaded for an alert that gives no messages (KLN 90B 3-41, KLN 89 3-71)
+    type Setup = ReturnType<typeof setup>;
+    it.each<[string, (t: Setup, active: boolean) => void]>([
+        ['switched off', (t, active) => t.setEnabled(active)],
+        ['in an approach mode', (t, active) => t.navState.navmode = active ? NavMode.ENR_LEG : NavMode.APR_LEG],
+        ['without a fix', (t, active) => t.gps.isValid = () => active],
+    ])('searches no further for the rest of an area while the alert is %s (#699)', async (_, setActive) => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ]);
+        const radii = () => t.areaSearches().map(s => Math.round(s.radiusNm * 100) / 100);
+        await t.alert.init();
+        await t.run(2);
+        expect(radii()).toEqual([5]); // Precondition: the area's search has begun
 
-        expect(center.lat).toBeCloseTo(47, 9);
-        expect(center.lon).toBeCloseTo(8, 9);
+        setActive(t, false);
+        await t.run(30);
+        expect(radii()).toEqual([5]);
+        expect(t.messages()).toEqual([]);
+
+        setActive(t, true);
+        await t.run(30);
+        expect(radii().slice(0, 3)).toEqual([5, 10, 15]); // It goes on where it stopped
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
     });
 
-    // A box across the date line is stored from its smallest to its largest longitude, wider than 180 degrees
-    it('is the center of a box across the date line', () => {
-        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[51.1, 179.8], [51.1, -179.9], [50.9, -179.9], [50.9, 179.8]]), new GeoPoint(0, 0));
+    // #699: another user of the completion goes on with an area the alert also wants, and each answer is told to the alert too.
+    // It judges nothing then: without a fix it would do so at the last known position. The next circle does it once it is back
+    it.each<[string, (t: Setup, active: boolean) => void]>([
+        ['switched off', (t, active) => t.setEnabled(active)],
+        ['in an approach mode', (t, active) => t.navState.navmode = active ? NavMode.ENR_LEG : NavMode.APR_LEG],
+        ['without a fix', (t, active) => t.gps.isValid = () => active],
+    ])('judges nothing when another user completes its area while the alert is %s (#699)', async (_, setActive) => {
+        const sectors = [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ];
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, sectors);
+        const {alert, completion} = t.alert;
+        const wanted = groupAreasWithBoundaries([new LodBoundary(sectors[0])], SUA_SECTOR_KEY);
+        let told = 0;
+        const other: AreaUser = {priority: 2, isActive: () => true, onAreaProgress: () => void told++};
+        completion.request(other, wanted);
+        await t.alert.init();
+        await t.run(2);
+        const searchesBefore = t.areaSearches().length;
+        const requests = vi.spyOn(completion, 'request');
 
-        expect(center.lat).toBeCloseTo(51, 9);
-        expect(distanceNm({lat: center.lat, lon: center.lon}, {lat: 51, lon: 179.95})).toBeLessThan(1e-3);
+        setActive(t, false);
+        told = 0;
+        await t.run(30);
+        expect(t.areaSearches().length).toBeGreaterThan(searchesBefore);
+        expect(told).toBeGreaterThan(0); // Preconditions: the other user's search went on and the area is whole
+        expect(completion.request(other, wanted)[0].isWhole).toBe(true);
+        expect(t.messages()).toEqual([]);
+        expect(requests.mock.calls.filter(([user]) => user === alert).length).toBe(0); // No grouping for nothing either
+
+        setActive(t, true);
+        await t.run(11);
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
+    });
+
+    // The error of a check that an area's answer runs is reported as one of the circle's answer is. The area is judged first
+    // when its search is done, so the first text is asked for at the answer of a step
+    it("reports an error of the check after an area's answer through the tick (#699)", async () => {
+        let asked = 0;
+        let maskAtError = 0;
+        const t: Setup = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ], {
+            texts: {
+                ...CEILING_TEXTS,
+                inside: area => {
+                    if (++asked === 1) {
+                        maskAtError = t.client.boundarySearches[t.client.boundarySearches.length - 1].mask;
+                        throw new Error('the text failed');
+                    }
+                    return CEILING_TEXTS.inside(area);
+                },
+            },
+        });
+        await t.alert.init();
+
+        await t.run(30);
+
+        expect(maskAtError).toBe(BitFlags.createFlag(BoundaryType.ClassB)); // Precondition: a step's answer, not the circle's
+        expect(t.errors.map(e => (e as Error).message)).toEqual(['the text failed']);
+        expect(t.messages()).toEqual([['INSIDE 10000']]); // The next check posts it
+    });
+
+    // #699: flying north at 120 kt the circle (12.3 NM around a point 10 NM north) ends 22.3 NM north. It holds two sectors
+    // that are more than 10 NM apart, so two areas to the circle; the sector that joins them starts 24 NM north
+    it('posts one message for an area of which the circle holds two separate parts (#699)', async () => {
+        const nmBox = (south: number, north: number, west: number, east: number) =>
+            box(47 + south * NM_LAT, 47 + north * NM_LAT, 8 + west * NM_LON, 8 + east * NM_LON);
+        const limits = {minFt: 0, maxFt: 10000};
+        const west = airspace('U', BoundaryType.ClassB, nmBox(8, 16, -3, 1), limits);
+        const east = airspace('U', BoundaryType.ClassB, nmBox(8, 16, 11.5, 14), limits);
+        const joining = airspace('U', BoundaryType.ClassB, nmBox(24, 28, -3, 14), limits);
+        const t = setup({trackTrue: 0, groundspeedKt: 120, altitudeFt: 5000}, [west, east, joining], {texts: NAMED_TEXTS});
+        await t.alert.init();
+
+        await t.run(60);
+
+        // Preconditions: the circle holds both parts and never the sector that joins them, which the area's search finds
+        expect([west, east, joining].map(a => reached(t.circleSearches(), a))).toEqual([true, true, false]);
+        expect(groupAirspaceAreas([west, east].map(f => new LodBoundary(f)))).toHaveLength(2);
+        expect(reached(t.areaSearches(), joining)).toBe(true);
+        expect(t.messages()).toEqual([['ALERT U 10000']]);
+        expect(t.navState.airspaceWarned.size).toBe(1);
+    });
+
+    // #699: the key of the part that does not count can be the key under which the whole area has an open message. Class C
+    // areas of one name: an unrelated one behind the aircraft keeps the suffix on the keys, which for the whole area is that
+    // of its east sector, the smallest. The circle shrinks with the groundspeed and loses the joining sector; then the west
+    // part, the first one, counts under its own key, and the message of the old key must go
+    it('removes the message of the whole area when the area goes on under the key of one of its parts (#699)', async () => {
+        const classC = (south: number, north: number, west: number, east: number, maxFt: number) => airspace('AIRSPACE CLASS C', BoundaryType.ClassC,
+            box(47 + south * NM_LAT, 47 + north * NM_LAT, 8 + west * NM_LON, 8 + east * NM_LON), {minFt: 0, maxFt});
+        const west = classC(8, 16, -3, 1, 10000);
+        const east = classC(8, 16, 11.5, 14, 9000);
+        const joining = classC(24, 28, -3, 14, 10000);
+        const unrelated = classC(-5, -2.15, -1, 1, 3000);
+        const t = setup({trackTrue: 0, groundspeedKt: 180, altitudeFt: 5000}, [west, east, joining, unrelated]);
+        const keys = (...parts: BoundaryFacility[]) => groupAirspaceAreas([...parts, unrelated].map(f => new LodBoundary(f))).map(a => a.key).slice(0, -1);
+        const [wholeKey] = keys(west, east, joining);
+        const [westKey, eastKey] = keys(west, east);
+        expect(eastKey).toBe(wholeKey); // Precondition: the part that does not count has the key of the whole area
+        await t.alert.init();
+        await t.run(50);
+        expect(t.valid()).toEqual(['ALERT 10000']);
+        expect([...t.navState.airspaceWarned.keys()]).toEqual([wholeKey]);
+
+        t.gps.groundspeed = 120;
+        await t.run(30);
+
+        const last = t.circleSearches().slice(-1);
+        expect([west, east, joining, unrelated].map(a => reached(last, a))).toEqual([true, true, false, true]); // Precondition
+        expect([...t.navState.airspaceWarned.keys()]).toEqual([westKey]);
+        expect(t.valid()).toEqual(['ALERT 10000']);
     });
 });
 
@@ -863,7 +1015,7 @@ describe("the alert decides on the moment its circle was built for (KLN 90B 3-40
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], airspaces, o.searchDelayMs ?? 2500);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata; //Without an altitude input every altitude is inside (KLN 90B 3-40)
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
         return {
             alert, client, gps, navState,
             async run(seconds: number) {
@@ -1033,7 +1185,7 @@ describe('the alert after a failed search (#584)', () => {
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS);
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS);
         /** The errors of the promises the ticks returned, as the tick controller reports them */
         const errors: unknown[] = [];
         let second = 0;
@@ -1123,15 +1275,16 @@ describe('an answer that arrives after the alert was switched off (#585)', () =>
     function setup() {
         startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
         const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
-        const gps = {isValid: () => true, coords: new GeoPoint(47.0, 8.0), trackTrue: 0, groundspeed: 0};
+        let hasFix = true;
+        const gps = {isValid: () => hasFix, coords: new GeoPoint(47.0, 8.0), trackTrue: 0, groundspeed: 0};
         let enabled = true;
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], [moa], SEARCH_DELAY_MS);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
-        return {alert, client, handler, navState, setEnabled: (value: boolean) => enabled = value};
+        const alert = alertWith(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        return {alert, client, handler, navState, setEnabled: (value: boolean) => enabled = value, setFix: (value: boolean) => hasFix = value};
     }
 
     /**
@@ -1216,5 +1369,23 @@ describe('an answer that arrives after the alert was switched off (#585)', () =>
         await secondFrame();
 
         expect(t.handler.getMessages()).toEqual([]);
+    });
+
+    // #699: without a fix the position is the last known one
+    it('posts nothing when the fix is lost between the two frames of the check, and posts once it is back (#699)', async () => {
+        const t = setup();
+        const secondFrame = await toSecondFrameOfCheck(t);
+
+        t.setFix(false);
+        await secondFrame();
+        expect(t.handler.getMessages()).toEqual([]);
+
+        t.setFix(true);
+        vi.mocked(requestAnimationFrame).mockRestore();
+        for (let i = 0; i < 11; i++) {
+            t.alert.tick();
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        expect(t.handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
     });
 });

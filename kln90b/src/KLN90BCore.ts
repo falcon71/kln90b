@@ -98,6 +98,7 @@ import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {RaimPredictionSeries} from "@klncore/gps/RaimPredictionSeries";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
+import {AreaCompletion} from "@klncore/data/navdata/AreaCompletion";
 import {KLN90B_AIRSPACE_TEXTS} from "./data/navdata/AirspaceAlertTexts";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
@@ -521,7 +522,8 @@ export class KLN90BCore {
         failureOutputs.setPlannerSync(this.wtFlightplanSync);
         transmitterStatus.setStarted(() => memory.transmittersStarted);
 
-        const airspaceAlert = new AirspaceAlert(coreSettingsOf(this.userSettings), sensors.in.gps, sensors.in.airdata, memory.navPage, this.messageHandler, facilityLoader, KLN90B_AIRSPACE_TEXTS);
+        const areaCompletion = new AreaCompletion(facilityLoader);
+        const airspaceAlert = new AirspaceAlert(coreSettingsOf(this.userSettings), sensors.in.gps, sensors.in.airdata, memory.navPage, this.messageHandler, facilityLoader, areaCompletion, KLN90B_AIRSPACE_TEXTS);
         const vnav = new Vnav(memory.navPage, sensors, flightplans[0]);
 
         const navPage = memory.navPage;
@@ -585,6 +587,8 @@ export class KLN90BCore {
                 modeController,
                 new NavCalculator(sensors, memory.navPage, magvar, coreSettingsOf(this.userSettings), modeController, this.planeSettings),
                 airspaceAlert,
+                //#699: after the alert, whose own search goes first
+                areaCompletion,
                 new HtAboveAirportAlert(memory.navPage, this.planeSettings, sensors, this.userSettings),
                 new AltAlert(memory.navPage, () => memory.navPage.nav4SelectedAltitude, this.planeSettings.output.altitudeAlertEnabled, sensors.in.airdata, this.audioGenerator!, coreSettingsOf(this.userSettings)),
                 new Timers(this.bus, sensors, this.userSettings, memory.dtPage),
@@ -665,7 +669,7 @@ export class KLN90BCore {
             });
         });
 
-        Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), this.pendingCalls.track("msa.json", msa.init(this.planeSettings.basePath))]).then(() => {
+        Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), areaCompletion.init(), this.pendingCalls.track("msa.json", msa.init(this.planeSettings.basePath))]).then(() => {
             const props: PageProps = {
                 ref: this.mainScreen,
                 bus: this.bus,
