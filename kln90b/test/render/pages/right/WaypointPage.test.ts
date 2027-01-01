@@ -1,11 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
 import {savedIcao, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import type {MainPage} from '../../../../src/pages/MainPage';
 import {userWaypoints} from '../../../harness/readers';
-import {EVT_R_CURSOR, EVT_R_INNER_RIGHT, EVT_R_OUTER_RIGHT} from '../../../../src/HEvents';
+import {collectStatusMessages} from '../../../harness/statusLine';
+import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
+import {EVT_R_CURSOR, EVT_R_INNER_LEFT, EVT_R_INNER_RIGHT, EVT_R_OUTER_RIGHT} from '../../../../src/HEvents';
 import {DirectToPage} from '../../../../src/pages/left/DirectToPage';
 import {MessagePage} from '../../../../src/controls/MessagePage';
 
@@ -747,8 +749,108 @@ describe('known bugs beside an ident without a match', () => {
         expect(identRow()).toBe(' NAA D     ');
     });
 
-    it.fails('comes back on the last VOR matched also when the look-up answers after the page was left (#726)', async () => {
+    it('comes back on the last VOR matched also when the look-up answers after the page was left (#726)', async () => {
         await leftAfterClick(false);
         expect(identRow()).toBe(' NAA D     ');
+    });
+
+    // The ident selector sits on the page itself, on a page within it (APT 7, APT 8) or on one of several (the runway list of APT 3)
+    it.each(['APT 1', 'APT 2', 'APT 3', 'APT 4', 'APT 5', 'APT 6', 'APT 7', 'APT 8', 'VOR  ', 'NDB  ', 'INT  ', 'SUP  '])('%s left before the look-up has answered: the answer changes nothing (#726)', async name => {
+        const unit = await bootUnit({
+            facilities: [airport('NAA', 47.01, 10.5), vor('NAA', 47.2, 10.5), ndb('NAA', 47.2, 10.6), intersection('NAA', 47.3, 10.5)], position: POSITION,
+            storage: savedUserWaypoints([{kind: 'sup', ident: 'NAA', lat: 47.4, lon: 10.5}]), panelXml: panelXml(APR_ARM_SWITCH), // APT 8 needs it
+        });
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.selectPage('R', name);
+        if (name === 'APT 3') {
+            await unit.panel.inner('R', 1); // from the runway diagram to the list, which has the ident
+        }
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'N');
+        const all = unit.props.memory;
+        const memory = {APT: all.aptPage, VOR: all.vorPage, NDB: all.ndbPage, INT: all.intPage, SUP: all.supPage}[name.substring(0, 3)]!;
+        const before = [memory.facility, memory.ident];
+        expect(before[1]).toBe('NAA'); // Precondition
+        unit.send(EVT_R_INNER_RIGHT); // O, which matches nothing
+        unit.send(EVT_R_CURSOR);
+        unit.send(EVT_R_OUTER_RIGHT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(right()).not.toBe(name.trim()); // Precondition: left
+        expect([memory.facility, memory.ident]).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The selector is then on no page that shows
+    it('the runway list of APT 3 left by way of the diagram before the look-up has answered (#726)', async () => {
+        const unit = await bootOnNaa();
+        await unit.panel.selectPage('R', 'APT 3');
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'N');
+        unit.send(EVT_R_INNER_RIGHT); // O, which matches nothing
+        unit.send(EVT_R_CURSOR);
+        unit.send(EVT_R_INNER_LEFT);
+        expect((unit.props.pageManager.getCurrentPage() as MainPage).getRightPage().currentPage).toBe(0); // Precondition: the diagram
+        unit.send(EVT_R_OUTER_RIGHT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(right()).toBe('VOR');
+        expect(unit.props.memory.aptPage.ident).toBe('NAA');
+        expect(unit.props.memory.aptPage.facility).not.toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The look-up is a search for the ident and then the waypoint itself
+    it('the page left between the two answers of the look-up (#726)', async () => {
+        const unit = await bootUnit({facilities: [vor('NAA', 47.2, 10.5), vor('OAA', 47.3, 10.5)], position: POSITION});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'N');
+        const loader = unit.props.facilityLoader;
+        const load = loader.getFacility.bind(loader) as (...args: unknown[]) => Promise<unknown>;
+        let answer: () => void = () => undefined;
+        const late = new Promise<void>(resolve => answer = resolve);
+        const asked = vi.spyOn(loader, 'getFacility').mockImplementation((async (...args: unknown[]) => {
+            const facility = await load(...args);
+            await late;
+            return facility;
+        }) as never);
+        unit.send(EVT_R_INNER_RIGHT); // O, which finds OAA
+        await vi.advanceTimersByTimeAsync(300);
+        expect(asked).toHaveBeenCalled(); // Precondition: the search has answered
+        asked.mockRestore();
+        unit.send(EVT_R_CURSOR);
+        unit.send(EVT_R_OUTER_RIGHT);
+        answer();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.vorPage.ident).toBe('NAA');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('no DUP IDENT comes from a page that was left (#726)', async () => {
+        const unit = await bootUnit({
+            facilities: [vor('NAA', 47.2, 10.5), vor('O1', 46.0, 8.0, {region: 'LS'}), vor('O1', 49.0, 8.0, {region: 'ED'})], position: POSITION,
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'N');
+        const seen = collectStatusMessages(unit);
+        unit.send(EVT_R_INNER_RIGHT);
+        unit.send(EVT_R_CURSOR);
+        unit.send(EVT_R_OUTER_RIGHT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(seen).not.toContain('DUP IDENT');
+        expect(unit.props.memory.vorPage.ident).toBe('NAA');
+    });
+
+    it('the look-up of a page that is still shown counts, also with the cursor off', async () => {
+        const unit = await bootOnNaa();
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        unit.send(EVT_R_INNER_RIGHT);
+        unit.send(EVT_R_CURSOR);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(identRow()).toBe(' O         ');
     });
 });

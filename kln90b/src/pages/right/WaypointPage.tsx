@@ -6,6 +6,7 @@ import {MAX_SCROLL_SPEED, Scanlist} from "@klncore/data/navdata/Scanlist";
 import {AirportNearestList, isNearestWpt, NdbNearestList, NearestWpt, unpackFacility, VorNearestList} from "@klncore/data/navdata/NearestList";
 export {isNearestWpt, unpackFacility} from "@klncore/data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
+import {WaypointSelector} from "../../controls/selects/WaypointSelector";
 import {buildIcaoStructIdentOnly} from "@klncore/data/navdata/IcaoBuilder";
 
 type ScrollDirection = -1 | 1;
@@ -240,11 +241,24 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         memory.ident = this.ident;
     }
 
-    /** #720: gives an ident without a match up. The pages of an approval and of ACT show no memory, so they leave it alone */
+    /**
+     * #720: gives an ident without a match up. The pages of an approval and of ACT show no memory, so they leave it alone. A
+     * look-up that has not answered yet is canceled, as on the KLN 89: its answer would bring the typed ident back (#726)
+     */
     public override left(): void {
+        this.cancelLookUps();
         if (this.followsMemory) {
             this.getMemory().showLastMatch();
         }
+    }
+
+    /** Cancels the look-up of the ident selector, here or on a page within this one (#726) */
+    public cancelLookUps(): void {
+        this.children.walk(child => {
+            if (child instanceof WaypointSelector) {
+                child.cancel();
+            }
+        });
     }
 
     protected abstract getMemory(): WaypointPageState<T>;

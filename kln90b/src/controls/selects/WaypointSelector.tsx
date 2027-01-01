@@ -61,6 +61,8 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
     readonly children: UIElementChildren<WaypointFieldsetTypes>;
     private readonly facilityType: FacilityType;
     private statusLineMessagePublisher: Publisher<StatusLineMessageEvents>;
+    /** Counts the look-ups and the cancels, so that the answer of an older look-up than the latest is dropped (#726) */
+    private searchCount = 0;
 
     protected constructor(bus: EventBus,
                           private ident: string,
@@ -117,6 +119,11 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
         this.applyIdentToFields();
     }
 
+    /** The page is left: an answer still to come changes nothing any more (#726) */
+    public cancel(): void {
+        this.searchCount++;
+    }
+
     public setReadonly(readonly: boolean): void {
         for (let i = 0; i < this.length; i++) {
             this.children.get(`ident${i}` as any).isReadonly = readonly;
@@ -131,12 +138,13 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
         //#343: a character after a blank cell keeps the gap, checked in the KLN 89 trainer (2026-10-15)
         let enteredIdent = this.ident.padEnd(idx, " ").substring(0, idx) + CHARSET[charIdx];
         this.ident = enteredIdent;
+        const search = ++this.searchCount;
 
         //console.log("searching for", enteredIdent);
         this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, enteredIdent, 100).then(async icaos => {
             icaos = icaos.sort(this.listSortFunction);
 
-            if (this.ident !== enteredIdent) {
+            if (this.ident !== enteredIdent || search !== this.searchCount) {
                 console.log("cancelled searchByIdent", this.ident, enteredIdent); //The user changed the value quicker than we could search for facilities. Another search will already be underway
                 return;
             }
@@ -144,7 +152,7 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
             let resultFound = 0;
             for (const icao of icaos) {
                 const facility = await this.facilityLoader.getFacility(this.facilityType, icao) as unknown as T;
-                if (this.ident !== enteredIdent) {
+                if (this.ident !== enteredIdent || search !== this.searchCount) {
                     console.log("cancelled getFacility", this.ident, enteredIdent); //The user changed the value quicker than we could search for facilities. Another search will already be underway
                     return;
                 }

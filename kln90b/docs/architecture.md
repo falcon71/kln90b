@@ -2155,6 +2155,8 @@ read as V2 whatever `userDataFormat` says.
   does not show the memory (`followsMemory`) and leaves it alone. No leaving, so that the typed ident stays: a page pushed over
   the page (ALT, an approval, a page on the left such as D->), the message page, and the inner knob in a group with one page.
   A waypoint set in the state clears `lastMatch`, so a page whose waypoint was deleted has nothing to give back (#487).
+  A waypoint page then also cancels the look-up of its ident selector (`WaypointPage.cancelLookUps`, on APT 3 the one of the
+  runway list), so that an answer still to come changes nothing (#726).
 - `createPage(type)` = `new type(this.props)`. **Pages are recreated on every knob step.** Instance state is lost, so
   durable state lives in `props.memory` (`VolatileMemory`: `aptPage`, `vorPage`, `ndbPage`, `intPage`, `supPage`,
   `navPage`, `fplPage`, `dtPage`, `triPage`, ...) or in `userSettings` (the ALT page's ALERT and WARN, #259; what a

@@ -64,6 +64,11 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
         this.getCurrentPage().tick(blink);
     }
 
+    /** The selector is on the runway list, which need not be the page shown: the knob may have turned to the diagram since */
+    public override cancelLookUps(): void {
+        this.listPage.cancelLookUps();
+    }
+
     public getScanlist(): Scanlist {
         return this.props.scanLists.aptScanlist;
     }
