@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Facility, FixTypeFlags} from '@microsoft/msfs-sdk';
+import {AirportFacility, Facility, FixTypeFlags} from '@microsoft/msfs-sdk';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
@@ -625,6 +625,28 @@ describe('the law of approach active (the KLN 89 trainer, 2026-12-29)', () => {
     });
 });
 
+/**
+ * FPL 0 full, beginning with the approach: its 5 waypoints, KPRC, 28 more en-route ones and 11 of a STAR, 45 in all, 29 of them
+ * en-route
+ */
+function fillBehindApproach(unit: HeadlessUnit, kprc: AirportFacility): void {
+    const fpl0 = unit.props.memory.fplPage.flightplans[0];
+    fpl0.deleteLeg(0);
+    const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: kprc};
+    const fix = (ident: string, i: number) => {
+        const pos = pointFrom(kprc, 180, 20 + i);
+        return intersection(ident + String(i).padStart(2, '0'), pos.lat, pos.lon);
+    };
+    fpl0.startBatchInsert();
+    for (let i = 0; i < 28; i++) {
+        fpl0.insertLeg(6 + i, {wpt: fix('ENR', i), type: KLNLegType.USER});
+    }
+    for (let i = 0; i < 11; i++) {
+        fpl0.insertLeg(34 + i, {wpt: fix('STA', i), ...star});
+    }
+    fpl0.finishBatchInsert();
+}
+
 describe('the pilot disarm and a new approach (characterization)', () => {
     // The disarm belongs to the approach that was loaded; the same approach loaded again is a new approach, which arms by
     // itself inside 30 NM (#139); the replace question of #274 is answered with APPROVE?
@@ -640,6 +662,31 @@ describe('the pilot disarm and a new approach (characterization)', () => {
         await vi.advanceTimersByTimeAsync(3000);
 
         expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
+    });
+
+    // #707: the disarm is remembered by the approach's first waypoint. The room took that one until #740
+    it('stays disarmed when an entry makes room in a full FPL 0 that begins with the approach (6-1, #707)', async () => {
+        const {w, unit} = await approachLoaded(20);
+        await unit.panel.press('KLN90B_ApprArm_Push');
+        await unit.panel.selectPage('L', 'NAV 1'); // FPL 0 on the screen would not show the edits made behind it
+        fillBehindApproach(unit, w.kprc);
+        nav(unit).activeWaypoint.directToFlightplanIndex(w.enraa, 2);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect([nav(unit).navmode, activeIdent(unit)]).toEqual([NavMode.ENR_LEG, 'FAFAA']); // Precondition
+
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'ENR00');
+        await unit.panel.inner('L', 1);
+        expect(unit.panel.focused('L').text).toBe('CONTINUE?');
+        await unit.panel.ent();
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs()).toHaveLength(44);
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(nav(unit).navmode).toBe(NavMode.ENR_LEG);
+        unit.send('KLN90B_ApprArm_Push');
+        expect(nav(unit).navmode).toBe(NavMode.ARM_LEG);
+        expect(unit.errors).toEqual([]);
     });
 });
 
@@ -807,21 +854,7 @@ describe('another approach loaded over the active one (#670)', () => {
         const {w, unit} = await activeBesideKsun(20);
         const fpl0 = unit.props.memory.fplPage.flightplans[0];
         await unit.panel.selectPage('L', 'NAV 1'); // FPL 0 on the screen would not show the edits made behind it
-        // The approach's 5 waypoints, KPRC, 28 more en route ones and 11 of a STAR: 45 in all, 29 of them en route
-        fpl0.deleteLeg(0);
-        const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: w.kprc};
-        const fix = (ident: string, i: number) => {
-            const pos = pointFrom(w.kprc, 180, 20 + i);
-            return intersection(ident + String(i).padStart(2, '0'), pos.lat, pos.lon);
-        };
-        fpl0.startBatchInsert();
-        for (let i = 0; i < 28; i++) {
-            fpl0.insertLeg(6 + i, {wpt: fix('ENR', i), type: KLNLegType.USER});
-        }
-        for (let i = 0; i < 11; i++) {
-            fpl0.insertLeg(34 + i, {wpt: fix('STA', i), ...star});
-        }
-        fpl0.finishBatchInsert();
+        fillBehindApproach(unit, w.kprc);
         await vi.advanceTimersByTimeAsync(1000);
         expect([nav(unit).navmode, activeIdent(unit), fpl0.getLegs().length]).toEqual([NavMode.APR_LEG, 'SDFAA', 45]);
 

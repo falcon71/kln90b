@@ -54,6 +54,17 @@ async function approachUnit(nm: number, inner = ''): Promise<{ unit: HeadlessUni
     return {unit, props, at};
 }
 
+/** FPL 0 full, beginning with the approach: `[1 UGi 2 UGf 3 RW23m 4 UGh] 5:KUGN 6:C29 .. 22:KNOA [ARR1 23 to 34] 35:KMKE`, 19 en route */
+function fillBehindApproach(props: PageProps, world: ReturnType<typeof approachWorld>): void {
+    props.memory.flightplans[0].deleteLeg(0);
+    const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: world.kmke};
+    insertLegs(props, 5, [
+        ...Array.from({length: 17}, (_, i) => ({wpt: i % 2 === 0 ? world.c29 : world.knoa, type: KLNLegType.USER})),
+        ...Array.from({length: 12}, (_, i) => ({wpt: i % 2 === 0 ? world.mk : world.gm, ...star})),
+        {wpt: world.kmke, type: KLNLegType.USER},
+    ]);
+}
+
 /** The FAF made active by a Direct To from the aircraft's position, so that APR ACTV holds (the MAP ahead) */
 async function fafActive(unit: HeadlessUnit, props: PageProps, at: Position): Promise<void> {
     props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(at), FAF_IDX);
@@ -118,6 +129,33 @@ describe('the GPS APR switch (5-2, 5-3; design of session 19a, section 5)', () =
         unit.panel.apprArm();
         await unit.ticks();
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+    });
+
+    // #707: the disarm is remembered by the approach's first waypoint. The room took that one until #664
+    it('stays disarmed when an entry makes room in a full FPL 0 that begins with the approach (#707)', async () => {
+        const {unit, props, at} = await approachUnit(20);
+        await unit.ticks(3 * SECOND);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG); // Precondition: within 30 NM
+        unit.panel.apprArm();
+        fillBehindApproach(props, approachWorld());
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(at), 2);
+        await unit.ticks(3 * SECOND);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
+
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '6');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'ent');
+        expect(props.memory.flightplans[0].getLegs()).toHaveLength(34);
+        await unit.ticks(5 * SECOND);
+
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
+        unit.panel.apprArm();
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(unit.errors).toEqual([]);
     });
 
     it('the switch in ACTV returns to ARM, with the ramp to 1.0', async () => {
@@ -422,14 +460,7 @@ describe('another approach loaded over the active one (#670)', () => {
         const fpl = props.memory.flightplans[0];
         const approach = fpl.getLegs().slice(1, 5);
         expect(approach.map(leg => leg.type)).toEqual(Array(4).fill(KLNLegType.APP));
-        // `[1 UGi 2 UGf 3 RW23m 4 UGh] 5:KUGN 6:C29 .. 22:KNOA [ARR1 23 to 34] 35:KMKE`: 35 waypoints, 19 of them en route
-        fpl.deleteLeg(0);
-        const star = {type: KLNLegType.STAR, procedure: {displayName: 'ARR1', procedureName: 'ARR1'}, parentFacility: world.kmke};
-        insertLegs(props, 5, [
-            ...Array.from({length: 17}, (_, i) => ({wpt: i % 2 === 0 ? world.c29 : world.knoa, type: KLNLegType.USER})),
-            ...Array.from({length: 12}, (_, i) => ({wpt: i % 2 === 0 ? world.mk : world.gm, ...star})),
-            {wpt: world.kmke, type: KLNLegType.USER},
-        ]);
+        fillBehindApproach(props, world);
         await unit.ticks(SECOND);
         expect([nav.navmode, nav.activeWaypoint.getActiveFplIdx(), fpl.getLegs().length]).toEqual([NavMode.APR_LEG, 1, 35]);
 
