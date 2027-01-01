@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {activeIdent, fplIdents} from '../../harness/readers';
-import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_MSG} from '../../../src/HEvents';
+import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_RIGHT, EVT_MSG} from '../../../src/HEvents';
 import {MainPage} from '../../../src/pages/MainPage';
 import {DuplicateWaypointPage} from '../../../src/pages/left/DuplicateWaypointPage';
 import {AltPage} from '../../../src/pages/left/AltPage';
@@ -629,6 +629,26 @@ describe('MSG and ALT close a half-typed entry of the left page (#747)', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB']);
         expect(unit.errors).toEqual([]);
+    });
+
+    it.fails('the fill-in that arrives after CRSR has closed the entry leaves the field as it is (#749)', async () => {
+        const unit = await onLeft('TRI 3');
+        const before = rows('L')[0];
+        unit.send(EVT_L_INNER_RIGHT);
+        unit.send(EVT_L_CURSOR);
+        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rows('L')[0]).toBe(before);
+    });
+
+    it.fails('D-> closes a half-typed waypoint also when CRSR and the outer knob leave its page (#750)', async () => {
+        const unit = await onLeft('TRI 3');
+        await unit.panel.enterIdent('L', 'KB');
+        await unit.panel.dct();
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1);
+        expect(mainPageOf(unit).getLeftPage().name).toBe('TRI 3');
+        expect(mainPageOf(unit).getLeftPage().hasOpenEntry()).toBe(false);
     });
 
     it('MSG leaves a half-typed entry on the right page open', async () => {
