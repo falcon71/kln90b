@@ -121,6 +121,28 @@ describe('the navigation engine over fake sensors', () => {
     });
 });
 
+describe('a waypoint passed at less than 2 kt', () => {
+    // The KLN 89 trainer was on the next leg at 0 kt, 0.1 NM behind a waypoint (2027-01-01, docs/kln89-trainer-record.md)
+    it.fails('is sequenced, also without a movement (#741)', () => {
+        const nav = engine(false);
+        const fpl0 = nav.state.activeWaypoint.fpl0;
+        const next = pointFrom(TARGET, 180, 15);
+        [intersection('START', START.lat, START.lon), TARGET, intersection('NEXTT', next.lat, next.lon)]
+            .forEach((wpt, i) => fpl0.insertLeg(i, {wpt, type: KLNLegType.USER}));
+        nav.state.activeWaypoint.activateFpl0();
+        nav.tick();
+        if (nav.state.activeWaypoint.getActiveWpt() !== TARGET) {
+            return; // Precondition: a return makes the pin red
+        }
+
+        const past = pointFrom(TARGET, finalCourseDeg(START, TARGET), 0.1);
+        nav.move(past.lat, past.lon);
+        nav.gps.groundspeed = 0;
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('NEXTT');
+    });
+});
+
 /** A variation whose navigation hook differs from the present variation by 20 degrees, east positive */
 class NavigationPlus20 extends KLNMagvar {
     public override getNavigationMagvar(): number {
