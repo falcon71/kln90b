@@ -496,8 +496,8 @@ describe('adding a waypoint in front of a SID waypoint of a full FPL 0', () => {
     });
 });
 
-// FPL 0 of 45 legs: KPRC, the SID DEP1 (SD01 to SD15), then FL01 to FL29. ENT on SD01 opens an empty SID row in front of
-// it; the room for a SID leg is made by deleting KPRC, and the SID stays without its airport (#740), so the row is one of it
+// FPL 0 of 45 legs: KPRC, the SID DEP1 (SD01 to SD15), then FL01 to FL29. The room for a SID leg
+// in front of SD01 is made by deleting KPRC, and the SID stays without its airport (#740), so the row is one of it
 describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45 legs', () => {
     const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
     const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
@@ -534,7 +534,7 @@ describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45
         return unit;
     }
 
-    /** ENT on SD01 while the right side shows no waypoint page opens an empty SID row; the inner knob asks, ENT deletes */
+    /** The inner knob on SD01 asks, ENT deletes and opens the row in front of it */
     async function insertInFrontOfFirstSidWaypoint() {
         const unit = await bootWith45Legs();
         await unit.panel.selectPage('R', 'NAV 2');
@@ -542,7 +542,6 @@ describe('adding a waypoint in front of the first SID waypoint of an FPL 0 of 45
         await unit.panel.cursor('L');
         await unit.panel.cursorToTop('L'); // the cursor comes on at the top visible entry (#355)
         await unit.panel.cursorTo('L', 'SD01');
-        await unit.panel.ent(); // an empty SID row in front of SD01
         await unit.panel.inner('L', 1); // the question
         expect(leftRows()[5]).toBe('CONTINUE?'); // Precondition
         await unit.panel.ent();
@@ -784,12 +783,12 @@ describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs th
 });
 
 // FPL 0 of 45 legs: FL00, KPRC, DEP1 (SD01 to SD15), FL01 to FL28. Making room for a SID leg deletes FL00 only, so the
-// SID the pending row was copied from stays, and the row keeps its type
+// SID stays, and the insert row is one of it
 describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs whose SID stays', () => {
     const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
     const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
 
-    it('keeps the type of a SID row whose SID stays after making room (characterization, #386)', async () => {
+    it('adds the waypoint to the SID after making room (6-23, #386)', async () => {
         const w = kprcWithSidAndStar(15, 29);
         const unit = await bootUnit({
             facilities: w.facilities, position: {lat: 46.5, lon: 7.12},
@@ -810,7 +809,6 @@ describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs wh
         await unit.panel.cursor('L');
         await unit.panel.cursorToTop('L');
         await unit.panel.cursorTo('L', 'SD02');
-        await unit.panel.ent(); // an empty SID row in front of SD02
         await unit.panel.inner('L', 1); // the question
         expect(leftRows()[5]).toBe('CONTINUE?'); // Precondition
         await unit.panel.ent(); // deletes FL00
@@ -831,12 +829,12 @@ describe('adding a waypoint in front of a SID waypoint of an FPL 0 of 45 legs wh
 });
 
 // FPL 0 of 45 legs: FL00 to FL28, the STAR ARR1 (ST01 to ST15) and KPRC. Making room for a STAR leg deletes FL00 only, so
-// the STAR the pending row was copied from stays, and the row keeps its type
+// the STAR stays, and the insert row is one of it
 describe('adding a waypoint in front of a STAR waypoint of an FPL 0 of 45 legs', () => {
     const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs().map(l => [l.wpt.icaoStruct.ident, l.type]);
     const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
 
-    it('keeps the type of a STAR row whose STAR stays after making room (characterization, #386)', async () => {
+    it('adds the waypoint to the STAR after making room (6-23, #386)', async () => {
         const kprcBase = airport('KPRC', 47.0, 8.0);
         const starFixes = Array.from({length: 15}, (_, i) => {
             const p = pointFrom(kprcBase, 90, 5 * (15 - i));
@@ -864,7 +862,6 @@ describe('adding a waypoint in front of a STAR waypoint of an FPL 0 of 45 legs',
         await unit.panel.cursor('L');
         await unit.panel.cursorToTop('L');
         await unit.panel.cursorTo('L', 'ST02', 50);
-        await unit.panel.ent(); // an empty STAR row in front of ST02
         await unit.panel.inner('L', 1); // the question
         expect(leftRows()[5]).toBe('CONTINUE?'); // Precondition
         await unit.panel.ent(); // deletes FL00

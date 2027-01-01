@@ -959,10 +959,11 @@ Flightplan really is dead simple".
   go, `pages/left/FplInsertMakeRoomPage` (a second subclass of `MakeRoomPage`) asks on the left and names its number in
   FPL 0; ENT deletes it, one always being enough,
   rebuilds the list with the cursor on the row the insert goes in front of (the waypoint that moved up when that one was
-  deleted, #148) and repeats the action through the cursor controller, which asks again or opens the entry. A row not
-  in the plan yet that asked (the en-route row an inner click on a procedure header creates, or the empty row of an
-  ENT) is made again there as it was, so a header's row stays an en-route leg in front of the procedure. A row copied
-  from a SID or STAR row is made again as an en-route row when that procedure left the plan while the question showed (#386). CLR or CRSR
+  deleted, #148) and repeats the action through the cursor controller, which asks again or opens the entry. The en-route row
+  an inner click on a procedure header creates is not in the plan yet when it asks, and the rebuild drops it, so it is made
+  again there. An en-route insert in front of the waypoint that went gets a new row in the same way, and so stays en-route
+  also when a procedure's waypoint moved up (the KLN 89 trainer, 2027-01-01, #740). An insert in front of a SID or STAR
+  waypoint asks before its row opens, and the click is repeated on that waypoint. CLR or CRSR
   cancels: the list is rebuilt with FPL 0 unchanged. The cursor stays on under the question and the rebuilt list keeps
   its index, so it stays on the waypoint, header or blank end where the insert was tried (checked in the KLN 89 trainer,
   2026-10-23, #385). When room cannot be made (C-1) nothing is asked: the entry opens and its ENT answers FPL FULL.

@@ -20,7 +20,6 @@ import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
-import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 import {automaticTop, keptTop, PlanWindow, positionInRow, scrollToCursor} from "@klncore/data/flightplan/PlanWindow";
 
 export const enum FplWptEnterMode {
@@ -554,9 +553,8 @@ class EditableFlightplan {
         //that is open and not entered yet goes in front of the plan row that follows it
         const before = this.legs.slice(idx).find(l => l.origIdx !== -1)?.leg ?? null;
         const beforeIdx = before === null ? -1 : this.flightplan.getLegs().indexOf(before);
-        //A row that is not in the plan yet asks, before the blank position at the end: a row a procedure header or an ENT
-        //created. The rebuild drops it, so it is made again as it was: a header's row stays an en-route leg in front of
-        //the procedure, where a click on the procedure's first waypoint would copy its type (createLeg)
+        //A row that is not in the plan yet asks, before the blank position at the end: the one the click on a procedure
+        //header opened, an en-route leg in front of the procedure. An insert at any other row asks before its row opens
         const pending = this.legs[idx];
         const remake = pending !== undefined && pending.origIdx === -1 && before !== null;
 
@@ -569,21 +567,10 @@ class EditableFlightplan {
             //#148: when the waypoint the insert went in front of was deleted, it goes in front of the one that moved up
             const moved = before === null ? this.legs.length - 1 : this.flightplan.getLegs().indexOf(before);
             const at = moved !== -1 ? moved : Math.min(beforeIdx, this.legs.length - 1);
-            if (remake) {
-                //#386: a row copied from a SID or STAR that left the plan while the question was shown is remade as an
-                //en-route row (6-23). The room itself takes no procedure's waypoint (#740).
-                //Compared by name and airport rather than by object, so that a reload of the same procedure, which
-                //builds new objects, counts as the same
-                const procedureStays = pending.leg === undefined || this.flightplan.getLegs().some(l =>
-                    l.procedure?.displayName === pending.leg!.procedure?.displayName
-                    && l.parentFacility !== undefined && pending.leg!.parentFacility !== undefined
-                    && sameWaypoint(l.parentFacility.icaoStruct, pending.leg!.parentFacility.icaoStruct));
-                const leg = procedureStays ? pending.leg : undefined;
-                this.legs.splice(at, 0, {wpt: null, leg: leg, origIdx: -1, focusMe: true});
-            } else if (moved === -1 && type === KLNLegType.USER) {
-                //The waypoint the insert went in front of is the one that went. A click on the one that moved up would copy its
-                //type, and an approach's would refuse it: the insert stays en-route, in front of the procedure (the KLN 89
-                //trainer, 2027-01-01, #740)
+            //An insert whose row is gone gets a new en-route one: the row of a procedure header, which was never in the plan, and the
+            //row of the waypoint that went. A click on the waypoint that moved up would copy its type, and an approach's would
+            //refuse it: the insert stays en-route, in front of the procedure (the KLN 89 trainer, 2027-01-01, #740)
+            if (remake || moved === -1) {
                 this.legs.splice(at, 0, {wpt: null, leg: undefined, origIdx: -1, focusMe: true});
             } else {
                 this.legs[at].focusMe = true;
@@ -593,7 +580,7 @@ class EditableFlightplan {
             retry();
         };
         const cancel = () => {
-            //A row a header or an ENT created goes; the plan is shown as stored. #385: the cursor stays on the row where
+            //A row a header created goes; the plan is shown as stored. #385: the cursor stays on the row where
             //the insert was tried. It stays on under the question, and the rebuilt list keeps its index, so the waypoint,
             //header or blank end a removed pending row stood in front of takes the row's place under the cursor
             this.refreshFpl();
