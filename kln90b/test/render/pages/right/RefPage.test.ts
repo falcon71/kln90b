@@ -12,7 +12,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
-import {EVT_ALT, EVT_DCT, EVT_ENT} from '../../../../src/HEvents';
+import {EVT_ALT, EVT_DCT, EVT_ENT, EVT_L_INNER_RIGHT, EVT_MSG, EVT_R_CURSOR, EVT_R_OUTER_RIGHT} from '../../../../src/HEvents';
 import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
 import {DuplicateWaypointPage} from '../../../../src/pages/left/DuplicateWaypointPage';
 
@@ -938,8 +938,11 @@ describe('REF page, a full flight plan (#507)', () => {
 });
 
 describe('REF page, the look-ups around the approval', () => {
+    // What the page has drawn in its field, also while DISPLAY DESIRED FPL stands in front of it
+    const drawnEntry = () => /WPT:([^]*?)DISPLAY/.exec(document.querySelector('.right-page')!.textContent!)![1].replace(/\s/g, '');
+
     // ENT approves TXK, and the name of the reference waypoint is searched while the key comes
-    it.fails.each([['ALT', EVT_ALT], ['D->', EVT_DCT]])('%s right after the ENT that approves the waypoint does no harm (#755)', async (_, key) => {
+    it.each([['ALT', EVT_ALT], ['D->', EVT_DCT]])('%s right after the ENT that approves the waypoint ends the entry, and it can be made again (#755)', async (_, key) => {
         const unit = await bootOnRef('FPL 0');
         await unit.panel.cursor('R');
         await unit.panel.type('R', 'TXK');
@@ -949,6 +952,113 @@ describe('REF page, the look-ups around the approval', () => {
         unit.send(key);
         await vi.advanceTimersByTimeAsync(1000);
         expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+        if (key === EVT_ALT) {
+            await unit.panel.alt();
+        } else {
+            await unit.panel.clr();
+            await unit.panel.clr();
+        }
+        expect((unit.props.pageManager.getCurrentPage() as MainPage).isWaypointConfirmationShown()).toBe(false);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB']);
+        expect(userWaypoints(unit)).toEqual([]);
+        expect(drawnEntry()).toBe('');
+        if (Screen.read().status().right !== 'CRSR') {
+            await unit.panel.cursor('R');
+        }
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'TXKA', 'KBBB']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('makes no reference waypoint when the left knob left the plan before the ENT that approves the waypoint (#755)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        await unit.panel.outer('L', 1);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(main.isWaypointConfirmationShown()).toBe(true); // Precondition
+        expect(main.getLeftPage().name).toBe('NAV 2');
+        unit.send(EVT_ENT);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+        expect(main.getRightPage().name).toBe('REF  ');
+        expect(drawnEntry()).toBe('');
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB']);
+        expect(userWaypoints(unit)).toEqual([]);
+    });
+
+    // 5-21: the entry belongs to the plan that showed. The left inner knob shows FPL 1, a page of the same class
+    it('ends the entry when the left inner knob shows another plan right after the ENT that approves the waypoint (#755)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        unit.send(EVT_ENT);
+        unit.send(EVT_L_INNER_RIGHT);
+        await vi.advanceTimersByTimeAsync(1000);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(main.getLeftPage().name).toBe('FPL 1');
+        expect(main.isWaypointConfirmationShown()).toBe(false);
+        expect(drawnEntry()).toBe('');
+        expect(userWaypoints(unit)).toEqual([]);
+        expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+    });
+
+    it('ends the entry when the right knobs leave the page right after the ENT that approves the waypoint (#755)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        unit.send(EVT_ENT);
+        unit.send(EVT_R_CURSOR);
+        unit.send(EVT_R_OUTER_RIGHT);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        const other = main.getRightPage();
+        expect(other.name).not.toBe('REF  '); // Precondition
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(main.getRightPage()).toBe(other);
+        expect(main.isWaypointConfirmationShown()).toBe(false);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'KBBB']);
+        expect(userWaypoints(unit)).toEqual([]);
+        expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+    });
+
+    it('does no harm when the unit is switched off right after the ENT that approves the waypoint (#755)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        unit.send(EVT_ENT);
+        await unit.panel.powerOff();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect([...unit.errors, ...unit.takeRejections()]).toEqual([]);
+        expect(userWaypoints(unit)).toEqual([]);
+    });
+
+    it('MSG right after that ENT: the reference waypoint waits for its approval after the messages (#755)', async () => {
+        const unit = await bootOnRef('FPL 0');
+        await unit.panel.cursor('R');
+        await unit.panel.type('R', 'TXK');
+        await unit.panel.ent();
+        unit.send(EVT_ENT);
+        unit.send(EVT_MSG);
+        await vi.advanceTimersByTimeAsync(1000);
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        for (let presses = 0; main.isMessagePageShown(); presses++) {
+            expect(presses).toBeLessThan(5);
+            await unit.panel.msg();
+        }
+        expect(main.isWaypointConfirmationShown()).toBe(true);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'TXKA', 'KBBB']);
+        expect(unit.errors).toEqual([]);
     });
 
     // 5-21 does not describe it. The list stands where the field is, as for the REF field of INT and SUP (3-14)

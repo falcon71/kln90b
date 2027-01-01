@@ -103,14 +103,23 @@ export class RefPage extends SixLineHalfPage {
         if (wpt === null) {
             return;
         }
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        const page = mainPage.getLeftPage();
+        if (!(page instanceof FplPage)) { //#755: the left knob left the plan while the waypoint waited for its approval
+            this.children.get("wpt").setValue(null);
+            return;
+        }
         const ident = await getUniqueIdent(wpt.icaoStruct.ident, this.props.facilityLoader, false); //5-22 The name always ends in a letter
+        if (this.props.pageManager.getCurrentPage() !== mainPage || mainPage.getLeftPage() !== page || mainPage.getRightPage() !== this) {
+            //#755: ALT, D-> or a knob has put another page on either side during the search, or the unit was turned off: the entry is over
+            this.children.get("wpt").setValue(null);
+            return;
+        }
         if (ident === null) {
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID REF");
             return;
         }
 
-        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        const page = mainPage.getLeftPage() as FplPage;
         const fpl = this.props.memory.fplPage.flightplans[page.fplIdx];
         const closest = this.findClosestPoint(fpl, wpt);
         if (closest === null) {
