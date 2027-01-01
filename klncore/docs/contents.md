@@ -321,6 +321,9 @@ support, to see what already exists,** and add a line when something moves in.
 - `font/GlyphTable.ts`: the one parser of the units' glyph tables (`parseGlyphs`), which their font builds, their
   tests and the maps at runtime use (#576). It has no import, so that the build tools load it through Node's type
   stripping. Each unit passes the evidence words its tables may name and the rows of a picture.
+- `map/AutoRange.ts`: the range of the map scale AUTO by the KLN 89 trainer's rule (`chooseAutoRange`, #662), from the offsets of
+  the waypoints (`offsetFromAircraft`), the range before, the unit's map (`AutoRangeMap`: its ranges, its pixels from the
+  aircraft to the top and to the side, whether the aircraft stands low) and the mode.
 - `map/`: the drawing of the units' maps into a grid of lit pixels (#577; session 12 of the KLN 89): `PixelGrid` (the
   lit pixels and what is occupied, reused, never allocated per redraw), `MapGlyphs` (the pictures of a unit's glyph
   table), `LabelPlacement` (the corner a label takes, away from a reference point, and its flip; the KLN 89 trainer,

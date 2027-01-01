@@ -2424,13 +2424,14 @@ cells):
   `UnitFormat.rangeLabel` shows in km while the map keeps the NM scale, and `stepRange`, which wraps through AUTO, 0).
   With the cursor on the field it shows the value right-aligned in four cells, `AUTO` as such; off it, the value
   left-aligned from cell 7, AUTO the range it uses. From an AUTO that showed when the cursor came the knob steps to
-  the neighbors of the range AUTO uses (`memory.nav4.autoShownAtCursor`). **AUTO** is `chooseAutoRange` of
-  `data/Nav4Geometry.ts`: the smallest range at which the active waypoint and the next one of FPL 0 (`autoPoints`;
-  while the missed approach point is active, no next one, so that AUTO comes down to 1 NM near the MAP and stays there
-  past it, the trainer, 2026-12-11) lie within 2.15 R
-  right and left of the aircraft (the trainer, F3) and 0.9 R above and below (a call), measured by great circle in the
-  map's orientation; a range is kept until a waypoint passes 2.6 R or 1 R (calls), and left downward as soon as a
-  smaller one fits; 10 before anything was active (a call). The page computes it again when the engine's from leg or
+  the neighbors of the range AUTO uses (`memory.nav4.autoShownAtCursor`). **AUTO** is the core's `chooseAutoRange`
+  (`klncore/src/map/AutoRange.ts`), the rule of the trainer's program (2027-01-01, #662): the smallest range that shows the
+  active waypoint and the next one of FPL 0 (`autoPoints`; while the missed approach point is active, no next one, so
+  that AUTO comes down to 1 NM near the MAP and stays there past it, the trainer, 2026-12-11), measured by great circle
+  in the map's orientation and in the map's pixels, which `nav4AutoRangeMap` of `data/Nav4Geometry.ts` gives. An offset
+  behind an aircraft that stands low on the map counts four times. An OBS mode takes a larger range, the approach
+  modes choose at most 30 NM, and with nothing active the range is 500. A range is held within a hysteresis, but not when the map
+  shows anew: NAV 4 comes back after another page, AUTO was chosen or the orientation changed. Without a fix it is kept. The page computes it again when the engine's from leg or
   active leg is another object (a sequencing, a Direct To: `memory.nav4.autoFrom`, `autoLeg`), at every redraw while
   the aircraft moves, and when the menu changes the orientation (ruling 10 of the session), not on an edit of FPL 0 at
   rest (the trainer).
@@ -3337,7 +3338,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the TO/FROM band
   (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
   (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
-  (`data/MapRanges.test.ts`), its geometry and AUTO's rule (`data/Nav4Geometry.test.ts`) and its painter
+  (`data/MapRanges.test.ts`), its geometry and the map AUTO measures in (`data/Nav4Geometry.test.ts`) and its painter
   (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`), the
   KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`), VNAV (`Vnav.test.ts`, every rule of the engine
   with the distances set by hand, so that each expectation is a literal), ALT 1's minimums over a test grid
@@ -3410,7 +3411,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   and `No` / `Intcpt` on FPL 0's arc entry (`pages/FplApproach.test.ts`) and in NAV 4's scan field
   (`pages/Nav4Page.test.ts`), NAV 4 with an approach read by `mapRows` against pixels the test computes by `geo.ts` (the
   arc solid and as a curve, also after a change of the range, its dashed part, nothing from the MAP on, the bare labels,
-  the Direct Tos, AUTO past the MAP; `pages/Nav4Map.test.ts`) and `ARC` with its radial and the forced DTK
+  the Direct Tos, AUTO past the MAP and its 30 NM in approach arm; `pages/Nav4Map.test.ts`) and `ARC` with its radial and the forced DTK
   (`pages/Nav4Page.test.ts`, the VOR given a published variation other than the model's); and OTH 3 over spies on the
   receiver's prediction context, so that the series' own code runs, its expected intervals literal strings
   (`Oth3Page.test.ts`: the cells, the defaults and their refresh, the entries, the next day, the screens, the series and

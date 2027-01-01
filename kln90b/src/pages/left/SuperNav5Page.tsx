@@ -17,7 +17,9 @@ import {
 } from '@microsoft/msfs-sdk';
 import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Canvas, CanvasSize} from "../../controls/Canvas";
+import {AIRCRAFT_LOW_OFFSET, Canvas, CanvasSize} from "../../controls/Canvas";
+import {AutoRangeMap, chooseAutoRange, offsetFromAircraft} from "@klncore/map/AutoRange";
+import {isApproachMode, isObsMode} from "@klncore/data/NavState";
 import {CoordinateMapDrawContext} from "@klncore/map/MapDrawContext";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {effectiveMapOrientation, Nav5Orientation, SuperNav5VOR} from "../../settings/KLN90BUserSettings";
@@ -28,7 +30,7 @@ import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {SuperNav5Right} from "../../controls/SuperNav5Right";
 import {NearestWpt} from '@klncore/data/navdata/NearestList';
 import {SuperNav5DirectToSelector} from "../../controls/selects/SuperNav5DirectToSelector";
-import {NauticalMiles} from "@klncore/data/Units";
+import {Degrees, NauticalMiles} from "@klncore/data/Units";
 import {MAP_RANGES} from "../../data/MapRanges";
 import type {FlightPlanWaypint} from "../../controls/FlightplanList";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
@@ -61,6 +63,10 @@ export class SuperNav5Page extends SevenLinePage {
     private aptSetting: UserSetting<boolean> = this.props.userSettings.getSetting("superNav5Apt");
 
     private isDecluttered: boolean = false;
+    /** Whether AUTO is computed for the first time on this page or after a scale of its own, and so does not hold its scale (#662) */
+    private isAutoAnew: boolean = true;
+    /** The orientation AUTO was computed in last */
+    private autoOrientation: Nav5Orientation | null = null;
 
     /** The legs of FPL 0 whose waypoints a redraw draws, filled by each redraw (flightplanWaypointsDrawn) */
     private readonly planWaypoints: KLNFlightplanLeg[] = [];
@@ -171,52 +177,27 @@ export class SuperNav5Page extends SevenLinePage {
 
         //const start = performance.now();
 
+        const orientation = effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput);
+        const up = this.upTrue(orientation);
+
         let range = this.rangeSetting.get();
         if (range === 0) {
             //3-36 Auto zoom
 
-            range = this.calculateAutoRange();
+            range = this.calculateAutoRange(orientation, up);
             this.props.memory.navPage.superNav5ActualRange = range;
+        } else {
+            this.isAutoAnew = true; //AUTO chosen after it starts anew
         }
 
-        let ctx: CoordinateMapDrawContext;
-
-
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
-            case Nav5Orientation.NORTH_UP:
-                ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range);
-                break;
-            case Nav5Orientation.DTK_UP:
-                //#627: without an active waypoint there is no desired track, in OBS mode too, and no map (the KLN 89
-                //trainer, 2026-12-27), as TK up without a track
-                const dtk = this.props.memory.navPage.activeWaypoint.getActiveWpt() === null ? null : this.props.modeController.getDtkOrObsTrue();
-                if (dtk === null) {
-                    this.children.get("canvas").clear();
-                    return;
-                }
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, dtk);
-                break;
-            case Nav5Orientation.TK_UP:
-                const tk = this.props.sensors.in.gps.getTrackTrueRespectingGroundspeed();
-                if (tk === null) {
-                    this.children.get("canvas").clear();
-                    return;
-                }
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, tk);
-                break;
-            case Nav5Orientation.HDG_UP:
-                //3-35, #498: a configured heading input that fails draws no map, as TK up without a track
-                const heading = this.props.sensors.in.headingGyro;
-                if (heading === null) {
-                    this.children.get("canvas").clear();
-                    return;
-                }
-                const hdg = this.props.magvar.magToTrue(heading);
-                ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, hdg);
-                break;
-            default:
-                throw new Error("orientation not implemented");
+        if (up === null) {
+            this.children.get("canvas").clear();
+            return;
         }
+
+        const ctx: CoordinateMapDrawContext = orientation === Nav5Orientation.NORTH_UP
+            ? this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range)
+            : this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, up);
 
         //The labels face away from the aircraft (the KLN 89 trainer, 2026-12-08, #577)
         ctx.setLabelReference(this.props.sensors.in.gps.coords);
@@ -290,23 +271,59 @@ export class SuperNav5Page extends SevenLinePage {
          */
     }
 
+    /** The true direction that points up on the map. Null while the orientation has none, and then there is no map */
+    private upTrue(orientation: Nav5Orientation): Degrees | null {
+        switch (orientation) {
+            case Nav5Orientation.NORTH_UP:
+                return 0;
+            case Nav5Orientation.DTK_UP:
+                //#627: without an active waypoint there is no desired track, in OBS mode too, and no map (the KLN 89
+                //trainer, 2026-12-27), as TK up without a track
+                return this.props.memory.navPage.activeWaypoint.getActiveWpt() === null ? null : this.props.modeController.getDtkOrObsTrue();
+            case Nav5Orientation.TK_UP:
+                return this.props.sensors.in.gps.getTrackTrueRespectingGroundspeed();
+            case Nav5Orientation.HDG_UP:
+                //3-35, #498: a configured heading input that fails draws no map, as TK up without a track
+                const heading = this.props.sensors.in.headingGyro;
+                return heading === null ? null : this.props.magvar.magToTrue(heading);
+            default:
+                throw new Error("orientation not implemented");
+        }
+    }
+
     /**
-     * 3-36
-     * @private
+     * 3-36: the smallest scale that displays the active waypoint and the one after it, by the rule of the KLN 89 trainer
+     * (`chooseAutoRange`, #662). The guide does not say how the unit measures it. By that rule a scale is kept until the waypoint is
+     * a tenth beyond it, so it can stand just off the map before the next scale comes. Without a direction of the orientation as north up
      */
-    private calculateAutoRange(): number {
+    private calculateAutoRange(orientation: Nav5Orientation, up: Degrees | null): number {
         const activeWaypoint = this.props.memory.navPage.activeWaypoint;
         //6-9, figure 6-16: the missed approach after the MAP is not sequenced to automatically, so it does not size the scale
         const following = activeWaypoint.getActiveLeg()?.fixType === KLNFixType.MAP ? null : activeWaypoint.getFollowingLeg();
-        const distToActive = this.props.memory.navPage.distToActive;
-        let distance = distToActive ?? 40;
+        const active = activeWaypoint.getActiveWpt();
+        const coords = this.props.sensors.in.gps.coords;
+        const points: [number, number][] = [];
+        if (active !== null) {
+            points.push(offsetFromAircraft(coords, active, up ?? 0));
+        }
         if (following !== null) {
-            //The scale shows the active waypoint and the one after it, so the farther one decides
-            const distanceToFollowing = UnitType.GA_RADIAN.convertTo(this.props.sensors.in.gps.coords.distance(following.wpt), UnitType.NMILE);
-            distance = Math.max(distToActive ?? 0, distanceToFollowing);
+            points.push(offsetFromAircraft(coords, following.wpt, up ?? 0));
         }
 
-        return MAP_RANGES.find((r) => r >= distance) ?? 1000;
+        const navmode = this.props.memory.navPage.navmode;
+        const isAircraftLow = up !== null && orientation !== Nav5Orientation.NORTH_UP;
+        const canvas = this.children.get("canvas");
+        const map: AutoRangeMap = {
+            ranges: MAP_RANGES,
+            pixelsToTop: canvas.getHeight() * (isAircraftLow ? AIRCRAFT_LOW_OFFSET : 0.5),
+            pixelsToSide: canvas.getWidth() / 2,
+            isAircraftLow,
+        };
+        const isAnew = this.isAutoAnew || orientation !== this.autoOrientation;
+        this.isAutoAnew = false;
+        this.autoOrientation = orientation;
+        return chooseAutoRange(points, this.props.memory.navPage.superNav5ActualRange, map,
+            {obs: isObsMode(navmode), approach: isApproachMode(navmode)}, isAnew);
     }
 
     /**

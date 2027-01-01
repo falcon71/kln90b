@@ -478,7 +478,7 @@ describe('VolatileMemory over a power cycle', () => {
         expect(m.navPage.nav4FromAlt).toBe(0);
         expect(m.navPage.nav4VnavDist).toBe(0);
         expect(m.navPage.obsTrue).toBe(0);
-        expect(m.navPage.superNav5ActualRange).toBe(40);
+        expect(m.navPage.superNav5ActualRange).toBeNull();
         expect(m.navPage.altAlertState).toBe(AltAlertState.ARMED);
         expect(m.navPage.altAlertArmedSel).toBe(0);
         expect(m.calPage).toMatchObject({cal6FromTimezone: null, cal6ToTimezone: null, cal7Wpt: null, cal7Date: null, cal7Timezone: null});

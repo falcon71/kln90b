@@ -50,6 +50,9 @@ export class BlockPainter implements MapPixelPainter {
     }
 }
 
+/** How far down the map the aircraft stands in every orientation but north up, as a part of the map's height */
+export const AIRCRAFT_LOW_OFFSET = 0.75;
+
 const KLN90B_PAINTER = new BlockPainter(ZOOM_FACTOR, LIT_COLOR);
 
 export enum CanvasSize {
@@ -100,7 +103,7 @@ export class Canvas implements UiElement {
      * @param rotation
      * @param offset How far the center point is down the screen
      */
-    public getDrawingContextWithOffsetCenterRangeRotation(center: GeoPointInterface, range: NauticalMiles, rotation: Degrees, offset: number = 0.75): CoordinateMapDrawContext {
+    public getDrawingContextWithOffsetCenterRangeRotation(center: GeoPointInterface, range: NauticalMiles, rotation: Degrees, offset: number = AIRCRAFT_LOW_OFFSET): CoordinateMapDrawContext {
         const ctx = this.getDrawingContext();
         //3-35 Range is aircraft to top of the screen
 

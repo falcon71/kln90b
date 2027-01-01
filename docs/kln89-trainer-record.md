@@ -3782,3 +3782,24 @@ approaches. The first runs on NAV 4 were discarded, because the trainer's pages 
 - **FPL 0 in the same state reads `OBS`** over the selected course (10°) beside the active waypoint, and nothing beside the later one, as on 2026-12-07 and 2026-12-08.
 - An empty numbered plan (FPL 17) reads `Dtk` in OBS mode too, also with a Direct To to GRB, outside FPL 0. So does FPL 1 in the hidden OBS mode without an active waypoint (`No Act Wpt`).
 - Outcome: #663, fixed. The KLN 90B has no such title: the heading of its D/T 3 page is fixed.
+
+**2027-01-01, the range AUTO of NAV 4 (#662)** (hidden instances with the original data base; the rule READ in the program, 0x44C5A3, 0x44E789 and 0x44CA20, then compared with the range SEEN on the screen while the aircraft
+was put at random places 0.5 to 400 NM from the active waypoint on random tracks: 401 places in the first round, in north up, DTK up, TK up and OBS mode; all agreed, and so did every change of the range)
+- **What counts:** the active waypoint and the next other waypoint of FPL 0, while the active one is the MAP the active one alone. In OBS mode with a plan the next one counts too (high: the active one alone is wrong at 42 of 55 places,
+  both together at none). A target off the plan counts alone.
+- **How far away a waypoint is** (high): ahead its offset, to a side its offset times 1.15 x 20/56 in north up and 1.15 x 29/56 in DTK up and TK up, and **behind in DTK up and TK up four times its offset**, where the map reaches
+  only 10 of its 40 rows. The largest of these is the range needed, in OBS mode times 1.3. The range is the smallest of the list greater than it. So a waypoint 50 NM behind takes 240 in TK up and 60 in north up.
+- **The range is kept** (high) until 1.1 times it is needed, and left downward when less than 0.87 times the next smaller one is needed. The offsets are whole pixels of the range that shows, which puts the steps of 2026-12-08 exactly
+  where they were read: 7 to 5 at 10.7 NM abeam, 5 to 3 at 6.4 NM.
+- **Too far away:** a waypoint beyond 500 NM, which is 125 NM behind in DTK up and TK up, does not count, and with none that counts the range is 500 (high for the range shown with a waypoint so far behind).
+- **A waypoint can stand off the map for a while:** ahead, up to a tenth of the range beyond the top edge, until the next range comes (READ, by the 1.1). The KLN 90B followed the distance before and now does the same.
+- **Nothing active shows 500** (high, one run): 10 with a Direct To to BAE, 500 once it was canceled.
+- **In the approach modes at most 30 NM** (high for approach arm, one run on KAUW VOR/D 12 with the program's own approach logic switched on, 6 places; READ for approach active): 25 NM behind showed 30, where the rule gives 100. It limits what is chosen: a range of 40 from before is held
+  like any other while between 26.1 and 30 NM are needed (READ).
+- **The range is not held when the map shows anew** (high): with 30 held and 24.2 NM needed, 25 showed after NAV 1 and back (at rest and at 15 kt, one run each), after the orientation was changed to DTK up (at rest, one run) and after a
+  manual range and AUTO again (at rest and at 15 kt, one run each). On a page left alone 30 stayed (one run). The program leaves out the 0.87 at the first drawing (READ); a larger range comes no sooner.
+- Discarded or not explained: in a round of 64 places in OBS mode with three instances side by side two readings were a step behind, one by far (3 where 10 was needed), and in a later one of 61 one was at the edge of a step;
+  slower, with four instances, all 107 agreed. Taken for the drawing of the map lagging behind, which was seen before at high speed.
+- **In OBS mode the aircraft stands in the middle of the map** (high; the lit dots of the display in TK up, the memory in DTK up): on row 20 instead of 29, with 20 pixels a range, still turned by the track or the course.
+  Outcome: #738, filed for both units.
+- Outcome: #662, fixed in both units with this rule. The KLN 90B's guide says the same as the KLN 89's about AUTO (KLN 90B 3-36), and nothing about how it is measured.

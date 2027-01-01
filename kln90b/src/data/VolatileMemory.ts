@@ -165,7 +165,8 @@ export class NavPageState extends NavState {
     public nav4VnavAngle: Degrees | null = null;
     /** One VNV ALERT per arming of VNAV (#517): set when it fell due, cleared while VNAV is inactive */
     public vnavAlertDone: boolean = false;
-    public superNav5ActualRange = 40;
+    /** The range the scale AUTO of Super NAV 5 uses, null until it is computed */
+    public superNav5ActualRange: NauticalMiles | null = null;
 
     //When operating outside the database coverage
     public userMagvar: Degrees = 0;
@@ -545,7 +546,7 @@ export class VolatileMemory {
         //#518: the altitude alert starts over with the selected altitude
         this.navPage.altAlertState = AltAlertState.ARMED;
         this.navPage.altAlertArmedSel = 0;
-        this.navPage.superNav5ActualRange = 40;
+        this.navPage.superNav5ActualRange = null;
         this.navPage.isSelfTestApproved = false; //Every power-on runs the self-test again (#330)
         //#702: the roll steering starts again from 0
         this.navPage.steeringMemory = null;

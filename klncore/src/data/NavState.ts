@@ -28,6 +28,11 @@ export function isObsMode(mode: NavMode): boolean {
     return mode === NavMode.ENR_OBS || mode === NavMode.ARM_OBS;
 }
 
+/** The approach modes: approach arm, in an OBS mode too, and approach active */
+export function isApproachMode(mode: NavMode): boolean {
+    return mode === NavMode.ARM_LEG || mode === NavMode.ARM_OBS || mode === NavMode.APR_LEG;
+}
+
 /**
  * #702: the anticipated turn ahead of the aircraft or being flown (KLN 90B 4-8, KLN 89 4-9), for the bank a roll steering adds. It is the turn
  * NavCalculator flies, with the turn's own lead and circle. The roll-in in front of the lead is not part of it

@@ -908,6 +908,182 @@ describe('Super NAV 5 AUTO scale', () => {
     });
 });
 
+/*
+ * #662: the KLN 89 trainer's rule for AUTO (2027-01-01, klncore/test/unit/map/AutoRange.test.ts) on Super NAV 5's map of 148 by 91
+ * map pixels, whose aircraft stands on column 74: north up in the middle on row 45, 45.5 pixels a range, and in every other
+ * orientation on row 68, 68.25 pixels a range. The expected ranges are from the rule, the pixels from the map's geometry
+ */
+describe('Super NAV 5 AUTO scale shows the waypoint in every orientation (#662)', () => {
+    const P = {lat: 47.0, lon: 8.0};
+    const NORTH_UP = 0, DTK_UP = 1, TK_UP = 2;
+
+    /** A Direct To 50 NM away at the bearing, then the aircraft there on the true track at 120 kt, on Super NAV 5 in AUTO */
+    async function directToFar(orientation: number, bearing: number, track: number, nm = 50) {
+        const far = pointFrom(P, bearing, nm);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [intersection('AAAF', far.lat, far.lon)], position: P,
+            storage: {superNav5MapRange: 0, superNav5MapOrientation: orientation},
+        });
+        await settle(unit);
+        await unit.panel.directTo('AAAF', {waitMs: 2000});
+        await moveAircraft(unit, P, {groundspeedKt: 120, trackTrue: track});
+        await showSuperNav5(unit);
+        expect(activeIdent(unit)).toBe('AAAF');
+        return {unit, map};
+    }
+
+    it.each<[string, number, number, number, string, [number, number]]>([
+        // the orientation, the bearing of the waypoint, the track, the range and the pixel of the waypoint's star
+        ['behind in TK up', TK_UP, 0, 180, '240', [74, 68 + 50 / 240 * 68.25]],
+        ['ahead in TK up', TK_UP, 0, 0, '60', [74, 68 - 50 / 60 * 68.25]],
+        ['abeam on the right in TK up', TK_UP, 90, 0, '60', [74 + 50 / 60 * 68.25, 68]],
+        ['abeam on the left in TK up', TK_UP, 270, 0, '60', [74 - 50 / 60 * 68.25, 68]],
+        ['to the south in north up', NORTH_UP, 180, 0, '60', [74, 45 + 50 / 60 * 45.5]],
+        ['to the east in north up, where the map reaches farther', NORTH_UP, 90, 0, '40', [74 + 50 / 40 * 45.5, 45]],
+    ])('%s', async (_, orientation, bearing, track, range, pixel) => {
+        const {unit, map} = await directToFar(orientation, bearing, track);
+        expect(SuperNav5.read().range.trim()).toBe(range);
+        const star = map.pixels.find(p => p[0] === '%')!;
+        expect(Math.abs(star[1] - pixel[0])).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(star[2] - pixel[1])).toBeLessThanOrEqual(1.5);
+        expect(unit.props.memory.navPage.superNav5ActualRange).toBe(Number(range));
+    });
+
+    it('behind in DTK up, past the target of a Direct To', async () => {
+        const {unit} = await directToFar(DTK_UP, 0, 0, 10);
+        await moveAircraft(unit, pointFrom(P, 0, 60), {groundspeedKt: 120, trackTrue: 0});
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('AAAF');
+        expect(SuperNav5.read().range.trim()).toBe('240');
+    });
+
+    it('measures the waypoint after the active one in the orientation too', async () => {
+        // On a track of 180 the active AAAB, 3 NM north, lies behind (12 NM needed) and AAAC ahead, 17.3 NM south and 10 NM
+        // to the side: 20. As on a track of 0, AAAC would need 69 NM
+        const [a0, a1, a2] = ([['AAAA', 225, 2], ['AAAB', 0, 3], ['AAAC', 150, 20]] as const)
+            .map(([ident, bearing, nm]) => intersection(ident, pointFrom(P, bearing, nm).lat, pointFrom(P, bearing, nm).lon));
+        const unit = await bootUnit({
+            facilities: [a0, a1, a2], position: P,
+            storage: {...savedFlightplan(0, [a0, a1, a2]), superNav5MapRange: 0, superNav5MapOrientation: TK_UP, turnAnticipation: false},
+        });
+        await settle(unit);
+        await moveAircraft(unit, P, {groundspeedKt: 60, trackTrue: 180});
+        await showSuperNav5(unit);
+        expect(activeIdent(unit)).toBe('AAAB');
+        expect(SuperNav5.read().range.trim()).toBe('20');
+    });
+
+    it('measures as north up while TK up has no track', async () => {
+        const {unit} = await directToFar(TK_UP, 180, 0);
+        await moveAircraft(unit, P, {groundspeedKt: 0});
+        await settle(unit);
+        expect(SuperNav5.read().range.trim()).toBe('60');
+    });
+
+    /** A Direct To 18.5 NM north in AUTO, whose scale 30 is held, though 20 fits */
+    async function holding30() {
+        const {unit} = await directToFar(NORTH_UP, 0, 0, 18.5);
+        expect(SuperNav5.read().range.trim()).toBe('20');
+        unit.props.memory.navPage.superNav5ActualRange = 30;
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(SuperNav5.read().range.trim()).toBe('30');
+        return unit;
+    }
+
+    it('takes the smaller scale that fits when Super NAV 5 comes back after another page (the KLN 89 trainer, 2027-01-01)', async () => {
+        const unit = await holding30();
+        await unit.panel.outer('L', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(document.querySelector('#pageContainer .super-nav5-left-controls')).toBeNull(); // Precondition
+        await showSuperNav5(unit);
+        expect(SuperNav5.read().range.trim()).toBe('20');
+    });
+
+    it('takes the smaller scale that fits when the orientation changes', async () => {
+        const unit = await holding30();
+        unit.props.userSettings.getSetting('superNav5MapOrientation').set(DTK_UP);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(SuperNav5.read().range.trim()).toBe('20');
+    });
+
+    it('takes the smaller scale that fits when AUTO is chosen again', async () => {
+        const unit = await holding30();
+        unit.props.userSettings.getSetting('superNav5MapRange').set(40);
+        await vi.advanceTimersByTimeAsync(1000);
+        unit.props.userSettings.getSetting('superNav5MapRange').set(0);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.navPage.superNav5ActualRange).toBe(20);
+    });
+
+    it('keeps its scale while the fix is lost, and shows the largest one without a fix after the power-on', async () => {
+        const {unit} = await directToFar(DTK_UP, 0, 0, 9);
+        expect(SuperNav5.read().range.trim()).toBe('10');
+        const valid = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(SuperNav5.read().range.trim()).toBe('10');
+        unit.props.memory.navPage.superNav5ActualRange = null; // as a power-on leaves it
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(SuperNav5.read().range.trim()).toBe('1000');
+        valid.mockRestore();
+    });
+
+    it('counts the waypoint after the active one in OBS mode too', async () => {
+        // The aircraft in the middle of the leg AAAA to AAAB; AAAC 40 NM north of AAAB: 52 NM needed, AAAB alone 4.6 NM
+        const b = pointFrom(P, 90, 5);
+        const [a0, a1, a2] = ([['AAAA', pointFrom(P, 270, 5)], ['AAAB', b], ['AAAC', pointFrom(b, 0, 40)]] as const)
+            .map(([ident, at]) => intersection(ident, at.lat, at.lon));
+        const unit = await bootUnit({
+            facilities: [a0, a1, a2], position: P, panelXml: panelXml(NO_OBS),
+            storage: {...savedFlightplan(0, [a0, a1, a2]), superNav5MapRange: 0},
+        });
+        await settle(unit);
+        await unit.panel.obsMode();
+        await settle(unit);
+        await showSuperNav5(unit);
+        expect(activeIdent(unit)).toBe('AAAB');
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS);
+        expect(SuperNav5.read().range.trim()).toBe('60');
+    });
+
+    it('keeps the scale until the waypoint is well beyond it', async () => {
+        const {unit} = await directToFar(NORTH_UP, 0, 0, 14);
+        expect(SuperNav5.read().range.trim()).toBe('15');
+        await moveAircraft(unit, pointFrom(P, 180, 1.5), {groundspeedKt: 120, trackTrue: 180}); // 15.5 NM
+        expect(SuperNav5.read().range.trim()).toBe('15');
+        await moveAircraft(unit, pointFrom(P, 180, 3.5), {groundspeedKt: 120, trackTrue: 180}); // 17.5 NM
+        expect(SuperNav5.read().range.trim()).toBe('20');
+    });
+
+    it('takes 15 for a waypoint 13 NM ahead in Leg mode, the sibling of the next test', async () => {
+        const {unit: leg} = await directToFar(NORTH_UP, 0, 0, 13);
+        expect(leg.props.memory.navPage.navmode).toBe(NavMode.ENR_LEG);
+        expect(SuperNav5.read().range.trim()).toBe('15');
+    });
+
+    it('takes a larger range in OBS mode (13 NM needs 16.9 NM there)', async () => {
+        const far = pointFrom(P, 0, 13);
+        const unit = await bootUnit({
+            facilities: [intersection('AAAF', far.lat, far.lon)], position: P,
+            storage: {superNav5MapRange: 0}, panelXml: panelXml(NO_OBS),
+        });
+        await settle(unit);
+        await unit.panel.directTo('AAAF', {waitMs: 2000});
+        await unit.panel.obsMode();
+        await settle(unit);
+        await showSuperNav5(unit);
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS);
+        expect(SuperNav5.read().range.trim()).toBe('20');
+    });
+
+    it('shows the largest scale with nothing active', async () => {
+        const unit = await bootUnit({facilities: [], position: P, storage: {superNav5MapRange: 0}});
+        await settle(unit);
+        await showSuperNav5(unit);
+        expect(SuperNav5.read().range.trim()).toBe('1000');
+    });
+});
+
 describe('Super NAV 5 near the MAP', () => {
     /**
      * RNAV 18 to KPRC: FAFAA 5 NM north of MAPAA, MAPAA on the airport, the missed approach to MAHAA 5 NM east of MAPAA.
@@ -964,6 +1140,18 @@ describe('Super NAV 5 near the MAP', () => {
         expect(activeIdent(unit)).toBe('MAPAA');
 
         expect(SuperNav5.read().range.trim()).toBe('1');
+    });
+
+    // #662: in the approach modes AUTO takes no more than 30 NM (the KLN 89 trainer, 2027-01-01). Flying away from MAPAA, 25 NM
+    // behind in TK up, it would need 100 NM
+    it('takes no more than the 30 NM scale in approach arm', async () => {
+        const {unit} = await nearMap({superNav5MapRange: 0, superNav5MapOrientation: 2});
+        const back = pointFrom({lat: 47.0, lon: 8.0}, 180, 25);
+        await moveAircraft(unit, back, {groundspeedKt: 120, trackTrue: 180});
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('MAPAA');
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ARM_LEG);
+        expect(SuperNav5.read().range.trim()).toBe('30');
     });
 
     // 3-36: only the MAP leaves the next waypoint out. With the FAF active, 3 NM ahead, the MAP follows it, 8 NM from

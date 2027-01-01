@@ -1,5 +1,6 @@
 import {GeoPoint, LatLonInterface, MapProjection, UnitType} from "@microsoft/msfs-sdk";
 import {NAV4_RANGES_NM} from "./MapRanges";
+import {AutoRangeMap} from "@klncore/map/AutoRange";
 import type {Nav4Orientation} from "../settings/KLN89BUserSettings";
 
 /** The size of NAV 4's map in pixels (the KLN 89 trainer, 2026-12-08; design of session 12, section 8.1) */
@@ -43,49 +44,14 @@ export function nav4Projection(projection: MapProjection, center: LatLonInterfac
     });
 }
 
-/** How far a waypoint may lie from the aircraft in units of the range R: horizontally and vertically */
-interface Box {
-    h: number;
-    v: number;
+/** The map in an orientation as AUTO measures in it (`chooseAutoRange`): from the aircraft to the top and to the side edges */
+export function nav4AutoRangeMap(orientation: Nav4Orientation): AutoRangeMap {
+    return orientation === 'N' ? AUTO_MAP_NORTH_UP : AUTO_MAP_LOW;
 }
 
-/** The box a range is chosen by (the trainer: 2.15 horizontally; the vertical is a call of the design) */
-const CHOOSE_BOX: Box = {h: 2.15, v: 0.9};
-/** The box a range is kept by, a little wider (the trainer: held at 2.6 horizontally; the value and the vertical are calls) */
-const KEEP_BOX: Box = {h: 2.6, v: 1};
-/** The range AUTO starts with, before anything is active (a call of the design) */
-const FIRST_RANGE = 10;
-
-function fits(range: number, box: Box, points: readonly [number, number][]): boolean {
-    for (const point of points) {
-        if (Math.abs(point[0]) > box.h * range || Math.abs(point[1]) > box.v * range) {
-            return false;
-        }
-    }
-    return true;
-}
-
-/**
- * The range AUTO uses: the smallest of the list at which every point lies in the choose-box, but the current range while
- * it still fits the keep-box and no smaller range was chosen, so that a range is left upward only past the keep-box and
- * downward as soon as a smaller one fits
- * @param points The offsets in NM of the active and the next waypoint, right and up in the current orientation
- * @param current The range AUTO used before, null for none
- * @returns The range in NM; with no point the current one, else 10; at most 500
- */
-export function chooseAutoRange(points: readonly [number, number][], current: number | null): number {
-    if (points.length === 0) {
-        return current ?? FIRST_RANGE;
-    }
-    let chosen = NAV4_RANGES_NM[NAV4_RANGES_NM.length - 1];
-    for (const range of NAV4_RANGES_NM) {
-        if (fits(range, CHOOSE_BOX, points)) {
-            chosen = range;
-            break;
-        }
-    }
-    if (current !== null && chosen >= current && fits(current, KEEP_BOX, points)) {
-        return current;
-    }
-    return chosen;
-}
+const AUTO_MAP_NORTH_UP: AutoRangeMap = {
+    ranges: NAV4_RANGES_NM, pixelsToTop: pixelsPerRange('N'), pixelsToSide: aircraftPixel('N')[0], isAircraftLow: false,
+};
+const AUTO_MAP_LOW: AutoRangeMap = {
+    ranges: NAV4_RANGES_NM, pixelsToTop: pixelsPerRange('TK'), pixelsToSide: aircraftPixel('TK')[0], isAircraftLow: true,
+};

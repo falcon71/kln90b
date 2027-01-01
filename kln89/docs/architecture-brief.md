@@ -463,7 +463,7 @@ and [font.md](font.md) the display's.
       empty; its map (`controls/map/Nav4Map.tsx`, 112 by 40 pixels over the page area and all 40 dot rows) is
       computed once per calculation tick and at once after an input, and painted when it changed; its text (the range,
       `Menu?`, the menu, the scan field) is on the shifted grid of its map layer, and status row 3 is its field
-      (`Nav4Row3Field`). AUTO (`data/Nav4Geometry.ts`, `chooseAutoRange`) covers the active waypoint and the next one
+      (`Nav4Row3Field`). AUTO (the core's `chooseAutoRange`, #662) covers the active waypoint and the next one
       of FPL 0, but not the leg after the missed approach point while the MAP is active (`autoPoints`), so that it
       stays at 1 NM near and past the MAP. **An approach** (5-13 to 5-25; design of session 19b, section 7; the
       trainer, 2026-12-11): `drawLines` stops at the first leg from the MAP, before and after it is passed; a Direct To

@@ -475,7 +475,7 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
 
     it('AUTO is computed again when the menu changes the orientation, at rest (ruling 10: a call of the design, 8.2)', async () => {
         const {unit, props} = await nav4({range: 0});
-        // EB 10 NM due east: north up 5 (within 2.15 R); DTK up it stands 10 NM straight up, so 12 (within 0.9 R)
+        // EB 10 NM due east: north up 5; DTK up it stands 10 NM straight up, so 12 (the trainer's rule, 2027-01-01, #662)
         directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
         await unit.ticks(2 * CALC_TICK);
         expect(props.memory.nav4.autoRangeNm).toBe(5);

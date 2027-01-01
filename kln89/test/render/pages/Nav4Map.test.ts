@@ -21,6 +21,7 @@ import {Nav4Page} from '../../../src/pages/Nav4Page';
 import {destination, fromTo, Position, SIM_EARTH_NM, positionOf as at} from '../../harness/geo';
 import {approachWorld, setApproach} from '../../harness/approaches';
 import {showPage} from '../../harness/waypointPages';
+import {NavMode} from '@klncore/data/NavState';
 import {ClearBox, Nav4Map} from '../../../src/controls/map/Nav4Map';
 import type {Nav4Orientation} from '../../../src/settings/KLN89BUserSettings';
 
@@ -728,7 +729,7 @@ describe('NAV 4: the boxes of its text (the KLN 89 trainer, 2026-12-08, sections
 describe('NAV 4: AUTO (the KLN 89 trainer, 2026-12-08, section 2 and F3; design 8.2)', () => {
     it('takes its range when the active waypoint changes, and keeps it at rest', async () => {
         const {unit, props} = await nav4({range: 0});
-        // 10 NM east: 5 is the smallest range with it within 2.15 R
+        // 10 NM east: 5 by the trainer's rule (2027-01-01, #662), 40 pixels right
         directTo(props, MAP_HOME, wpt('EB'));
         await settle(unit);
         expect(props.memory.nav4.autoRangeNm).toBe(5);
@@ -741,7 +742,7 @@ describe('NAV 4: AUTO (the KLN 89 trainer, 2026-12-08, section 2 and F3; design 
         // 10 NM at 7 NM: 28.6 pixels right
         expect(part(mapRows(), 84, 19, 86, 21)).toEqual(SQUARE);
 
-        // A new Direct To, 10 NM north: within 0.9 R up from 12 (a call of the design)
+        // A new Direct To, 10 NM north: 12 is the first range greater than 10
         directTo(props, MAP_HOME, wpt('NB'));
         await settle(unit);
         expect(props.memory.nav4.autoRangeNm).toBe(12);
@@ -751,6 +752,139 @@ describe('NAV 4: AUTO (the KLN 89 trainer, 2026-12-08, section 2 and F3; design 
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
         await settle(unit);
         expect(props.memory.nav4.autoRangeNm).toBe(12);
+    });
+});
+
+describe('NAV 4: AUTO shows the waypoint in every orientation (the KLN 89 trainer, 2027-01-01, #662)', () => {
+    /** NAV 4 in AUTO with a Direct To 50 NM away at the bearing; the aircraft flies the true track at 60 kt */
+    async function flying(orientation: Nav4Orientation, bearing: number, track: number): Promise<PageProps> {
+        const {unit, props} = await nav4({range: 0, orientation});
+        const far = destination(MAP_HOME, bearing, 50);
+        directTo(props, MAP_HOME, intersection('FAR', far.lat, far.lon));
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        for (let i = 1; i <= 4; i++) {
+            const here = destination(MAP_HOME, track, i / 60);
+            moveAircraft(here.lat, here.lon);
+            await unit.ticks(CALC_TICK);
+        }
+        return props;
+    }
+
+    it.each<[string, Nav4Orientation, number, number, number, [number, number]]>([
+        // the bearing of the waypoint, the track, the range, and the pixel of the waypoint: [56, 29] and 29 pixels a range, north up [56, 20] and 20
+        ['behind in TK up', 'TK', 0, 180, 240, [56, 35]],
+        ['ahead in TK up', 'TK', 0, 0, 60, [56, 5]],
+        // 30 would show it too, but coming down from 500, with nothing active, the rule stops at 40 and keeps it
+        ['abeam on the right in TK up', 'TK', 90, 0, 40, [92, 29]],
+        ['abeam on the left in TK up', 'TK', 270, 0, 40, [20, 29]],
+        ['to the south in north up, on a track of 0', 'N', 180, 0, 60, [56, 37]],
+        ['to the north in north up, on a track of 180', 'N', 0, 180, 60, [56, 3]],
+    ])('%s', async (_, orientation, bearing, track, range, pixel) => {
+        const props = await flying(orientation, bearing, track);
+        expect(props.memory.nav4.autoRangeNm).toBe(range);
+        const map = mapRows();
+        expect(part(map, pixel[0] - 1, pixel[1] - 1, pixel[0] + 1, pixel[1] + 1)).toEqual(SQUARE);
+    });
+
+    it('behind in DTK up, past the target of a Direct To', async () => {
+        const {unit, props} = await nav4({range: 0, orientation: 'DTK'});
+        const target = destination(MAP_HOME, 0, 10);
+        directTo(props, MAP_HOME, intersection('FAR', target.lat, target.lon));
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        const past = destination(MAP_HOME, 0, 60);
+        moveAircraft(past.lat, past.lon);
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(240);
+        expect(part(mapRows(), 55, 34, 57, 36)).toEqual(SQUARE);
+    });
+
+    it('takes a larger range in OBS mode', async () => {
+        const {unit, props} = await nav4({range: 0});
+        directTo(props, MAP_HOME, wpt('NB'));
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+        await obsPressed(unit);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        await settle(unit);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS);
+        // 10 NM north needs 13 NM there
+        expect(props.memory.nav4.autoRangeNm).toBe(15);
+    });
+
+    /** NAV 4 north up at rest with a Direct To 24.2 NM north, whose AUTO came down from 500 to 30 and holds it, though 25 fits */
+    async function holding30(): Promise<{unit: HeadlessUnit, props: PageProps}> {
+        const {unit, props} = await nav4({range: 0});
+        const north = destination(MAP_HOME, 0, 24.2);
+        directTo(props, MAP_HOME, intersection('NN', north.lat, north.lon));
+        await settle(unit);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        await settle(unit);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(30);
+        return {unit, props};
+    }
+
+    it('takes the smaller range that fits when NAV 4 comes back after NAV 1, at rest', async () => {
+        const {unit, props} = await holding30();
+        unit.panel.inner(1);
+        await settle(unit);
+        unit.panel.inner(-1);
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(25);
+    });
+
+    it('takes the smaller range that fits when the orientation changes, at rest', async () => {
+        const {unit, props} = await holding30();
+        props.userSettings.getSetting('nav4Orientation').set('DTK');
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(25);
+    });
+
+    it('takes the smaller range that fits when AUTO is chosen again, at rest', async () => {
+        const {unit, props} = await holding30();
+        props.userSettings.getSetting('nav4Range').set(40);
+        await settle(unit);
+        props.userSettings.getSetting('nav4Range').set(0);
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(25);
+    });
+
+    it.each<Nav4Orientation>(['N', 'DTK'])('keeps its range while the fix is lost, %s', async orientation => {
+        const {unit, props} = await nav4({range: 0, orientation});
+        directTo(props, MAP_HOME, wpt('NB'));
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+        const valid = vi.spyOn(props.gps, 'isValid').mockReturnValue(false);
+        await settle(unit);
+        expect(mapRows()).toEqual(Array(40).fill(DARK));
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+        valid.mockRestore();
+        await settle(unit);
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+    });
+
+    it('counts the waypoint after the active one in OBS mode too', async () => {
+        const {unit, props} = await nav4({range: 0});
+        const at = (ident: string, from: Position, bearing: number, nm: number) => {
+            const position = destination(from, bearing, nm);
+            return intersection(ident, position.lat, position.lon);
+        };
+        // The aircraft in the middle of the leg WW to EE; NN 40 NM north of EE: 52 NM needed in OBS mode, EE alone 2.7 NM
+        setFlightplan(props, 0, [at('WW', MAP_HOME, 270, 5), at('EE', MAP_HOME, 90, 5), at('NN', destination(MAP_HOME, 90, 5), 0, 40)]);
+        await settle(unit);
+        await obsPressed(unit);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        await settle(unit);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('EE');
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(props.memory.nav4.autoRangeNm).toBe(60);
+    });
+
+    it('shows 500 NM with nothing active', async () => {
+        const {props} = await nav4({range: 0});
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(props.memory.nav4.autoRangeNm).toBe(500);
     });
 });
 
@@ -1197,6 +1331,23 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
         expect(litNear(rows, [(henni[0] + ma12[0]) / 2, (henni[1] + ma12[1]) / 2]), 'HENNI to MA12').toBe(false);
         expect(litNear(rows, [(ma12[0] + auw[0]) / 2, (ma12[1] + auw[1]) / 2]), 'MA12 to AUW').toBe(false);
         expect(unit.errors).toEqual([]);
+    });
+
+    it('AUTO takes no more than 30 NM in approach arm (the KLN 89 trainer, 2027-01-01, #662)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        props.userSettings.getSetting('nav4Range').set(0);
+        await toMap(unit, props);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 90);
+        try {
+            // 25 NM past MA12 on the final course, DTK up: MA12 lies behind, where 100 would be needed
+            props.userSettings.getSetting('nav4Orientation').set('DTK');
+            await moveTo(unit, destination(at(approachWorld().ma12), finalCourse(), 25));
+            expect(props.memory.nav.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('MA12');
+            expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+            expect(props.memory.nav4.autoRangeNm).toBe(30);
+        } finally {
+            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        }
     });
 
     it('AUTO picks 1 NM near the MAP and keeps it past the MAP, the MAHP left out (A6, high; design 7.3)', async () => {

@@ -4,6 +4,9 @@ import {TickController} from "@klncore/TickController";
 import {NavPageState} from "../../data/VolatileMemory";
 import {knownMapRange, MAP_RANGES} from "../../data/MapRanges";
 
+/** AUTO before its first computation, without a fix, shows what it shows with nothing active (a call) */
+const LARGEST_RANGE = MAP_RANGES[MAP_RANGES.length - 1];
+
 const RANGES = ["AUTO", ...MAP_RANGES.map(r => r.toString().padEnd(4, " "))];
 
 export class SuperNav5RangeSelector extends SelectField {
@@ -40,7 +43,7 @@ export class SuperNav5RangeSelector extends SelectField {
         } else {
             this.ref!.instance.classList.remove("inverted");
             if (this.value === 0) {
-                this.ref.instance.textContent = this.navState.superNav5ActualRange.toString();
+                this.ref.instance.textContent = (this.navState.superNav5ActualRange ?? LARGEST_RANGE).toString();
             } else {
                 this.ref.instance.textContent = this.valueSet[this.value];
             }

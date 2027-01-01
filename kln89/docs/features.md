@@ -116,7 +116,7 @@ change (#660). While an approach's waypoint is active the navigation takes the
 approach's own variation (below). **NAV 4 draws the approach** as the trainer does (5-13 to 5-25): the arc solid from
 its entry to its end fix and, where the entry is not the published start, dashed back to that, no line from the missed
 approach point on, a Direct To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down
-to 1 NM and leaves the leg after the MAP out while the MAP is active; and while the arc is flown, from the entry within
+to 1 NM, chooses no more than 30 NM in the approach modes, and leaves the leg after the MAP out while the MAP is active; and while the arc is flown, from the entry within
 30 NM of the arc to its end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in
 the map's lower right corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM
 output on an arc shows TO up to the arc's end fix, without the band in which it shows neither (the maintainer,

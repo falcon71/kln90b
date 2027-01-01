@@ -102,6 +102,8 @@ without a folder is in `src/`. [architecture.md](architecture.md) is the full re
       Super NAV 5 and away from the middle of the map on APT 3; NAV 5 draws no labels (its waypoints are numbered symbols).
       `Canvas.tsx` paints the canvas from the grid only when it changed, or when the canvas is a new element
       (a page rendered again after a page over it closed). No `fillText` on a map.
+    - The scale AUTO of Super NAV 5 (3-36) is the core's `chooseAutoRange` (#662), the rule of the KLN 89 trainer, which counts
+      an offset behind the aircraft four times outside north up. `memory.navPage.superNav5ActualRange` keeps the range.
 - **Input:** H event → `KLN90B.onInteractionEvent` → `PageManager` → `MainPage`.
     - Knob, CLR and cursor handlers return `boolean` (handled or not). ENT returns `EnterResult`.
     - A pushed page that does not handle a knob is popped and the event is dispatched again (KLN 89 trainer behaviour).

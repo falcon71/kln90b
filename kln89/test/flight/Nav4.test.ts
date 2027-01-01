@@ -19,9 +19,8 @@ import {Nav4Page} from '../../src/pages/Nav4Page';
  *
  * The world lies on the equator and has no magnetic variation. Every expected range and pixel comes from the trainer's
  * rules and klncore/testing/flight/geo.ts, not from the unit's code: north up, R NM is 20 pixels and the aircraft's
- * center is map column 56, row 20 (section 1); AUTO takes the smallest range of the list at which both waypoints lie
- * within 2.15 R right or left of the aircraft (F3: 43 dots). The plans of these flights lie along the aircraft's row,
- * so the vertical limit, a call of the design, plays no part.
+ * center is map column 56, row 20 (section 1); AUTO follows the rule of the trainer's program (2027-01-01, #662). The
+ * plans of these flights lie along the aircraft's row, so only the offsets to the side count.
  */
 
 const GS = 120;
@@ -45,8 +44,8 @@ describe('NAV 4 while flying FPL 0: AUTO (the KLN 89 trainer, 2026-12-08, sectio
     const A = pointFrom(BASE, 90, 20);
     const B = pointFrom(A, 90, 6);
     const C = pointFrom(B, 90, 45);
-    /** 6 NM before A on the first leg: A is the waypoint the engine activates, B its next */
-    const START = pointFrom(A, 270, 6);
+    /** 7.5 NM before A on the first leg: A is the waypoint the engine activates, B its next */
+    const START = pointFrom(A, 270, 7.5);
 
     it('AUTO narrows as the active waypoint nears and widens at the sequencing', async () => {
         const legs: Facility[] = [vor('W0', W0.lat, W0.lon), vor('A', A.lat, A.lon), vor('B', B.lat, B.lon), vor('C', C.lat, C.lon)];
@@ -83,20 +82,20 @@ describe('NAV 4 while flying FPL 0: AUTO (the KLN 89 trainer, 2026-12-08, sectio
             return sequencedAt !== null && flight.t > sequencedAt + 5;
         }, {timeout: 240, description: 'the sequencing of A and 5 s after it'});
 
-        // B is the next waypoint: 12 NM east at the start, so 7 (5 puts it 48 dots right, 7 at 34); A alone, 6 NM east,
-        // would give 3. Then down by the choose-box as B comes in: 5 from 10.75 NM, 3 from 6.45 NM, both 43 dots right of
-        // the aircraft (the trainer's 7 to 5 at 10.7 NM and 5 to 3 at 6.4 NM, F3)
+        // B is the next waypoint: 13.5 NM east at the start, so 7; A alone, 7.5 NM east, would give 5. Then 5 from 10.67 NM
+        // and 3 from 6.37 NM, where B comes to 30 dots right of the aircraft at 7 NM and to 25 at 5 NM (the trainer's 7 to 5
+        // at 10.7 NM and 5 to 3 at 6.4 NM, F3; its rule, 2027-01-01, #662)
         expect(steps.map(s => s.range)).toEqual(['7', '5', '3', '25']);
         expect(steps[0].active).toBe('A');
         expect(steps[1].active).toBe('A');
         expect(steps[2].active).toBe('A');
         // The aircraft flies 0.033 NM a second, and the map is computed up to a second after the calculation
-        expect(steps[1].bEast).toBeLessThanOrEqual(10.75 + 0.02);
-        expect(steps[1].bEast).toBeGreaterThan(10.75 - 0.1);
-        expect(steps[2].bEast).toBeLessThanOrEqual(6.45 + 0.02);
-        expect(steps[2].bEast).toBeGreaterThan(6.45 - 0.1);
+        expect(steps[1].bEast).toBeLessThanOrEqual(10.67 + 0.02);
+        expect(steps[1].bEast).toBeGreaterThan(10.67 - 0.1);
+        expect(steps[2].bEast).toBeLessThanOrEqual(6.37 + 0.02);
+        expect(steps[2].bEast).toBeGreaterThan(6.37 - 0.1);
         expect(rangeBeforeSequencing).toBe('3');
-        // At the sequencing B is active and C, 51 NM east, the next: 25 is the smallest range with C within 2.15 R (20
+        // At the sequencing B is active and C, 51 NM east, the next: 25 is the range the trainer's rule needs for it (20
         // puts it 51 dots right). AUTO is computed again when the active waypoint changes (section 2), here within the
         // second the map may lag the calculation (design 8.5)
         expect(steps[3].active).toBe('B');

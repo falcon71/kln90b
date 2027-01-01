@@ -1530,7 +1530,7 @@ plan and the roadmap's block:
       waypoint: no trainer evidence, and the KLN 90B does the same (the review of the Direct To page). A trainer check
       of OBS without an active waypoint, then D-> twice and ENT, would settle it.
     - **AUTO of NAV 4 in OBS mode** still sizes the range to the active waypoint and FPL 0's next one, to which the
-      unit does not sequence in OBS mode (no evidence either way).
+      unit does not sequence in OBS mode. Settled on 2027-01-01: the trainer does the same (#662).
     - **With nothing active the engine sets the CDI scale back to 5.0 NM** at every calculation tick (the KLN 90B's
       engine), so a scale chosen with nothing active does not stay; the trainer was not tried with nothing active.
     - **In the hidden OBS mode (OBS pressed with nothing active) the mode field shows `Leg`,** but NAV 1's line 3
@@ -3130,10 +3130,9 @@ underline of the delete question on a numbered plan, which the check once saw ov
 where every other reading and the unit have cells 7 to 17.
 
 **No source: the calls of session 12** (design, section 12, the ledger of the build and the build). They stay as
-built until a source says otherwise: no map without a fix; AUTO with nothing
-active keeping its range, and 10 NM as its first range after a power-on; with nothing active the plan's waypoints with
-their squares and labels and no legs; AUTO's vertical limits (0.9 R to choose, 1 R to keep) and its kept range (2.6 R
-horizontally, from one reading); AUTO computed again when the menu changes the orientation; the map computed once per
+built until a source says otherwise (AUTO's limits and its range with nothing active were among them until the trainer's
+rule replaced them, 2027-01-01, #662): no map without a fix; with nothing active the plan's waypoints with
+their squares and labels and no legs; AUTO computed again when the menu changes the orientation; the map computed once per
 calculation tick, counted in display ticks and so up to a second behind the engine, and at once after an input,
 without the trainer's picture a step behind its range text; an area's outline by a mask of its sectors, without the
 borders between them and along the map's edges; the SUA outline solid; the nearest layers drawn before the plan; a

@@ -1,4 +1,4 @@
-import {Facility, FSComponent, GeoPoint, LatLonInterface, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, GeoPoint, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
@@ -14,7 +14,9 @@ import {DEGREE} from "../data/Format";
 import {approachSuffix} from "../data/navdata/ApproachTexts";
 import {NO_INTERCEPT} from "../controls/FlightplanList";
 import {showScratchpad} from "../controls/StatusColumn";
-import {chooseAutoRange} from "../data/Nav4Geometry";
+import {nav4AutoRangeMap} from "../data/Nav4Geometry";
+import {chooseAutoRange, offsetFromAircraft} from "@klncore/map/AutoRange";
+import {isApproachMode, isObsMode} from "@klncore/data/NavState";
 import {STATUS_COLUMNS} from "../Screen";
 import {Button} from "../controls/Button";
 import {Nav4RangeField, RANGE_CELLS} from "../controls/Nav4RangeField";
@@ -103,7 +105,7 @@ class MenuPrompt extends Button {
  * **AUTO** (setting `nav4Range` 0) uses the range of the core's rule (`chooseAutoRange`), kept in `memory.nav4`: computed
  * when the active waypoint changes (the engine's new from or active leg, a Direct To, a sequencing) and at every redraw
  * while the groundspeed is valid and above 0, not on an edit of FPL 0 at rest (the trainer, section 2), and when the
- * menu changes the orientation, whose box it measures in (ruling 10 of session 12, a call of the design). The points are
+ * menu changes the orientation, in which it measures (ruling 10 of session 12, a call of the design). The points are
  * the active waypoint and the next one of FPL 0, measured in the orientation of the map; while the active waypoint is an
  * approach's missed approach point, the active waypoint alone (design of session 19b, 7.3).
  *
@@ -177,15 +179,14 @@ export class Nav4Page extends FourLinePage {
     private readonly state: Nav4MapState = {
         range: 0, orientation: 'N', vor: false, apt: false, sua: false, declutter: false, clearBoxes: [], arcLabel: false,
     };
-    //Reused by AUTO: a redraw allocates nothing per waypoint
     private readonly aircraft = new GeoPoint(0, 0);
     private readonly points: [number, number][] = [];
-    private readonly pointPool: [number, number][] = [[0, 0], [0, 0]];
-    /**
-     * The orientation AUTO was computed in last, null while it had no direction (drawnOrientation). Only the menu of this
-     * page changes the setting, so a page built anew starts with it and does not compute AUTO for it
-     */
+    /** The orientation AUTO was computed in last, null while it had no direction (drawnOrientation) */
     private autoOrientation: Nav4Orientation | null;
+    /** The orientation that was set when AUTO was computed last */
+    private autoSetting: Nav4Orientation;
+    /** Whether AUTO is computed for the first time on this page or after a range of its own, and so does not hold its range */
+    private isAutoAnew: boolean = true;
 
     private readonly row3: Nav4Row3Field;
     private readonly prompt: Button;
@@ -218,6 +219,7 @@ export class Nav4Page extends FourLinePage {
         super(props);
         this.map = new Nav4Map(props);
         this.autoOrientation = this.drawnOrientation();
+        this.autoSetting = props.userSettings.getSetting('nav4Orientation').get();
         const changed = () => this.mapChanged();
         this.row3 = new Nav4Row3Field(props);
         this.prompt = new MenuPrompt('Menu?', () => this.openMenu());
@@ -684,7 +686,12 @@ export class Nav4Page extends FourLinePage {
         const state = this.state;
         state.orientation = settings.getSetting('nav4Orientation').get();
         const range = settings.getSetting('nav4Range').get();
-        state.range = range === 0 ? this.autoRange() : range;
+        if (range === 0) {
+            state.range = this.autoRange();
+        } else {
+            state.range = range;
+            this.isAutoAnew = true; //AUTO chosen after it starts anew
+        }
         state.vor = settings.getSetting('nav4Vor').get();
         state.apt = settings.getSetting('nav4Apt').get();
         state.sua = memory.sua;
@@ -704,7 +711,10 @@ export class Nav4Page extends FourLinePage {
         return upTrue(this.props, orientation) === null ? null : orientation;
     }
 
-    /** The range AUTO uses, computed again when the active waypoint changed or the aircraft moves */
+    /**
+     * The range AUTO uses, computed again when the active waypoint changed or the aircraft moves, and when the map shows anew:
+     * NAV 4 comes back after another page, AUTO was chosen or the orientation changed (the trainer, 2027-01-01, #662)
+     */
     private autoRange(): number {
         const memory = this.props.memory.nav4;
         const active = this.props.memory.nav.activeWaypoint;
@@ -714,12 +724,23 @@ export class Nav4Page extends FourLinePage {
         const moving = gps.isValid() && gps.groundspeed > 0;
         //A heading that returns at rest in HDG up changes the points
         const orientation = this.drawnOrientation();
-        if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving
+        //Without a fix there is nothing to measure, and the range is kept until the fix returns
+        if (memory.autoRangeNm !== null && !gps.isValid()) {
+            return memory.autoRangeNm;
+        }
+        const setting = this.props.userSettings.getSetting('nav4Orientation').get();
+        const isAnew = this.isAutoAnew || setting !== this.autoSetting;
+        if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving || isAnew
             || orientation !== this.autoOrientation) {
-            memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm);
+            //Without a direction AUTO measures as north up, as autoPoints does
+            const navmode = this.props.memory.nav.navmode;
+            memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm, nav4AutoRangeMap(orientation ?? 'N'),
+                {obs: isObsMode(navmode), approach: isApproachMode(navmode)}, isAnew);
             memory.autoFrom = from;
             memory.autoLeg = leg;
             this.autoOrientation = orientation;
+            this.autoSetting = setting;
+            this.isAutoAnew = false;
         }
         return memory.autoRangeNm;
     }
@@ -741,20 +762,11 @@ export class Nav4Page extends FourLinePage {
             return this.points;
         }
         this.aircraft.set(gps.coords.lat, gps.coords.lon);
-        this.addPoint(target, up ?? 0);
+        this.points.push(offsetFromAircraft(this.aircraft, target, up ?? 0));
         const next = active.getFollowingLeg();
         if (next !== null && active.getActiveLeg()?.fixType !== KLNFixType.MAP) {
-            this.addPoint(next.wpt, up ?? 0);
+            this.points.push(offsetFromAircraft(this.aircraft, next.wpt, up ?? 0));
         }
         return this.points;
-    }
-
-    private addPoint(wpt: LatLonInterface, upTrueDeg: number): void {
-        const nm = UnitType.GA_RADIAN.convertTo(this.aircraft.distance(wpt), UnitType.NMILE);
-        const angle = (this.aircraft.bearingTo(wpt) - upTrueDeg) * Math.PI / 180;
-        const point = this.pointPool[this.points.length];
-        point[0] = nm * Math.sin(angle);
-        point[1] = nm * Math.cos(angle);
-        this.points.push(point);
     }
 }
