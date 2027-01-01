@@ -212,6 +212,26 @@ export function groupAirspaceAreas(boundaries: Iterable<LodBoundary>, areaOf?: A
     return groupBoundaries([...boundaries], areaOf, sectorKey);
 }
 
+/** An area with the boundaries it is made of */
+export interface AreaWithBoundaries {
+    readonly area: AirspaceArea;
+    /** Every boundary of the input that belongs to the area, every copy included, in the input's order */
+    readonly boundaries: readonly LodBoundary[];
+}
+
+/** groupAirspaceAreas with the boundaries of each area, which the area itself does not name: its sectors hold one copy each (#699) */
+export function groupAreasWithBoundaries(boundaries: LodBoundary[], sectorKey: SectorKey): AreaWithBoundaries[] {
+    const areaOf: AirspaceArea[] = [];
+    const boundariesOf = new Map<AirspaceArea, LodBoundary[]>();
+    for (const area of groupAirspaceAreas(boundaries, areaOf, sectorKey)) {
+        boundariesOf.set(area, []);
+    }
+    for (let i = 0; i < boundaries.length; i++) {
+        boundariesOf.get(areaOf[i])!.push(boundaries[i]);
+    }
+    return Array.from(boundariesOf, ([area, members]) => ({area, boundaries: members}));
+}
+
 /**
  * The key by which a unit joins the sectors of one area: two boundaries join when their keys are equal and not null and
  * their bounding boxes lie within 10 NM of each other. Null joins nothing by key. The key of an area is the shortest

@@ -197,7 +197,14 @@ support, to see what already exists,** and add a line when something moves in.
   (`AirspaceAlertTexts`). It searches the circle of the next 10 minutes (#570), grown in steps after a fresh start
   (#583), completes each Class B, C, TMA or CTA by a second search (#573), decides on the moment its circle was built
   for (#574), builds an answer's boundaries in budgeted tasks of the frame and sets its messages' flags in its tick;
-  `kln90b/docs/architecture.md` ("Alerts") has its rules in full. `NearestFss.ts` has the points of contact with a
+  `kln90b/docs/architecture.md` ("Alerts") has its rules in full. `AreaCompletion.ts` is the search for the rest of a Class B,
+  C, TMA or CTA of which a circle around the aircraft holds only the near sectors (#573, #699), a calculation tickable that
+  several users share: an `AreaUser` hands over the areas it wants with `request()`, as `AreaWithBoundaries` from
+  `groupAreasWithBoundaries` (`AirspaceAreas.ts`), and gets them back with every sector known so far and whether they are
+  whole; it is told of every answer for them (`onAreaProgress`). It searches one step per tick, in circles that grow by 5 NM
+  up to 200 NM, for the user with the lowest `priority` first, and `search()` is the gate through which the users' own
+  searches go, so that only one search waits for the sim at a time. Nothing uses it yet. `BoundaryBuilder.ts` builds the
+  boundaries of an answer in budgeted tasks of the frame (`buildBoundaries`, #583) and has `nextFrame`. `NearestFss.ts` has the points of contact with a
   flight service station from the nearest airports
   (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251). `Frequencies.ts`
   formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and

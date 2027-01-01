@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {GeoPoint, BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, AirspaceOptions, circularAirspace} from '../../../../testing/navdata/airspaces';
-import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea, nearestEdgePointOfArea} from '../../../../src/data/navdata/AirspaceAreas';
+import {AirspaceAreas, airspaceAreaKey, DEFAULT_SECTOR_KEY, groupAirspaceAreas, groupAreasWithBoundaries, isInsideArea, nearestEdgePointOfArea} from '../../../../src/data/navdata/AirspaceAreas';
 import {boardmanLowMoa, boxCopy, r6714e, seattleClassB, spokaneFairchildClassC} from '../../../../testing/navdata/airspaceCopies';
 
 // #410: the sim holds most airspaces more than once, as boundaries with the same type, limits and vectors but other
@@ -465,6 +465,33 @@ describe('a name key from the caller (session 7b of the KLN 89)', () => {
 
         expect(held.groupedAreas(tmaKey).map(a => a.key)).toEqual(['TMA|LONDON']);
         expect(held.groupedAreas().length).toBe(2);
+    });
+});
+
+describe('groupAreasWithBoundaries (#699)', () => {
+    it('gives every area with all its boundaries, every copy included, in the order of the input', () => {
+        const west: [number, number][] = [[47.1, 7.9], [47.1, 8.0], [46.9, 8.0], [46.9, 7.9]];
+        const east: [number, number][] = [[47.1, 8.0], [47.1, 8.1], [46.9, 8.1], [46.9, 8.0]];
+        const first = boundary('ALPHA', {}, west, BoundaryType.ClassB);
+        const restricted = boundary('R-4711');
+        const second = boundary('ALPHA', {}, east, BoundaryType.ClassB);
+        const secondCopy = boundary('ALPHA', {}, east, BoundaryType.ClassB);
+        const input = [first, restricted, second, secondCopy];
+
+        const groups = groupAreasWithBoundaries(input, DEFAULT_SECTOR_KEY);
+
+        expect(groups.map(g => g.boundaries)).toEqual([[first, second, secondCopy], [restricted]]);
+        expect(groups.map(g => g.area)).toEqual(groupAirspaceAreas(input));
+        expect(groups[0].area.sectors).toEqual([first, second]);
+    });
+
+    it('joins by the sector key it is given', () => {
+        const west: [number, number][] = [[47.1, 7.9], [47.1, 8.0], [46.9, 8.0], [46.9, 7.9]];
+        const east: [number, number][] = [[47.1, 8.0], [47.1, 8.1], [46.9, 8.1], [46.9, 8.0]];
+        const input = [boundary('ALPHA 1', {}, west), boundary('ALPHA 2', {}, east)];
+
+        expect(groupAreasWithBoundaries(input, () => 'ALPHA').map(g => g.boundaries)).toEqual([input]);
+        expect(groupAreasWithBoundaries(input, () => null).map(g => g.boundaries)).toEqual([[input[0]], [input[1]]]);
     });
 });
 
