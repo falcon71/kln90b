@@ -14,8 +14,8 @@
 
 - Read the root `CLAUDE.md`, `klncore/CLAUDE.md`, and for Task 3 `kln89/CLAUDE.md` first.
 - The core knows no unit: no unit name in a condition, a parameter or an option. A page number in the core names its guide (`KLN 89 3-44`).
-- Task 2 changes no behavior: the alert's tests in `klncore`, `kln89` and `kln90b` keep every assertion. Only set-ups and import paths change.
-- Values that stay: steps of 5 NM (`STEP_RADIUS_NM`), a cap of 5000, the target radius `farthest corner + 10 NM + 1 NM`, the class masks of `areaSearchMask`, 0.5 ms of boundary building per frame.
+- Task 2 changes no behavior but the limit of 200 NM: the alert's tests in `klncore`, `kln89` and `kln90b` keep every assertion. Only set-ups and import paths change.
+- Values that stay: steps of 5 NM (`STEP_RADIUS_NM`), a cap of 5000, the target radius `farthest corner + 10 NM + 1 NM`, now at most 200 NM (`MAX_AREA_RADIUS_NM`), the class masks of `areaSearchMask`, 0.5 ms of boundary building per frame.
 - At most one search of the alert, the list and the completion waits for its answer at any time.
 - No `git push`. American English. No counts of growing collections in prose. Comments cite `#699` and, where they move, keep their `#573`, `#583`, `#584`.
 - Comments state what the code does now. The long comment of `AirspaceAlert` about the second search moves to `AreaCompletion` and is corrected there.
@@ -61,6 +61,7 @@ Each line has its test in the task named.
   ```ts
   export const STEP_RADIUS_NM = 5;
   export const AREA_SEARCH_CAP = 5000;
+  export const MAX_AREA_RADIUS_NM = 200;
   export function boxCenter(facility: BoundaryFacility, out: GeoPoint): GeoPoint;
 
   export interface AreaUser {
@@ -95,7 +96,7 @@ Each line has its test in the task named.
 **The rules the signatures do not determine:**
 - **An entry** is one area held: its center (`boxCenter` of the first request's first sector, never moved), its mask, `searchedNm`, `targetNm`, the boundaries found, and for each user that wants it the boundaries of that user's latest request. It lives while a user wants it.
 - **Matching:** a request belongs to the entry of which it shares a boundary id, over all boundaries of the entry's area (not over everything its circle found, which holds neighbors too). With several, a whole one before one that is not, then the oldest. The key takes no part: a boundary is in exactly one area, while a key gets a suffix when two areas of one name are in view.
-- **The whole area** of an entry is the group, by `groupAirspaceAreas(…, SUA_SECTOR_KEY)` over its users' boundaries and those found, that holds the first boundary of any user. It is computed again only when the set of those boundaries changed. `targetNm` follows from it.
+- **The whole area** of an entry is the group, by `groupAirspaceAreas(…, SUA_SECTOR_KEY)` over its users' boundaries and those found, that holds the first boundary of any user. It is computed again only when the set of those boundaries changed. `targetNm` follows from it, at most `MAX_AREA_RADIUS_NM`: the sim holds `MADRID CTA` as one sector over all of Spain, for which the search would run to 420 NM and find nothing (read in the sim, 2027-01-01).
 - **What a tick searches:** nothing while the gate is closed or `init()` has not finished. Otherwise, over the entries with `searchedNm < targetNm` that an active user wants: the one the session searched last, unless an active user of a lower `priority` number wants another; else the first by priority, then by the order of that user's request.
 - **A step** is `searchArea` of `AirspaceAlert` with its session bookkeeping (`sessionHeld`, the restart at 5 NM after a switch of the area, the found boundaries copied from everything the session holds). The gate opens when the answer is built, before the users are told, so that a search may start while the alert judges. Then the users of that entry are told, by priority, each awaited.
 - **A failed step** rejects the tick's promise, changes nothing and opens the gate; the next tick repeats it.
@@ -109,6 +110,7 @@ Each line has its test in the task named.
   |---|---|
   | `returns an area with every sector of a chain the request does not hold` | request with the first sector only: at once 1 sector, `isWhole` false; after `run(20)` and a new request 4 sectors, `isWhole` true, key, name and type those of the request |
   | `grows by 5 NM from 5 NM, for the class of the area only` | radii start 5, 10, 15; every difference in (0, 5]; every mask is Class B; the last radius is the distance from the first box's center to the farthest corner + 11, to 3 decimals; no further search in `run(30)` |
+  | `searches no farther than 200 NM and takes the area for whole there` | one CTA box of 4 by 12 degrees: the last radius is 200 to 6 decimals, `isWhole` true after it, no further search |
   | `finds the sectors of a TMA filed under other classes` | `ALPHA TMA 1` as Class C wanted, `ALPHA TMA 2` as Class A 9 NM on: 2 sectors; mask Class A to E |
   | `returns an area that is no cylinder as it is` | restricted: same `area` object, `isWhole` true, no search in `run(5)` |
   | `searches an area once for two users` | two users, each with another sector of `CHAIN`: both get 4 sectors; the number of searches equals that of one user alone |
@@ -154,7 +156,7 @@ Each line has its test in the task named.
 - [ ] **Step 2: Run** `npx vitest run test/unit/data/navdata/AirspaceAlert.test.ts` in `klncore`. Expected: FAIL, the constructor takes no completion.
 - [ ] **Step 3: Move the alert onto the completion** and delete what moved: `AreaSearch`, `areaSearchMask`, `isCylinderFacility`, `boxCenter`, `farthestCornerNm`, `buildBoundaries`, `nextFrame`, `nextAreaSearch`, `searchArea`, `wholeArea`, `isWhole`, and their fields and constants. Wire both cores.
 - [ ] **Step 4: Run the file again.** Expected: PASS, with no assertion changed (`git diff` of the test shows set-ups, imports and the moved tests only).
-- [ ] **Step 5: Update the documents:** who owns the second search, the order of the ticks, one search at a time over all users.
+- [ ] **Step 5: Update the documents:** who owns the second search, its limit of 200 NM, the order of the ticks, one search at a time over all users.
 - [ ] **Step 6: Run `npm test -w klncore`, `npm test -w kln90b`, `npm test -w kln89` at the same time, and `npm run typecheck`.** Expected: PASS.
 - [ ] **Step 7: Commit:** `references #699 The airspace alert takes the rest of its areas from the shared search`
 

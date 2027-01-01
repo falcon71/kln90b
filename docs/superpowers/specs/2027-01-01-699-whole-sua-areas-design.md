@@ -31,6 +31,10 @@ Read in MSFS 2024 on 2027-01-01 through the Coherent GT debugger, with the group
 | Paris TMA, N 48.5 E 2.9 | 23 / 28 | 23 | 10 MB | 74 ms |
 | Milan CTA, N 45.3 E 9.6 | 46 / 77, stopped at 130 of 173 NM | 26 | 26 MB | 235 ms |
 
+| Madrid CTA, N 40.8 W 3.9 | 1 / 1, stopped at 150 of 420 NM | 30 | 9 MB | 93 ms |
+
+- **`MADRID CTA` is one sector over all of Spain and the sea west of it,** so the search for the rest of it runs to 420 NM and finds nothing. Every
+  measured area of several sectors has its target at 173 NM or less and its last new sector at 75 NM or less (Stockholm, Toronto and Sydney looked at too).
 - A normal frame of the instrument took 40 to 57 ms. The list's own first answer of 25 NM took 93 to 194 ms at these places.
 - TMAs and CTAs are affected as Class B and C are.
 - The ranking and the distances are right today: a sector the circle misses lies farther away than its radius.
@@ -59,6 +63,8 @@ of what was found with what the user holds. The rules of #573 and #583 stay as t
   that messages and ranks keep their identity. Areas that are no cylinder (MOA, restricted and so on) come back as they are, always whole.
 - **Which area is searched.** One step per calculation tick. The alert's areas come first, then the list's, nearest first. A search that has begun goes on
   while its area is wanted, unless a user of a higher priority wants one: a switch starts the circle at 5 NM again.
+- **The limit.** No circle is larger than 200 NM, and an area whose search has reached it counts as whole. The alert gains by it in both units: it searched
+  to 420 NM for `MADRID CTA`, at least 84 s in which it gave no message of that area.
 - **How long an area is kept.** As long as one user wants it.
 - **A paused user.** While the alert is off, inhibited by an approach mode or without a fix, its areas are kept but not searched, as now. What the list
   wants goes on.
@@ -105,7 +111,7 @@ its boundaries change, or the work is spread over frames as the alert's is.
 ## Commits
 
 1. `references #699`: `AreaCompletion` with its tests, not used yet.
-2. `references #699`: the alert of both units on it, no change of behavior.
+2. `references #699`: the alert of both units on it, no change of behavior but the limit of 200 NM.
 3. `fixes #699`: the list and SUA 1 on the completion, with the tests and the documents (`kln89/docs/architecture.md` and its brief,
    `kln90b/docs/architecture.md`, `klncore/docs/contents.md`, `kln89/docs/decisions.md` for the growing outline).
 
